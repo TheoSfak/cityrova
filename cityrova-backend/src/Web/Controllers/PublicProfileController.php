@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Web\Controllers;
+
+use Cityrova\Core\Http\HttpException;
+use Cityrova\Core\Http\Request;
+use Cityrova\Core\Http\Response;
+use Cityrova\Core\View;
+use Cityrova\Modules\Club\ClubService;
+use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Post\PostService;
+use Cityrova\Modules\Social\ProfileViewService;
+use Cityrova\Support\Dates;
+use Cityrova\Support\PlayStore;
+
+/**
+ * Shareable web pages for public profiles and walking clubs. Visitors are anonymous here, so the
+ * same visibility rules as the API apply with viewer = 0: private profiles do not get a page,
+ * and only public posts are shown. The CTA opens the app (or Play Store with an install referrer).
+ */
+final class PublicProfileController
+{
+    public function user(Request $request): Response
+    {
+        $profile = ProfileViewService::byUsername(0, (string) $request->param('username'));
+        if ($profile['profile_visibility'] !== 'public') {
+            throw HttpException::notFound(__('social.user_not_found'));
+        }
+        [$posts] = PostService::userFeed(0, $profile['id'], null, 12);
+        $canonical = absolute_url('/@' . $profile['username']);
+        return Response::html(View::render('public/user', [
+            'title' => $profile['display_name'] . ' (@' . $profile['username'] . ')',
+            'description' => $profile['bio'] ?: __('public.profile_description', ['name' => $profile['display_name']]),
+            'canonical' => $canonical,
+            'ogType' => 'profile',
+            'ogImage' => $profile['avatar_url'],
+            'showAppBanner' => true,
+            'profile' => $profile,
+            'posts' => $posts,
+            'playUrl' => PlayStore::url('user', $profile['id']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    public function club(Request $request): Response
+    {
+        $row = ClubService::findBySlug((string) $request->param('slug'));
+        if (!$row || $row['status'] !== 'active') {
+            throw HttpException::notFound(__('clubs.not_found'));
+        }
+        $club = ClubService::toApi($row, 0);
+        $posts = [];
+        if ($club['visibility'] === 'public') {
+            [$posts] = PostService::clubFeed(0, $club['id'], null, 12);
+        }
+        return Response::html(View::render('public/club', [
+            'title' => $club['name'],
+            'description' => $club['description'] ?: __('public.club_description', ['name' => $club['name'], 'city' => $club['city']['name'] ?? '']),
+            'canonical' => $club['web_url'],
+            'ogImage' => $club['avatar_url'],
+            'showAppBanner' => true,
+            'club' => $club,
+            'posts' => $posts,
+            'playUrl' => PlayStore::url('club', $club['id']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /** Only public walks get a page; the meeting point shows its name, never coordinates. */
+    public function walk(Request $request): Response
+    {
+        $row = EventService::findVisibleBySlug(0, (string) $request->param('slug'));
+        if (!$row || $row['visibility'] !== 'public') {
+            throw HttpException::notFound(__('events.not_found'));
+        }
+        $event = EventService::hydrate([$row], 0, true)[0];
+        return Response::html(View::render('public/walk', [
+            'title' => $event['title'],
+            'description' => __('public.walk_description', ['title' => $event['title'], 'date' => Dates::full($event['starts_at'])]),
+            'canonical' => $event['web_url'],
+            'ogImage' => $event['organizer']['avatar_url'] ?? null,
+            'showAppBanner' => true,
+            'event' => $event,
+            'playUrl' => PlayStore::url('walk', $event['id']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
+    }
+}

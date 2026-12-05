@@ -1,0 +1,20 @@
+{
+    "name": "cityrova/backend",
+    "description": "CITYROVA: social walking network. Pure PHP website, REST API and admin on one MariaDB.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-openssl": "*",
+        "ext-curl": "*",
+        "ext-gd": "*",
+        "ext-fileinfo": "*",
+        "ext-mbstring": "*"
+    },
+    "autoload": {
+        "psr-4": { "Cityrova\\": "src/" },
+        "files": ["src/helpers.php"]
+    }
+}

@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+use Cityrova\Api\V1\AccountController;
+use Cityrova\Api\V1\AuthController;
+use Cityrova\Api\V1\ClubController;
+use Cityrova\Api\V1\EventController;
+use Cityrova\Api\V1\MediaController as ApiMediaController;
+use Cityrova\Api\V1\MetaController;
+use Cityrova\Api\V1\NotificationController;
+use Cityrova\Api\V1\PingController;
+use Cityrova\Api\V1\PostController;
+use Cityrova\Api\V1\ProfileController;
+use Cityrova\Api\V1\SocialController;
+use Cityrova\Core\Http\Router;
+use Cityrova\Core\Middleware\AdminAuth;
+use Cityrova\Core\Middleware\ApiAuth;
+use Cityrova\Core\Middleware\Cors;
+use Cityrova\Core\Middleware\ThrottleRequests;
+use Cityrova\Core\Middleware\VerifyCsrf;
+use Cityrova\Web\Controllers\AccountDeletionController;
+use Cityrova\Web\Controllers\Admin\AdminAuthController;
+use Cityrova\Web\Controllers\Admin\AuditController;
+use Cityrova\Web\Controllers\Admin\DashboardController;
+use Cityrova\Web\Controllers\Admin\JobController;
+use Cityrova\Web\Controllers\Admin\ModerationController;
+use Cityrova\Web\Controllers\Admin\UserController;
+use Cityrova\Web\Controllers\AuthPagesController;
+use Cityrova\Web\Controllers\ExportDownloadController;
+use Cityrova\Web\Controllers\HomeController;
+use Cityrova\Web\Controllers\MediaController;
+use Cityrova\Web\Controllers\PageController;
+use Cityrova\Web\Controllers\PublicProfileController;
+use Cityrova\Web\Controllers\WellKnownController;
+
+return static function (Router $r): void {
+    // ---------------------------------------------------------------- REST API /api/v1 (JSON)
+    $r->group('/api/v1', [new Cors(), new ThrottleRequests('api', 300, 60)], static function (Router $r): void {
+        $r->get('/health', [MetaController::class, 'health']);
+        $r->get('/cities', [MetaController::class, 'cities']);
+
+        $r->post('/auth/register', [AuthController::class, 'register']);
+        $r->post('/auth/login', [AuthController::class, 'login']);
+        $r->post('/auth/google', [AuthController::class, 'google']);
+        $r->post('/auth/refresh', [AuthController::class, 'refresh']);
+        $r->post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+        $r->post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+        $r->post('/auth/resend-verification', [AuthController::class, 'resendVerification']);
+        $r->get('/auth/username-available', [AuthController::class, 'usernameAvailable']);
+
+        $r->group('', [new ApiAuth()], static function (Router $r): void {
+            $r->post('/auth/logout', [AuthController::class, 'logout']);
+            $r->post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+
+            $r->get('/profile/me', [ProfileController::class, 'me']);
+            $r->patch('/profile/me', [ProfileController::class, 'update']);
+            $r->patch('/profile/me/privacy', [ProfileController::class, 'updatePrivacy']);
+            $r->post('/profile/me/password', [ProfileController::class, 'changePassword']);
+
+            $r->post('/account/deletion-request', [AccountController::class, 'requestDeletion']);
+            $r->delete('/account/deletion-request', [AccountController::class, 'cancelDeletion']);
+            $r->post('/account/export-request', [AccountController::class, 'requestExport']);
+
+            // Media
+            $r->post('/media', [ApiMediaController::class, 'upload']);
+            $r->get('/media/{id:\d+}', [ApiMediaController::class, 'show']);
+
+            // People & graph
+            $r->get('/users/search', [SocialController::class, 'search']);
+            $r->get('/users/by-username/{username:[a-z0-9._]{3,30}}', [SocialController::class, 'showByUsername']);
+            $r->get('/users/{id:\d+}', [SocialController::class, 'show']);
+            $r->get('/users/{id:\d+}/posts', [SocialController::class, 'posts']);
+            $r->get('/users/{id:\d+}/followers', [SocialController::class, 'followers']);
+            $r->get('/users/{id:\d+}/following', [SocialController::class, 'following']);
+            $r->post('/users/{id:\d+}/follow', [SocialController::class, 'follow']);
+            $r->delete('/users/{id:\d+}/follow', [SocialController::class, 'unfollow']);
+            $r->post('/users/{id:\d+}/block', [SocialController::class, 'block']);
+            $r->delete('/users/{id:\d+}/block', [SocialController::class, 'unblock']);
+            $r->post('/users/{id:\d+}/mute', [SocialController::class, 'mute']);
+            $r->delete('/users/{id:\d+}/mute', [SocialController::class, 'unmute']);
+            $r->delete('/me/followers/{id:\d+}', [SocialController::class, 'removeFollower']);
+            $r->get('/me/follow-requests', [SocialController::class, 'requests']);
+            $r->post('/me/follow-requests/{id:\d+}/accept', [SocialController::class, 'acceptRequest']);
+            $r->delete('/me/follow-requests/{id:\d+}', [SocialController::class, 'declineRequest']);
+            $r->get('/me/buddies', [SocialController::class, 'buddies']);
+            $r->get('/me/blocked', [SocialController::class, 'blocked']);
+            $r->get('/me/muted', [SocialController::class, 'muted']);
+            $r->get('/me/saved-posts', [PostController::class, 'saved']);
+
+            // Posts & feeds
+            $r->get('/feed', [PostController::class, 'home']);
+            $r->get('/feed/public', [PostController::class, 'public']);
+            $r->post('/posts', [PostController::class, 'create']);
+            $r->get('/posts/{id:\d+}', [PostController::class, 'show']);
+            $r->patch('/posts/{id:\d+}', [PostController::class, 'update']);
+            $r->delete('/posts/{id:\d+}', [PostController::class, 'delete']);
+            $r->put('/posts/{id:\d+}/reaction', [PostController::class, 'react']);
+            $r->delete('/posts/{id:\d+}/reaction', [PostController::class, 'unreact']);
+            $r->get('/posts/{id:\d+}/comments', [PostController::class, 'comments']);
+            $r->post('/posts/{id:\d+}/comments', [PostController::class, 'comment']);
+            $r->delete('/comments/{id:\d+}', [PostController::class, 'deleteComment']);
+            $r->post('/posts/{id:\d+}/save', [PostController::class, 'save']);
+            $r->delete('/posts/{id:\d+}/save', [PostController::class, 'unsave']);
+
+            // Walking clubs
+            $r->get('/clubs', [ClubController::class, 'index']);
+            $r->post('/clubs', [ClubController::class, 'create']);
+            $r->get('/clubs/{id:\d+}', [ClubController::class, 'show']);
+            $r->patch('/clubs/{id:\d+}', [ClubController::class, 'update']);
+            $r->get('/clubs/{id:\d+}/posts', [ClubController::class, 'posts']);
+            $r->post('/clubs/{id:\d+}/join', [ClubController::class, 'join']);
+            $r->delete('/clubs/{id:\d+}/membership', [ClubController::class, 'leave']);
+            $r->get('/clubs/{id:\d+}/members', [ClubController::class, 'members']);
+            $r->post('/clubs/{id:\d+}/members/{userId:\d+}/approve', [ClubController::class, 'approve']);
+            $r->patch('/clubs/{id:\d+}/members/{userId:\d+}', [ClubController::class, 'setRole']);
+            $r->delete('/clubs/{id:\d+}/members/{userId:\d+}', [ClubController::class, 'removeMember']);
+
+            // «Πάμε μια βόλτα;»
+            $r->get('/pings', [PingController::class, 'index']);
+            $r->post('/pings', [PingController::class, 'create']);
+            $r->get('/pings/{id:\d+}', [PingController::class, 'show']);
+            $r->delete('/pings/{id:\d+}', [PingController::class, 'cancel']);
+            $r->put('/pings/{id:\d+}/response', [PingController::class, 'respond']);
+            $r->get('/pings/{id:\d+}/messages', [PingController::class, 'messages']);
+            $r->post('/pings/{id:\d+}/messages', [PingController::class, 'postMessage']);
+
+            // Group walks, event chat (smart polling) and after-party album
+            $r->get('/walk-events', [EventController::class, 'index']);
+            $r->post('/walk-events', [EventController::class, 'create']);
+            $r->get('/walk-events/{id:\d+}', [EventController::class, 'show']);
+            $r->patch('/walk-events/{id:\d+}', [EventController::class, 'update']);
+            $r->post('/walk-events/{id:\d+}/cancel', [EventController::class, 'cancel']);
+            $r->post('/walk-events/{id:\d+}/join-requests', [EventController::class, 'join']);
+            $r->get('/walk-events/{id:\d+}/join-requests', [EventController::class, 'requests']);
+            $r->post('/walk-events/{id:\d+}/join-requests/{userId:\d+}', [EventController::class, 'decide']);
+            $r->delete('/walk-events/{id:\d+}/participation', [EventController::class, 'leave']);
+            $r->get('/walk-events/{id:\d+}/participants', [EventController::class, 'participants']);
+            $r->delete('/walk-events/{id:\d+}/participants/{userId:\d+}', [EventController::class, 'removeParticipant']);
+            $r->post('/walk-events/{id:\d+}/invites', [EventController::class, 'invite']);
+            $r->post('/walk-events/{id:\d+}/thanks', [EventController::class, 'thank']);
+            $r->get('/walk-events/{id:\d+}/messages', [EventController::class, 'messages']);
+            $r->post('/walk-events/{id:\d+}/messages', [EventController::class, 'postMessage']);
+            $r->delete('/walk-events/{id:\d+}/messages/{messageId:\d+}', [EventController::class, 'deleteMessage']);
+            $r->get('/walk-events/{id:\d+}/album', [EventController::class, 'album']);
+            $r->post('/walk-events/{id:\d+}/album', [EventController::class, 'addPhotos']);
+            $r->delete('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'removePhoto']);
+
+            // Notifications, devices, reports
+            $r->get('/notifications', [NotificationController::class, 'index']);
+            $r->get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+            $r->post('/notifications/read', [NotificationController::class, 'markRead']);
+            $r->post('/devices/push-token', [NotificationController::class, 'registerDevice']);
+            $r->delete('/devices/push-token', [NotificationController::class, 'removeDevice']);
+            $r->post('/reports', [NotificationController::class, 'report']);
+        });
+    });
+
+    // ---------------------------------------------------------------- Public website (SSR)
+    $r->get('/', [HomeController::class, 'index']);
+    $r->get('/privacy', [PageController::class, 'privacy']);
+    $r->get('/terms', [PageController::class, 'terms']);
+    $r->get('/safety', [PageController::class, 'safety']);
+    $r->get('/robots.txt', [PageController::class, 'robots']);
+    $r->get('/.well-known/assetlinks.json', [WellKnownController::class, 'assetLinks']);
+    $r->get('/qr/play.svg', [HomeController::class, 'playQr']);
+    $r->get('/media/{id:\d+}/{variant:full|thumb}', [MediaController::class, 'show']);
+    $r->get('/account/export/{token:[A-Za-z0-9_-]{20,128}}', [ExportDownloadController::class, 'download']);
+    $r->get('/@{username:[a-z0-9._]{3,30}}', [PublicProfileController::class, 'user']);
+    $r->get('/clubs/{slug:[a-z0-9-]{1,90}}', [PublicProfileController::class, 'club']);
+    $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
+
+    $r->group('', [new VerifyCsrf()], static function (Router $r): void {
+        $r->get('/account-deletion', [AccountDeletionController::class, 'show']);
+        $r->post('/account-deletion', [AccountDeletionController::class, 'request']);
+        $r->get('/account-deletion/confirm', [AccountDeletionController::class, 'confirmForm']);
+        $r->post('/account-deletion/confirm', [AccountDeletionController::class, 'confirm']);
+
+        $r->get('/verify-email', [AuthPagesController::class, 'verifyEmail']);
+        $r->get('/forgot-password', [AuthPagesController::class, 'forgotForm']);
+        $r->post('/forgot-password', [AuthPagesController::class, 'forgot']);
+        $r->get('/reset-password', [AuthPagesController::class, 'resetForm']);
+        $r->post('/reset-password', [AuthPagesController::class, 'reset']);
+
+        // ------------------------------------------------------------ Admin panel
+        $r->get('/admin/login', [AdminAuthController::class, 'loginForm']);
+        $r->post('/admin/login', [AdminAuthController::class, 'login']);
+        $r->post('/admin/logout', [AdminAuthController::class, 'logout']);
+
+        $r->group('/admin', [new AdminAuth()], static function (Router $r): void {
+            $r->get('', [DashboardController::class, 'index']);
+            $r->get('/users', [UserController::class, 'index'], [new AdminAuth('users.view')]);
+            $r->get('/users/{id:\d+}', [UserController::class, 'show'], [new AdminAuth('users.view')]);
+            $r->post('/users/{id:\d+}/status', [UserController::class, 'setStatus'], [new AdminAuth('users.manage')]);
+            $r->post('/users/{id:\d+}/logout-all', [UserController::class, 'logoutAll'], [new AdminAuth('users.manage')]);
+            $r->post('/users/{id:\d+}/roles', [UserController::class, 'setRole'], [new AdminAuth('roles.manage')]);
+            $r->get('/audit', [AuditController::class, 'index'], [new AdminAuth('audit.view')]);
+            $r->get('/jobs', [JobController::class, 'index'], [new AdminAuth('jobs.manage')]);
+            $r->post('/jobs/{id:\d+}/retry', [JobController::class, 'retry'], [new AdminAuth('jobs.manage')]);
+            $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);
+            $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
+            $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);
+        });
+    });
+};

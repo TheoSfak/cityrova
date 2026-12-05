@@ -1,0 +1,13 @@
+# Used only when the project folder itself is web-accessible (XAMPP: http://localhost/cityrova).
+# In production the web server document root points straight at public/ and this file is unused.
+Options -Indexes
+RewriteEngine On
+
+# Never serve application code, config, secrets or storage
+RewriteRule ^(src|config|migrations|storage|bin|lang|tests|vendor)(/|$) - [F,L]
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+RewriteRule \.(md|sql|lock|json\.dist|ps1|sh)$ - [F,L]
+
+# Everything else is served from public/
+RewriteCond %{REQUEST_URI} !/public/
+RewriteRule ^(.*)$ public/$1 [L]

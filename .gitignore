@@ -1,0 +1,28 @@
+# secrets
+.env
+cityrova-backend/.env
+
+# runtime data
+cityrova-backend/storage/logs/*
+cityrova-backend/storage/cache/*
+cityrova-backend/storage/mail/*
+cityrova-backend/storage/uploads/*
+!cityrova-backend/storage/**/.gitkeep
+
+# dependencies / build
+cityrova-backend/vendor/
+node_modules/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# runtime data added in Phases 2-3
+cityrova-backend/storage/exports/*
+cityrova-backend/storage/push/*
+
+# local Claude Code settings
+.claude/settings.local.json
+!cityrova-backend/storage/**/.gitkeep

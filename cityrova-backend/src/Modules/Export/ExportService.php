@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Modules\Export;
+
+use Cityrova\Core\Database;
+use Cityrova\Core\Http\HttpException;
+use Cityrova\Core\Queue;
+use Cityrova\Core\RateLimiter;
+use Cityrova\Modules\Mail\Mailer;
+use Cityrova\Modules\Media\MediaUrl;
+use Cityrova\Modules\User\UserService;
+
+/**
+ * GDPR art. 15/20 data export. Built by the worker as one JSON file; photos are linked with
+ * URLs that stay valid for as long as the download link (7 days). The link is emailed and
+ * is the only way to fetch the file.
+ */
+final class ExportService
+{
+    private const TTL = 7 * 86400;
+
+    public static function request(int $userId): array
+    {
+        RateLimiter::enforce('export:' . $userId, 1, 86400);
+        $id = Database::insert(
+            'INSERT INTO data_exports (user_id, status, requested_at) VALUES (:u, \'pending\', UTC_TIMESTAMP())',
+            ['u' => $userId]
+        );
+        Queue::push('account.export', ['export_id' => $id]);
+        return ['id' => $id, 'status' => 'pending', 'message' => __('export.requested')];
+    }
+
+    public static function build(int $exportId): void
+    {
+        $export = Database::fetch('SELECT * FROM data_exports WHERE id = :id', ['id' => $exportId]);
+        if (!$export || $export['status'] !== 'pending') {
+            return;
+        }
+        $userId = (int) $export['user_id'];
+        $user = UserService::findById($userId);
+        if (!$user || !$user['email'] || $user['status'] === 'deleted') {
+            Database::execute('UPDATE data_exports SET status = \'failed\' WHERE id = :id', ['id' => $exportId]);
+            return;
+        }
+        $fileKey = bin2hex(random_bytes(16));
+        $dir = CITYROVA_ROOT . '/storage/exports';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $json = json_encode(self::collect($userId), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false || file_put_contents($dir . '/' . $fileKey . '.json', $json) === false) {
+            throw new \RuntimeException('Could not write export');
+        }
+        $token = random_token();
+        Database::execute(
+            'UPDATE data_exports SET status = \'ready\', token_hash = :h, file_key = :k, ready_at = UTC_TIMESTAMP(),
+                expires_at = UTC_TIMESTAMP() + INTERVAL :ttl SECOND WHERE id = :id',
+            ['h' => token_hash($token), 'k' => $fileKey, 'ttl' => self::TTL, 'id' => $exportId]
+        );
+        Mailer::queue((string) $user['email'], __('mail.export_ready_subject'), 'export_ready', [
+            'url' => absolute_url('/account/export/' . $token),
+            'days' => (int) (self::TTL / 86400),
+        ]);
+    }
+
+    /** Returns the file path for a valid download token, or null. */
+    public static function pathForToken(string $token): ?string
+    {
+        if (!preg_match('/^[A-Za-z0-9_-]{20,128}$/', $token)) {
+            return null;
+        }
+        $export = Database::fetch(
+            'SELECT * FROM data_exports WHERE token_hash = :h AND status = \'ready\' AND expires_at > UTC_TIMESTAMP()',
+            ['h' => token_hash($token)]
+        );
+        if (!$export) {
+            return null;
+        }
+        $path = CITYROVA_ROOT . '/storage/exports/' . $export['file_key'] . '.json';
+        return is_file($path) ? $path : null;
+    }
+
+    /** Deletes expired export files (worker housekeeping) or all of one user's (account deletion). */
+    public static function purge(?int $userId = null): void
+    {
+        $rows = $userId !== null
+            ? Database::fetchAll('SELECT id, file_key FROM data_exports WHERE user_id = :u', ['u' => $userId])
+            : Database::fetchAll('SELECT id, file_key FROM data_exports WHERE status = \'ready\' AND expires_at <= UTC_TIMESTAMP()');
+        foreach ($rows as $row) {
+            if ($row['file_key']) {
+                @unlink(CITYROVA_ROOT . '/storage/exports/' . $row['file_key'] . '.json');
+            }
+            if ($userId === null) {
+                Database::execute('UPDATE data_exports SET status = \'expired\', token_hash = NULL WHERE id = :id', ['id' => (int) $row['id']]);
+            }
+        }
+        if ($userId !== null) {
+            Database::execute('DELETE FROM data_exports WHERE user_id = :u', ['u' => $userId]);
+        }
+    }
+
+    private static function collect(int $userId): array
+    {
+        $u = ['u' => $userId];
+        $photo = static fn (?int $mediaId): ?string => $mediaId ? MediaUrl::sign($mediaId, 'full', self::TTL) : null;
+        $username = static fn (string $sql, array $params): array => array_column(Database::fetchAll($sql, $params), 'username');
+
+        $posts = Database::fetchAll(
+            'SELECT id, club_id, post_type, text_content, visibility, moderation_status, created_at, updated_at
+             FROM posts WHERE user_id = :u AND deleted_at IS NULL ORDER BY id',
+            $u
+        );
+        $postMedia = [];
+        foreach (Database::fetchAll(
+            'SELECT pm.post_id, pm.media_id FROM post_media pm JOIN posts p ON p.id = pm.post_id JOIN media_files m ON m.id = pm.media_id
+             WHERE p.user_id = :u AND p.deleted_at IS NULL AND m.status = \'ready\' ORDER BY pm.sort_order',
+            $u
+        ) as $m) {
+            $postMedia[(int) $m['post_id']][] = $photo((int) $m['media_id']);
+        }
+        foreach ($posts as &$post) {
+            $post['photos'] = $postMedia[(int) $post['id']] ?? [];
+        }
+        unset($post);
+
+        $profile = UserService::me($userId);
+        return [
+            'generated_at' => iso8601(now_utc()),
+            'format' => 'cityrova-export-v1',
+            'account' => $profile,
+            'profile_photos' => [
+                'avatar' => $photo($profile['profile']['avatar_media_id'] ?? null),
+                'cover' => $photo($profile['profile']['cover_media_id'] ?? null),
+            ],
+            'consents' => Database::fetchAll('SELECT consent_type, version, source, accepted_at FROM privacy_consents WHERE user_id = :u ORDER BY id', $u),
+            'posts' => $posts,
+            'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
+            'reactions' => Database::fetchAll('SELECT post_id, reaction_type, created_at FROM post_reactions WHERE user_id = :u ORDER BY id', $u),
+            'saved_posts' => Database::fetchAll('SELECT post_id, created_at FROM saved_posts WHERE user_id = :u', $u),
+            'following' => $username('SELECT p.username FROM user_follows f JOIN user_profiles p ON p.user_id = f.followed_user_id WHERE f.follower_user_id = :u AND f.status = \'accepted\'', $u),
+            'followers' => $username('SELECT p.username FROM user_follows f JOIN user_profiles p ON p.user_id = f.follower_user_id WHERE f.followed_user_id = :u AND f.status = \'accepted\'', $u),
+            'blocked' => $username('SELECT p.username FROM user_blocks b JOIN user_profiles p ON p.user_id = b.blocked_user_id WHERE b.blocker_user_id = :u', $u),
+            'muted' => $username('SELECT p.username FROM user_mutes m JOIN user_profiles p ON p.user_id = m.muted_user_id WHERE m.muter_user_id = :u', $u),
+            'clubs' => Database::fetchAll(
+                'SELECT c.name, c.slug, m.role, m.status, m.joined_at FROM walking_club_members m JOIN walking_clubs c ON c.id = m.club_id WHERE m.user_id = :u',
+                $u
+            ),
+            'walk_pings' => Database::fetchAll('SELECT message, area_label, status, created_at, expires_at FROM walk_pings WHERE user_id = :u ORDER BY id', $u),
+            'walk_ping_messages' => Database::fetchAll('SELECT ping_id, body, created_at FROM walk_ping_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
+            'walk_events_organized' => Database::fetchAll(
+                'SELECT id, title, description, visibility, status, meeting_point_label, meeting_lat, meeting_lng, starts_at, ends_at,
+                        expected_duration_minutes, expected_distance_meters, pace, max_participants, requires_approval, created_at
+                 FROM walk_events WHERE organizer_user_id = :u ORDER BY id',
+                $u
+            ),
+            'walk_event_participations' => Database::fetchAll(
+                'SELECT e.id AS event_id, e.title, e.starts_at, p.role, p.status, p.thanked_organizer, p.safety_ack_at, p.requested_at, p.decided_at
+                 FROM walk_event_participants p JOIN walk_events e ON e.id = p.event_id WHERE p.user_id = :u ORDER BY p.id',
+                $u
+            ),
+            'walk_event_messages' => array_map(
+                static fn (array $m): array => ['event_id' => (int) $m['event_id'], 'body' => $m['body'], 'photo' => $photo($m['media_id'] !== null ? (int) $m['media_id'] : null), 'created_at' => $m['created_at']],
+                Database::fetchAll('SELECT event_id, body, media_id, created_at FROM walk_event_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u)
+            ),
+            'walk_event_album_photos' => array_map(
+                static fn (array $a): array => ['event_id' => (int) $a['event_id'], 'photo' => $photo((int) $a['media_id']), 'caption' => $a['caption'], 'created_at' => $a['created_at']],
+                Database::fetchAll('SELECT event_id, media_id, caption, created_at FROM walk_event_album WHERE user_id = :u ORDER BY id', $u)
+            ),
+            'reports_filed' => Database::fetchAll('SELECT target_type, reason, details, status, created_at FROM user_reports WHERE reporter_user_id = :u ORDER BY id', $u),
+            'notifications' => Database::fetchAll('SELECT event_type, payload_json, read_at, created_at FROM notifications WHERE user_id = :u ORDER BY id DESC LIMIT 1000', $u),
+        ];
+    }
+}

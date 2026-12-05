@@ -1,0 +1,320 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Modules\Social;
+
+use Cityrova\Core\Database;
+use Cityrova\Core\Http\HttpException;
+use Cityrova\Core\RateLimiter;
+use Cityrova\Modules\Notification\GraphGuard;
+use Cityrova\Modules\Notification\NotificationService;
+use Cityrova\Support\Cursor;
+
+/**
+ * Follow graph. Following a private profile creates a request; mutual accepted
+ * follows are "Walking Buddies". Blocking removes follows in both directions and
+ * hides each user from the other everywhere.
+ */
+final class GraphService
+{
+    public static function blockedEither(int $a, int $b): bool
+    {
+        return GraphGuard::blockedEither($a, $b);
+    }
+
+    public static function followStatus(int $follower, int $followed): ?string
+    {
+        $status = Database::fetchValue(
+            'SELECT status FROM user_follows WHERE follower_user_id = :a AND followed_user_id = :b',
+            ['a' => $follower, 'b' => $followed]
+        );
+        return $status === null ? null : (string) $status;
+    }
+
+    public static function isFollowing(int $follower, int $followed): bool
+    {
+        return self::followStatus($follower, $followed) === 'accepted';
+    }
+
+    public static function areBuddies(int $a, int $b): bool
+    {
+        return (int) Database::fetchValue(
+            'SELECT COUNT(*) FROM user_follows
+             WHERE status = \'accepted\'
+               AND ((follower_user_id = :a AND followed_user_id = :b) OR (follower_user_id = :b2 AND followed_user_id = :a2))',
+            ['a' => $a, 'b' => $b, 'b2' => $b, 'a2' => $a]
+        ) === 2;
+    }
+
+    /** Resolves an active, visible-to-viewer target user or throws 404 (blocked users look nonexistent). */
+    public static function requireTarget(int $viewerId, int $targetId): array
+    {
+        $row = Database::fetch(
+            'SELECT u.id, u.status, p.profile_visibility FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id',
+            ['id' => $targetId]
+        );
+        if (!$row || $row['status'] !== 'active' || ($viewerId && self::blockedEither($viewerId, $targetId))) {
+            throw HttpException::notFound(__('social.user_not_found'));
+        }
+        return $row;
+    }
+
+    /** @return string "accepted" or "pending" */
+    public static function follow(int $viewerId, int $targetId): string
+    {
+        if ($viewerId === $targetId) {
+            throw new HttpException(422, 'CANNOT_FOLLOW_SELF', __('social.cannot_follow_self'));
+        }
+        $target = self::requireTarget($viewerId, $targetId);
+        $existing = self::followStatus($viewerId, $targetId);
+        if ($existing !== null) {
+            return $existing;
+        }
+        RateLimiter::enforce('follow:' . $viewerId, 100, 3600);
+        $status = $target['profile_visibility'] === 'public' ? 'accepted' : 'pending';
+        Database::execute(
+            'INSERT IGNORE INTO user_follows (follower_user_id, followed_user_id, status, created_at, accepted_at)
+             VALUES (:a, :b, :s, UTC_TIMESTAMP(), IF(:s2 = \'accepted\', UTC_TIMESTAMP(), NULL))',
+            ['a' => $viewerId, 'b' => $targetId, 's' => $status, 's2' => $status]
+        );
+        NotificationService::notify($targetId, $status === 'accepted' ? 'new_follower' : 'follow_request', $viewerId);
+        return $status;
+    }
+
+    /** Unfollows, or withdraws a pending request. */
+    public static function unfollow(int $viewerId, int $targetId): void
+    {
+        Database::execute(
+            'DELETE FROM user_follows WHERE follower_user_id = :a AND followed_user_id = :b',
+            ['a' => $viewerId, 'b' => $targetId]
+        );
+    }
+
+    public static function acceptRequest(int $userId, int $followerId): void
+    {
+        $updated = Database::execute(
+            'UPDATE user_follows SET status = \'accepted\', accepted_at = UTC_TIMESTAMP()
+             WHERE follower_user_id = :f AND followed_user_id = :u AND status = \'pending\'',
+            ['f' => $followerId, 'u' => $userId]
+        );
+        if ($updated === 0) {
+            throw HttpException::notFound(__('social.request_not_found'));
+        }
+        NotificationService::notify($followerId, 'follow_accepted', $userId);
+    }
+
+    public static function declineRequest(int $userId, int $followerId): void
+    {
+        $deleted = Database::execute(
+            'DELETE FROM user_follows WHERE follower_user_id = :f AND followed_user_id = :u AND status = \'pending\'',
+            ['f' => $followerId, 'u' => $userId]
+        );
+        if ($deleted === 0) {
+            throw HttpException::notFound(__('social.request_not_found'));
+        }
+    }
+
+    public static function removeFollower(int $userId, int $followerId): void
+    {
+        Database::execute(
+            'DELETE FROM user_follows WHERE follower_user_id = :f AND followed_user_id = :u',
+            ['f' => $followerId, 'u' => $userId]
+        );
+    }
+
+    /** Called when a profile becomes public: pending requests no longer need approval. */
+    public static function acceptAllPending(int $userId): int
+    {
+        return Database::execute(
+            'UPDATE user_follows SET status = \'accepted\', accepted_at = UTC_TIMESTAMP() WHERE followed_user_id = :u AND status = \'pending\'',
+            ['u' => $userId]
+        );
+    }
+
+    public static function block(int $userId, int $targetId): void
+    {
+        if ($userId === $targetId) {
+            throw new HttpException(422, 'CANNOT_BLOCK_SELF', __('social.cannot_block_self'));
+        }
+        if (!Database::fetchValue('SELECT 1 FROM users WHERE id = :id AND status <> \'deleted\'', ['id' => $targetId])) {
+            throw HttpException::notFound(__('social.user_not_found'));
+        }
+        Database::transaction(static function () use ($userId, $targetId): void {
+            Database::execute(
+                'INSERT IGNORE INTO user_blocks (blocker_user_id, blocked_user_id, created_at) VALUES (:a, :b, UTC_TIMESTAMP())',
+                ['a' => $userId, 'b' => $targetId]
+            );
+            Database::execute(
+                'DELETE FROM user_follows WHERE (follower_user_id = :a AND followed_user_id = :b) OR (follower_user_id = :b2 AND followed_user_id = :a2)',
+                ['a' => $userId, 'b' => $targetId, 'b2' => $targetId, 'a2' => $userId]
+            );
+            // Leave each other's walk pings.
+            Database::execute(
+                'DELETE r FROM walk_ping_responses r JOIN walk_pings p ON p.id = r.ping_id
+                 WHERE (p.user_id = :a AND r.user_id = :b) OR (p.user_id = :b2 AND r.user_id = :a2)',
+                ['a' => $userId, 'b' => $targetId, 'b2' => $targetId, 'a2' => $userId]
+            );
+        });
+    }
+
+    public static function unblock(int $userId, int $targetId): void
+    {
+        Database::execute('DELETE FROM user_blocks WHERE blocker_user_id = :a AND blocked_user_id = :b', ['a' => $userId, 'b' => $targetId]);
+    }
+
+    public static function mute(int $userId, int $targetId): void
+    {
+        if ($userId === $targetId) {
+            throw new HttpException(422, 'CANNOT_MUTE_SELF', __('social.cannot_mute_self'));
+        }
+        self::requireTarget($userId, $targetId);
+        Database::execute(
+            'INSERT IGNORE INTO user_mutes (muter_user_id, muted_user_id, created_at) VALUES (:a, :b, UTC_TIMESTAMP())',
+            ['a' => $userId, 'b' => $targetId]
+        );
+    }
+
+    public static function unmute(int $userId, int $targetId): void
+    {
+        Database::execute('DELETE FROM user_mutes WHERE muter_user_id = :a AND muted_user_id = :b', ['a' => $userId, 'b' => $targetId]);
+    }
+
+    /** How $viewerId relates to $targetId (shown on profiles). */
+    public static function relationship(int $viewerId, int $targetId): array
+    {
+        $row = Database::fetch(
+            'SELECT
+                (SELECT status FROM user_follows WHERE follower_user_id = :v1 AND followed_user_id = :t1) AS following,
+                (SELECT status FROM user_follows WHERE follower_user_id = :t2 AND followed_user_id = :v2) AS followed_by,
+                EXISTS(SELECT 1 FROM user_blocks WHERE blocker_user_id = :v3 AND blocked_user_id = :t3) AS blocked,
+                EXISTS(SELECT 1 FROM user_mutes WHERE muter_user_id = :v4 AND muted_user_id = :t4) AS muted',
+            ['v1' => $viewerId, 't1' => $targetId, 't2' => $targetId, 'v2' => $viewerId, 'v3' => $viewerId, 't3' => $targetId, 'v4' => $viewerId, 't4' => $targetId]
+        ) ?? [];
+        return [
+            'is_self' => $viewerId === $targetId,
+            'following' => $row['following'] ?? 'none',
+            'follows_you' => ($row['followed_by'] ?? null) === 'accepted',
+            'requested_to_follow_you' => ($row['followed_by'] ?? null) === 'pending',
+            'is_buddy' => ($row['following'] ?? null) === 'accepted' && ($row['followed_by'] ?? null) === 'accepted',
+            'blocked' => (bool) ($row['blocked'] ?? false),
+            'muted' => (bool) ($row['muted'] ?? false),
+        ];
+    }
+
+    /** Whether the viewer may see the target's follower lists, posts tab etc. */
+    public static function canSeeContent(int $viewerId, int $targetId, string $profileVisibility): bool
+    {
+        return $viewerId === $targetId || $profileVisibility === 'public' || ($viewerId && self::isFollowing($viewerId, $targetId));
+    }
+
+    /**
+     * Accepted followers (direction "followers") or followed users ("following").
+     * @return array{0:list<array>,1:?string}
+     */
+    public static function connections(int $viewerId, int $userId, string $direction, mixed $cursor, mixed $limit): array
+    {
+        $target = self::requireTarget($viewerId, $userId);
+        if (!self::canSeeContent($viewerId, $userId, $target['profile_visibility'])) {
+            throw HttpException::forbidden(__('social.private_profile'));
+        }
+        [$self, $other] = $direction === 'followers'
+            ? ['followed_user_id', 'follower_user_id']
+            : ['follower_user_id', 'followed_user_id'];
+        return self::userList(
+            "SELECT f.{$other} AS id FROM user_follows f JOIN users u ON u.id = f.{$other} AND u.status = 'active'
+             WHERE f.{$self} = :u AND f.status = 'accepted' AND f.{$other} < :c" . self::notBlockedSql("f.{$other}", $viewerId),
+            ['u' => $userId, 'c' => Cursor::decode($cursor)] + self::notBlockedParams($viewerId),
+            $limit
+        );
+    }
+
+    /** @return array{0:list<array>,1:?string} */
+    public static function pendingRequests(int $userId, mixed $cursor, mixed $limit): array
+    {
+        return self::userList(
+            "SELECT f.follower_user_id AS id FROM user_follows f JOIN users u ON u.id = f.follower_user_id AND u.status = 'active'
+             WHERE f.followed_user_id = :u AND f.status = 'pending' AND f.follower_user_id < :c",
+            ['u' => $userId, 'c' => Cursor::decode($cursor)],
+            $limit
+        );
+    }
+
+    /** @return array{0:list<array>,1:?string} */
+    public static function buddies(int $userId, mixed $cursor, mixed $limit): array
+    {
+        return self::userList(
+            "SELECT f.followed_user_id AS id FROM user_follows f
+             JOIN user_follows back ON back.follower_user_id = f.followed_user_id AND back.followed_user_id = f.follower_user_id AND back.status = 'accepted'
+             JOIN users u ON u.id = f.followed_user_id AND u.status = 'active'
+             WHERE f.follower_user_id = :u AND f.status = 'accepted' AND f.followed_user_id < :c",
+            ['u' => $userId, 'c' => Cursor::decode($cursor)],
+            $limit
+        );
+    }
+
+    /** @return array{0:list<array>,1:?string} */
+    public static function blocked(int $userId, mixed $cursor, mixed $limit): array
+    {
+        return self::userList(
+            'SELECT blocked_user_id AS id FROM user_blocks WHERE blocker_user_id = :u AND blocked_user_id < :c',
+            ['u' => $userId, 'c' => Cursor::decode($cursor)],
+            $limit
+        );
+    }
+
+    /** @return array{0:list<array>,1:?string} */
+    public static function muted(int $userId, mixed $cursor, mixed $limit): array
+    {
+        return self::userList(
+            'SELECT muted_user_id AS id FROM user_mutes WHERE muter_user_id = :u AND muted_user_id < :c',
+            ['u' => $userId, 'c' => Cursor::decode($cursor)],
+            $limit
+        );
+    }
+
+    /** Prefix search on username / display name. Blocked users in either direction are excluded. */
+    public static function search(int $viewerId, string $query, mixed $limit): array
+    {
+        $query = trim($query);
+        if (mb_strlen($query) < 2) {
+            return [];
+        }
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($query)) . '%';
+        $rows = Database::fetchAll(
+            "SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
+             WHERE (p.username LIKE :q OR p.display_name LIKE :q2 OR p.display_name LIKE :q3)"
+            . self::notBlockedSql('p.user_id', $viewerId) .
+            ' ORDER BY (p.username = :exact) DESC, p.username LIMIT ' . Cursor::limit($limit, 20, 30),
+            ['q' => $like, 'q2' => $like, 'q3' => '% ' . $like, 'exact' => mb_strtolower($query)] + self::notBlockedParams($viewerId)
+        );
+        $cards = UserCards::load(array_map(static fn ($r) => (int) $r['user_id'], $rows));
+        return array_values(array_filter(array_map(static fn ($r) => $cards[(int) $r['user_id']] ?? null, $rows)));
+    }
+
+    /** SQL "AND <col> not blocked either way with viewer" (no-op for anonymous viewers). */
+    public static function notBlockedSql(string $column, int $viewerId, string $prefix = 'nb'): string
+    {
+        if (!$viewerId) {
+            return '';
+        }
+        return " AND NOT EXISTS (SELECT 1 FROM user_blocks {$prefix}
+                 WHERE ({$prefix}.blocker_user_id = :{$prefix}v1 AND {$prefix}.blocked_user_id = {$column})
+                    OR ({$prefix}.blocker_user_id = {$column} AND {$prefix}.blocked_user_id = :{$prefix}v2))";
+    }
+
+    public static function notBlockedParams(int $viewerId, string $prefix = 'nb'): array
+    {
+        return $viewerId ? [$prefix . 'v1' => $viewerId, $prefix . 'v2' => $viewerId] : [];
+    }
+
+    /** @return array{0:list<array>,1:?string} */
+    private static function userList(string $sql, array $params, mixed $limit): array
+    {
+        $limit = Cursor::limit($limit, 30, 100);
+        $rows = Database::fetchAll($sql . ' ORDER BY id DESC LIMIT ' . ($limit + 1), $params);
+        [$rows, $next] = Cursor::page($rows, $limit);
+        $cards = UserCards::load(array_map(static fn ($r) => (int) $r['id'], $rows));
+        return [array_values(array_filter(array_map(static fn ($r) => $cards[(int) $r['id']] ?? null, $rows))), $next];
+    }
+}

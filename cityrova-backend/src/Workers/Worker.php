@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Workers;
+
+use Cityrova\Core\Database;
+use Cityrova\Core\Logger;
+use Cityrova\Core\Queue;
+use Cityrova\Core\RateLimiter;
+use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Export\ExportService;
+use Cityrova\Modules\Ping\PingService;
+use Cityrova\Workers\Jobs\AccountDeleteJob;
+use Cityrova\Workers\Jobs\AccountExportJob;
+use Cityrova\Workers\Jobs\EventChatPushJob;
+use Cityrova\Workers\Jobs\Job;
+use Cityrova\Workers\Jobs\MediaProcessJob;
+use Cityrova\Workers\Jobs\PushNotificationsJob;
+use Cityrova\Workers\Jobs\SendMailJob;
+
+/** Long-running PHP CLI worker (run under Supervisor/cron). Polls the `jobs` table. */
+final class Worker
+{
+    /** @var array<string, class-string<Job>> */
+    private const HANDLERS = [
+        'mail.send' => SendMailJob::class,
+        'account.delete' => AccountDeleteJob::class,
+        'media.process' => MediaProcessJob::class,
+        'account.export' => AccountExportJob::class,
+        'push.notifications' => PushNotificationsJob::class,
+        'event.chat_push' => EventChatPushJob::class,
+    ];
+
+    private bool $stop = false;
+    private readonly string $id;
+
+    /** @param list<string> $queues */
+    public function __construct(private readonly array $queues, private readonly int $sleepSeconds = 2)
+    {
+        $this->id = substr(gethostname() ?: 'host', 0, 20) . ':' . getmypid();
+    }
+
+    public function run(bool $once = false, int $maxJobs = 0, ?callable $output = null): int
+    {
+        if (function_exists('pcntl_signal')) {
+            pcntl_async_signals(true);
+            pcntl_signal(SIGTERM, fn () => $this->stop = true);
+            pcntl_signal(SIGINT, fn () => $this->stop = true);
+        }
+        $processed = 0;
+        $lastHousekeeping = 0;
+        while (!$this->stop) {
+            if (time() - $lastHousekeeping > 300) {
+                self::housekeeping();
+                $lastHousekeeping = time();
+            }
+            $didWork = false;
+            foreach ($this->queues as $queue) {
+                $job = Queue::reserve($queue, $this->id);
+                if ($job === null) {
+                    continue;
+                }
+                $didWork = true;
+                $processed++;
+                $this->process($job, $output);
+                if ($maxJobs > 0 && $processed >= $maxJobs) {
+                    return $processed;
+                }
+            }
+            if ($once && !$didWork) {
+                break;
+            }
+            if (!$didWork) {
+                sleep($this->sleepSeconds);
+                Database::disconnect(); // avoid stale connections during long idle periods
+            }
+        }
+        return $processed;
+    }
+
+    /** Periodic cleanup, also callable from tests and cron. */
+    public static function housekeeping(): void
+    {
+        RateLimiter::purgeExpired();
+        PingService::housekeeping();
+        EventService::housekeeping();
+        ExportService::purge();
+    }
+
+    private function process(array $job, ?callable $output): void
+    {
+        $handler = self::HANDLERS[$job['job']] ?? null;
+        try {
+            if ($handler === null) {
+                throw new \RuntimeException('No handler for job ' . $job['job']);
+            }
+            (new $handler())->handle($job['payload']);
+            Queue::complete((int) $job['id']);
+            $output && $output("✔ {$job['job']} #{$job['id']}");
+        } catch (\Throwable $e) {
+            Logger::error('Job failed', ['job' => $job['job'], 'id' => (int) $job['id'], 'error' => $e->getMessage()]);
+            Queue::release($job, get_class($e) . ': ' . $e->getMessage());
+            $output && $output("✘ {$job['job']} #{$job['id']}: {$e->getMessage()}");
+        }
+    }
+}

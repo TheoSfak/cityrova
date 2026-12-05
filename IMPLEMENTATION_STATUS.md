@@ -1,0 +1,287 @@
+# CITYROVA: Implementation Status
+
+_Last updated: 2026-12-05 (end of Phase 2)_
+
+## Environment
+
+| | Spec target | Local (XAMPP) | Notes |
+|---|---|---|---|
+| PHP | 8.3+ | 8.2.12 | Code avoids 8.3-only features; runs on both. Upgrade XAMPP or use 8.3 in production. |
+| MariaDB | 10.11 / 11.4 LTS | 10.4.32 | No 10.5+ features used (no `INSERT … RETURNING`, no `SKIP LOCKED`). |
+| Composer | PSR-4 + minimal libs | not installed | Built-in PSR-4 autoloader in `src/bootstrap.php`; `composer.json` declares the same mapping. |
+| Extensions | | pdo_mysql, gd, fileinfo, openssl, curl, exif, mbstring | `imagick`, `sodium`, `intl` are missing. GD is enough for the EXIF-stripping re-encode in Phase 2. |
+
+Local URL: http://localhost/cityrova (deployed with `deploy-xampp.ps1`; database `cityrova`).
+
+## Phase 0: Audit & Setup ✅
+
+- Repository layout as in spec §5.1 (`cityrova-backend/`: `public/`, `src/Core|Modules|Api/V1|Web|Workers`, `migrations/`, `config/`, `storage/`).
+- Front controller `public/index.php`, one kernel for the site, `/api/v1` and `/admin`.
+- Core: Router, Request/Response, PDO wrapper (`ATTR_EMULATE_PREPARES=false`, UTC), Validator, JWT (HS256), DB rate limiter, CSRF, hardened sessions, logger with scrubbing of secrets and coordinates, i18n (`lang/el.php`, `lang/en.php`).
+- `.env` config (outside `public/`), `.env.example`, `.gitignore`.
+- Migration runner `bin/migrate.php` (`schema_migrations` table).
+- Job queue (`jobs` table) and PHP CLI worker `bin/worker.php` with retry, backoff and failure tracking.
+- XAMPP sub-folder support: the root `.htaccess` blocks `src/`, `config/`, `.env`, etc. (verified 403) and routes the rest to `public/`.
+
+## Phase 1: Foundation & Auth ✅ (CR-001 partial: server side done; Android client is Phase 4)
+
+Migrations `0001`–`0004`: `jobs`, `rate_limits`, `audit_logs`, `cities` (10 launch cities), `users`, `user_profiles`, `user_privacy_settings`, `user_roles`, `privacy_consents`, `refresh_tokens`, `user_tokens`, `account_deletion_requests`.
+
+**API `/api/v1`**
+- `POST /auth/register`: 18+ check, consent recording (terms, privacy, age), Argon2id. Answers 202 whether or not the email already exists (enumeration-safe).
+- `POST /auth/login`: generic error for wrong email or password, requires a verified email, per-IP and per-email limits.
+- `POST /auth/google`: RS256 verification against Google JWKS (cached), audience/issuer/expiry/`email_verified` checks, account linking by verified email, `REGISTRATION_INCOMPLETE` flow for new users.
+- `POST /auth/refresh`: rotation with reuse detection (revokes the whole device family).
+- `POST /auth/logout`, `POST /auth/logout-all` (`token_version` bump invalidates live access tokens at once).
+- `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/resend-verification`, `GET /auth/username-available`.
+- `GET|PATCH /profile/me`, `PATCH /profile/me/privacy`, `POST /profile/me/password`.
+- `POST|DELETE /account/deletion-request` (in-app deletion with grace period and cancel).
+- `GET /health`, `GET /cities`.
+- Error envelope `{success:false, error:{code,message,request_id,fields?}}`, strict CORS for Capacitor origins, `Cache-Control: no-store`.
+
+**Public website (Pure PHP SSR)**
+- `/`: landing page with Google Play CTA, desktop QR code (built-in QR encoder, verified with OpenCV), Android smart app banner.
+- `/privacy`, `/terms`, `/safety`, `/account-deletion` (web deletion via an emailed confirmation link, works for Google-only accounts too).
+- `/verify-email`, `/forgot-password`, `/reset-password`.
+- `/.well-known/assetlinks.json` (generated from `.env`; empty until signing fingerprints are set).
+- `/robots.txt` (disallow everything outside production).
+- CSP (`self` only, no inline scripts), `X-Frame-Options`, `nosniff`, Referrer-Policy, Permissions-Policy.
+
+**Admin `/admin`**
+- Session login with CSRF, session-id regeneration, idle timeout and rate limiting.
+- RBAC (`super_admin`, `admin`, `moderator`) re-checked on every request.
+- Dashboard, user search/detail, suspend/reactivate (revokes sessions), force logout, role management (keeps the last super_admin), audit log, job queue with retry. Every action is audit-logged.
+
+**Workers:** `mail.send` (log driver writes `.eml` to `storage/mail`; SMTP driver ready), `account.delete` (anonymises after the grace period).
+
+**Tests (at the end of Phase 1):** 35 passed, 0 failed. Unit tests cover JWT, validator, router, logger scrubbing, migrations, QR, JWK→PEM and Google Sign-In. End-to-end HTTP tests against localhost cover register, verify, login, profile, refresh rotation and reuse, logout-all, reset, in-app and web deletion through the worker, admin RBAC and CSRF, security headers and CORS.
+
+### Known gaps / follow-ups
+- **Legal texts are drafts.** Privacy Policy and Terms need review by a lawyer, plus the real legal entity name and address (`LEGAL_ENTITY_NAME`, `LEGAL_ADDRESS` in `.env`).
+- **Google Sign-In** needs a real `GOOGLE_CLIENT_IDS`. It is verified only with locally signed test tokens, not a live Google token.
+- **Email** uses the `log` driver locally; configure SMTP for staging and production.
+- **Open Graph images** are not generated yet (Phase 7, with `/r`, `/walks`, `/clubs` previews).
+- **Typeface:** the site uses system fonts. Self-hosting an open-licence Greek-capable font (e.g. Commissioner, OFL) is suggested.
+- ~~Data export~~ and ~~purgeContent()~~: done in Phase 2. `purgeContent()` covers walk events since Phase 3; it must still grow with GPS sessions and routes (Phase 4) and heatmaps (Phase 6).
+
+## Phase 2: Social Core ✅ (server side and public web pages; the Android app screens come with the app build)
+
+Migration `0005_social_core`: `media_files`, `user_follows`, `user_blocks`, `user_mutes`, `walking_clubs`, `walking_club_members`, `posts`, `post_media`, `post_reactions`, `comments`, `saved_posts`, `walk_pings`, `walk_ping_responses`, `walk_ping_messages`, `user_reports`, `moderation_actions`, `notifications`, `notification_devices`, `data_exports`.
+
+**Privacy model**
+- **One visibility rule** (`PostVisibility`), a single SQL fragment used by single-post reads and every feed:
+
+  | Post visibility | Who can see it |
+  |---|---|
+  | public | Anyone if the author's profile is public, otherwise followers only |
+  | followers | Accepted followers |
+  | buddies | Mutual accepted follows |
+  | private | Owner only |
+  | club | Active club; public club, or active members |
+
+  Blocked users (either way), suspended authors, and content removed by moderation are hidden from everyone.
+- **Photos:**
+  - The real MIME type is checked with finfo: JPEG, PNG or WebP only, up to 10 MB and 40 MP.
+  - Originals are stored outside `public/` and processed by the `media.process` job, which re-encodes them with GD. This drops all EXIF/GPS/XMP data, applies the EXIF orientation, and writes a 2048 px full image and a 480 px thumbnail.
+  - Photos are served only through `/media/{id}/{full|thumb}` with HMAC-signed, expiring URLs. Signatures are bound to the id, the variant and the expiry.
+- **Profiles** seen by other people never include email or date of birth. Age is shown only as a range (`25-34`) and only if the owner opted in.
+
+**API `/api/v1` (all need a Bearer token)**
+- **Media:** `POST /media` (multipart, 202 + `processing`), `GET /media/{id}` (owner polls until `ready`).
+- **People:**
+  - `GET /users/search?q=` (blocked users excluded), `GET /users/{id}`, `GET /users/by-username/{u}`
+  - `GET /users/{id}/posts|followers|following`
+  - `POST|DELETE /users/{id}/follow|block|mute` (a private profile turns a follow into a request)
+  - `GET /me/follow-requests`, `POST /me/follow-requests/{id}/accept`, `DELETE /me/follow-requests/{id}`, `DELETE /me/followers/{id}`
+  - `GET /me/buddies|blocked|muted|saved-posts`
+- **Posts:**
+  - `GET /feed` (own posts, people you follow and your clubs; muted users hidden), `GET /feed/public?city_id=`, both cursor-paginated (`meta.next_cursor`)
+  - `POST /posts` (text and/or up to 10 own photos; club posts and announcements)
+  - `GET|PATCH|DELETE /posts/{id}` (delete also erases the photo files)
+  - `PUT|DELETE /posts/{id}/reaction` (like/kudos/fire/heart)
+  - `GET|POST /posts/{id}/comments` (replies), `DELETE /comments/{id}` (author or post owner)
+  - `POST|DELETE /posts/{id}/save`
+- **Walking clubs:**
+  - `GET|POST /clubs`, `GET|PATCH /clubs/{id}`, `GET /clubs/{id}/posts`
+  - `POST /clubs/{id}/join` (public clubs: you join at once; private clubs: a request that notifies the admins), `DELETE /clubs/{id}/membership`
+  - `GET /clubs/{id}/members?status=active|pending`
+  - `POST …/members/{u}/approve`, `PATCH …/members/{u}` (role), `DELETE …/members/{u}?ban=1`
+  - The last admin cannot leave while other members remain; the last member leaving archives the club.
+- **«Πάμε μια βόλτα;» (walk pings):**
+  - `GET|POST /pings`, `GET|DELETE /pings/{id}`, `PUT /pings/{id}/response` (in/maybe/none)
+  - `GET|POST /pings/{id}/messages?after_id=` (mini chat)
+  - Only Walking Buddies see a ping, and those who allow pings get a notification. A ping has an area label, never coordinates. One active ping per user; it lasts 30–240 min (120 by default).
+  - Only the creator sees who responded. The chat is open to the creator and responders until the ping expires, and readable for 24 h after that.
+- **Reports and notifications:**
+  - `POST /reports`: users, posts, comments, clubs, pings and ping messages. One open report per reporter and target. A post or comment reported by 3 different people is flagged automatically.
+  - `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read`
+  - `POST|DELETE /devices/push-token` (tokens are stored; FCM sending is Phase 3)
+- **Data export:** `POST /account/export-request` (one per day). The worker builds a JSON file of profile, consents, posts with photo links, comments, reactions, graph, clubs, pings, reports and notifications. A download link `/account/export/{token}`, valid for 7 days, is emailed to the user. Expired files are removed automatically.
+
+**Public website**
+- `/@{username}` (public profiles only; private ones get a 404) and `/clubs/{slug}`. Both are server-rendered and show only public posts, using the same visibility rule with an anonymous viewer.
+- Both have Open Graph tags (`og:image` = avatar) and a Google Play CTA with an install referrer (`user:{id}` / `club:{id}`) for deferred deep linking. Verified on desktop and mobile widths.
+
+**Admin `/admin/moderation`** (`moderation.manage`)
+- The queue groups reports by target, most-reported first, with a content preview and the owner.
+- Actions: dismiss, remove/restore content, suspend the owner (also signs them out; staff accounts are protected). Every action is written to `moderation_actions` and the audit log.
+
+**Workers:** `media.process`, `account.export`. Housekeeping also expires pings, deletes ping chats older than 7 days, and removes expired exports. The default worker queues are now `mail,media,default`.
+
+**Account deletion:** `purgeContent()` now erases:
+- media files and rows
+- posts (with their comments and reactions)
+- the user's comments and reactions elsewhere (counters are recounted)
+- saves, follows, blocks and mutes
+- club memberships (admin passes to the next moderator or member, otherwise the club is archived)
+- pings, notifications, push devices and exports
+
+Reports the user filed are kept but no longer linked to them.
+
+**Tests:** `php cityrova-backend/tests/run.php`: **56 passed, 0 failed**.
+- **Unit (21):** adds the worker handler map and Greek transliteration.
+- **Integration (13, services against the dev database):**
+  - EXIF/GPS stripping: a crafted JPEG with an APP1 Exif block and a GPS marker comes out with no APP1 segment and no marker; orientation 6 is applied.
+  - The visibility matrix across 5 kinds of viewer.
+  - Feeds and cursors, posts, clubs, pings, reports and auto-flagging, notifications, export, account-deletion purge.
+- **HTTP (22, against http://localhost/cityrova):**
+  - Multipart upload, then the served copy's worker, then a signed URL serving a JPEG without EXIF. A tampered signature or a swapped variant gives 404.
+  - Follows, feed pagination, reactions, comments, profiles, clubs, pings.
+  - Public pages: OG tags, Play referrer, private profiles get a 404.
+  - Report → admin queue → removal, with CSRF.
+  - Export download and expiry.
+
+  Tests clean up their own users, files and jobs.
+
+### Known gaps / follow-ups (Phase 2)
+- ~~**Push notifications**~~: FCM delivery added in Phase 3.
+- **Production worker** needs Supervisor/cron for `bin/worker.php` (queues `mail,push,media,default`); until it runs, photos stay `processing`.
+- **Profile post count** on public pages counts all of the user's non-club posts, including followers-only ones. It shows a total, not what the visitor can see.
+- **Comments are newest-first** with a cursor; the app may reverse them for display.
+- **OG images** use the signed avatar URL, which expires (6 h). Generated share images are planned for Phase 7.
+- **Orphaned uploads:** an upload that is never attached to a post or profile stays as a `ready` media row. A cleanup job for unattached media older than N days is a small follow-up.
+
+## Phase 3: Group Walks & MVP Event Chat ✅ (server side and public walk page; the app screens come with the app build)
+
+Migration `0006_group_walks`: `walk_events`, `walk_event_participants`, `walk_event_messages`, `walk_event_album`, an FK from `posts.walk_event_id`, and `notifications.pushed_at`.
+
+**Group walks**
+- **Visibility** (`EventVisibility`, one SQL fragment like the post rule):
+
+  | Walk visibility | Who can see it |
+  |---|---|
+  | public | Everyone, including the public web page |
+  | buddies | Walking Buddies of the organizer |
+  | private | Invited people only (no feed post, no web page) |
+  | club | Active members of an active club |
+
+  The organizer and anyone going, waiting or invited always see it. Blocks (either way), suspended organizers and walks removed by moderation hide it from everyone.
+- **Creating a walk:**
+  - `public_place_confirmed` must be true: the meeting point is a public place, never a home.
+  - The start must include a time zone, at least 15 minutes and at most 90 days ahead. Duration is 15–600 min, distance 100 m–100 km, capacity 2–200 (the organizer counts).
+  - A club walk needs active membership. The slug is readable and unguessable (`anatoli-ston-koule-677662`).
+  - Public, buddies and club walks also create a **Walk Invitation post** in the feed (`share_to_feed`, on by default). The post card carries a `walk_event` summary.
+- **Meeting coordinates** go only to people who are going. Everyone else sees the place name.
+- **Safety notice:** anyone who is not a Walking Buddy of the organizer gets `safety_notice` and must send `safety_ack=true` to join. The acknowledgement is stored.
+- **Joining:**
+  - Open walks: going at once.
+  - Approval walks: a request (202) that notifies the organizer. An invitation counts as approval.
+  - Capacity is checked under a row lock (409 `EVENT_FULL`).
+  - Declined or removed people cannot rejoin. The organizer cannot leave; they cancel instead.
+- **Invitations:** only people connected to the organizer (a follow either way, not blocked), up to 50 per call.
+- **Changes:** only before the walk starts.
+  - A new time or meeting point notifies everyone going and resets the reminder.
+  - Capacity cannot go below the people already going.
+  - Switching approval off admits waiting requests in order while there is room.
+- **Cancel:** notifies everyone going, waiting or invited, and makes the chat read-only at once.
+- **Worker housekeeping:** reminds everyone going one hour before (once), marks the walk completed after it ends, and asks participants for album photos.
+- **«Thank the Organizer»:** once per participant, after the walk. The organizer's `thanks_received` count shows on walk details as a trust signal.
+
+**MVP Event Chat**
+- Everyone going (organizer included) is in the chat automatically.
+- **Smart polling:**
+  - The app calls `GET …/messages?after_id=` every `meta.poll_after_ms` (5000 ms, inside the spec's 4–6 s), only while the chat screen is open.
+  - It stops when `meta.chat_open` is false. `before_id` pages back through history.
+  - Each poll records `last_polled_at` and the read position, which drives `chat.unread_count`.
+- **Messages:** text up to 1000 characters and/or one own photo, 30 per minute. The sender or the organizer can delete; the text and photo are erased and a tombstone stays.
+- **Closes automatically (read-only) 48 h after the walk ends.**
+- **Push (FCM):**
+  - The `event.chat_push` job goes only to members who have not polled in the last 15 s, i.e. are not looking at the chat.
+  - Bursts are coalesced: a job sends only if its message is still the newest 5 s later.
+  - The text names the sender and the walk, never the message or a place. A collapse key replaces the previous tray entry.
+
+**After-Party Album:** people going add their own photos (uploaded with `purpose=event`, EXIF already stripped). Rules:
+- Uploads are open from the start of the walk until 14 days after it ends.
+- Up to 10 photos per call and 30 per person.
+- The uploader or the organizer can delete a photo; the file goes too.
+- A photo can be attached only once, anywhere: post, album or chat.
+
+**Push notifications (FCM HTTP v1)**
+- `PushService` uses an OAuth token from a service-account RS256 assertion, cached until shortly before it expires.
+- Messages are sent with Android priority HIGH, channel `social`, and a collapse key/tag per walk or ping.
+- Tokens FCM reports as unregistered are removed.
+- **Drivers** (`PUSH_DRIVER`): `fcm`, `log` (development: `storage/push/push.log` with masked tokens), `none`. Set `FCM_PROJECT_ID` and `FCM_CREDENTIALS` for `fcm`.
+- **What gets pushed:** follows, comments and replies, club requests, pings and every walk event. Reactions stay in-app only. Each stored notification is pushed once (`pushed_at`), and not at all if it was already read.
+- **Lock-screen text:** the actor's name and the walk title only. No coordinates, meeting points or message text.
+
+**API `/api/v1`**
+- `GET|POST /walk-events`
+  - `GET` takes `scope=upcoming` (default; `city_id`, `club_id`), `mine` or `past`, with a cursor.
+- `GET|PATCH /walk-events/{id}`, `POST /walk-events/{id}/cancel`
+- **Joining and the roster:**
+  - `POST /walk-events/{id}/join-requests` (join, or request: 202), `GET /walk-events/{id}/join-requests` (organizer)
+  - `POST /walk-events/{id}/join-requests/{userId}` with `decision=approve|decline`
+  - `DELETE /walk-events/{id}/participation`
+  - `GET /walk-events/{id}/participants?status=going|pending|invited` (organizer, or people going), `DELETE /walk-events/{id}/participants/{userId}`
+  - `POST /walk-events/{id}/invites` with `user_ids`, `POST /walk-events/{id}/thanks`
+- **Chat:** `GET|POST /walk-events/{id}/messages`, `DELETE /walk-events/{id}/messages/{messageId}`
+- **Album:** `GET|POST /walk-events/{id}/album`, `DELETE /walk-events/{id}/album/{photoId}`
+- **Reports:** `POST /reports` also takes `event` and `event_message`. A chat message can be reported only by people in that chat.
+
+**Public website:** `/walks/{slug}`, public walks only (others get a 404).
+- Shows a date stamp, the meeting point → time → duration as a route line, the description, and spots taken.
+- The place name is shown, never coordinates. Open Graph tags are included.
+- A Play CTA with the `walk:{id}` install referrer, hidden for cancelled walks.
+- Walk Invitation posts on `/@user` and `/clubs/…` link to it.
+- Verified on desktop and mobile widths.
+
+**Admin:** the moderation queue handles walks (remove/restore; restore returns them to scheduled, completed or cancelled as appropriate) and chat messages.
+
+**Workers:**
+- New jobs `push.notifications` and `event.chat_push` run on the new `push` queue. Default worker queues are now `mail,push,media,default`.
+- Housekeeping also runs walk reminders and completion.
+
+**GDPR:**
+- **Export** adds organized walks (with the meeting point), participations, the user's chat messages with photo links, and album photos.
+- **Account deletion:**
+  - Walks the user organized are cancelled (participants are told) and deleted with their chat and album.
+  - Their participations and messages go, and counts are recounted.
+
+**Tests:** `php cityrova-backend/tests/run.php`: **77 passed, 0 failed**.
+- **Unit (24):** adds the event visibility fragment's placeholder/parameter match, the FCM message shape, and Greek walk dates in Athens time.
+- **Integration (26):** adds 13 Phase 3 tests:
+  - Creation rules and the walk invitation post, and the visibility matrix with blocks and coordinates.
+  - Safety ack, join, approval, invitations, capacity and leaving. Updates, the approval switch and cancellation.
+  - List order and cursor, `mine` and `past`.
+  - Chat: polling meta, unread, history, deletes, read-only after 48 h.
+  - Chat push: only people off the chat screen, bursts coalesced, no message text.
+  - Notification push once.
+  - **FCM v1 through a fake transport:** a real RS256 assertion verified with the public key, bearer token, cached OAuth, and dead-token removal.
+  - Album window and ownership, reminder/completion/thanks, reports and moderation, export and account deletion.
+- **HTTP (27):** adds 5 Phase 3 tests:
+  - Walk API with the 422 safety ack and the 202 request, and chat polling meta with the served worker draining the push queue.
+  - Multipart album upload → worker → attach → delete.
+  - `/walks/{slug}` without coordinates, with the Play referrer; private walks get a 404.
+  - Admin moderation view of a reported walk.
+
+  Tests clean up their users, files, push jobs and push-log lines.
+
+### Known gaps / follow-ups (Phase 3)
+- **FCM is verified only against a fake transport.** A real Firebase project, service-account JSON and a device are needed for an end-to-end push (`PUSH_DRIVER=fcm`).
+- **Chat deletions while polling:** `after_id` polling returns new messages only. A message deleted after a client fetched it stays visible there until the chat is reopened (history reload shows the tombstone).
+- **Club walks** have `web_url` set, but only public walks have a web page; club and buddies links open only in the app.
+- **Route linking** (`walk_events.route_id`) is stored but unused until routes exist (Phase 4/6).
+- **Production worker** must run the `push` queue too (`bin/worker.php` defaults include it).
+
+## Next: Phase 4 (GPS Engine)
+Native Kotlin foreground service, SQLite offline buffer, batch sync API (`/walk-sessions`, `points:batch`), PHP worker for filtering, encoded polyline and privacy masking.
