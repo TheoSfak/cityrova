@@ -8,8 +8,10 @@ import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
 import {
     viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
     loadBadge, renderFollowing, liveShare, liveShareLabel, liveShareSheet,
-    postMenu, reportSheet, blockUser, renderBlocked, myId,
+    reportSheet, blockUser, myId, forgetMe,
 } from './social.js';
+import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
+import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
 
 const VERSION = '0.8';
 
@@ -28,7 +30,7 @@ const Links = native ? window.capacitorExports.registerPlugin('Links') : null;
 // read from the native side at boot. Only debug builds (and the browser preview) let the server be changed.
 const DEBUG = !native || Cap.DEBUG !== false;
 // Debug default: the Android emulator reaches the computer as 10.0.2.2, the iOS simulator as localhost.
-const build = { apiBase: DEBUG ? (platform === 'ios' ? 'http://localhost/cityrova/api/v1' : 'http://10.0.2.2/cityrova/api/v1') : 'https://cityrova.gr/api/v1', linkHost: null };
+const build = { apiBase: DEBUG ? (platform === 'ios' ? 'http://localhost/cityrova/api/v1' : 'http://10.0.2.2/cityrova/api/v1') : 'https://cityrova.gr/api/v1', linkHost: null, googleSignIn: false };
 
 /** A native call that must not hold up the app: resolves to null after ms. */
 const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -57,6 +59,7 @@ const clock = (ms) => {
 const minutes = (sec) => Math.max(1, Math.round(sec / 60)) + (' ' + tr('λεπ.'));
 const pace = (secPerKm) => secPerKm ? Math.floor(secPerKm / 60) + '′' + String(Math.round(secPerKm % 60)).padStart(2, '0') + '″' : '—';
 const when = (iso) => new Date(iso).toLocaleString(intl, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const dateOnly = (iso) => new Date(iso).toLocaleDateString(intl, { day: 'numeric', month: 'long', year: 'numeric' });
 const time = (iso) => new Date(iso).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
 const ago = (iso) => {
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -65,6 +68,8 @@ const ago = (iso) => {
     if (m < 1440) return Math.round(m / 60) + (' ' + tr('ώρ.'));
     return new Date(iso).toLocaleDateString(intl, { day: 'numeric', month: 'short' });
 };
+/** A city's name in the app's language. */
+const cityName = (c) => (locale === 'en' && c?.name_en ? c.name_en : c?.name ?? '');
 const name = (u) => u?.display_name || (u?.username ? '@' + u.username : tr('Χρήστης'));
 const CHEERS = { bravo: ['👏', tr('Μπράβο')], clap: ['🙌', tr('Πάμε')], fire: ['🔥', tr('Φωτιά')], heart: ['❤️', tr('Καρδιά')] };
 const VIBES = {
@@ -125,30 +130,78 @@ async function refresh() {
     return refreshing;
 }
 
-function signOut() {
+/** arg goes to the sign-in screen (a notice to show there, the email). */
+function signOut(arg) {
     store.tokens = null;
+    forgetMe();
     Recorder?.setToken({ token: null });
-    show('login');
+    show('login', arg);
 }
 
 // ------------------------------------------------------------------ routing
 
 let current = null;
+let currentArg;
+let currentTab = 'home';
 let cleanup = null;
 
+// The five tabs of the spec (§3.1). Every other screen belongs to the tab it lives under; a shared-link
+// screen ('link') stays under the tab it was opened from.
+const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
+/** Screens that stay under the tab they were opened from (a shared link, a post, writing a post). */
+const STAYS = new Set(['link', 'post', 'compose']);
+const TAB_OF = {
+    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', people: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
+    messages: 'home', thread: 'home', follow: 'home', challenges: 'discover', challenge: 'discover',
+};
+
+/**
+ * The screens under the current one, for Back. A tab resets it. Opening a screen already in it goes back
+ * to that screen (so "Messages" from a thread, or the list after leaving a challenge, does not stack up).
+ * Showing the current screen again only redraws it.
+ */
+const trail = [];
+
 function show(view, arg) {
+    if (ROOTS.has(view) || AUTH_VIEWS.has(view)) {
+        trail.length = 0;
+    } else if (current && current !== view && !AUTH_VIEWS.has(current)) {
+        const at = trail.findIndex((s) => s.view === view);
+        if (at >= 0) trail.length = at;
+        else trail.push({ view: current, arg: currentArg, tab: currentTab });
+    }
+    render(view, arg, TAB_OF[view] ?? (STAYS.has(view) ? (ROOTS.has(current) ? current : currentTab) : view));
+}
+
+/** Back to the screen below; false when there is none. */
+function back() {
+    const prev = trail.pop();
+    if (!prev) return false;
+    render(prev.view, prev.arg, prev.tab);
+    return true;
+}
+
+function render(view, arg, tab) {
     cleanup?.();
     cleanup = null;
     current = view;
-    tabs.hidden = view === 'login';
-    const tab = { walk: 'walks', messages: 'home', thread: 'home', follow: 'home', challenges: 'home', challenge: 'home', link: 'home' }[view] ?? view;
+    currentArg = arg;
+    currentTab = tab;
+    tabs.hidden = AUTH_VIEWS.has(view);
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
     ({
-        login: viewLogin, home: viewHome, record: viewRecord, map: viewMap, walks: viewWalks, walk: viewWalk, settings: viewSettings, link: viewLink,
+        login: viewLogin, register: viewRegister, checkEmail: viewCheckEmail, forgot: viewForgot, googleFinish: viewGoogleFinish,
+        home: viewHome, discover: viewDiscover, record: viewRecord, map: viewMap, profile: viewProfile,
+        walks: viewWalks, walk: viewWalk, settings: viewSettings, link: viewLink, pendingDeletion: viewPendingDeletion,
+        editProfile: viewEditProfile, people: viewPeople, requests: viewRequests, safety: viewSafety, zone: viewZone,
+        post: viewPost, compose: viewCompose, saved: viewSaved,
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
     })[view](arg);
     window.scrollTo(0, 0);
 }
+
+/** A "‹ Back" button's action: the screen below, else the given tab. */
+const goBack = (fallback = 'home') => back() || show(fallback);
 
 /** Runs fn when the person leaves the current screen (timers, maps, sheets). */
 function onLeave(fn) {
@@ -166,32 +219,347 @@ tabs.addEventListener('click', (e) => {
     if (b) show(b.dataset.tab);
 });
 
-// ------------------------------------------------------------------ sign in
+// ------------------------------------------------------------------ account: sign in, sign up, email check, password reset
 
-function viewLogin() {
+/** Screens shown before signing in: no tab bar, and Back returns to the sign-in screen. */
+const AUTH_VIEWS = new Set(['login', 'register', 'checkEmail', 'forgot', 'googleFinish', 'pendingDeletion']);
+const DEVICE_NAME = platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
+const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
+
+/** A page of the website (terms, privacy), in the app's language. */
+const siteUrl = (path) => store.api.replace(/\/api\/v1\/?$/, '') + path + (locale === 'en' ? '?lang=en' : '');
+
+/** The latest date of birth of someone who is 18 today, as YYYY-MM-DD. */
+function adultBefore() {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 18);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/** Shows the server's per-field messages under the fields they belong to; returns true if any was shown. */
+function fieldErrors(form, fields) {
+    form.querySelectorAll('.field-error').forEach((el) => el.remove());
+    let first = null;
+    for (const [field, message] of Object.entries(fields || {})) {
+        const input = form.querySelector(`[name="${CSS.escape(field)}"]`);
+        if (!input) continue;
+        const note = document.createElement('small');
+        note.className = 'field-error';
+        note.textContent = Array.isArray(message) ? message[0] : message;
+        (input.closest('label') || input).after(note);
+        first ??= input;
+    }
+    first?.scrollIntoView({ block: 'center' });
+    return first !== null;
+}
+
+function viewLogin(arg = {}) {
     app.innerHTML = `
         <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        ${arg.notice ? `<p class="notice" style="margin-top:1.5rem">${esc(arg.notice)}</p>` : ''}
         <h1 style="margin-top:2.5rem">${tr('Σύνδεση')}</h1>
         <form id="login" novalidate>
-            <label>Email <input name="email" type="email" autocomplete="username" required></label>
+            <label>Email <input name="email" type="email" autocomplete="username" value="${esc(arg.email || '')}" required></label>
             <label>${tr('Κωδικός')} <input name="password" type="password" autocomplete="current-password" required></label>
             <p class="error" id="err" role="alert"></p>
+            <div class="row" id="unverified" hidden style="margin-top:0"><button class="button button--quiet" type="button" data-resend>${tr('Στείλε ξανά τον σύνδεσμο')}</button></div>
             <button class="button button--route" type="submit">${tr('Σύνδεση')}</button>
         </form>
+        ${build.googleSignIn ? `<div class="or"><span>${tr('ή')}</span></div>
+            <button class="button button--quiet button--wide" type="button" data-google><b class="g-mark" aria-hidden="true">G</b> ${tr('Συνέχεια με Google')}</button>` : ''}
+        <p style="margin-top:1rem"><button class="linkish" type="button" data-go="forgot">${tr('Ξέχασες τον κωδικό σου;')}</button></p>
+        <div class="auth-alt">
+            <p class="muted">${tr('Πρώτη φορά στο CITYROVA;')}</p>
+            <button class="button button--quiet" type="button" data-go="register">${tr('Δημιουργία λογαριασμού')}</button>
+        </div>
         ${DEBUG ? `<p class="muted small" style="margin-top:1.5rem">${tr('Διακομιστής:')} ${esc(store.api)}</p>` : ''}
         ${localStorage.getItem(PENDING) ? `<p class="notice" style="margin-top:1.5rem">${tr('Συνδέσου για να ανοίξει ο σύνδεσμος που σου έστειλαν.')}</p>` : ''}`;
-    app.querySelector('#login').addEventListener('submit', async (e) => {
+    const form = app.querySelector('#login');
+    const err = app.querySelector('#err');
+    const unverified = app.querySelector('#unverified');
+    app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go, { email: form.email.value.trim() })));
+    unverified.querySelector('button').addEventListener('click', () => resendVerification(form.email.value.trim(), unverified.querySelector('button'), err));
+    app.querySelector('[data-google]')?.addEventListener('click', (e) => googleSignIn(e.currentTarget, err));
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const f = new FormData(e.target);
-        const btn = e.target.querySelector('button');
+        const f = new FormData(form);
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        unverified.hidden = true;
+        try {
+            const r = await api('/auth/login', { method: 'POST', auth: false, body: { email: f.get('email'), password: f.get('password'), device_name: DEVICE_NAME } });
+            await signedIn(r.data.tokens);
+        } catch (error) {
+            err.textContent = error.message;
+            unverified.hidden = error.code !== 'EMAIL_NOT_VERIFIED';
+            btn.disabled = false;
+        }
+    });
+}
+
+async function signedIn(tokens) {
+    store.tokens = tokens;
+    forgetMe();
+    await Recorder?.configure({ apiBase: store.api, token: tokens.access_token });
+    if (!(await deletionPending())) openStart();
+}
+
+/** The first screen once signed in: a link waiting to open, else Feed. */
+function openStart() {
+    if (!openPendingLink()) show('home');
+}
+
+/** An account waiting to be deleted can sign in only to cancel: shows that screen and answers true. */
+async function deletionPending() {
+    const me = await within(api('/profile/me').then((r) => r.data), 8000);
+    if (!me?.deletion_scheduled_for) return false;
+    show('pendingDeletion', { date: me.deletion_scheduled_for, refresh: store.tokens?.refresh_token, done: openStart });
+    return true;
+}
+
+/**
+ * Google's sheet gives an id token; the server signs in the account it belongs to (linking it to an
+ * existing account with the same verified email). A new person is asked for the 18+ details first.
+ */
+async function googleSignIn(btn, err) {
+    btn.disabled = true;
+    err.textContent = '';
+    let idToken;
+    try {
+        idToken = (await Links.googleSignIn()).idToken;
+    } catch (e) {
+        if (e.code !== 'CANCELLED') err.textContent = tr('Η σύνδεση με Google δεν έγινε. Δοκίμασε ξανά ή συνδέσου με email.');
+        btn.disabled = false;
+        return;
+    }
+    try {
+        const r = await api('/auth/google', { method: 'POST', auth: false, body: { id_token: idToken, device_name: DEVICE_NAME } });
+        await signedIn(r.data.tokens);
+    } catch (e) {
+        if (e.code === 'REGISTRATION_INCOMPLETE') return show('googleFinish', { idToken });
+        err.textContent = e.message;
+        btn.disabled = false;
+    }
+}
+
+/** A new account through Google: the same 18+ declaration, date of birth and consents as the email sign-up. */
+function viewGoogleFinish(arg = {}) {
+    app.innerHTML = `
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <h1 style="margin-top:2rem">${tr('Λίγα ακόμα')}</h1>
+        <p class="muted" style="margin-top:0.5rem">${tr('Φτιάχνουμε λογαριασμό με το Google σου. Το CITYROVA είναι για ενήλικες, 18 ετών και πάνω.')}</p>
+        <form id="google-finish" novalidate>
+            <label>${tr('Ημερομηνία γέννησης')} <input name="date_of_birth" type="date" max="${adultBefore()}" required>
+                <small class="muted">${tr('Δεν φαίνεται πουθενά. Τη χρειαζόμαστε μόνο για να ξέρουμε ότι είσαι ενήλικος.')}</small></label>
+            <label>${tr('Πόλη')} <select name="city_id"><option value="">${tr('Θα τη διαλέξω αργότερα')}</option></select></label>
+            ${consentBoxes()}
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route" type="submit">${tr('Δημιουργία λογαριασμού')}</button>
+        </form>
+        <p style="margin-top:1rem"><button class="linkish" type="button" data-login>${tr('Πίσω στη σύνδεση')}</button></p>`;
+    const form = app.querySelector('#google-finish');
+    const err = app.querySelector('#err');
+    app.querySelector('[data-login]').addEventListener('click', () => show('login'));
+    loadCityOptions(form.city_id);
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        const f = new FormData(form);
+        const local = {};
+        const dob = f.get('date_of_birth');
+        if (!dob) local.date_of_birth = tr('Συμπλήρωσε την ημερομηνία γέννησης.');
+        else if (dob > adultBefore()) local.date_of_birth = tr('Πρέπει να είσαι τουλάχιστον 18 ετών.');
+        Object.assign(local, missingConsents(f));
+        if (fieldErrors(form, local)) return;
+        const btn = form.querySelector('[type=submit]');
         btn.disabled = true;
         try {
-            const r = await api('/auth/login', { method: 'POST', auth: false, body: { email: f.get('email'), password: f.get('password'), device_name: platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android' } });
-            store.tokens = r.data.tokens;
-            await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
-            if (!openPendingLink()) show('home');
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
+            const r = await api('/auth/google', {
+                method: 'POST', auth: false, body: {
+                    id_token: arg.idToken, device_name: DEVICE_NAME, date_of_birth: dob,
+                    city_id: f.get('city_id') ? Number(f.get('city_id')) : null,
+                    confirm_age_18: true, accept_terms: true, accept_privacy: true,
+                },
+            });
+            await signedIn(r.data.tokens);
+        } catch (error) {
+            if (error.code === 'INVALID_GOOGLE_TOKEN') { show('login'); return; }
+            if (!fieldErrors(form, error.fields)) err.textContent = error.message;
+            btn.disabled = false;
+        }
+    });
+}
+
+const consentBoxes = () => `
+            <label class="switch"><input type="checkbox" name="confirm_age_18" value="1"> <span>${tr('Είμαι 18 ετών ή μεγαλύτερος/η.')}</span></label>
+            <label class="switch"><input type="checkbox" name="accept_terms" value="1"> <span>${tr('Δέχομαι τους')} <a href="${esc(siteUrl('/terms'))}" target="_blank" rel="noopener">${tr('Όρους χρήσης')}</a>.</span></label>
+            <label class="switch"><input type="checkbox" name="accept_privacy" value="1"> <span>${tr('Διάβασα την')} <a href="${esc(siteUrl('/privacy'))}" target="_blank" rel="noopener">${tr('Πολιτική απορρήτου')}</a>.</span></label>`;
+
+function missingConsents(f) {
+    const out = {};
+    for (const box of ['confirm_age_18', 'accept_terms', 'accept_privacy']) {
+        if (!f.get(box)) out[box] = tr('Χρειάζεται για να φτιάξεις λογαριασμό.');
+    }
+    return out;
+}
+
+function loadCityOptions(select) {
+    return api('/cities', { auth: false }).then((r) => {
+        const named = r.data.map((c) => ({ id: c.id, name: locale === 'en' && c.name_en ? c.name_en : c.name }))
+            .sort((a, b) => a.name.localeCompare(b.name, intl));
+        select.insertAdjacentHTML('beforeend', named.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
+    }).catch(() => {});
+}
+
+/** Asks for a new verification email, then shows the "check your email" screen. */
+async function resendVerification(email, btn, err) {
+    btn.disabled = true;
+    try {
+        await api('/auth/resend-verification', { method: 'POST', auth: false, body: { email } });
+        show('checkEmail', { email, resent: true });
+    } catch (e) {
+        err.textContent = e.message;
+        btn.disabled = false;
+    }
+}
+
+function viewRegister(arg = {}) {
+    app.innerHTML = `
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <h1 style="margin-top:2rem">${tr('Δημιουργία λογαριασμού')}</h1>
+        <p class="muted small" style="margin-top:0.5rem">${tr('Το CITYROVA είναι για ενήλικες, 18 ετών και πάνω.')}</p>
+        <form id="register" novalidate>
+            <label>${tr('Όνομα')} <input name="display_name" autocomplete="name" maxlength="60" required>
+                <small class="muted">${tr('Έτσι σε βλέπουν οι άλλοι. Μπορεί να είναι και μόνο το μικρό σου.')}</small></label>
+            <label>${tr('Όνομα χρήστη')}
+                <span class="handle"><span aria-hidden="true">@</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></span>
+                <small class="muted" id="username-note" aria-live="polite">${tr('3 έως 30 πεζά λατινικά, αριθμοί, τελεία ή κάτω παύλα.')}</small></label>
+            <label>Email <input name="email" type="email" autocomplete="email" value="${esc(arg.email || '')}" required></label>
+            <label>${tr('Κωδικός')} <input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+                <small class="muted">${tr('Τουλάχιστον 10 χαρακτήρες.')}</small></label>
+            <label>${tr('Ημερομηνία γέννησης')} <input name="date_of_birth" type="date" max="${adultBefore()}" required>
+                <small class="muted">${tr('Δεν φαίνεται πουθενά. Τη χρειαζόμαστε μόνο για να ξέρουμε ότι είσαι ενήλικος.')}</small></label>
+            <label>${tr('Πόλη')} <select name="city_id"><option value="">${tr('Θα τη διαλέξω αργότερα')}</option></select></label>
+            ${consentBoxes()}
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route" type="submit">${tr('Δημιουργία λογαριασμού')}</button>
+        </form>
+        <p style="margin-top:1rem"><button class="linkish" type="button" data-login>${tr('Έχεις ήδη λογαριασμό; Σύνδεση')}</button></p>`;
+    const form = app.querySelector('#register');
+    const err = app.querySelector('#err');
+    const note = app.querySelector('#username-note');
+    const hint = note.textContent;
+    app.querySelector('[data-login]').addEventListener('click', () => show('login', { email: form.email.value.trim() }));
+
+    loadCityOptions(form.city_id);
+
+    // The username is checked as it is typed (after a short pause), so a taken one shows before sending.
+    let timer = null;
+    let asked = '';
+    form.username.addEventListener('input', () => {
+        // Usernames are lowercase: show it as it will be saved (phone keyboards capitalise the first letter).
+        if (/[A-Z]/.test(form.username.value)) form.username.value = form.username.value.toLowerCase();
+        const value = form.username.value.trim();
+        clearTimeout(timer);
+        note.className = 'muted';
+        if (!value) { note.textContent = hint; return; }
+        if (!USERNAME.test(value)) { note.textContent = hint; note.className = 'field-hint--bad'; return; }
+        note.textContent = tr('Έλεγχος…');
+        timer = setTimeout(async () => {
+            asked = value;
+            try {
+                const r = await api('/auth/username-available?username=' + encodeURIComponent(value), { auth: false });
+                if (asked !== value || form.username.value.trim().toLowerCase() !== value) return;
+                note.textContent = r.data.available ? tr('Διαθέσιμο.') : tr('Το έχει ήδη κάποιος. Δοκίμασε άλλο.');
+                note.className = r.data.available ? 'field-hint--good' : 'field-hint--bad';
+            } catch {
+                note.textContent = hint;
+            }
+        }, 450);
+    });
+    onLeave(() => clearTimeout(timer));
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        const f = new FormData(form);
+        const local = {};
+        if ((f.get('display_name') || '').trim().length < 2) local.display_name = tr('Γράψε ένα όνομα, τουλάχιστον 2 χαρακτήρες.');
+        if (!USERNAME.test((f.get('username') || '').trim().toLowerCase())) local.username = tr('3 έως 30 πεζά λατινικά, αριθμοί, τελεία ή κάτω παύλα.');
+        if (!/^\S+@\S+\.\S+$/.test((f.get('email') || '').trim())) local.email = tr('Γράψε ένα έγκυρο email.');
+        if ((f.get('password') || '').length < 10) local.password = tr('Τουλάχιστον 10 χαρακτήρες.');
+        const dob = f.get('date_of_birth');
+        if (!dob) local.date_of_birth = tr('Συμπλήρωσε την ημερομηνία γέννησης.');
+        else if (dob > adultBefore()) local.date_of_birth = tr('Πρέπει να είσαι τουλάχιστον 18 ετών.');
+        Object.assign(local, missingConsents(f));
+        if (fieldErrors(form, local)) return;
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        const email = f.get('email').trim();
+        try {
+            await api('/auth/register', {
+                method: 'POST', auth: false, body: {
+                    display_name: f.get('display_name').trim(),
+                    username: f.get('username').trim().toLowerCase(),
+                    email,
+                    password: f.get('password'),
+                    date_of_birth: dob,
+                    city_id: f.get('city_id') ? Number(f.get('city_id')) : null,
+                    confirm_age_18: true, accept_terms: true, accept_privacy: true,
+                },
+            });
+            show('checkEmail', { email });
+        } catch (error) {
+            if (!fieldErrors(form, error.fields)) err.textContent = error.message;
+            btn.disabled = false;
+        }
+    });
+}
+
+function viewCheckEmail(arg = {}) {
+    const email = arg.email || '';
+    app.innerHTML = `
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="auth-mail" aria-hidden="true">✉️</div>
+        <h1>${tr('Έλεγξε το email σου')}</h1>
+        <p style="margin-top:0.8rem">${tr('Αν το {email} δεν έχει ήδη λογαριασμό, σου στείλαμε σύνδεσμο επιβεβαίωσης. Άνοιξέ τον και μετά συνδέσου εδώ.', { email: `<strong>${esc(email)}</strong>` })}</p>
+        <p class="muted small" style="margin-top:0.6rem">${tr('Δεν ήρθε σε λίγα λεπτά; Κοίτα και στα ανεπιθύμητα, ή ζήτα να σου τον στείλουμε ξανά.')}</p>
+        ${arg.resent ? `<p class="notice">${tr('Σου τον στείλαμε ξανά.')}</p>` : ''}
+        <p class="error" id="err" role="alert"></p>
+        <div class="stack-buttons" style="margin-top:1.2rem">
+            <button class="button button--route" type="button" data-login>${tr('Σύνδεση')}</button>
+            ${email ? `<button class="button button--quiet" type="button" data-resend>${tr('Στείλε ξανά τον σύνδεσμο')}</button>` : ''}
+        </div>`;
+    app.querySelector('[data-login]').addEventListener('click', () => show('login', { email }));
+    const resend = app.querySelector('[data-resend]');
+    resend?.addEventListener('click', () => resendVerification(email, resend, app.querySelector('#err')));
+}
+
+function viewForgot(arg = {}) {
+    app.innerHTML = `
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <h1 style="margin-top:2rem">${tr('Νέος κωδικός')}</h1>
+        <p class="muted" style="margin-top:0.5rem">${tr('Γράψε το email του λογαριασμού σου. Θα σου στείλουμε σύνδεσμο για να ορίσεις νέο κωδικό.')}</p>
+        <form id="forgot" novalidate>
+            <label>Email <input name="email" type="email" autocomplete="email" value="${esc(arg.email || '')}" required></label>
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route" type="submit">${tr('Στείλε μου σύνδεσμο')}</button>
+        </form>
+        <p style="margin-top:1rem"><button class="linkish" type="button" data-login>${tr('Πίσω στη σύνδεση')}</button></p>`;
+    const form = app.querySelector('#forgot');
+    const err = app.querySelector('#err');
+    app.querySelector('[data-login]').addEventListener('click', () => show('login', { email: form.email.value.trim() }));
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = form.email.value.trim();
+        if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = tr('Γράψε ένα έγκυρο email.'); return; }
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            await api('/auth/forgot-password', { method: 'POST', auth: false, body: { email } });
+            form.outerHTML = `<p class="notice">${tr('Αν υπάρχει λογαριασμός με το {email}, σου στείλαμε σύνδεσμο. Άνοιξέ τον, όρισε νέο κωδικό και μετά συνδέσου εδώ.', { email: `<strong>${esc(email)}</strong>` })}</p>`;
+        } catch (error) {
+            err.textContent = error.message;
             btn.disabled = false;
         }
     });
@@ -203,8 +571,8 @@ function viewHome() {
     app.innerHTML = `
         <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
         <nav class="chips home-chips" aria-label="${tr('Συντομεύσεις')}">
+            <button type="button" data-go="compose">✏️ ${tr('Νέα ανάρτηση')}</button>
             <button type="button" data-go="messages">💬 ${tr('Μηνύματα')} <b class="badge" id="dm-badge" hidden></b></button>
-            <button type="button" data-go="challenges">🏅 ${tr('Προκλήσεις')}</button>
         </nav>
         <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
         <section id="live" class="live" aria-label="${tr('Περπατούν τώρα')}"></section>
@@ -289,32 +657,49 @@ async function loadFeed() {
         const r = await api('/feed?limit=20');
         if (!box || current !== 'home') return;
         if (!r.data.length) {
-            box.innerHTML = `<p class="notice">${tr('Η ροή σου είναι άδεια. Ακολούθησε φίλους από το site ή μοιράσου την επόμενη βόλτα σου.')}</p>`;
+            box.innerHTML = `<p class="notice">${tr('Η ροή σου είναι άδεια. Βρες ανθρώπους στην Ανακάλυψη ή μοιράσου την επόμενη βόλτα σου.')}</p>`;
             return;
         }
-        box.innerHTML = r.data.map(postCard).join('');
-        box.querySelectorAll('canvas[data-post]').forEach((c) => {
-            const p = r.data.find((x) => x.id === Number(c.dataset.post));
-            drawLine(c, p.walk.route.polyline_shareable.map(decode), { pins: p.walk.moments.map((m) => m.pin).filter(Boolean) });
-        });
-        box.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => {
-            postMenu(r.data.find((x) => x.id === Number(b.dataset.more)), () => { if (current === 'home') loadFeed(); });
-        }));
+        box.innerHTML = r.data.map((p) => postCard(p)).join('');
+        drawPostMaps(box, r.data);
+        bindPosts(box, r.data, { onGone: () => { if (current === 'home') loadFeed(); } });
     } catch (e) {
         if (box) box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
     }
 }
 
-function postCard(p) {
+/** Draws the route of each walk post in box that has not been drawn yet. */
+function drawPostMaps(box, posts) {
+    box.querySelectorAll('canvas[data-post]:not([data-drawn])').forEach((c) => {
+        const p = posts.find((x) => x.id === Number(c.dataset.post));
+        if (!p) return;
+        c.dataset.drawn = '1';
+        drawLine(c, p.walk.route.polyline_shareable.map(decode), { pins: p.walk.moments.map((m) => m.pin).filter(Boolean) });
+    });
+}
+
+const REACTIONS = { like: ['👍', tr('Μου αρέσει')], kudos: ['🙌', 'Kudos'], fire: ['🔥', tr('Φωτιά')], heart: ['❤️', tr('Καρδιά')] };
+
+/**
+ * A post card. opts.full: the post screen's card (every photo, album photos removable by whoever may).
+ * Wired by posts.js bindPosts().
+ */
+function postCard(p, opts = {}) {
     const w = p.walk;
-    const photos = [...(w?.moments || []).map((m) => m.photo).filter(Boolean), ...p.media].filter((m) => m?.thumb_url);
+    const photos = postPhotos(p);
+    const shown = opts.full ? photos : photos.slice(0, 4);
     const people = w?.companions?.length ? ` ${tr('με')} ${w.companions.map((c) => esc(name(c))).join(', ')}` : '';
-    return `<article class="post${p.is_mine ? '' : ' post--more'}">
-        ${p.is_mine ? '' : `<button type="button" class="post__more" data-more="${p.id}" aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>`}
-        <header><strong>${esc(name(p.author))}</strong>${people}<span class="muted small"> · ${esc(ago(p.created_at))}</span></header>
-        ${p.text ? `<p class="post__text">${esc(p.text)}</p>` : ''}
+    // Co-walk album photos: the post's owner, or whoever added the photo, can take it out on the post screen.
+    const removable = (m) => opts.full && opts.me && p.type === 'co_walk' && p.media.includes(m)
+        && (p.is_mine || (m.added_by ?? p.author.id) === opts.me);
+    const comments = p.comment_count === 0 ? tr('Σχόλιο') : p.comment_count === 1 ? tr('1 σχόλιο') : tr('{n} σχόλια', { n: p.comment_count });
+    return `<article class="post post--more" data-post-id="${p.id}">
+        <button type="button" class="post__more" data-more aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>
+        <header><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· ${esc(p.club.name)}</span>` : ''}
+            <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></header>
+        ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${esc(p.text)}</p>` : ''}
         ${w ? `
-            ${w.route.polyline_shareable.length ? `<canvas class="post__map" data-post="${p.id}" width="800" height="440" aria-label="${tr('Η διαδρομή')}"></canvas>` : ''}
+            ${w.route.polyline_shareable.length ? `<canvas class="post__map" data-post="${p.id}" ${opts.full ? '' : 'data-open'} width="800" height="440" aria-label="${tr('Η διαδρομή')}"></canvas>` : ''}
             <div class="post__stats">
                 <span><strong>${km(w.distance_meters)}</strong> km</span>
                 <span><strong>${clock(w.duration_seconds * 1000)}</strong></span>
@@ -322,9 +707,22 @@ function postCard(p) {
                 ${w.cheer_count ? `<span>👏 ${w.cheer_count}</span>` : ''}
             </div>
             ${w.route.title ? `<p class="small"><strong>${esc(w.route.title)}</strong></p>` : ''}
-            ${(w.moments || []).filter((m) => m.caption).slice(0, 2).map((m) => `<p class="small muted">${m.vibe_tag ? VIBES[m.vibe_tag][0] + ' ' : ''}${esc(m.caption)}</p>`).join('')}` : ''}
-        ${photos.length ? `<div class="thumbs">${photos.slice(0, 4).map((m) => `<img src="${esc(mediaUrl(m.thumb_url))}" alt="" loading="lazy">`).join('')}</div>` : ''}
-        <footer class="muted small">${p.reaction_count ? p.reaction_count + (' ' + tr('αντιδράσεις')) : ''}${p.reaction_count && p.comment_count ? ' · ' : ''}${p.comment_count ? p.comment_count + (' ' + tr('σχόλια')) : ''}</footer>
+            ${(w.moments || []).filter((m) => m.caption).slice(0, opts.full ? 50 : 2).map((m) => `<p class="small muted">${m.vibe_tag ? VIBES[m.vibe_tag][0] + ' ' : ''}${esc(m.caption)}</p>`).join('')}` : ''}
+        ${shown.length ? `<div class="thumbs">${shown.map((m, i) => `<span class="thumb">
+            <img src="${esc(mediaUrl(m.thumb_url))}" alt="" loading="lazy" data-photo="${i}">
+            ${i === 3 && !opts.full && photos.length > 4 ? `<span class="thumb__more" aria-hidden="true">+${photos.length - 4}</span>` : ''}
+            ${removable(m) ? `<button type="button" class="thumb__x" data-unphoto="${m.id}" aria-label="${tr('Αφαίρεση φωτογραφίας')}">×</button>` : ''}
+        </span>`).join('')}</div>` : ''}
+        <div class="reacts" role="group" aria-label="${tr('Αντιδράσεις')}">
+            ${Object.entries(REACTIONS).map(([t, [icon, label]]) => {
+                const n = p.reactions?.[t] || 0;
+                return `<button type="button" data-react="${t}" aria-pressed="${p.my_reaction === t}" title="${esc(label)}" aria-label="${esc(label)}${n ? ' ' + n : ''}"><span aria-hidden="true">${icon}</span>${n ? ` <b>${n}</b>` : ''}</button>`;
+            }).join('')}
+        </div>
+        <div class="post__actions">
+            <button type="button" data-comments>💬 ${comments}</button>
+            <button type="button" data-save aria-pressed="${!!p.saved}">${p.saved ? '🔖 ' + tr('Αποθηκεύτηκε') : '🔖 ' + tr('Αποθήκευση')}</button>
+        </div>
     </article>`;
 }
 
@@ -555,22 +953,20 @@ function renderResult(r) {
 // ------------------------------------------------------------------ my walks
 
 async function viewWalks() {
-    app.innerHTML = `<h1>${tr('Οι βόλτες μου')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    const head = `<button class="back" data-back>${tr('‹ Πίσω')}</button><h1>${tr('Οι βόλτες μου')}</h1>`;
+    app.innerHTML = `${head}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    const bindHead = () => app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
+    bindHead();
     try {
         const r = await api('/walk-sessions?limit=50');
         if (current !== 'walks') return;
-        app.innerHTML = `<h1>${tr('Οι βόλτες μου')}</h1>${r.data.length ? '' : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
-            <ul class="walks">${r.data.map((w) => {
-                const flag = w.status === 'completed' ? VALIDATION[w.validation_status] : STATUS[w.status];
-                return `<li><a href="#" data-id="${w.id}">
-                    <strong>${km(w.distance_meters)} km</strong>
-                    ${flag ? `<span class="tag tag--${esc(w.status === 'completed' ? w.validation_status : w.status)}">${esc(flag)}</span>` : `<span class="muted">${clock(w.active_duration_seconds * 1000)}</span>`}
-                    <span class="when">${esc(w.route?.title || '')}${w.route?.title ? ' · ' : ''}${esc(when(w.started_at))}</span>
-                </a></li>`;
-            }).join('')}</ul>`;
-        app.querySelectorAll('[data-id]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); show('walk', Number(a.dataset.id)); }));
+        app.innerHTML = `${head}${r.data.length ? '' : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}${walkRows(r.data)}`;
+        bindHead();
+        bindWalkRows();
     } catch (e) {
-        app.innerHTML = `<h1>${tr('Οι βόλτες μου')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
+        if (current !== 'walks') return;
+        app.innerHTML = `${head}<p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
+        bindHead();
     }
 }
 
@@ -595,9 +991,9 @@ async function viewWalk(id) {
     const shareable = valid && route && route.polyline_shareable.length > 0;
     const published = route && route.visibility !== 'private';
     app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Οι βόλτες μου')}</button>
+        <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${esc(route?.title || tr('Βόλτα'))}</h1>
-        <p class="muted">${esc(when(w.started_at))}${w.city ? ' · ' + esc(w.city.name) : ''}</p>
+        <p class="muted">${esc(when(w.started_at))}${w.city ? ' · ' + esc(cityName(w.city)) : ''}</p>
         ${route ? `<div class="map"><canvas width="800" height="600" aria-label="${tr('Χάρτης διαδρομής')}"></canvas>
             <div class="legend"><span class="private">${tr('Μόνο εσύ')}</span><span class="shareable">${tr('Μπορεί να κοινοποιηθεί')}</span></div></div>`
             : `<p class="notice">${w.status === 'processing' ? tr('Η διαδρομή επεξεργάζεται ακόμη.') : tr('Δεν υπάρχει διαδρομή για αυτή τη βόλτα (πολύ μικρή).')}</p>`}
@@ -641,7 +1037,7 @@ async function viewWalk(id) {
 
     const err = (e) => { app.querySelector('#err').textContent = e.message; };
     const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(el).catch?.(err)));
-    app.querySelector('[data-back]').addEventListener('click', () => show('walks'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     if (route) {
         drawRoute(app.querySelector('canvas'), route.polyline_private.map(decode), route.polyline_shareable.map(decode));
         app.querySelector('#title').addEventListener('submit', async (e) => {
@@ -1065,7 +1461,7 @@ function cityPicker(onChange) {
     const tools = app.querySelector('#map-tools');
     if (!cities?.length) return;
     tools.innerHTML = `<label class="city-pick">${tr('Πόλη')} <select>${cities.map((c) =>
-        `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
+        `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(cityName(c))}</option>`).join('')}</select></label>`;
     tools.querySelector('select').addEventListener('change', (e) => { mapState.city = e.target.value; onChange(); });
 }
 
@@ -1207,7 +1603,7 @@ function queueLink(value) {
     const target = linkTarget(value);
     if (!target) return;
     localStorage.setItem(PENDING, target);
-    if (store.tokens && current && current !== 'login') openPendingLink();
+    if (store.tokens && current && !AUTH_VIEWS.has(current)) openPendingLink();
 }
 
 function openPendingLink() {
@@ -1248,11 +1644,11 @@ function linkError(message) {
 
 /** Shared header: back to home, title, one muted line. */
 function linkHead(title, line) {
-    return `<button class="back" data-home>${tr('‹ Αρχική')}</button><h1>${esc(title)}</h1>${line ? `<p class="muted small" style="margin-top:0.3rem">${line}</p>` : ''}`;
+    return `<button class="back" data-home>${tr('‹ Πίσω')}</button><h1>${esc(title)}</h1>${line ? `<p class="muted small" style="margin-top:0.3rem">${line}</p>` : ''}`;
 }
 
 function linkBind(link) {
-    app.querySelector('[data-home]')?.addEventListener('click', () => show('home'));
+    app.querySelector('[data-home]')?.addEventListener('click', () => goBack());
     app.querySelector('[data-web]')?.addEventListener('click', () => window.open(link.web_url, '_blank'));
 }
 
@@ -1268,7 +1664,7 @@ async function linkRoute(link) {
         <div class="stats">
             <div><strong>${km(r.distance_meters)}</strong><span>km</span></div>
             <div><strong>${duration ? minutes(duration) : '—'}</strong><span>${r.duration_seconds ? tr('διάρκεια') : tr('περίπου')}</span></div>
-            <div><strong>${difficulty ? esc(DIFFICULTY[difficulty] || '—') : esc(r.city?.name || '—')}</strong><span>${difficulty ? tr('δυσκολία') : tr('πόλη')}</span></div>
+            <div><strong>${difficulty ? esc(DIFFICULTY[difficulty] || '—') : esc(cityName(r.city) || '—')}</strong><span>${difficulty ? tr('δυσκολία') : tr('πόλη')}</span></div>
         </div>
         ${r.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(r.description)}</p>` : ''}
         <div class="row">${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
@@ -1295,7 +1691,7 @@ async function linkWalk(link) {
             <div><strong>${e.participant_count}</strong><span>${e.max_participants ? (tr('από') + ' ') + e.max_participants + (' ' + tr('θέσεις')) : tr('συμμετέχουν')}</span></div>
             <div><strong>~${e.expected_duration_minutes}′</strong><span>${tr('διάρκεια')}</span></div>
         </div>
-        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} ${esc(name(e.organizer))}${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(e.city.name) : ''}</p>
+        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} ${esc(name(e.organizer))}${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
         ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
         ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
         ${canJoin ? `<form id="join" style="margin-top:1rem">
@@ -1325,7 +1721,7 @@ async function linkClub(link) {
     const c = (await api('/clubs/' + link.id)).data;
     if (current !== 'link') return;
     const status = c.membership?.status;
-    app.innerHTML = `${linkHead(c.name, `Walking Club${c.city ? ' · ' + esc(c.city.name) : ''} · ${c.member_count} ${c.member_count === 1 ? tr('μέλος') : tr('μέλη')}`)}
+    app.innerHTML = `${linkHead(c.name, `Walking Club${c.city ? ' · ' + esc(cityName(c.city)) : ''} · ${c.member_count} ${c.member_count === 1 ? tr('μέλος') : tr('μέλη')}`)}
         ${c.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(c.description)}</p>` : ''}
         ${status === 'active' ? `<p class="notice" style="margin-top:1rem">${tr('Είσαι μέλος.')}</p>` : status === 'pending' ? `<p class="notice" style="margin-top:1rem">${tr('Το αίτημά σου περιμένει έγκριση.')}</p>` : ''}
         <p class="error" id="err" role="alert"></p>
@@ -1353,11 +1749,11 @@ async function linkUser(link) {
     if (current !== 'link') return;
     const rel = u.relationship || {};
     const followLabel = rel.following === 'accepted' ? null : rel.following === 'pending' ? null : u.profile_visibility === 'private' ? tr('Αίτημα παρακολούθησης') : tr('Ακολούθησε');
-    app.innerHTML = `${linkHead(name(u), '@' + esc(u.username) + (u.city ? ' · ' + esc(u.city.name) : ''))}
+    app.innerHTML = `${linkHead(name(u), '@' + esc(u.username) + (u.city ? ' · ' + esc(cityName(u.city)) : ''))}
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
         ${u.counts ? `<div class="stats">
-            <div><strong>${u.counts.posts ?? 0}</strong><span>${tr('αναρτήσεις')}</span></div>
-            <div><strong>${u.counts.followers ?? 0}</strong><span>${tr('ακόλουθοι')}</span></div>
+            <div><strong>${u.counts.posts ?? 0}</strong><span>${u.counts.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></div>
+            <div><strong>${u.counts.followers ?? 0}</strong><span>${u.counts.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></div>
             <div><strong>${u.counts.following ?? 0}</strong><span>${tr('ακολουθεί')}</span></div>
         </div>` : ''}
         ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>` : rel.following === 'accepted' ? `<p class="notice" style="margin-top:1rem">${tr('Ακολουθείς.')}</p>` : rel.following === 'pending' ? `<p class="notice" style="margin-top:1rem">${tr('Το αίτημά σου περιμένει έγκριση.')}</p>` : ''}
@@ -1368,11 +1764,24 @@ async function linkUser(link) {
             ${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
         </div>
         ${rel.is_self ? '' : `<div class="row row--tools">
+            <button class="button button--quiet" data-mute>${rel.muted ? tr('Άρση σίγασης') : tr('Σίγαση')}</button>
             <button class="button button--quiet" data-report>${tr('Αναφορά')}</button>
             <button class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
-        </div>`}`;
+        </div>
+        ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}`}`;
     linkBind(link);
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('user', u.id, { user: u, onBlocked: () => show('home') }));
+    app.querySelector('[data-mute]')?.addEventListener('click', async (ev) => {
+        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
+        ev.target.disabled = true;
+        try {
+            await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });
+            if (current === 'link') linkUser(link);
+        } catch (err) {
+            app.querySelector('#err').textContent = err.message;
+            ev.target.disabled = false;
+        }
+    });
     app.querySelector('[data-block]')?.addEventListener('click', async (ev) => {
         ev.target.disabled = true;
         try {
@@ -1401,10 +1810,186 @@ async function linkUser(link) {
     });
 }
 
+// ------------------------------------------------------------------ profile tab
+
+/** Rows of walks; a tap opens the walk. */
+function walkRows(list) {
+    return `<ul class="walks">${list.map((w) => {
+        const flag = w.status === 'completed' ? VALIDATION[w.validation_status] : STATUS[w.status];
+        return `<li><a href="#" data-id="${w.id}">
+            <strong>${km(w.distance_meters)} km</strong>
+            ${flag ? `<span class="tag tag--${esc(w.status === 'completed' ? w.validation_status : w.status)}">${esc(flag)}</span>` : `<span class="muted">${clock(w.active_duration_seconds * 1000)}</span>`}
+            <span class="when">${esc(w.route?.title || '')}${w.route?.title ? ' · ' : ''}${esc(when(w.started_at))}</span>
+        </a></li>`;
+    }).join('')}</ul>`;
+}
+
+function bindWalkRows() {
+    app.querySelectorAll('[data-id]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); show('walk', Number(a.dataset.id)); }));
+}
+
+async function viewProfile() {
+    app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    let u, walks;
+    try {
+        const id = await myId();
+        [u, walks] = await Promise.all([api('/users/' + id).then((r) => r.data), api('/walk-sessions?limit=3').then((r) => r.data).catch(() => null)]);
+    } catch (e) {
+        if (current === 'profile') app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
+        return;
+    }
+    if (current !== 'profile') return;
+    app.innerHTML = `
+        <header class="me">
+            ${avatar(u)}
+            <div><h1>${esc(name(u))}</h1>
+                <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}</p></div>
+        </header>
+        ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
+        <div class="stats stats--links">
+            <button type="button" data-jump><strong>${u.counts.posts ?? 0}</strong><span>${u.counts.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></button>
+            <button type="button" data-people="followers"><strong>${u.counts.followers ?? 0}</strong><span>${u.counts.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
+            <button type="button" data-people="following"><strong>${u.counts.following ?? 0}</strong><span>${tr('ακολουθεί')}</span></button>
+        </div>
+        <div id="requests"></div>
+        <p class="muted small" style="margin-top:0.6rem">${u.profile_visibility === 'public' ? tr('Δημόσιο προφίλ: το βλέπει ο καθένας, και στη σελίδα σου στο cityrova.gr.') : tr('Ιδιωτικό προφίλ: όσοι θέλουν να σε ακολουθήσουν περιμένουν την έγκρισή σου.')}</p>
+        <div class="row"><button class="button button--quiet" type="button" data-go="editProfile">${tr('Επεξεργασία προφίλ')}</button></div>
+        <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
+        ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
+        <nav class="menu" aria-label="${tr('Προφίλ')}">
+            <button type="button" data-go="walks"><span>🚶 ${tr('Όλες οι βόλτες μου')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="saved"><span>🔖 ${tr('Αποθηκευμένα')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="messages"><span>💬 ${tr('Μηνύματα')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="safety"><span>🛡️ ${tr('Κέντρο Ασφάλειας')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="settings"><span>⚙️ ${tr('Ρυθμίσεις')}</span><span aria-hidden="true">›</span></button>
+        </nav>
+        <h2 class="section-title">Walking Clubs</h2>
+        <div id="my-clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <h2 class="section-title" id="my-posts-title">${tr('Οι αναρτήσεις μου')}</h2>
+        <div id="my-posts"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <div class="row" hidden><button class="button button--quiet" type="button" data-more-posts>${tr('Περισσότερες')}</button></div>`;
+    bindWalkRows();
+    app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+    app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
+    app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
+
+    api('/me/follow-requests?limit=100').then((r) => {
+        if (current !== 'profile' || !r.data.length) return;
+        const n = r.data.length + (r.meta?.next_cursor ? '+' : '');
+        app.querySelector('#requests').innerHTML = `<button type="button" class="notice notice--button" data-go-requests>
+            ${r.data.length === 1 && !r.meta?.next_cursor ? tr('1 άτομο θέλει να σε ακολουθήσει') : tr('{n} άτομα θέλουν να σε ακολουθήσουν', { n })} ›</button>`;
+        app.querySelector('[data-go-requests]').addEventListener('click', () => show('requests'));
+    }).catch(() => {});
+
+    api('/clubs?mine=1&limit=20').then((r) => {
+        if (current !== 'profile') return;
+        app.querySelector('#my-clubs').innerHTML = r.data.length ? `<ul class="cards">${r.data.map((c) => `<li><button type="button" data-club="${c.id}">
+            <strong>${esc(c.name)}</strong>
+            <span class="muted small">${c.city ? esc(cityName(c.city)) + ' · ' : ''}${c.member_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: c.member_count })}</span>
+        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν είσαι μέλος σε κανένα Walking Club. Θα τα βρεις στην Ανακάλυψη.')}</p>`;
+        app.querySelectorAll('[data-club]').forEach((b) => b.addEventListener('click', () => show('link', 'club:' + b.dataset.club)));
+    }).catch((e) => { if (current === 'profile') app.querySelector('#my-clubs').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+
+    // My posts, newest first, 10 at a time.
+    const box = app.querySelector('#my-posts');
+    const moreBtn = app.querySelector('[data-more-posts]');
+    let cursor = null;
+    let shown = 0;
+    const mine = [];
+    const page = async () => {
+        moreBtn.disabled = true;
+        try {
+            const r = await api('/users/' + u.id + '/posts?limit=10' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            if (current !== 'profile') return;
+            if (!shown) box.innerHTML = '';
+            box.insertAdjacentHTML('beforeend', r.data.map((p) => postCard(p)).join(''));
+            drawPostMaps(box, r.data);
+            mine.push(...r.data);
+            bindPosts(box, mine, { onGone: () => { if (current === 'profile') show('profile'); } });
+            shown += r.data.length;
+            cursor = r.meta?.next_cursor || null;
+            moreBtn.parentElement.hidden = !cursor;
+            if (!shown) box.innerHTML = `<p class="muted">${tr('Δεν έχεις αναρτήσει ακόμη. Όταν μοιράζεσαι μια βόλτα, εμφανίζεται εδώ.')}</p>`;
+        } catch (e) {
+            if (current === 'profile') box.insertAdjacentHTML('beforeend', `<p class="error">${esc(e.message)}</p>`);
+        } finally {
+            moreBtn.disabled = false;
+        }
+    };
+    moreBtn.addEventListener('click', page);
+    page();
+}
+
+// ------------------------------------------------------------------ discover tab
+
+const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
+
+async function viewDiscover() {
+    app.innerHTML = `
+        <h1>${tr('Ανακάλυψη')}</h1>
+        <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
+            <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <ul class="people people--results" id="people" aria-live="polite"></ul>
+        <h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
+        <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <h2 class="section-title">Walking Clubs</h2>
+        <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <h2 class="section-title">${tr('Για να περπατήσεις')}</h2>
+        <nav class="menu">
+            <button type="button" data-curated><span>🗺️ ${tr('Επιλεγμένες διαδρομές της πόλης')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="challenges"><span>🏅 ${tr('Προκλήσεις')}</span><span aria-hidden="true">›</span></button>
+        </nav>`;
+    app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
+    app.querySelector('[data-go]').addEventListener('click', () => show('challenges'));
+
+    // People: searched as typed, after a short pause, from 2 characters.
+    const input = app.querySelector('#people-q');
+    const out = app.querySelector('#people');
+    let timer = null;
+    let asked = '';
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (q.length < 2) { out.innerHTML = ''; return; }
+        timer = setTimeout(async () => {
+            asked = q;
+            try {
+                const r = await api('/users/search?q=' + encodeURIComponent(q));
+                if (current !== 'discover' || asked !== input.value.trim()) return;
+                out.innerHTML = r.data.length ? r.data.map((p) => `<li><button type="button" class="person" data-user="${p.id}">
+                    <strong>${esc(name(p))}</strong> <span class="muted small">@${esc(p.username)}</span></button></li>`).join('')
+                    : `<li class="muted small">${tr('Δεν βρέθηκε κανείς.')}</li>`;
+                out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('link', 'user:' + b.dataset.user)));
+            } catch (e) {
+                out.innerHTML = `<li class="error">${esc(e.message)}</li>`;
+            }
+        }, 350);
+    });
+    onLeave(() => clearTimeout(timer));
+
+    const fill = (id, html) => { if (current === 'discover') app.querySelector(id).innerHTML = html; };
+    api('/walk-events?scope=upcoming&limit=5').then((r) => {
+        fill('#events', r.data.length ? `<ul class="cards">${r.data.map((e) => `<li><button type="button" data-walk="${e.id}">
+            <strong>${esc(e.title)}</strong>
+            <span class="muted small">${esc(when(e.starts_at))}</span>
+            <span class="muted small">📍 ${esc(e.meeting_point?.label || '')}${e.pace ? ' · ' + esc(PACE[e.pace] || '') : ''} · ${e.participant_count === 1 ? tr('1 συμμετέχει') : tr('{n} συμμετέχουν', { n: e.participant_count ?? 0 })}</span>
+        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις.')}</p>`);
+        app.querySelectorAll('[data-walk]').forEach((b) => b.addEventListener('click', () => show('link', 'walk:' + b.dataset.walk)));
+    }).catch((e) => fill('#events', `<p class="error">${esc(e.message)}</p>`));
+    api('/clubs?limit=5').then((r) => {
+        fill('#clubs', r.data.length ? `<ul class="cards">${r.data.map((c) => `<li><button type="button" data-club="${c.id}">
+            <strong>${esc(c.name)}</strong>
+            <span class="muted small">${c.city ? esc(cityName(c.city)) + ' · ' : ''}${c.member_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: c.member_count })}${c.membership?.status === 'active' ? ' · ' + tr('Είσαι μέλος') : ''}</span>
+        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ακόμη Walking Club.')}</p>`);
+        app.querySelectorAll('[data-club]').forEach((b) => b.addEventListener('click', () => show('link', 'club:' + b.dataset.club)));
+    }).catch((e) => fill('#clubs', `<p class="error">${esc(e.message)}</p>`));
+}
+
 // ------------------------------------------------------------------ settings
 
 function viewSettings() {
     app.innerHTML = `
+        <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${tr('Ρυθμίσεις')}</h1>
         ${DEBUG ? `<form id="settings">
             <label>${tr('Διακομιστής API')} <input name="api" type="url" value="${esc(store.api)}" required></label>
@@ -1424,18 +2009,20 @@ function viewSettings() {
                 <option value="el" lang="el">Ελληνικά</option>
                 <option value="en" lang="en">English</option>
             </select></label>
-        <h2 style="margin-top:1.8rem">${tr('Αποκλεισμένα άτομα')}</h2>
-        <p class="muted small">${tr('Εσύ και αυτά τα άτομα δεν βλέπετε ο ένας το προφίλ, τις αναρτήσεις και τα μηνύματα του άλλου.')}</p>
-        <div id="blocked" style="margin-top:0.6rem"><p class="muted small">${tr('Φόρτωση…')}</p></div>
-        <div class="row"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button></div>
-        <p class="muted small" style="margin-top:1.5rem">${tr('Η διαγραφή του λογαριασμού και των δεδομένων σου γίνεται από τη σελίδα διαγραφής, όπου βλέπεις και πώς ακυρώνεται.')}</p>
-        <div class="row"><button class="button button--quiet" data-delete>${tr('Διαγραφή λογαριασμού')}</button></div>
-        <p class="muted small" style="margin-top:1.5rem">CITYROVA ${VERSION} · ${tr('Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.')}</p>`;
+        <nav class="menu" style="margin-top:1.8rem">
+            <button type="button" data-safety><span>🛡️ ${tr('Κέντρο Ασφάλειας')}</span><span aria-hidden="true">›</span></button>
+        </nav>
+        <p class="muted small" style="margin-top:0.4rem">${tr('Ζώνες απορρήτου, σίγαση και αποκλεισμοί, τα δεδομένα σου και διαγραφή λογαριασμού.')}</p>
+        <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>
+            <button class="button button--quiet" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
+        <p class="error" id="signout-err" role="alert"></p>
+        <p class="muted small" style="margin-top:1.5rem">CITYROVA ${VERSION}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     const contribute = app.querySelector('#contribute');
     const dmFrom = app.querySelector('#dm-from');
     const lang = app.querySelector('#lang');
     lang.value = languageChoice();
-    renderBlocked(app.querySelector('#blocked'));
+    app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
     lang.addEventListener('change', () => setLanguage(lang.value));
     api('/profile/me').then((r) => {
         contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
@@ -1469,18 +2056,31 @@ function viewSettings() {
         await Recorder?.configure({ apiBase: store.api, token: store.tokens?.access_token });
         show('settings');
     });
-    app.querySelector('[data-delete]').addEventListener('click', () => window.open(store.api.replace(/\/api\/v1\/?$/, '') + '/account-deletion', '_blank'));
     app.querySelector('[data-signout]').addEventListener('click', async () => {
         if (store.tokens?.refresh_token) {
             api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token }, retry: false }).catch(() => {});
         }
         signOut();
     });
+    app.querySelector('[data-signout-all]').addEventListener('click', async (e) => {
+        if (!confirm(tr('Αποσύνδεση από όλες τις συσκευές, και από αυτήν; Θα χρειαστεί να συνδεθείς ξανά παντού.'))) return;
+        e.target.disabled = true;
+        try {
+            await api('/auth/logout-all', { method: 'POST', retry: false });
+            signOut();
+        } catch (error) {
+            app.querySelector('#signout-err').textContent = error.message;
+            e.target.disabled = false;
+        }
+    });
 }
 
 // ------------------------------------------------------------------ for social.js
 
-export { app, api, esc, name, show, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent };
+export {
+    app, api, esc, name, cityName, show, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
+    siteUrl, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps,
+};
 
 // ------------------------------------------------------------------ boot
 
@@ -1495,13 +2095,23 @@ if (Recorder) {
     // A shared link the app was opened with, later ones while it runs, and (first launch only) the
     // Play Install Referrer of an install that started from a shared link's store button.
     AppPlugin?.addListener('appUrlOpen', ({ url }) => queueLink(url));
+    // Back on the sign-up, email and password screens returns to sign-in; elsewhere it leaves the app, as before.
+    AppPlugin?.addListener('backButton', () => {
+        // Sign-up screens → sign-in; any other screen → the one below it, else Feed; Feed and sign-in leave the app.
+        if (AUTH_VIEWS.has(current)) return current === 'login' || current === 'pendingDeletion' ? AppPlugin.exitApp() : show('login');
+        const open = document.querySelector('.sheet');
+        if (open) return open.remove();
+        if (back()) return;
+        if (current !== 'home') return show('home');
+        AppPlugin.exitApp();
+    });
     const firstRun = Links && !localStorage.getItem(REFERRER_CHECKED);
     const [config, launch, referrer] = await Promise.all([
         within(Links?.config(), 8000),
         within(AppPlugin?.getLaunchUrl(), 8000),
         firstRun ? within(Links.installReferrer(), 8000) : null,
     ]);
-    if (config?.apiBase) Object.assign(build, { apiBase: config.apiBase, linkHost: config.linkHost });
+    if (config?.apiBase) Object.assign(build, { apiBase: config.apiBase, linkHost: config.linkHost, googleSignIn: config.googleSignIn === true });
     if (launch?.url) queueLink(launch.url);
     if (firstRun) {
         localStorage.setItem(REFERRER_CHECKED, '1');
@@ -1511,5 +2121,5 @@ if (Recorder) {
     await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
     const s = await Recorder?.status().catch(() => null);
     if (s && (s.state === 'recording' || s.state === 'paused')) return show('record');
-    if (!openPendingLink()) show('home');
+    if (!(await deletionPending())) openStart();
 })();

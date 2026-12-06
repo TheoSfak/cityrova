@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-06 (end of Phase 8)_
+_Last updated: 2026-12-06 (Phase 9 in progress: steps 1–4 done)_
 
 ## Environment
 
@@ -373,7 +373,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Not done / not verified:**
   - Not tested on a real phone: real GPS noise, battery, Doze and OEM background killers.
   - No release build: signing, R8, a production HTTPS API base and the Play listing are still to come.
-  - No privacy-zone screen in the app yet; the API exists. Registration and password reset happen on the website.
+  - No privacy-zone screen in the app yet; the API exists. Password reset happens on the website. (Corrected in Phase 9: there is no sign-up page on the website either. Privacy zones are in the app since Phase 9 step 3.)
   - Notification permission denial is untested.
   - `npm audit` flags `tar` inside `@capacitor/cli`, which is a dev-only tool.
 
@@ -786,3 +786,238 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Messages, live location and challenges have run only on the emulator, with simulated positions, not on a real phone.
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
+
+## Phase 9: The full social app on Android (in progress: steps 1–4 of 10 done)
+
+**Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
+
+**Correction:** Phase 4 says "Registration and password reset happen on the website". That is wrong: the website has a password reset page but no sign-up page. Until Phase 9 step 1, nobody could create an account except through the API; the app now has sign-up.
+
+**Plan.** Each step ends with `npm run check`, the server tests and an emulator run in Greek and English. Server changes come with migrations and tests first.
+
+1. **Account (blocks release).**
+   - In-app sign-up: email, password, display name, username (checked live with `/auth/username-available`), date of birth (18+), city, and acceptance of the terms and privacy policy.
+   - Then a "check your email" screen with resend.
+   - "Forgot password" from the login screen.
+   - "Sign out of all devices" in Settings.
+   - Google Sign-In through a native plugin and `POST /auth/google`. It needs the owner's Google OAuth client ids (`GOOGLE_CLIENT_IDS`); until then the button stays hidden.
+2. **Navigation as in the spec (§3.1):** Feed, Discover, Walk, Map, Profile. "My walks" and Settings move into Profile.
+3. **Profile and Safety Center (blocks release).**
+   - My profile: photo, bio, counts, my posts, my walks, my clubs. Editing name, bio, photo, city and visibility.
+   - Followers and following lists; accepting or declining follow requests.
+   - Safety Center:
+     - privacy zones (home, work) set on a map, using `/safety/privacy-zones`;
+     - muted and blocked people;
+     - data export (`/account/export-request`);
+     - account deletion.
+   - The Settings text that points to a Safety Center that does not exist goes away.
+4. **Posts in the feed.**
+   - Reactions (like, kudos, fire, heart) and comments, each comment with Report and with Delete for its author.
+   - Save, and a "Saved" list. Post detail.
+   - A new photo or text post. Edit and delete your own posts.
+   - Shared co-walk posts let the people tagged add photos to the album (Phase 5 gap).
+5. **People:**
+   - Search;
+   - every profile reachable in the app (not only through shared links), with its posts, Follow, Message, Mute, Report and Block.
+6. **Discover.**
+   - **Group walks:** list and filters; create (meeting point on a map, public places only); join or request; the organizer approves and invites; the event chat with polling while open; the after-walk album; "Thank the organizer".
+   - **Clubs:** list, create, club feed, members, admin tools (approve, roles, remove).
+   - **Curated routes and people.**
+7. **"Πάμε μια βόλτα;" pings:** create (2 hours, area not address), buddies' pings on the feed, "Μέσα!" and the short chat.
+8. **Notifications.**
+   - A notifications screen with an unread badge; each item opens what it is about.
+   - **Push:** the Capacitor push plugin registers the phone with `/devices/push-token` and opens the right screen on tap. It needs the owner's Firebase project: `google-services.json` in the app, `FCM_PROJECT_ID` and `FCM_CREDENTIALS` on the server. Without them the server's `log` driver is used for testing, and delivery to a phone cannot be verified.
+9. **Points and achievements (spec §4.8; server work too).**
+   - An append-only `points_ledger`, written once per event (idempotency key) with daily caps.
+   - A few achievements (first walk, 10 km, first group walk, first co-walk…).
+   - Shown on the profile, and as an Achievement post when the person chooses.
+10. **Close the phase:** update the access audit for any new routes, the Play Data safety notes (comments, notifications), the security audit, and this file.
+
+**Owner steps for this phase:**
+- Google OAuth client ids (Android and web) for Google Sign-In.
+- A Firebase project, with `google-services.json` and a service-account key, for push.
+
+**Done when:** a new person can install the app, create an account, set privacy zones, find and follow people, post, react, comment, join or create group walks and clubs, send pings, see notifications, and record walks, all without the website.
+
+### Step 1: Account ✅ (Google sign-in written, not run)
+
+**Done**
+- **Sign-in screen:** "Forgot your password?", and "Create account" below it.
+  - When the email is not verified yet, the error comes with "Send the link again".
+  - Back on the sign-up, email and password screens returns to sign-in. Elsewhere it leaves the app, as before.
+- **Sign-up** (`POST /auth/register`):
+  - name, username, email, password (10+ characters), date of birth, city ("I will choose later" is allowed), and three boxes: 18 or older, the terms, the privacy policy. The terms and privacy links open the site in the phone's browser, in the app's language.
+  - The username is checked while typing (`/auth/username-available`, after a short pause) and kept lowercase.
+  - The form checks everything before sending, and shows the server's messages under the field they belong to.
+  - The date picker stops at the latest date of birth that is 18 today; the server checks again.
+- **"Check your email" screen:**
+  - it does not say whether the email already had an account, as the server does not;
+  - "Send the link again" (`/auth/resend-verification`);
+  - "Sign in" with the email filled in.
+- **New password:** asks for the email (`/auth/forgot-password`). The answer is the same whether an account exists or not. The link opens the site's reset page.
+- **Settings → "Sign out of all devices":** asks first, then calls `/auth/logout-all` and signs out here too.
+- **Google sign-in:**
+  - The Android `Links` plugin gains `googleSignIn()`, using Credential Manager's "Sign in with Google" sheet. `config()` says whether the build has a client id (`-PcityrovaGoogleClientId`).
+  - The button shows only then. The id token goes to `POST /auth/google`.
+  - A new person gets a short form for date of birth, city and the three boxes (`REGISTRATION_INCOMPLETE`).
+  - The iOS plugin answers "not available", so `native-check` still passes.
+  - The release ProGuard rules keep Credential Manager's Play services provider.
+- **Fixed on the way:** the `hidden` attribute now always wins in the app's CSS. Before, a hidden `.row` or `.button` (the curated-route Report button for your own route, for example) could still show.
+
+**Tested**
+- `php tests/run.php`: **161 passed, 0 failed**. New in `AuthFlowTest`: the requests the sign-up screen sends: the username check (taken, free, malformed), an English error under the date of birth for a 17-year-old, sign-up with no city, and "send again" answering the same for a pending account and an unknown email.
+- `npm run check`: 372 texts, all translated; native check passes.
+- Debug and release builds compile. The release build is minified with R8.
+- **Emulator** (Pixel 8, cold boot with 3 GB, debug build), with one `[DEV]` account made through the new screens and removed afterwards:
+  - **English:**
+    - sign-in screen without a Google button;
+    - sign-up: the username check (taken, then free), the errors for an empty form;
+    - a full sign-up to "Check your email"; "Send the link again" showed "We sent it again";
+    - sign-in refused with "Verify your email first" and the resend button;
+    - after opening the link from the dev mail folder, sign-in reached home;
+    - "Sign out of all devices": the confirm dialog, then sign-in; the server showed no live sessions and an `auth.logout_all` audit entry;
+    - "Forgot your password?": the confirmation, and a reset email in English whose link opens the reset page;
+    - Back from the password screen returned to sign-in.
+  - **Greek:**
+    - the sign-in and sign-up screens in Greek; cities sorted by their Greek names;
+    - "Nikos.Walk" typed became "nikos.walk", shown as available;
+    - the Terms link opened Chrome and did not tick its box.
+
+**Not done / known gaps**
+- **Google sign-in has never run.** It needs the owner's OAuth clients (see `docs/PLAY_RELEASE.md` §3): a web client id in `GOOGLE_CLIENT_IDS` and in the build, and an Android client with the signing key's SHA-1.
+- **Links in emails open the website, not the app.** Verifying the email and setting a new password happen in the browser; the person then comes back to the app and signs in.
+- **The emulator needs `adb shell pm grant gr.cityrova.app android.permission.ACCESS_LOCAL_NETWORK` again** after its app data is cleared (debug builds only, to reach the computer's server). This is already in `GPS_DEVICE_MATRIX.md`.
+
+### Step 2: Navigation ✅
+
+**Done**
+- **Five tabs, as in the spec (§3.1):** Feed, Discover, Walk, Map, Profile. Walk is the highlighted middle button.
+  - "My walks" and Settings moved into Profile; Challenges moved into Discover; Messages stays on Feed and is also in Profile.
+- **Back:**
+  - The app keeps the screens below the current one. "‹ Back" buttons and the phone's Back key return to the screen you came from: a profile, club or group walk opened in Discover goes back to Discover, a walk opened in Profile goes back to Profile.
+  - Choosing a tab starts afresh. Opening a screen that is already below (Messages from a thread, the list after leaving a challenge) goes back to it instead of piling up.
+  - Back closes an open sheet first. On a screen with nothing below it, Back goes to Feed; on Feed it leaves the app.
+  - Every back button now reads "‹ Back", since where it leads depends on how you got there.
+- **Profile tab:** photo (or initial), name, @username, city, bio, posts/followers/following counts, whether the profile is public or private, the 3 latest walks, and links to all walks, Messages and Settings.
+- **Discover tab**, from what the server already offers:
+  - **people search** as you type (`/users/search`, 2+ characters); a result opens the person's profile with Follow, Message, Report and Block;
+  - the next 5 **group walks** you may see (`/walk-events`), with time, meeting place, pace and how many go;
+  - 5 **Walking Clubs** (`/clubs`), with city, members and "You are a member";
+  - **Featured routes** (opens the Map on its "Featured" layer) and **Challenges**.
+  - Creating group walks and clubs, joining, and the full lists come in step 6.
+- City names now follow the app's language everywhere (profiles, clubs, walks, challenges, the map's city picker).
+- The empty Feed now points to Discover instead of "follow friends on the website".
+
+**Tested**
+- `npm run check`: 391 texts, all translated. `php tests/run.php`: **161 passed, 0 failed** (no server change in this step).
+- **Emulator** (debug build), with `[DEV]` data from a scratch script (a signed-in user with two walks, a second person, a club and a group walk), removed afterwards:
+  - **English:**
+    - the five tabs;
+    - Discover listed the group walk ("Πλατεία Λιονταριών · Relaxed pace · 1 going") and the club ("Heraklion · 1 member");
+    - searching "e2e_emunav" found the second person; their profile, the club and the group walk each opened, and the phone's Back returned to Discover each time;
+    - Featured routes opened the Map on "Curated"; Challenges opened, and Back returned to Discover;
+    - Profile: two recent walks; walk → Back → Profile; All my walks → walk → "‹ Back" → list → Back → Profile; Settings → "‹ Back" → Profile;
+    - Feed → Messages → Back → Feed, with the app still open; Back on Feed left the app.
+  - **Greek:** the tabs (Ροή, Ανακάλυψη, Βόλτα, Χάρτης, Προφίλ), "1 συμμετέχει", "Ηράκλειο · 1 μέλος", the Profile texts and Greek dates.
+- **Found and fixed during the run:** Back from a screen just above Feed went to Feed and then closed the app. The meeting place was blank in the list. The search box was too narrow. "1 members" is now "1 member".
+
+**Not done / known gaps**
+- Followers, following and posts on the Profile are counts only; the lists, editing the profile and the Safety Center are step 3 (done below).
+- Discover shows the first 5 of each list, with no city filter or "more" yet (step 6).
+- The tab bar has text labels only, no icons.
+
+### Step 3: Profile and Safety Center ✅
+
+**Done**
+- **Profile tab:**
+  - Photo, name, @username, city, bio. The post, follower and following counts are buttons: followers and following open their lists, posts scrolls to "My posts". Counts of 1 now read "1 post", "1 follower".
+  - "N people want to follow you" when follow requests are waiting.
+  - "Edit profile", the 3 latest walks, then All my walks, Messages, **Safety Center** and Settings.
+  - My Walking Clubs (`/clubs?mine=1`) and **My posts**, 10 at a time with "More" (the same post cards as the feed, route drawn).
+- **Followers and following lists** (`/users/{id}/followers|following`, paged): each person opens their profile. On my own lists, "Remove" a follower (`DELETE /me/followers/{id}`) and "Unfollow", each after a confirmation.
+- **Follow requests** (`/me/follow-requests`): Accept or Decline per person; the row then says "Follows you" or "Declined".
+- **Edit profile** (`PATCH /profile/me`):
+  - photo: picked from the phone, previewed at once, uploaded on save (`POST /media`, purpose `avatar`), then the app waits up to 20 s for it to be processed; "Remove photo" too. The screen says the photo is public and that its location and camera data are removed;
+  - name, username (kept lowercase, checked while typing against the other accounts), bio with a 300-character counter, city (or none);
+  - **who sees the profile**: public or private, each explained. Going from private to public with requests waiting asks first, since the server then accepts them all;
+  - age: hidden, or the age group shown.
+  - The server's field messages show under their fields.
+- **Mute** on other people's profiles, next to Report and Block, with a confirmation; a muted profile says so and offers "Unmute".
+- **Safety Center** (Profile → Safety Center, and from Settings):
+  - **Privacy zones** (`/safety/privacy-zones`): the list with Delete (asks first: shared routes are worked out again); "+ New zone" opens a map where the pin in the centre is the zone's centre, with "My location", the existing zones drawn faintly, home / work / other, an optional name and a 100–1000 m radius slider drawn as a circle. Up to 5.
+  - **Muted** people with "Unmute", and **Blocked** people with "Unblock" (moved here from Settings).
+  - **Meeting people:** four short tips (public place, tell someone and use "Share where you walk", no address in messages, leave and report; 112 in danger) and a button to the site's safety guide.
+  - **Your data:** "Request my data" (`/account/export-request`); a second request the same day gets a clear "already requested today".
+  - **Delete account, in the app** (`POST /account/deletion-request`): a sheet asks for the password (or "DELETE" for a Google-only account), then the app is signed out and the sign-in screen shows the deletion date.
+- **Signing in to an account waiting for deletion** (after sign-in and at app start): a screen with the date, "Cancel deletion" (`DELETE /account/deletion-request`, then Feed) and "Sign out". No tab bar; Back leaves the app.
+- **Settings:** the blocked list, the link to the website's deletion page and the outdated "privacy zones are set in the Safety Center" line are gone; a "Safety Center" row replaces them.
+- **Fixed on the way:** the app kept the signed-in person's id after signing out, so signing in as someone else could show the previous person's profile. It is now forgotten on sign-out and sign-in.
+
+**Tested**
+- `php tests/run.php`: **161 passed, 0 failed**. `AuthFlowTest`'s in-app deletion test now also checks what the app relies on: with a deletion pending, `/profile/me` answers with the date while the person's profile is 404, and the profile is back after cancelling.
+- `npm run check`: 488 texts, all translated; native check passes.
+- **Emulator** (debug build), with `[DEV]` data from a scratch script (a private account with a buddy, two follow requests, someone followed, a club, a post and a walk), removed afterwards:
+  - **English:**
+    - Profile: counts, "2 people want to follow you", the club, the post;
+    - requests: Accept and Decline (the database showed one accepted, the other gone);
+    - followers and following lists; Unfollow with a real tap on the confirmation (database checked);
+    - Edit profile: a photo chosen in Android's photo picker, new name and bio, public, age group; the confirmation about waiting requests; the profile showed the new photo (processed by the worker, EXIF stripped, public) and the waiting request was accepted;
+    - a username someone else has: "Someone else already has it" while typing, and the server's message under the field on save;
+    - a new privacy zone: Android's location prompt, then "My location" moved the map to the emulator's GPS position; the zone was saved there with a 300 m radius, and Back returned to the Safety Center;
+    - "Request my data": the export was built and emailed; a second request gave the "already requested today" message;
+    - Mute from a profile (real tap on the confirmation), listed in the Safety Center, Unmute;
+    - Delete account: a wrong password gave "Wrong password."; the right one scheduled the deletion (status `pending_deletion`, no live sessions) and showed the date on the sign-in screen; signing in again opened the "being deleted" screen; Back left the app and reopening came back to it; "Cancel deletion" opened Feed and the account was active again.
+  - **Greek:** the follow requests screen, the Safety Center, deleting a zone with a real tap on its confirmation, Settings → Safety Center → Back → Settings → Back → Profile, "1 ανάρτηση".
+- **Found and fixed during the run:**
+  - The username field made the edit form wider than the screen, so the page slid sideways. Fixed in the CSS; the page is now exactly the screen's width.
+  - People rows with two buttons squeezed the names into narrow columns. The username now sits under the name, and the buttons move to their own line when there is no room.
+  - "1 posts" and "1 followers" (from step 2).
+
+**Not done / known gaps**
+- **Account deletion for Google-only accounts** (typing DELETE) is written but was not run on the emulator: there is no Google sign-in yet. The server side is tested.
+- **Android's photo picker allows choosing several photos** for the profile photo; the app uses the first one.
+- The followers and following lists of **other people** are not opened from their profiles yet (step 5).
+- The deletion grace period (14 days by default, `auth.deletion_grace_days`) is not stated before deleting; the exact date is shown right after.
+- Nothing here was tried on a real phone.
+
+### Step 4: Posts ✅
+
+**Done**
+- **Post cards** (Feed, Profile → My posts, Saved, the post screen):
+  - the author opens their profile; club name, time, "edited", and on my own posts who sees them;
+  - text and route map open the post; up to 4 photos with "+N" (all of them on the post screen, where a photo opens full size);
+  - **reactions** 👍 🙌 🔥 ❤️ with counts: one per person, tap another to switch, tap again to remove (`PUT`/`DELETE /posts/{id}/reaction`);
+  - "Comment", "1 comment", "N comments" and **Save** / "Saved" (`POST`/`DELETE /posts/{id}/save`);
+  - "⋯": on my posts **Edit post** and **Delete post** (asks first; the photos, reactions and comments go with it); on other people's posts the existing Report, Mute and Block menu.
+- **Post screen** (`/posts/{id}`): the full card, then the comments (30 at a time, oldest at the top, "Older comments" above), each with its author, time, **Delete** for whoever may delete it and **Report** for other people's comments (the report sheet, titled "Report comment"). A box at the bottom adds a comment (up to 1000 characters). The card's comment count follows.
+- **Shared co-walk album** (Phase 5 gap): on a co-walk post, the owner and every confirmed companion see "Shared album" with "Add photos" (the phone's picker, up to 10 at a time, "N of 30 photos of yours"). Each photo is uploaded, processed by the worker and added (`POST /posts/{id}/album`). Whoever added a photo, and the post's owner, can remove it with × (asks first; `DELETE /posts/{id}/album/{media}`).
+  - Server: post blocks now say `can_add_photos` and `album_limit`, so the app shows the tools only to the people the server lets add. `SocialWalksTest` checks it for the owner, a companion and a stranger.
+- **New post** (Feed → "✏️ New post"): text with a 2000-character counter, up to 10 photos with previews and ×, who sees it (Everyone, My followers, Only my Walking Buddies, Only me; my default from the privacy settings is preselected). Photos are uploaded one by one and processed before the post is made. The screen says location and camera details are removed.
+- **Edit post:** text and who sees it (a club post keeps its club). Photos are fixed once posted, and the screen says so.
+- **Saved** (Profile → 🔖 Saved, `/me/saved-posts`, 10 at a time with "More"): only I see it.
+
+**Tested**
+- `php tests/run.php`: **161 passed, 0 failed**.
+- `npm run check`: 529 texts, all translated; native check passes.
+- **Emulator** (debug build, the worker running), with `[DEV]` data from a scratch script (an account, a buddy whose co-walk post tags them, someone with a three-photo post and two comments), removed afterwards with every file it made:
+  - **English:**
+    - reactions: 🔥 then ❤️ then off, each checked in the database; Save, and the post in Saved;
+    - a comment typed on the post screen, then deleted with a real tap on the confirmation (the comment count on the post went back to 0);
+    - Report on someone else's comment: the report was stored as `comment`, `spam`, against the right person;
+    - the shared album: a photo chosen in Android's photo picker was added (stored without its EXIF data), × appeared only on it, and removing it deleted the row and the files;
+    - a photo opened full size;
+    - "Write something or choose a photo." on an empty post; a post with text and a photo; edited to "Everyone" with new text ("edited" shown); deleted from Profile with a real tap on the confirmation (photos removed too).
+  - **Greek:** the post screen with the shared album and comments, the composer, and the "⋯" menu on my own post.
+- **Found and fixed during the run:**
+  - The full-size photo pointed at `localhost`, which is the phone itself on the emulator. It now goes through the same address rewrite as the thumbnails.
+  - The comment count on the post card did not change after adding or deleting a comment.
+  - "N of 30 photos of yours" did not drop after removing a photo.
+  - The Edit button in the "⋯" menu said "Processing" in English: the Greek «Επεξεργασία» means both. It now says «Επεξεργασία ανάρτησης» / "Edit post".
+  - Typed text in the composer was semi-bold (inherited from its label); text boxes are now in the normal weight.
+  - "Up to 10 photos in a post." never showed, and an old error stayed after typing; both fixed.
+
+**Not done / known gaps**
+- **Unsaving from the Saved list** keeps the card there until the list is opened again (so a mistaken tap can be undone).
+- **Comments cannot be edited**, only deleted: the server has no edit for comments.
+- Comment and reaction notifications already come from the server; showing them in the app is step 8.
+- Nothing here was tried on a real phone.

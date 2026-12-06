@@ -47,6 +47,7 @@ gradlew.bat bundleRelease
 - The output is `android/app/build/outputs/bundle/release/app-release.aab`, signed with the upload key from `keystore.properties`.
 - Defaults: API `https://cityrova.gr/api/v1`, App Link host `cityrova.gr`. Override with `-PcityrovaLinkHost=…` / `-PcityrovaApiBase=…`.
 - Raise `versionCode` and `versionName` in `android/app/build.gradle` for every upload.
+- **Google sign-in (optional, Phase 9).** Build with `-PcityrovaGoogleClientId=<OAuth web client id>`. Without it the app shows no Google button. The same web client id must be in the server's `GOOGLE_CLIENT_IDS`. In Google Cloud, also create an **Android** OAuth client for `gr.cityrova.app` with the SHA-1 of the Play app signing key (and of the upload key for internal tests). Not verified yet: no client id exists.
 
 ## 4. Play Console (you)
 
@@ -55,7 +56,7 @@ gradlew.bat bundleRelease
 | Item | Answer for CITYROVA |
 |---|---|
 | Privacy policy URL | `https://cityrova.gr/privacy` |
-| Account deletion URL | `https://cityrova.gr/account-deletion`. The app links to it from Settings → "Διαγραφή λογαριασμού" |
+| Account deletion URL | `https://cityrova.gr/account-deletion` (for people without the app). In the app: Profile → Safety Center → "Διαγραφή λογαριασμού", confirmed with the password; signing in again before the date offers to cancel |
 | Target audience | 18+ only (sign-up requires age 18+; spec §1) |
 | Ads | No ads |
 | Content rating | Questionnaire: social / user-generated content (posts, comments, chat, photos), users can interact and meet, location is shared by choice. No violence, gambling or purchases |
@@ -127,3 +128,15 @@ gradlew.bat bundleRelease
 - The location use is unchanged for the foreground-service declaration: still only during a walk the user started. Live location sharing reuses the points the recording already uploads.
 - Verified on the emulator (debug build): messages, live location (sharing and following), challenges (list, join, create, leaderboard), the English and Greek interfaces.
 - The iOS app has its own checklist: `IOS_RELEASE.md`.
+
+## 7. Phase 9 (in progress)
+
+- **Account in the app (step 1):** sign-up with the 18+ declaration and consents, a "check your email" screen with resend, "forgot password", and "sign out of all devices". Before this, accounts could only be created through the API.
+  - Verified on the emulator (debug build, English and Greek): sign-up, username check, field errors, resend, sign-in refused until the email is verified, sign-in after the link, sign out of all devices (the server revoked the session), forgot password (email in the account's language), Back to sign-in, and the Terms link opening Chrome.
+  - The release build still compiles and minifies with R8 after the Credential Manager libraries were added.
+- **Profile and Safety Center (step 3):** editing the profile (photo, name, username, bio, city, public or private, age group), followers, following and follow requests, Mute, and a Safety Center with privacy zones on a map, muted and blocked people, safety tips, data export and in-app account deletion. Verified on the emulator in English and Greek.
+  - **Data safety:** the profile photo was already listed (photos, user content). Account deletion is now also in the app, as Play prefers.
+- **Posts (step 4):** reactions, comments with Report and Delete, Save and a Saved list, a post screen, new text and photo posts, editing and deleting your own posts, and the shared album of co-walk posts. Verified on the emulator in English and Greek.
+  - **Data safety:** no new data types: posts, photos and comments are already listed as user content. Comments can be reported, as Play's user-generated content policy asks.
+- **Google sign-in:** written (Credential Manager and `POST /auth/google`, with a completion form for new accounts), but hidden and **never run**: it needs the client ids above.
+- **Data safety:** no new data. The sign-up asks for what the table above already lists (email, name, date of birth, optional city).

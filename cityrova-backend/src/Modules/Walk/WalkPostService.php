@@ -203,9 +203,11 @@ final class WalkPostService
     public static function blocks(array $posts, int $viewerId): array
     {
         $bySession = [];
+        $postRows = [];
         foreach ($posts as $p) {
             if (!empty($p['session_id'])) {
                 $bySession[(int) $p['session_id']] = (int) $p['id'];
+                $postRows[(int) $p['session_id']] = $p;
             }
         }
         if (!$bySession) {
@@ -229,6 +231,17 @@ final class WalkPostService
         }
         $moments = MomentService::publicFor($shareable);
         $companions = self::companionCards(array_keys($shareable), $viewerId);
+        // Sessions where the viewer is a confirmed companion: they may add photos to the co-walk album.
+        $companionOf = [];
+        if ($viewerId && $shareable) {
+            [$cin, $cparams] = Database::in(array_keys($shareable), 'ca');
+            foreach (Database::fetchAll(
+                "SELECT session_id FROM walk_session_companions WHERE session_id IN ({$cin}) AND companion_user_id = :v AND status = 'accepted'",
+                $cparams + ['v' => $viewerId]
+            ) as $c) {
+                $companionOf[(int) $c['session_id']] = true;
+            }
+        }
 
         $out = [];
         foreach ($rows as $r) {
@@ -257,6 +270,10 @@ final class WalkPostService
                 'companions' => $companions[$sid] ?? [],
                 'moments' => $moments[$sid] ?? [],
                 'vibe_tag' => MomentService::mainVibe($moments[$sid] ?? []),
+                // The shared album of a co-walk post: its owner and confirmed companions add photos.
+                'can_add_photos' => $viewerId > 0 && ($postRows[$sid]['post_type'] ?? null) === 'co_walk'
+                    && ((int) $postRows[$sid]['user_id'] === $viewerId || isset($companionOf[$sid])),
+                'album_limit' => self::ALBUM_PER_PERSON,
             ];
         }
         return $out;

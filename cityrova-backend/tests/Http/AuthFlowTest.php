@@ -90,6 +90,41 @@ T::test('register returns 202 and does not reveal existing emails', function () 
     check_same($first['json']['data'], $again['json']['data'], 'identical responses');
 });
 
+T::test('the app sign-up screen: live username check, resend, English field errors, city chosen later', function () use ($base, $email, $password, $username, $run) {
+    $taken = http('GET', "$base/api/v1/auth/username-available?username=$username");
+    check_same(200, $taken['status']);
+    check_same(false, $taken['json']['data']['available'], 'a registered username is taken');
+    check_same(true, http('GET', "$base/api/v1/auth/username-available?username=free_{$run}")['json']['data']['available']);
+    check_same(422, http('GET', "$base/api/v1/auth/username-available?username=A")['status'], 'a malformed one is refused');
+
+    // The app sends Accept-Language; a minor's sign-up is refused with the message under the field, in English.
+    $r = http('POST', "$base/api/v1/auth/register", [
+        'email' => "e2e-{$run}-young@cityrova.test", 'password' => $password, 'display_name' => 'E2E', 'username' => "young_$run",
+        'date_of_birth' => gmdate('Y-m-d', strtotime('-17 years')), 'city_id' => null,
+        'accept_terms' => true, 'accept_privacy' => true, 'confirm_age_18' => true,
+    ], ['Accept-Language' => 'en']);
+    check_same(422, $r['status']);
+    $message = (string) ($r['json']['error']['fields']['date_of_birth'][0] ?? $r['json']['error']['fields']['date_of_birth'] ?? '');
+    check($message !== '' && !preg_match('/\p{Greek}/u', $message), 'English message for the date of birth: ' . $message);
+
+    // "I will choose later": no city.
+    $later = "e2e-{$run}-later@cityrova.test";
+    check_same(202, http('POST', "$base/api/v1/auth/register", [
+        'email' => $later, 'password' => $password, 'display_name' => 'E2E Later', 'username' => "later_$run",
+        'date_of_birth' => '1991-05-06', 'city_id' => null, 'accept_terms' => true, 'accept_privacy' => true, 'confirm_age_18' => true,
+    ])['status']);
+    $row = Database::fetch('SELECT p.city_id, u.email_verified_at FROM users u JOIN user_profiles p ON p.user_id = u.id WHERE u.email = :e', ['e' => $later]);
+    check($row !== null, 'account created');
+    check_same(null, $row['city_id']);
+    check_same(null, $row['email_verified_at'], 'waits for the email link');
+
+    // "Send the link again" answers alike for a pending account and an unknown email.
+    $known = http('POST', "$base/api/v1/auth/resend-verification", ['email' => $later]);
+    $unknown = http('POST', "$base/api/v1/auth/resend-verification", ['email' => "nobody-$later"]);
+    check_same(202, $known['status']);
+    check_same($known['json']['data'], $unknown['json']['data'], 'no enumeration');
+});
+
 T::test('login blocked until email is verified, then verify link works', function () use ($base, $email, $password) {
     $r = http('POST', "$base/api/v1/auth/login", ['email' => $email, 'password' => $password]);
     check_same(403, $r['status']);
@@ -181,7 +216,13 @@ T::test('in-app account deletion: schedule, sign-in still allowed, cancel', func
     check_same(200, $login['status']);
     check($login['json']['data']['user']['deletion_scheduled_for'] !== null, 'deletion date visible');
     $auth = ['Authorization' => 'Bearer ' . $login['json']['data']['tokens']['access_token']];
+    // What the app checks after signing in: its own settings still load, with the date; the public profile does not.
+    $me = http('GET', "$base/api/v1/profile/me", null, $auth);
+    check_same(200, $me['status']);
+    check($me['json']['data']['deletion_scheduled_for'] !== null, 'deletion date in /profile/me');
+    check_same(404, http('GET', "$base/api/v1/users/" . $me['json']['data']['id'], null, $auth)['status'], 'profile hidden while pending');
     check_same(200, http('DELETE', "$base/api/v1/account/deletion-request", null, $auth)['status']);
+    check_same(200, http('GET', "$base/api/v1/users/" . $me['json']['data']['id'], null, $auth)['status'], 'profile back after cancelling');
     check_same('active', Database::fetchValue('SELECT status FROM users WHERE email = :e', ['e' => $email]));
 });
 

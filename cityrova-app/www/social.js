@@ -2,10 +2,11 @@
 // Shares app.js's helpers; only functions are used from it, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { api, esc, name, show, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app } from './app.js';
+import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app } from './app.js';
 
+/** "‹ Back": the screen below, else the given screen. */
 function bindBack(view) {
-    app.querySelector('[data-back]')?.addEventListener('click', () => show(view));
+    app.querySelector('[data-back]')?.addEventListener('click', () => goBack(view));
 }
 
 /** A sheet over the screen: returns it with close(). */
@@ -54,7 +55,7 @@ export function renderFollowing(list) {
 // ====================================================================== direct messages
 
 export async function viewMessages() {
-    app.innerHTML = `<button class="back" data-back>${tr('‹ Αρχική')}</button><h1>${tr('Μηνύματα')}</h1>
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><h1>${tr('Μηνύματα')}</h1>
         <div id="inbox"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
     bindBack('home');
     let r;
@@ -95,13 +96,13 @@ export async function viewThread(id) {
         conv = (await api('/conversations/' + id)).data;
     } catch (e) {
         if (!isCurrent('thread')) return;
-        app.innerHTML = `<button class="back" data-back>${tr('‹ Μηνύματα')}</button><p class="notice" style="margin-top:1rem">${esc(e.message)}</p>`;
+        app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="notice" style="margin-top:1rem">${esc(e.message)}</p>`;
         bindBack('messages');
         return;
     }
     if (!isCurrent('thread')) return;
     app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Μηνύματα')}</button>
+        <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${esc(name(conv.with))}</h1>
         <div class="row thread-tools">
             <button type="button" class="button button--quiet" data-mute>${conv.muted ? tr('Ενεργοποίηση ειδοποιήσεων') : tr('Σίγαση')}</button>
@@ -302,7 +303,7 @@ export async function liveShareSheet(sessionId, onChange) {
 
 /** A buddy's walk on the map, refreshed every 20 s while the screen is open. */
 export async function viewFollow(sessionId) {
-    app.innerHTML = `<button class="back" data-back>${tr('‹ Αρχική')}</button>
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1 id="who">${tr('Φόρτωση…')}</h1>
         <p class="muted small" id="facts"></p>
         <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
@@ -387,7 +388,7 @@ function amount(metric, value) {
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
 
 export async function viewChallenges() {
-    app.innerHTML = `<button class="back" data-back>${tr('‹ Αρχική')}</button><h1>${tr('Προκλήσεις')}</h1>
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><h1>${tr('Προκλήσεις')}</h1>
         <div class="segments" role="tablist">
             ${[['mine', tr('Οι δικές μου')], ['available', tr('Διαθέσιμες')], ['finished', tr('Ολοκληρωμένες')]].map(([k, label]) =>
                 `<button type="button" role="tab" data-filter="${k}" aria-selected="${k === challengeFilter}">${label}</button>`).join('')}
@@ -395,7 +396,7 @@ export async function viewChallenges() {
         <div id="list"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>
         <div class="row"><button class="button button--route" data-new>${tr('＋ Πρόκληση με Walking Buddies')}</button></div>
         <p class="muted small" style="margin-top:1rem">${tr('Μετρούν μόνο ολοκληρωμένες βόλτες που πέρασαν τον έλεγχο. Η κατάταξη φαίνεται μόνο σε όσους συμμετέχουν, με όνομα και πρόοδο, ποτέ διαδρομές.')}</p>`;
-    bindBack('home');
+    bindBack('discover');
     app.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { challengeFilter = b.dataset.filter; show('challenges'); }));
     app.querySelector('[data-new]').addEventListener('click', () => createChallengeSheet());
     const box = app.querySelector('#list');
@@ -428,7 +429,7 @@ export async function viewChallenge(id) {
         c = (await api('/challenges/' + id)).data;
     } catch (e) {
         if (!isCurrent('challenge')) return;
-        app.innerHTML = `<button class="back" data-back>${tr('‹ Προκλήσεις')}</button><p class="notice" style="margin-top:1rem">${esc(e.message)}</p>`;
+        app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="notice" style="margin-top:1rem">${esc(e.message)}</p>`;
         bindBack('challenges');
         return;
     }
@@ -436,9 +437,9 @@ export async function viewChallenge(id) {
     const me = c.me;
     const board = c.leaderboard;
     app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Προκλήσεις')}</button>
+        <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${esc(c.title)}</h1>
-        <p class="muted small">${esc(c.club?.name || KINDS[c.kind])}${c.creator ? ' · ' + tr('από') + ' ' + esc(name(c.creator)) : ''}${c.city ? ' · ' + esc(c.city.name) : ''} · ${esc(STATES[c.state])}</p>
+        <p class="muted small">${esc(c.club?.name || KINDS[c.kind])}${c.creator ? ' · ' + tr('από') + ' ' + esc(name(c.creator)) : ''}${c.city ? ' · ' + esc(cityName(c.city)) : ''} · ${esc(STATES[c.state])}</p>
         <p class="muted small">${esc(when(c.starts_at))} – ${esc(when(c.ends_at))}</p>
         ${c.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(c.description)}</p>` : ''}
         <div class="stats">
@@ -567,6 +568,7 @@ const REASONS = {
 };
 const REPORT_TITLES = {
     post: tr('Αναφορά ανάρτησης'),
+    comment: tr('Αναφορά σχολίου'),
     user: tr('Αναφορά προφίλ'),
     club: tr('Αναφορά club'),
     event: tr('Αναφορά ομαδικής βόλτας'),
@@ -580,6 +582,11 @@ let myIdPromise = null;
 export function myId() {
     myIdPromise ??= api('/profile/me').then((r) => r.data.id, () => { myIdPromise = null; return null; });
     return myIdPromise;
+}
+
+/** Forgets the cached id (signing out, or into another account). */
+export function forgetMe() {
+    myIdPromise = null;
 }
 
 /**

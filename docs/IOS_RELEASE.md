@@ -67,7 +67,7 @@ Run the GPS cases from `GPS_DEVICE_MATRIX.md` (G1–G12) on at least one iPhone,
 ## 5. App Store Connect (you)
 
 - **App Privacy:** the same data as the Play Data safety table in `PLAY_RELEASE.md`. Precise location, email, name, user content (photos, messages, posts) and user id are collected, linked to the user, and not used for tracking.
-- **Account deletion (guideline 5.1.1(v)):** Settings → "Delete account" opens `https://cityrova.gr/account-deletion`.
+- **Account deletion (guideline 5.1.1(v)):** in the app since Phase 9: Profile → Safety Center → "Delete account", confirmed with the password. `https://cityrova.gr/account-deletion` remains for people without the app.
 - **User-generated content (1.2):** Apple requires reporting offensive content and blocking abusive users *inside the app*. The shared web layer has both, checked on the Android emulator (not on iOS):
   - "Report" on other people's posts ("⋯" menu), profiles, clubs, group walks, routes, Walking Buddies challenges and direct messages;
   - "Block" on profiles, in the post menu and in a message thread; Settings → Blocked people to unblock.

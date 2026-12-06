@@ -316,6 +316,14 @@ T::test('publish: valid walks only, public page data from the shareable line, un
 });
 
 T::test('co-walk album: owner and confirmed companions add photos, the adder or owner removes', function () use ($owner, $bud, $bud2, $stranger, &$w) {
+    // What the app reads to offer "Add photos": the owner and confirmed companions only.
+    check_same(true, PostService::show($owner, $w['post'])['walk']['can_add_photos'], 'owner may add');
+    check_same(true, PostService::show($bud, $w['post'])['walk']['can_add_photos'], 'confirmed companion may add');
+    foreach ([$bud2, $stranger] as $other) {
+        try {
+            check_same(false, PostService::show($other, $w['post'])['walk']['can_add_photos'], 'others may not');
+        } catch (\Cityrova\Core\Http\HttpException) { /* cannot see the post at all */ }
+    }
     $mine = sw_photo($bud);
     $r = WalkPostService::addPhotos($bud, $w['post'], ['media_ids' => [$mine]]);
     check_same([[$mine, $bud]], array_map(static fn ($m) => [$m['id'], $m['added_by']], $r['media']));
