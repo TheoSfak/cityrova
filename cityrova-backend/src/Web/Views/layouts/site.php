@@ -23,8 +23,10 @@ $bodyClass = $bodyClass ?? '';
     <?php if (!empty($ogImage)): ?><meta property="og:image" content="<?= e($ogImage) ?>"><?php endif; ?>
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
+    <?php foreach ($styles ?? [] as $style): ?><link rel="stylesheet" href="<?= e(asset($style)) ?>"><?php endforeach; ?>
     <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
     <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+    <?php foreach ($scripts ?? [] as $script): ?><script src="<?= e(asset($script)) ?>" defer></script><?php endforeach; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
 <?php if ($showAppBanner): ?>
@@ -41,6 +43,7 @@ $bodyClass = $bodyClass ?? '';
         <span>CITYROVA</span>
     </a>
     <nav class="site-nav" aria-label="<?= e(__('site.nav_label')) ?>">
+        <a href="<?= e(url('/explore')) ?>"><?= e(__('site.nav_explore')) ?></a>
         <a href="<?= e(url('/safety')) ?>"><?= e(__('site.nav_safety')) ?></a>
         <a href="<?= e(url('/privacy')) ?>"><?= e(__('site.nav_privacy')) ?></a>
         <a class="site-nav__cta" href="<?= e(url('/#download')) ?>"><?= e(__('site.nav_download')) ?></a>

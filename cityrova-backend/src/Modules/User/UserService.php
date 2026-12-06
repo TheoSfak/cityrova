@@ -8,6 +8,7 @@ use Cityrova\Core\Database;
 use Cityrova\Core\Http\ValidationException;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\City\CityService;
+use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Media\MediaUrl;
 use Cityrova\Modules\Social\GraphService;
@@ -139,7 +140,7 @@ final class UserService
                     p.username, p.display_name, p.bio, p.date_of_birth, p.age_visibility, p.city_id,
                     p.avatar_media_id, p.cover_media_id, p.profile_visibility,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
-                    s.allow_live_cheers, s.allow_messages_from
+                    s.allow_live_cheers, s.allow_messages_from, s.contribute_city_heatmap
              FROM users u
              JOIN user_profiles p ON p.user_id = u.id
              JOIN user_privacy_settings s ON s.user_id = u.id
@@ -183,6 +184,7 @@ final class UserService
                 'allow_walk_pings' => (bool) $row['allow_walk_pings'],
                 'allow_live_cheers' => (bool) $row['allow_live_cheers'],
                 'allow_messages_from' => $row['allow_messages_from'],
+                'contribute_city_heatmap' => (bool) $row['contribute_city_heatmap'],
             ],
         ];
     }
@@ -250,6 +252,7 @@ final class UserService
             'allow_walk_pings' => 'bool',
             'allow_live_cheers' => 'bool',
             'allow_messages_from' => 'in:buddies,nobody',
+            'contribute_city_heatmap' => 'bool',
         ]);
         if (!$data) {
             return;
@@ -264,6 +267,10 @@ final class UserService
             'UPDATE user_privacy_settings SET ' . implode(', ', $sets) . ', updated_at = UTC_TIMESTAMP() WHERE user_id = :id',
             $params
         );
+        // Opting out of the city heatmap: rebuild it now instead of waiting for the daily run.
+        if (($data['contribute_city_heatmap'] ?? null) === false) {
+            HeatmapService::queueRebuild();
+        }
     }
 
     public static function setStatus(int $userId, string $status): void

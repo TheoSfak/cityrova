@@ -1,0 +1,50 @@
+<?php
+/** @var array $city */
+/** @var array $heatmap */
+/** @var array $routes */
+/** @var array $mapData */
+/** @var string $playUrl */
+$json = json_encode($mapData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+?>
+<section class="explore">
+    <header class="explore__head">
+        <p class="explore__crumb"><a href="<?= e(url('/explore')) ?>"><?= e(__('explore.cities')) ?></a></p>
+        <h1 class="explore__title"><?= e($city['name']) ?></h1>
+        <p class="explore__lede"><?= e(__('explore.city_lede')) ?></p>
+        <a class="play-button" href="<?= e($playUrl) ?>">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="#fff"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>
+            <span><small><?= e(__('explore.cta')) ?></small> <?= e(__('public.open_app')) ?></span>
+        </a>
+    </header>
+
+    <figure class="explore-map">
+        <div class="explore-map__canvas" id="explore-map" role="region" aria-label="<?= e(__('explore.map_label', ['city' => $city['name']])) ?>">
+            <p class="explore-map__nojs"><?= e(__('explore.map_nojs')) ?></p>
+        </div>
+        <figcaption class="explore-legend">
+            <span class="explore-legend__scale">
+                <span><?= e(__('explore.legend_less')) ?></span>
+                <?php for ($l = 1; $l <= 5; $l++): ?><i class="heat-swatch heat-swatch--<?= $l ?>"></i><?php endfor; ?>
+                <span><?= e(__('explore.legend_more')) ?></span>
+            </span>
+            <span class="explore-legend__route"><i></i><?= e(__('explore.legend_route')) ?></span>
+            <span class="explore-legend__note">
+                <?= e($heatmap['cells'] ? '' : __('explore.heat_empty') . ' ') ?><?= e(__('explore.privacy_note', ['k' => $heatmap['k_anonymity'], 'h' => $heatmap['delay_hours']])) ?>
+            </span>
+        </figcaption>
+    </figure>
+    <script type="application/json" id="explore-data"><?= $json ?></script>
+
+    <section class="explore-routes" aria-labelledby="explore-routes-h">
+        <h2 id="explore-routes-h"><?= e(__('explore.routes_heading')) ?></h2>
+        <?php if (!$routes): ?>
+            <p class="profile__empty"><?= e(__('explore.routes_empty')) ?></p>
+        <?php else: ?>
+            <ul class="curated-list">
+                <?php foreach ($routes as $r): ?>
+                    <?= \Cityrova\Core\View::partial('public/_curated-card', ['r' => $r]) ?>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+</section>

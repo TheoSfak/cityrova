@@ -136,6 +136,17 @@ final class ExportService
                  LEFT JOIN user_profiles p ON p.user_id = c.sender_user_id WHERE c.session_id = :s ORDER BY c.id',
                 ['s' => (int) $s['id']]
             );
+            // Phase 6: the personal heatmap cells of the walk (H3 resolution 10, hex ids).
+            $s['heatmap_cells'] = array_map(
+                static fn (array $c): array => [
+                    'cell' => \Cityrova\Support\H3::toString((int) $c['h3_cell_id']),
+                    'date' => $c['visit_date'], 'passes' => (int) $c['visit_count'], 'shareable' => (bool) $c['is_shareable'],
+                ],
+                Database::fetchAll(
+                    'SELECT h3_cell_id, visit_date, visit_count, is_shareable FROM user_heatmap_visits WHERE session_id = :s ORDER BY id',
+                    ['s' => (int) $s['id']]
+                )
+            );
         }
         unset($s);
         return $sessions;

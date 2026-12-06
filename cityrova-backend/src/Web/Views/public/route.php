@@ -17,7 +17,7 @@ $pace = $route['average_pace_sec_per_km'];
 ?>
 <section class="profile route-page">
     <div class="profile__card">
-        <p class="route-page__kicker"><?= e(Dates::full($route['started_at'])) ?><?= $route['city'] ? ' · ' . e($route['city']['name']) : '' ?></p>
+        <p class="route-page__kicker"><?= !empty($route['curated']) ? e(__('public.curated_kicker')) . ' · ' : '' ?><?= e(Dates::full($route['started_at'])) ?><?= $route['city'] ? ' · ' . e($route['city']['name']) : '' ?></p>
         <h1 class="profile__name"><?= e($routeTitle) ?></h1>
         <p class="walk__organizer">
             <?php if (!empty($author['avatar_url'])): ?>
@@ -63,6 +63,9 @@ $pace = $route['average_pace_sec_per_km'];
             <?php if ($pace): ?>
                 <div><dt><?= e(__('public.route_pace')) ?></dt><dd><?= intdiv($pace, 60) ?>'<?= str_pad((string) ($pace % 60), 2, '0', STR_PAD_LEFT) ?>" <small>/km</small></dd></div>
             <?php endif; ?>
+            <?php if (!empty($route['curated'])): ?>
+                <div><dt><?= e(__('public.curated_difficulty')) ?></dt><dd class="route-stats__word"><?= e(__('difficulty.' . $route['curated']['difficulty'])) ?></dd></div>
+            <?php endif; ?>
         </dl>
         <?php if ($route['moments']): ?>
             <h2><?= e(__('public.route_moments')) ?></h2>
@@ -78,6 +81,14 @@ $pace = $route['average_pace_sec_per_km'];
                             <?php if ($m['caption']): ?><span class="route-moments__caption"><?= e($m['caption']) ?></span><?php endif; ?>
                         </p>
                     </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php endif; ?>
+        <?php if (!empty($route['curated']['photos'])): ?>
+            <h2><?= e(__('public.curated_photos')) ?></h2>
+            <ol class="route-moments">
+                <?php foreach ($route['curated']['photos'] as $p): ?>
+                    <li><img src="<?= e($p['url']) ?>" alt="<?= e($p['caption'] ?? '') ?>" loading="lazy" width="<?= (int) ($p['width'] ?? 480) ?>" height="<?= (int) ($p['height'] ?? 360) ?>"></li>
                 <?php endforeach; ?>
             </ol>
         <?php endif; ?>

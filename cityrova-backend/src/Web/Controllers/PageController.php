@@ -30,7 +30,7 @@ final class PageController
     public function robots(Request $request): Response
     {
         $lines = config('app.env') === 'production'
-            ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /verify-email']
+            ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
             : ['User-agent: *', 'Disallow: /'];
         return Response::text(implode("\n", $lines) . "\n");
     }

@@ -666,3 +666,58 @@ p { margin: 0 0 1em; }
 .form-page h2 { font-size: var(--step-1); margin: 1.75rem 0 .5rem; }
 .form-page ul { color: var(--ink-soft); padding-left: 1.25rem; }
 .form-page li { margin-bottom: .3rem; }
+
+/* ------------------------------------------------------------------ City Explorer /explore/{city} */
+/* Heat is a sequential bougainvillea ramp (aggregate only: levels, never counts); curated routes are
+   harbour-navy lines on white casing so they read above the heat. */
+.explore { width: var(--page); margin: 0 auto; padding: clamp(2rem, 5vw, 4rem) 0 5rem; }
+.explore__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 2rem; align-items: end; margin-bottom: 2rem; }
+.explore__crumb { grid-column: 1 / -1; margin: 0; font-size: var(--step--1); font-weight: 600; color: var(--ink-soft); }
+.explore__title { font-size: var(--step-4); letter-spacing: -0.035em; }
+.explore__lede { grid-column: 1; margin: 0; max-width: 46ch; color: var(--ink-soft); font-size: var(--step-1); line-height: 1.4; }
+.explore__head .play-button { grid-column: 2; grid-row: 2 / span 2; }
+.explore-map { margin: 0 0 3rem; background: var(--paper); border-radius: var(--radius-m); overflow: hidden; }
+.explore-map__canvas { height: clamp(22rem, 62vh, 40rem); background: var(--land); }
+.explore-map__nojs { margin: 0; padding: 2rem; color: var(--ink-soft); }
+.explore-map__canvas.is-live .explore-map__nojs { display: none; }
+.explore-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; padding: 1rem 1.25rem; font-size: var(--step--1); color: var(--ink-soft); }
+.explore-legend__scale, .explore-legend__route { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
+.explore-legend__route i { width: 2rem; height: 5px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--line); }
+.explore-legend__note { flex-basis: 100%; max-width: 75ch; }
+.heat-swatch { display: inline-block; width: 1.4rem; height: 1rem; border-radius: 3px; }
+.heat-swatch--1, .heat--1 { --heat: #F4D3E1; }
+.heat-swatch--2, .heat--2 { --heat: #EAA0C0; }
+.heat-swatch--3, .heat--3 { --heat: #DD5F92; }
+.heat-swatch--4, .heat--4 { --heat: #C2306F; }
+.heat-swatch--5, .heat--5 { --heat: #85184A; }
+.heat-swatch { background: var(--heat); }
+.leaflet-container path.heat { fill: var(--heat); fill-opacity: .62; stroke: var(--heat); stroke-width: 1; stroke-opacity: .9; }
+.leaflet-container path.explore-route__casing { fill: none; stroke: #fff; stroke-width: 9; stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; }
+.leaflet-container path.explore-route { fill: none; stroke: var(--ink); stroke-width: 5; stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
+.leaflet-container path.explore-route:hover { stroke: var(--sea); }
+.leaflet-container path.explore-route__start { fill: var(--lemon); fill-opacity: 1; stroke: var(--ink); stroke-width: 2.5; }
+.leaflet-container { font-family: var(--font); }
+.explore-popup { display: grid; gap: .2rem; min-width: 10rem; }
+.explore-popup strong { font-size: var(--step-0); line-height: 1.25; }
+.explore-popup span { color: var(--ink-soft); }
+.explore-popup a { font-weight: 700; color: var(--bougainvillea); }
+.explore-routes h2 { font-size: var(--step-2); margin-bottom: 1.25rem; }
+.curated-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.25rem; }
+.curated-card__link { display: flex; flex-direction: column; height: 100%; background: var(--paper); border-radius: var(--radius-m); overflow: hidden; text-decoration: none; color: var(--ink); }
+.curated-card__link:hover { color: var(--ink); box-shadow: 0 0 0 3px var(--bougainvillea); }
+.curated-card__media { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--land); }
+.curated-card__line { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.curated-card__start { fill: var(--lemon); stroke: var(--ink); stroke-width: 2; }
+.curated-card__body { display: flex; flex-direction: column; gap: .35rem; padding: .9rem 1rem 1.1rem; }
+.curated-card__title { font-family: var(--font-display); font-size: var(--step-1); line-height: 1.2; overflow-wrap: anywhere; }
+.curated-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+.curated-card__by { color: var(--ink-soft); font-size: var(--step--1); }
+.route-stats__word { font-size: var(--step-2) !important; }
+.city-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.city-list__link { display: flex; flex-direction: column; gap: .25rem; padding: 1.1rem 1.25rem; background: var(--paper); border-radius: var(--radius-m); text-decoration: none; border-left: 5px solid var(--bougainvillea); }
+.city-list__link strong { font-family: var(--font-display); font-size: var(--step-2); line-height: 1.1; }
+.city-list__link span { color: var(--ink-soft); font-size: var(--step--1); }
+@media (max-width: 720px) {
+    .explore__head { grid-template-columns: 1fr; }
+    .explore__head .play-button { grid-column: 1; grid-row: auto; justify-self: start; }
+}

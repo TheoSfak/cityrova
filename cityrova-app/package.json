@@ -1,17 +1,18 @@
 {
   "name": "cityrova-app",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "CITYROVA Android app (Capacitor + native Kotlin GPS foreground service)",
   "scripts": {
-    "sync": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/vendor/capacitor.js')\" && cap sync android",
+    "sync": "node scripts/vendor.mjs && cap sync android",
     "build:debug": "npm run sync && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
     "@capacitor/core": "^9.1.0",
     "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/share": "^9.0.2"
+    "@capacitor/share": "^9.0.2",
+    "leaflet": "^1.9.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0"

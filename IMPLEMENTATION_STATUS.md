@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-05 (end of Phase 2)_
+_Last updated: 2026-12-06 (end of Phase 6)_
 
 ## Environment
 
@@ -62,7 +62,7 @@ Migrations `0001`–`0004`: `jobs`, `rate_limits`, `audit_logs`, `cities` (10 la
 - **Email** uses the `log` driver locally; configure SMTP for staging and production.
 - **Open Graph images** are not generated yet (Phase 7, with `/r`, `/walks`, `/clubs` previews).
 - **Typeface:** the site uses system fonts. Self-hosting an open-licence Greek-capable font (e.g. Commissioner, OFL) is suggested.
-- ~~Data export~~ and ~~purgeContent()~~: done in Phase 2. `purgeContent()` covers walk events since Phase 3; it must still grow with GPS sessions and routes (Phase 4) and heatmaps (Phase 6).
+- ~~Data export~~ and ~~purgeContent()~~: done in Phase 2. `purgeContent()` covers walk events since Phase 3, GPS sessions and routes since Phase 4, and personal heatmap cells since Phase 6 (it also queues a city heatmap rebuild).
 
 ## Phase 2: Social Core ✅ (server side and public web pages; the Android app screens come with the app build)
 
@@ -461,3 +461,79 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - No app screen yet for companions adding photos to the co-walk album (the API is done and tested).
 - Feed cards in the app show reactions and comments as counts only; reacting and commenting stay on the web for now.
 - The walker learns about cheers by polling while the app is open. Device push delivery (FCM) for `walk_cheer` / `cowalk_tag` is queued server-side but not yet wired in the app.
+
+## Phase 6: Heatmaps & Curated Routes (CR-010) ✅ server tested; Android debug build verified on the emulator (not yet on a real phone)
+
+**Plan**
+1. **H3 in pure PHP:** a port of Uber H3's cell indexing (Apache-2.0): `latLngToCell`, `cellToLatLng`, `cellToBoundary`, `cellToParent`, validation. Cells are stored as `BIGINT UNSIGNED`.
+2. **Migration `0009_heatmaps_curated`:**
+   - `user_heatmap_visits` (one row per walk and res-10 cell, with its res-9 city cell, local date, passes and an `is_shareable` flag);
+   - `city_heatmap_aggregates` (per city, res-9 cell and period: `all` or a month);
+   - `curated_routes` + `curated_route_photos`;
+   - `user_privacy_settings.contribute_city_heatmap` (default on);
+   - media purpose `curated`;
+   - `system_state` (for the daily schedule).
+3. **Personal heatmap:**
+   - Filled by the GPS worker for each valid walk. The private path is sampled every 10 m.
+   - A cell is shareable only if the shareable path passes it, so the 200 m start/end trims and privacy zones are never shareable.
+   - `GET /heatmap/personal`: period day/week/month/year/all, resolution 8–10, the owner's own lines, stats. Owner only.
+4. **City heatmap pipeline (k ≥ 5, 24 h delay):**
+   - A full rebuild per city, from shareable cells only, of completed valid walks by active users who have not opted out, processed at least 24 h ago.
+   - A cell is published only with ≥ 5 distinct walkers.
+   - The public output is a level 1–5 (a percentile of walk counts), never a count.
+   - Runs daily after 03:00 Athens time, queued from housekeeping. It is also queued on opt-out and account deletion. The thresholds cannot be configured below 5 walkers or 24 h.
+5. **Curated routes:**
+   - *Team* routes: an admin uploads a GPX (no DTD/entities, no network, 5 MB / 50 000 points), with description, difficulty, time and photos.
+   - *Community* routes: an admin features a user's public route by link, using its shareable line only. It drops out automatically if the author unpublishes it, goes private, is blocked by the viewer or leaves.
+   - App API: list, detail, and discovery by bounding box.
+6. **Public Web City Explorer:**
+   - `/explore` and `/explore/{city}`: Leaflet map with the published city cells and curated routes, as inert JSON.
+   - `/sitemap.xml`; the curated route page at `/r/{slug}`.
+   - Tiles are configurable (default OSM), and the CSP allows only that tile host.
+7. **Admin:** curated routes (create from GPX, feature by link, edit, photos, cover, delete) and the heatmap status page with "rebuild now". Permission `routes.curate`; every write is audited.
+8. **App:** a **Χάρτης** (Map) tab (my areas / the city / curated) and a settings switch for taking part in the city map.
+9. **GDPR:** export lists each walk's heatmap cells; deletion removes them and rebuilds the city map.
+
+**Done**
+- **Server:**
+  - `Support/H3` + generated `H3Tables`; `Support/Gpx`; `HeatmapService`; `CuratedRouteService`.
+  - `MapController` (6 API routes); `ExploreController`; admin `CuratedController` (12 routes); `HeatmapCityJob` on the `default` queue.
+  - The worker records cells in `WalkProcessor::persist` and re-masking updates them. Opt-out, export and account deletion are wired up.
+  - Leaflet 1.9.4 (BSD-2) vendored for the site and the app; licence file included.
+- **Privacy rules enforced in code and tests:**
+  - The personal map is owner only.
+  - Start/end trims and privacy-zone cells never reach the city map.
+  - The city map needs ≥ 5 distinct walkers and a 24 h delay, gives levels only (no counts, no ids), and honours opt-out and deletion.
+  - Community curated routes expose only the shareable line, and only while public; blocked viewers do not see them.
+  - Curated photos go through the EXIF-stripping media worker before they show.
+- **Fixed on the way (core):** API errors thrown outside a controller (401 from `ApiAuth`, 404, 500) were sent without CORS headers. The app WebView could not read an expired-token 401, so it never refreshed and showed "no connection". `Cors::apply` now runs for those responses too; a regression test is in `AuthFlowTest`.
+- **Android app (0.6.0):**
+  - **Χάρτης** (Map) tab, with three segments:
+    - *Οι περιοχές μου* (My areas): period chips, own cells shaded by walk count, own routes (tap → walk detail), stats.
+    - *Η πόλη* (The city): city picker defaulting to the profile's city, else the latest walk's; level legend; privacy note; curated overlay.
+    - *Επιλεγμένες* (Curated): list with cover, km, time and difficulty; tapping a route zooms to it and opens a sheet with description and photos.
+  - Settings: the "Συμμετοχή στον χάρτη της πόλης" (take part in the city map) switch (`PATCH /profile/me/privacy`).
+  - Tiles come from `GET /map/config`.
+
+**Tested**
+- `php tests/run.php`: **125 passed, 0 failed**.
+  - Unit: `H3Test` (3, against 268 reference cases from the official h3-js 4.5.0), `HeatmapUnitTest` (3).
+  - Integration: `HeatmapCuratedTest` (7). Real walks run through the worker for 7 users. It covers: personal map and filters, privacy zone and re-mask, the 24 h delay, k = 5 (6 publish, 4 do not), opt-out, account deletion, team GPX route with a photo through the media worker, featuring and automatic removal of a community route, bounding box, export.
+  - HTTP: `ExploreApiTest` (4). It covers: the admin GPX upload over multipart with CSRF and entity rejection, `/explore` pages with CSP and map JSON, the sitemap, the `/r/` page, the map API with auth and validation, and deletion.
+- **Emulator run (Pixel 8), with a labelled dev-only demo set created by a scratch script and removed afterwards (5 test walkers on the same Heraklion streets, a `[DEV]` team route):**
+  - *My areas*: 30 cells, 3 own routes with start dots, OSM tiles, stats "3 walks · 3,93 km · 30 areas".
+  - *The city*: 7 published res-9 cells at levels 2/4/5, the legend, the curated route on top. Defaulted to Heraklion from the latest walk.
+  - *Curated*: list → zoom → detail sheet.
+  - The settings switch saved `contribute_city_heatmap = 0` (rebuild queued) and back to 1.
+- **Browser:** `/explore/heraklion` rendered the cells, route and curated card, with no console or CSP errors.
+
+**Not done / known gaps**
+- Not yet run on a real phone.
+- **Tiles:** the default is the public OSM tile server, which sees visitors' IP addresses and is not meant for production traffic. Production must set `MAP_TILE_URL` to a provider with an agreement, and the privacy policy must name it.
+- **No curated routes are seeded.** Real routes must be written and uploaded by the team; demo data is never seeded.
+- Curated photos are stored under the admin who uploaded them. If that admin's account is deleted, the photos go with it.
+- A community route that dropped out because its author unpublished it (or made the profile private) comes back on its own when the author makes it public again; there is no prompt to re-review it. A route an admin removed stays out until it is featured again.
+- Walks flagged `suspicious` (vehicle speed) are kept out of the personal map as well as the city map.
+- The city heatmap is a full rebuild per city. That is fine for current volumes; incremental aggregation will be needed at scale.
+- No push notification or in-app "new curated route" announcement.
+

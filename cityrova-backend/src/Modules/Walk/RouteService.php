@@ -110,6 +110,7 @@ final class RouteService
             'city' => $r['city_id'] !== null && ($c = CityService::find((int) $r['city_id'])) ? CityService::toApi($c) : null,
             'moments' => $moments,
             'vibe_tag' => MomentService::mainVibe($moments),
+            'curated' => CuratedRouteService::details((int) $r['id']),
             'web_url' => absolute_url('/r/' . $r['slug']),
         ];
     }

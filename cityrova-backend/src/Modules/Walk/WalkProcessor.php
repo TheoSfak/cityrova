@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Modules\Walk;
 
 use Cityrova\Core\Database;
+use Cityrova\Modules\Heatmap\HeatmapService;
 
 /**
  * The GPS worker (spec §4.7, CR-009). Turns the raw points of a finished session into:
@@ -269,6 +270,8 @@ final class WalkProcessor
                     'v' => $validation, 'c' => $cityId, 'id' => $sessionId,
                 ]
             );
+            // Personal heatmap cells (private), flagged where the shareable path touches them.
+            HeatmapService::recordSession(['city_id' => $cityId] + $session, $validation, $r['pieces'], $r['shareable']);
             $routeId = Database::fetchValue('SELECT id FROM walking_routes WHERE session_id = :s', ['s' => $sessionId]);
             if ($validation === 'too_short') {
                 if ($routeId) {

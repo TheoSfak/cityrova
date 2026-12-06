@@ -106,3 +106,8 @@ body.bare { display: grid; place-items: center; min-height: 100vh; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .clip { max-width: 28rem; overflow-wrap: anywhere; }
 .filters a[aria-current="page"] { outline: 2px solid currentColor; }
+
+textarea { font: inherit; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); resize: vertical; }
+.photo-grid { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .8rem; }
+.photo-grid li { display: flex; flex-direction: column; gap: .35rem; align-items: flex-start; }
+.photo-grid img { border-radius: 8px; object-fit: cover; width: 160px; height: 120px; }

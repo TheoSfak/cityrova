@@ -12,6 +12,7 @@ use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\ProfileViewService;
+use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Support\Dates;
 use Cityrova\Support\PlayStore;
@@ -94,7 +95,7 @@ final class PublicProfileController
     {
         $route = RouteService::publicBySlug((string) $request->param('slug'));
         if ($route === null) {
-            throw HttpException::notFound();
+            return $this->curatedRoute((string) $request->param('slug'));
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $name = $route['author']['display_name'] ?? '';
@@ -114,6 +115,28 @@ final class PublicProfileController
             'showAppBanner' => true,
             'route' => $route,
             'routeTitle' => $title,
+            'playUrl' => PlayStore::url('route', $route['id']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /** A curated route drawn by the CITYROVA team (no walk, no author): the whole path is public. */
+    private function curatedRoute(string $slug): Response
+    {
+        $route = CuratedRouteService::publicTeamBySlug($slug);
+        if ($route === null) {
+            throw HttpException::notFound();
+        }
+        $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
+        $city = $route['city']['name'] ?? 'CITYROVA';
+        return Response::html(View::render('public/curated-route', [
+            'title' => $route['title'],
+            'description' => $route['description']
+                ? mb_substr($route['description'], 0, 200)
+                : __('public.curated_description', ['km' => $km, 'city' => $city]),
+            'canonical' => $route['web_url'],
+            'ogImage' => $route['cover']['url'] ?? null,
+            'showAppBanner' => true,
+            'route' => $route,
             'playUrl' => PlayStore::url('route', $route['id']),
         ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }

@@ -1,5 +1,6 @@
 // CITYROVA app shell: sign-in, home (live cheers, co-walk tags, feed), walk recorder driving the
-// native WalkRecorder plugin (with moments and cheers), my walks (companions, moments, publishing, Story Card).
+// native WalkRecorder plugin (with moments and cheers), map (personal heatmap, city heatmap, curated routes),
+// my walks (companions, moments, publishing, Story Card).
 // No bundler: www/vendor/capacitor.js is @capacitor/core's browser build (copied by "npm run sync").
 
 const DEFAULT_API = 'http://10.0.2.2/cityrova/api/v1';
@@ -117,7 +118,7 @@ function show(view, arg) {
     current = view;
     tabs.hidden = view === 'login';
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === view || (view === 'walk' && b.dataset.tab === 'walks') ? 'page' : 'false'));
-    ({ login: viewLogin, home: viewHome, record: viewRecord, walks: viewWalks, walk: viewWalk, settings: viewSettings })[view](arg);
+    ({ login: viewLogin, home: viewHome, record: viewRecord, map: viewMap, walks: viewWalks, walk: viewWalk, settings: viewSettings })[view](arg);
     window.scrollTo(0, 0);
 }
 
@@ -912,6 +913,210 @@ async function storyCard(w, moments, companions) {
     });
 }
 
+
+// ------------------------------------------------------------------ map
+
+const PERIODS = { day: 'Σήμερα', week: 'Εβδομάδα', month: 'Μήνας', year: 'Έτος', all: 'Όλα' };
+const DIFFICULTY = { easy: 'Εύκολη', moderate: 'Μέτρια', hard: 'Απαιτητική' };
+const mapState = { seg: 'me', period: 'month', city: null };
+let tileConfig = null;
+let cities = null;
+
+/** A Leaflet map in `el` with the server's tile layer; returns the map (removed on the next view). */
+async function leafletMap(el) {
+    tileConfig ??= (await api('/map/config', { auth: false })).data;
+    const map = window.L.map(el, { zoomControl: false, attributionControl: true });
+    const a = document.createElement('a');
+    a.href = tileConfig.attribution_url;
+    a.textContent = tileConfig.attribution;
+    window.L.tileLayer(tileConfig.tile_url, { maxZoom: tileConfig.max_zoom, attribution: a.outerHTML }).addTo(map);
+    window.L.control.zoom({ position: 'bottomright' }).addTo(map);
+    const prev = cleanup;
+    cleanup = () => { prev?.(); map.remove(); };
+    return map;
+}
+
+function addCells(map, cells, levelOf, bounds) {
+    for (const c of cells) {
+        const poly = window.L.polygon(c.boundary, { className: 'heat heat--' + levelOf(c), interactive: false }).addTo(map);
+        bounds.extend(poly.getBounds());
+    }
+}
+
+/** Route lines (navy on a white casing) with a start dot; onTap gets the route. */
+function addRoutes(map, routes, bounds, onTap, cls = 'mroute') {
+    const layers = new Map();
+    for (const r of routes) {
+        const parts = [];
+        for (const p of r.polyline || []) {
+            const line = decode(p);
+            if (line.length < 2) continue;
+            parts.push(window.L.polyline(line, { className: cls + '__casing', interactive: false }));
+            parts.push(window.L.polyline(line, { className: cls }));
+        }
+        if (!parts.length) continue;
+        const group = window.L.featureGroup(parts).addTo(map);
+        const first = parts[0].getLatLngs()[0];
+        window.L.circleMarker(first, { radius: 6, className: cls + '__start' }).addTo(group);
+        if (onTap) group.on('click', () => onTap(r));
+        bounds.extend(group.getBounds());
+        layers.set(r.id ?? r.route_id, group);
+    }
+    return layers;
+}
+
+function fitTo(map, bounds, center) {
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 16 });
+    else if (center) map.setView([center.lat, center.lng], 13);
+    else map.setView([35.3387, 25.1442], 13);
+}
+
+async function viewMap() {
+    const seg = mapState.seg;
+    app.innerHTML = `
+        <h1>Χάρτης</h1>
+        <div class="segments" role="tablist">
+            ${[['me', 'Οι περιοχές μου'], ['city', 'Η πόλη'], ['curated', 'Επιλεγμένες']].map(([k, t]) =>
+                `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === seg}">${t}</button>`).join('')}
+        </div>
+        <div id="map-tools"></div>
+        <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
+        <div id="map-body"><p class="muted" style="margin-top:1rem">Φόρτωση…</p></div>`;
+    app.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => { mapState.seg = b.dataset.seg; show('map'); }));
+    try {
+        if (seg !== 'me') {
+            cities ??= (await api('/cities')).data;
+            mapState.city ??= await homeCity();
+        }
+        if (current !== 'map' || mapState.seg !== seg) return;
+        await ({ me: mapPersonal, city: mapCity, curated: mapCurated })[seg]();
+    } catch (e) {
+        if (current !== 'map') return;
+        app.querySelector('#map-body').innerHTML = `<p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
+    }
+}
+
+/** The city to open first: the profile's city, else the city of the latest walk, else the first one. */
+async function homeCity() {
+    const own = await api('/profile/me').then((r) => r.data.profile?.city?.slug).catch(() => null);
+    const walked = own ? null : await api('/walk-sessions?limit=1').then((r) => r.data[0]?.city?.slug).catch(() => null);
+    const slug = own || walked;
+    return cities.some((c) => c.slug === slug) ? slug : cities[0]?.slug ?? null;
+}
+
+function cityPicker(onChange) {
+    const tools = app.querySelector('#map-tools');
+    if (!cities?.length) return;
+    tools.innerHTML = `<label class="city-pick">Πόλη <select>${cities.map((c) =>
+        `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
+    tools.querySelector('select').addEventListener('change', (e) => { mapState.city = e.target.value; onChange(); });
+}
+
+async function mapPersonal() {
+    const tools = app.querySelector('#map-tools');
+    tools.innerHTML = `<div class="chips">${Object.entries(PERIODS).map(([k, t]) =>
+        `<button type="button" data-period="${k}" aria-pressed="${k === mapState.period}">${t}</button>`).join('')}</div>`;
+    tools.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => { mapState.period = b.dataset.period; show('map'); }));
+    const [r, map] = await Promise.all([api('/heatmap/personal?period=' + mapState.period), leafletMap(app.querySelector('#lmap'))]);
+    if (current !== 'map') return;
+    const d = r.data, max = d.max_walks || 1;
+    const bounds = window.L.latLngBounds([]);
+    addCells(map, d.cells, (c) => max <= 1 ? 3 : 1 + Math.round(((c.walks - 1) / (max - 1)) * 4), bounds);
+    addRoutes(map, d.routes, bounds, (w) => show('walk', w.session_id));
+    fitTo(map, bounds);
+    const body = app.querySelector('#map-body');
+    body.innerHTML = `
+        <div class="stats">
+            <div><strong>${d.stats.walks}</strong><span>βόλτες</span></div>
+            <div><strong>${km(d.stats.distance_meters)}</strong><span>km</span></div>
+            <div><strong>${d.stats.cells}</strong><span>περιοχές</span></div>
+        </div>
+        ${d.cells.length ? '' : '<p class="notice">Δεν υπάρχουν βόλτες σε αυτή την περίοδο. Οι περιοχές σου εμφανίζονται εδώ όταν ολοκληρώσεις μια βόλτα.</p>'}
+        <p class="muted small" style="margin-top:1rem">Ο χάρτης σου είναι ιδιωτικός: μόνο εσύ τον βλέπεις, μαζί με την αρχή και το τέλος κάθε βόλτας. Πάτα μια διαδρομή για να την ανοίξεις.</p>
+        ${d.truncated ? '<p class="muted small">Εμφανίζονται οι πιο πρόσφατες βόλτες της περιόδου.</p>' : ''}`;
+}
+
+async function mapCity() {
+    cityPicker(() => show('map'));
+    if (!mapState.city) {
+        app.querySelector('#map-body').innerHTML = '<p class="notice">Δεν υπάρχουν ενεργές πόλεις.</p>';
+        return;
+    }
+    const q = encodeURIComponent(mapState.city);
+    const [h, cur, map] = await Promise.all([
+        api('/heatmap/city?period=all&city=' + q), api('/routes/curated?city=' + q), leafletMap(app.querySelector('#lmap')),
+    ]);
+    if (current !== 'map') return;
+    const d = h.data, bounds = window.L.latLngBounds([]);
+    addCells(map, d.cells, (c) => c.level, bounds);
+    addRoutes(map, cur.data, bounds, (r) => curatedDetail(r));
+    fitTo(map, bounds, d.center);
+    app.querySelector('#map-body').innerHTML = `
+        <div class="heat-legend"><span>Λιγότερη κίνηση</span>${[1, 2, 3, 4, 5].map((l) => `<i class="heat-swatch heat--${l}"></i>`).join('')}<span>Περισσότερη</span></div>
+        ${d.cells.length ? '' : '<p class="notice">Δεν υπάρχουν ακόμη αρκετές βόλτες για να δημοσιευτεί ο χάρτης της πόλης.</p>'}
+        <p class="muted small" style="margin-top:1rem">Ο χάρτης της πόλης δείχνει μόνο περιοχές όπου περπάτησαν τουλάχιστον ${d.k_anonymity} διαφορετικοί άνθρωποι, με καθυστέρηση ${d.delay_hours} ωρών, χωρίς αριθμούς και χωρίς την αρχή ή το τέλος καμίας βόλτας. Μπορείς να μην συμμετέχεις από τις Ρυθμίσεις.</p>
+        ${cur.data.length ? `<p class="muted small">Οι γραμμές είναι οι επιλεγμένες διαδρομές της πόλης.</p>` : ''}`;
+}
+
+async function mapCurated() {
+    cityPicker(() => show('map'));
+    if (!mapState.city) {
+        app.querySelector('#map-body').innerHTML = '<p class="notice">Δεν υπάρχουν ενεργές πόλεις.</p>';
+        return;
+    }
+    const [r, map] = await Promise.all([api('/routes/curated?city=' + encodeURIComponent(mapState.city)), leafletMap(app.querySelector('#lmap'))]);
+    if (current !== 'map') return;
+    const bounds = window.L.latLngBounds([]);
+    const layers = addRoutes(map, r.data, bounds, (route) => curatedDetail(route));
+    fitTo(map, bounds);
+    const body = app.querySelector('#map-body');
+    if (!r.data.length) {
+        body.innerHTML = '<p class="notice">Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.</p>';
+        return;
+    }
+    body.innerHTML = `<ul class="curated">${r.data.map((c) => `
+        <li><button type="button" data-route="${c.id}">
+            ${c.cover ? `<img src="${esc(mediaUrl(c.cover.thumb_url))}" alt="">` : '<span class="curated__noimg"></span>'}
+            <span class="curated__text">
+                <strong>${esc(c.title || 'Διαδρομή')}</strong>
+                <span class="muted small">${km(c.distance_meters)} km${c.estimated_minutes ? ' · ~' + c.estimated_minutes + ' λεπ.' : ''}${c.difficulty ? ' · ' + esc(DIFFICULTY[c.difficulty] || '') : ''}</span>
+                <span class="muted small">${c.author ? 'από ' + esc(name(c.author)) : 'Από την ομάδα CITYROVA'}</span>
+            </span>
+        </button></li>`).join('')}</ul>`;
+    body.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => {
+        const route = r.data.find((c) => c.id === Number(b.dataset.route));
+        const layer = layers.get(route.id);
+        if (layer) map.fitBounds(layer.getBounds(), { padding: [24, 24], maxZoom: 17 });
+        curatedDetail(route);
+    }));
+}
+
+/** Bottom sheet with a curated route's description and photos. */
+async function curatedDetail(route) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.innerHTML = `<div class="sheet__body" role="dialog" aria-label="${esc(route.title || 'Διαδρομή')}">
+        <h2>${esc(route.title || 'Διαδρομή')}</h2>
+        <p class="muted small" style="margin-top:0.3rem">${km(route.distance_meters)} km${route.estimated_minutes ? ' · ~' + route.estimated_minutes + ' λεπ.' : ''}${route.difficulty ? ' · ' + esc(DIFFICULTY[route.difficulty] || '') : ''} · ${route.author ? 'από ' + esc(name(route.author)) : 'Από την ομάδα CITYROVA'}</p>
+        ${route.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(route.description)}</p>` : ''}
+        <div class="thumbs" id="curated-photos"></div>
+        <div class="row">${route.web_url ? `<button class="button button--route" data-open>Άνοιγμα σελίδας</button>` : ''}<button class="button button--quiet" data-close>Κλείσιμο</button></div>
+    </div>`;
+    document.body.append(sheet);
+    const close = () => sheet.remove();
+    const prev = cleanup;
+    cleanup = () => { prev?.(); close(); };
+    sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close]')) close(); });
+    sheet.querySelector('[data-open]')?.addEventListener('click', () => window.open(route.web_url, '_blank'));
+    try {
+        const full = (await api('/routes/curated/' + route.id)).data;
+        const box = sheet.querySelector('#curated-photos');
+        if (box && full.photos.length) {
+            box.innerHTML = full.photos.map((p) => `<img src="${esc(mediaUrl(p.thumb_url))}" alt="${esc(p.caption || '')}">`).join('');
+        }
+    } catch { /* photos are optional */ }
+}
+
 // ------------------------------------------------------------------ settings
 
 function viewSettings() {
@@ -921,8 +1126,26 @@ function viewSettings() {
             <label>Διακομιστής API <input name="api" type="url" value="${esc(store.api)}" required></label>
             <button class="button button--quiet" type="submit">Αποθήκευση</button>
         </form>
+        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="contribute" disabled>
+            <span>Συμμετοχή στον χάρτη της πόλης. Οι βόλτες σου μετρούν ανώνυμα, μόνο σε περιοχές με τουλάχιστον 5 περιπατητές και χωρίς την αρχή ή το τέλος τους.</span></label>
         <div class="row"><button class="button button--danger" data-signout>Αποσύνδεση</button></div>
-        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.5 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
+        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.6 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
+    const contribute = app.querySelector('#contribute');
+    api('/profile/me').then((r) => {
+        contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
+        contribute.disabled = false;
+    }).catch(() => {});
+    contribute.addEventListener('change', async () => {
+        contribute.disabled = true;
+        try {
+            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { contribute_city_heatmap: contribute.checked } });
+            contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
+        } catch {
+            contribute.checked = !contribute.checked;
+        } finally {
+            contribute.disabled = false;
+        }
+    });
     app.querySelector('#settings').addEventListener('submit', async (e) => {
         e.preventDefault();
         store.api = String(new FormData(e.target).get('api')).replace(/\/+$/, '');

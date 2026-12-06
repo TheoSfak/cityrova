@@ -23,6 +23,8 @@ $can = static fn (string $p): bool => \Cityrova\Modules\Admin\RoleService::can($
             <a href="<?= e(url('/admin')) ?>"<?= $nav === 'dashboard' ? ' aria-current="page"' : '' ?>><?= e(__('admin.dashboard')) ?></a>
             <?php if ($can('users.view')): ?><a href="<?= e(url('/admin/users')) ?>"<?= $nav === 'users' ? ' aria-current="page"' : '' ?>><?= e(__('admin.users')) ?></a><?php endif; ?>
             <?php if ($can('moderation.manage')): ?><a href="<?= e(url('/admin/moderation')) ?>"<?= $nav === 'moderation' ? ' aria-current="page"' : '' ?>><?= e(__('admin.moderation')) ?></a><?php endif; ?>
+            <?php if ($can('routes.curate')): ?><a href="<?= e(url('/admin/curated')) ?>"<?= $nav === 'curated' ? ' aria-current="page"' : '' ?>><?= e(__('admin.curated')) ?></a><?php endif; ?>
+            <?php if ($can('routes.curate')): ?><a href="<?= e(url('/admin/heatmaps')) ?>"<?= $nav === 'heatmaps' ? ' aria-current="page"' : '' ?>><?= e(__('admin.heatmaps')) ?></a><?php endif; ?>
             <?php if ($can('audit.view')): ?><a href="<?= e(url('/admin/audit')) ?>"<?= $nav === 'audit' ? ' aria-current="page"' : '' ?>><?= e(__('admin.audit')) ?></a><?php endif; ?>
             <?php if ($can('jobs.manage')): ?><a href="<?= e(url('/admin/jobs')) ?>"<?= $nav === 'jobs' ? ' aria-current="page"' : '' ?>><?= e(__('admin.jobs')) ?></a><?php endif; ?>
         </nav>

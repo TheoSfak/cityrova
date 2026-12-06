@@ -10,11 +10,13 @@ use Cityrova\Core\Queue;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Export\ExportService;
+use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Ping\PingService;
 use Cityrova\Modules\Walk\WalkSessionService;
 use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
+use Cityrova\Workers\Jobs\HeatmapCityJob;
 use Cityrova\Workers\Jobs\Job;
 use Cityrova\Workers\Jobs\MediaProcessJob;
 use Cityrova\Workers\Jobs\PushNotificationsJob;
@@ -35,6 +37,7 @@ final class Worker
         'event.chat_push' => EventChatPushJob::class,
         'walk.process' => WalkProcessJob::class,
         'walk.remask' => WalkRemaskJob::class,
+        'heatmap.city' => HeatmapCityJob::class,
     ];
 
     private bool $stop = false;
@@ -92,6 +95,7 @@ final class Worker
         EventService::housekeeping();
         WalkSessionService::housekeeping();
         ExportService::purge();
+        HeatmapService::schedule();
     }
 
     private function process(array $job, ?callable $output): void

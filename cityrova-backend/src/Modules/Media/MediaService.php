@@ -24,12 +24,13 @@ final class MediaService
     private const FULL_EDGE = 2048;
     private const THUMB_EDGE = 480;
     private const ALLOWED = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat'];
+    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat', 'curated'];
 
     public static function upload(int $userId, ?array $file, string $purpose): array
     {
         RateLimiter::enforce('media-upload:' . $userId, 60, 3600);
-        if (!in_array($purpose, self::PURPOSES, true)) {
+        // 'curated' photos are public and only uploaded by admins (CuratedRouteService::addPhotos).
+        if (!in_array($purpose, self::PURPOSES, true) || $purpose === 'curated') {
             throw new ValidationException(['purpose' => __('validation.in')]);
         }
         if (!$file || !isset($file['error']) || is_array($file['error'])) {
@@ -66,7 +67,7 @@ final class MediaService
         if (!$moved) {
             throw new RuntimeException('Could not store upload');
         }
-        $visibility = in_array($purpose, ['avatar', 'cover', 'club'], true) ? 'public' : 'restricted';
+        $visibility = in_array($purpose, ['avatar', 'cover', 'club', 'curated'], true) ? 'public' : 'restricted';
         $id = Database::insert(
             'INSERT INTO media_files (owner_user_id, storage_key, purpose, status, mime_type, original_mime, file_size_bytes, visibility, created_at)
              VALUES (:u, :k, :p, \'processing\', :m, :m2, :s, :v, UTC_TIMESTAMP())',

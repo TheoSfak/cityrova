@@ -6,6 +6,7 @@ use Cityrova\Api\V1\AccountController;
 use Cityrova\Api\V1\AuthController;
 use Cityrova\Api\V1\ClubController;
 use Cityrova\Api\V1\EventController;
+use Cityrova\Api\V1\MapController;
 use Cityrova\Api\V1\MediaController as ApiMediaController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
@@ -24,11 +25,13 @@ use Cityrova\Core\Middleware\VerifyCsrf;
 use Cityrova\Web\Controllers\AccountDeletionController;
 use Cityrova\Web\Controllers\Admin\AdminAuthController;
 use Cityrova\Web\Controllers\Admin\AuditController;
+use Cityrova\Web\Controllers\Admin\CuratedController;
 use Cityrova\Web\Controllers\Admin\DashboardController;
 use Cityrova\Web\Controllers\Admin\JobController;
 use Cityrova\Web\Controllers\Admin\ModerationController;
 use Cityrova\Web\Controllers\Admin\UserController;
 use Cityrova\Web\Controllers\AuthPagesController;
+use Cityrova\Web\Controllers\ExploreController;
 use Cityrova\Web\Controllers\ExportDownloadController;
 use Cityrova\Web\Controllers\HomeController;
 use Cityrova\Web\Controllers\MediaController;
@@ -41,6 +44,7 @@ return static function (Router $r): void {
     $r->group('/api/v1', [new Cors(), new ThrottleRequests('api', 300, 60)], static function (Router $r): void {
         $r->get('/health', [MetaController::class, 'health']);
         $r->get('/cities', [MetaController::class, 'cities']);
+        $r->get('/map/config', [MapController::class, 'config']);
 
         $r->post('/auth/register', [AuthController::class, 'register']);
         $r->post('/auth/login', [AuthController::class, 'login']);
@@ -182,6 +186,13 @@ return static function (Router $r): void {
             $r->delete('/posts/{id:\d+}/album/{mediaId:\d+}', [SocialWalkController::class, 'removeAlbumPhoto']);
             $r->delete('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'removePhoto']);
 
+            // Map: personal heatmap (owner only), city heatmap (aggregated), curated routes, discovery
+            $r->get('/heatmap/personal', [MapController::class, 'personal']);
+            $r->get('/heatmap/city', [MapController::class, 'city']);
+            $r->get('/routes/curated', [MapController::class, 'curated']);
+            $r->get('/routes/curated/{id:\d+}', [MapController::class, 'curatedShow']);
+            $r->get('/routes/discover', [MapController::class, 'discover']);
+
             // Notifications, devices, reports
             $r->get('/notifications', [NotificationController::class, 'index']);
             $r->get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -206,6 +217,9 @@ return static function (Router $r): void {
     $r->get('/clubs/{slug:[a-z0-9-]{1,90}}', [PublicProfileController::class, 'club']);
     $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);
+    $r->get('/explore', [ExploreController::class, 'index']);
+    $r->get('/explore/{slug:[a-z0-9-]{2,80}}', [ExploreController::class, 'city']);
+    $r->get('/sitemap.xml', [ExploreController::class, 'sitemap']);
 
     $r->group('', [new VerifyCsrf()], static function (Router $r): void {
         $r->get('/account-deletion', [AccountDeletionController::class, 'show']);
@@ -234,6 +248,18 @@ return static function (Router $r): void {
             $r->get('/audit', [AuditController::class, 'index'], [new AdminAuth('audit.view')]);
             $r->get('/jobs', [JobController::class, 'index'], [new AdminAuth('jobs.manage')]);
             $r->post('/jobs/{id:\d+}/retry', [JobController::class, 'retry'], [new AdminAuth('jobs.manage')]);
+            $r->get('/curated', [CuratedController::class, 'index'], [new AdminAuth('routes.curate')]);
+            $r->get('/curated/new', [CuratedController::class, 'create'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated', [CuratedController::class, 'store'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/feature', [CuratedController::class, 'feature'], [new AdminAuth('routes.curate')]);
+            $r->get('/curated/{id:\d+}', [CuratedController::class, 'edit'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/{id:\d+}', [CuratedController::class, 'update'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/{id:\d+}/delete', [CuratedController::class, 'destroy'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/{id:\d+}/photos', [CuratedController::class, 'photos'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/{id:\d+}/photos/{photoId:\d+}/delete', [CuratedController::class, 'removePhoto'], [new AdminAuth('routes.curate')]);
+            $r->post('/curated/{id:\d+}/photos/{photoId:\d+}/cover', [CuratedController::class, 'cover'], [new AdminAuth('routes.curate')]);
+            $r->get('/heatmaps', [CuratedController::class, 'heatmaps'], [new AdminAuth('routes.curate')]);
+            $r->post('/heatmaps/rebuild', [CuratedController::class, 'rebuild'], [new AdminAuth('routes.curate')]);
             $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);
             $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
             $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);

@@ -24,6 +24,7 @@ final class RoleService
         'audit.view' => ['super_admin', 'admin'],
         'jobs.manage' => ['super_admin', 'admin'],
         'moderation.manage' => ['super_admin', 'admin', 'moderator'],
+        'routes.curate' => ['super_admin', 'admin'],
     ];
 
     /** @return list<string> */

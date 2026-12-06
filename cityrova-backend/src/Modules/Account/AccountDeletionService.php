@@ -16,6 +16,7 @@ use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Export\ExportService;
 use Cityrova\Modules\Mail\Mailer;
+use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\User\UserService;
@@ -169,9 +170,12 @@ final class AccountDeletionService
     {
         $u = ['u' => $userId];
         EventService::purgeUser($userId); // before the user's media go, so album/chat rows are handled in order
+        // Personal heatmap cells; the derived city heatmap is rebuilt without them (spec §8).
+        $hadCells = (bool) Database::fetchValue('SELECT 1 FROM user_heatmap_visits WHERE user_id = :u LIMIT 1', $u);
         // Walks: raw GPS points (partitioned table, no FK), sessions, routes, privacy zones.
         WalkSessionService::purgeUser($userId);
         Database::execute('DELETE FROM walking_routes WHERE user_id = :u', $u);
+        Database::execute('DELETE FROM user_heatmap_visits WHERE user_id = :u', $u);
         // Co-walk tags on other people's walks (their shared posts update) and cheers the user sent.
         $tagged = array_map('intval', array_column(
             Database::fetchAll('SELECT DISTINCT session_id FROM walk_session_companions WHERE companion_user_id = :u', $u),
@@ -193,6 +197,9 @@ final class AccountDeletionService
             );
         }
         Database::execute('DELETE FROM user_privacy_zones WHERE user_id = :u', $u);
+        if ($hadCells) {
+            HeatmapService::queueRebuild();
+        }
         MediaService::purge(array_map('intval', array_column(
             Database::fetchAll('SELECT id FROM media_files WHERE owner_user_id = :u', $u),
             'id'

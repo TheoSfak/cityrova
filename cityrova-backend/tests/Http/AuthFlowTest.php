@@ -296,6 +296,13 @@ T::test('CORS allows only the Capacitor origins', function () use ($base) {
     check_same('https://localhost', $ok['headers']['access-control-allow-origin'] ?? null);
     $evil = http('OPTIONS', "$base/api/v1/auth/login", null, ['Origin' => 'https://evil.example', 'Access-Control-Request-Method' => 'POST']);
     check(!isset($evil['headers']['access-control-allow-origin']), 'no CORS header for foreign origin');
+    // Errors thrown before or by the route (401 from ApiAuth, 404) carry the header too, so the app
+    // can read an expired-token 401 and refresh instead of reporting a network failure.
+    $expired = http('GET', "$base/api/v1/feed", null, ['Origin' => 'http://localhost', 'Authorization' => 'Bearer expired']);
+    check_same([401, 'http://localhost'], [$expired['status'], $expired['headers']['access-control-allow-origin'] ?? null]);
+    $missing = http('GET', "$base/api/v1/no-such-endpoint", null, ['Origin' => 'https://localhost']);
+    check_same([404, 'https://localhost'], [$missing['status'], $missing['headers']['access-control-allow-origin'] ?? null]);
+    check(!isset(http('GET', "$base/api/v1/feed", null, ['Origin' => 'https://evil.example'])['headers']['access-control-allow-origin']), 'still not for foreign origins');
 });
 
 $cleanup();

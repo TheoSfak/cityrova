@@ -48,6 +48,9 @@ final class App
     {
         if ($request === null || $request->isApi()) {
             $response = Response::error($e->errorCode, $e->getMessage(), $e->status, $e->fields);
+            if ($request !== null) {
+                \Cityrova\Core\Middleware\Cors::apply($request, $response);
+            }
         } else {
             $response = Response::html(View::render('errors/generic', [
                 'title' => $e->getMessage(),
@@ -73,7 +76,7 @@ final class App
             $response->withHeader('X-Frame-Options', 'DENY')
                 ->withHeader('Content-Security-Policy', implode('; ', [
                     "default-src 'self'",
-                    "img-src 'self' data:",
+                    "img-src 'self' data:" . self::tileOrigin(),
                     "style-src 'self'",
                     "script-src 'self'",
                     "font-src 'self'",
@@ -94,5 +97,16 @@ final class App
             $response->withHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         return $response;
+    }
+
+    /** The map tile host (City Explorer), allowed as an image source: " https://tile.example.org". */
+    private static function tileOrigin(): string
+    {
+        $parts = parse_url(str_replace('{s}', 'a', (string) config('maps.tile_url', '')));
+        if (!is_array($parts) || !in_array($parts['scheme'] ?? '', ['https', 'http'], true) || empty($parts['host'])) {
+            return '';
+        }
+        $host = str_contains((string) config('maps.tile_url'), '{s}.') ? '*.' . substr($parts['host'], 2) : $parts['host'];
+        return ' ' . $parts['scheme'] . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
     }
 }
