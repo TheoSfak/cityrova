@@ -41,6 +41,8 @@ final class WalkProcessor
             return;
         }
         self::persist($session, self::compute($session));
+        // Buddies who confirmed while the walk was still recording get their co-walk post now.
+        WalkPostService::sync($sessionId);
     }
 
     /** Worker entry point for 'walk.remask': privacy zones changed, rebuild the shareable paths. */

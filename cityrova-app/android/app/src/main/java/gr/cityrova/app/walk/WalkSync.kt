@@ -87,7 +87,12 @@ class WalkSync(private val store: WalkStore) {
                         }
                 )
             }
-            val r = request("POST", "$base/walk-sessions/$serverId/points:batch", token, JSONObject().put("points", points))
+            // The phone's own running distance: buddies see it (rounded to 100 m) on the live-cheers banner.
+            val liveDistance = store.session(session.clientId)?.distance ?: session.distance
+            val r = request(
+                "POST", "$base/walk-sessions/$serverId/points:batch", token,
+                JSONObject().put("points", points).put("live_distance_meters", liveDistance.toLong()),
+            )
             when {
                 r.status == 200 -> store.markSynced(batch.map { it.id })
                 r.status == 401 -> return Result.AUTH_REQUIRED

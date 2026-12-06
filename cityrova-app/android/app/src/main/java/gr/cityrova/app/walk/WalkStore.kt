@@ -127,6 +127,9 @@ class WalkStore private constructor(context: Context) :
     @Synchronized
     fun setServerId(clientId: String, serverId: Long) = update(clientId, ContentValues().apply { put("server_id", serverId) })
 
+    /** Before the walk exists on the server, the create call carries this; afterwards JavaScript PATCHes it. */
+    fun setLiveCheers(clientId: String, enabled: Boolean) = update(clientId, ContentValues().apply { put("live_cheers", if (enabled) 1 else 0) })
+
     @Synchronized
     fun pause(clientId: String, now: Long) {
         val s = session(clientId) ?: return

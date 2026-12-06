@@ -9,6 +9,7 @@ use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Notification\GraphGuard;
 use Cityrova\Modules\Notification\NotificationService;
+use Cityrova\Modules\Walk\CompanionService;
 use Cityrova\Support\Cursor;
 
 /**
@@ -156,6 +157,8 @@ final class GraphService
                 ['a' => $userId, 'b' => $targetId, 'b2' => $targetId, 'a2' => $userId]
             );
         });
+        // Co-walk tags between them go too (their shared post updates accordingly).
+        CompanionService::forgetBetween($userId, $targetId);
     }
 
     public static function unblock(int $userId, int $targetId): void

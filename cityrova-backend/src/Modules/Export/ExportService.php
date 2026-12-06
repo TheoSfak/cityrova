@@ -11,6 +11,7 @@ use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Mail\Mailer;
 use Cityrova\Modules\Media\MediaUrl;
 use Cityrova\Modules\User\UserService;
+use Cityrova\Modules\Walk\MomentService;
 use Cityrova\Modules\Walk\PrivacyZoneService;
 use Cityrova\Modules\Walk\RouteService;
 
@@ -123,6 +124,18 @@ final class ExportService
                     ['s' => (int) $s['id']]
                 )
             );
+            // Phase 5: moments (with the rounded position the owner recorded), who they tagged, cheers received.
+            $s['moments'] = MomentService::list($userId, (int) $s['id']);
+            $s['companions'] = Database::fetchAll(
+                'SELECT p.username, c.status, c.created_at, c.responded_at FROM walk_session_companions c
+                 LEFT JOIN user_profiles p ON p.user_id = c.companion_user_id WHERE c.session_id = :s ORDER BY c.id',
+                ['s' => (int) $s['id']]
+            );
+            $s['cheers_received'] = Database::fetchAll(
+                'SELECT p.username AS sender, c.cheer_type, c.created_at FROM walk_cheers c
+                 LEFT JOIN user_profiles p ON p.user_id = c.sender_user_id WHERE c.session_id = :s ORDER BY c.id',
+                ['s' => (int) $s['id']]
+            );
         }
         unset($s);
         return $sessions;
@@ -201,6 +214,20 @@ final class ExportService
                 Database::fetchAll('SELECT * FROM walking_routes WHERE user_id = :u ORDER BY id', $u)
             ),
             'privacy_zones' => PrivacyZoneService::list($userId),
+            'cowalk_tags_received' => Database::fetchAll(
+                'SELECT c.session_id, p.username AS walk_owner, c.status, c.created_at, c.responded_at
+                 FROM walk_session_companions c JOIN walking_sessions s ON s.id = c.session_id
+                 LEFT JOIN user_profiles p ON p.user_id = s.user_id
+                 WHERE c.companion_user_id = :u ORDER BY c.id',
+                $u
+            ),
+            'cheers_sent' => Database::fetchAll(
+                'SELECT c.session_id, p.username AS walker, c.cheer_type, c.created_at
+                 FROM walk_cheers c JOIN walking_sessions s ON s.id = c.session_id
+                 LEFT JOIN user_profiles p ON p.user_id = s.user_id
+                 WHERE c.sender_user_id = :u ORDER BY c.id',
+                $u
+            ),
             'reports_filed' =>Database::fetchAll('SELECT target_type, reason, details, status, created_at FROM user_reports WHERE reporter_user_id = :u ORDER BY id', $u),
             'notifications' => Database::fetchAll('SELECT event_type, payload_json, read_at, created_at FROM notifications WHERE user_id = :u ORDER BY id DESC LIMIT 1000', $u),
         ];

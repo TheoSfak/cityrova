@@ -33,7 +33,15 @@ final class MediaController
             throw HttpException::notFound();
         }
         $maxAge = max(0, min(86400, $expires - time()));
-        return (new FileResponse($path, 'image/jpeg', $maxAge))
-            ->withHeader('Content-Security-Policy', "default-src 'none'");
+        $response = (new FileResponse($path, 'image/jpeg', $maxAge))
+            ->withHeader('Content-Security-Policy', "default-src 'none'")
+            ->withHeader('Vary', 'Origin');
+        // The app's Story Card draws photos on a canvas, which needs CORS to stay exportable.
+        // Only the configured app origins get it; the signed URL is still what grants access.
+        $origin = $request->header('origin');
+        if ($origin !== null && in_array($origin, (array) config('app.cors_origins', []), true)) {
+            $response->withHeader('Access-Control-Allow-Origin', $origin);
+        }
+        return $response;
     }
 }

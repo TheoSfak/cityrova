@@ -141,6 +141,39 @@ final class Geo
         return $box;
     }
 
+    /**
+     * The closest point ON the given path to [lat, lng], or null when the path is farther than
+     * $maxMeters. Used to place a moment pin on the shareable route: the result is always a point of
+     * the shareable line itself, never the original position.
+     * @param list<list<array{0:float,1:float}>> $pieces
+     * @return null|array{0:float,1:float}
+     */
+    public static function snap(float $lat, float $lng, array $pieces, float $maxMeters): ?array
+    {
+        // Local equirectangular metres around the query point: exact enough over a few hundred metres.
+        $mLat = 111_195.08;
+        $mLng = 111_195.08 * cos(deg2rad($lat));
+        $best = null;
+        $bestD = INF;
+        foreach ($pieces as $piece) {
+            $n = count($piece);
+            for ($i = 0; $i < $n; $i++) {
+                $a = [($piece[$i][0] - $lat) * $mLat, ($piece[$i][1] - $lng) * $mLng];
+                $b = $i + 1 < $n ? [($piece[$i + 1][0] - $lat) * $mLat, ($piece[$i + 1][1] - $lng) * $mLng] : $a;
+                [$dx, $dy] = [$b[0] - $a[0], $b[1] - $a[1]];
+                $len2 = $dx * $dx + $dy * $dy;
+                $t = $len2 > 0 ? max(0.0, min(1.0, -($a[0] * $dx + $a[1] * $dy) / $len2)) : 0.0;
+                [$x, $y] = [$a[0] + $t * $dx, $a[1] + $t * $dy];
+                $d = hypot($x, $y);
+                if ($d < $bestD) {
+                    $bestD = $d;
+                    $best = [round($lat + $x / $mLat, 5), round($lng + $y / $mLng, 5)];
+                }
+            }
+        }
+        return $bestD <= $maxMeters ? $best : null;
+    }
+
     private static function encodeValue(int $value): string
     {
         $value = $value < 0 ? ~($value << 1) : ($value << 1);

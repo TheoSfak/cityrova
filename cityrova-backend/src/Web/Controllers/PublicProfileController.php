@@ -12,6 +12,7 @@ use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\ProfileViewService;
+use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Support\Dates;
 use Cityrova\Support\PlayStore;
 
@@ -83,5 +84,37 @@ final class PublicProfileController
             'event' => $event,
             'playUrl' => PlayStore::url('walk', $event['id']),
         ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
+    }
+
+    /**
+     * /r/{slug}: a published route. Drawn from the shareable polyline only (start and end already
+     * masked, privacy zones cut out); moment pins are snapped onto that line.
+     */
+    public function route(Request $request): Response
+    {
+        $route = RouteService::publicBySlug((string) $request->param('slug'));
+        if ($route === null) {
+            throw HttpException::notFound();
+        }
+        $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
+        $name = $route['author']['display_name'] ?? '';
+        $title = $route['title'] ?: __('public.route_default_title', ['city' => $route['city']['name'] ?? 'CITYROVA']);
+        $photo = null;
+        foreach ($route['moments'] as $m) {
+            if ($m['photo'] && $m['photo']['url']) {
+                $photo = $m['photo']['url'];
+                break;
+            }
+        }
+        return Response::html(View::render('public/route', [
+            'title' => $title,
+            'description' => $route['description'] ?: __('public.route_description', ['name' => $name, 'km' => $km]),
+            'canonical' => $route['web_url'],
+            'ogImage' => $photo ?? ($route['author']['avatar_url'] ?? null),
+            'showAppBanner' => true,
+            'route' => $route,
+            'routeTitle' => $title,
+            'playUrl' => PlayStore::url('route', $route['id']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 }

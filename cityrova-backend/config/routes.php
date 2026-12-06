@@ -13,6 +13,7 @@ use Cityrova\Api\V1\PingController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
+use Cityrova\Api\V1\SocialWalkController;
 use Cityrova\Api\V1\WalkController;
 use Cityrova\Core\Http\Router;
 use Cityrova\Core\Middleware\AdminAuth;
@@ -161,6 +162,24 @@ return static function (Router $r): void {
             $r->get('/safety/privacy-zones', [WalkController::class, 'zones']);
             $r->post('/safety/privacy-zones', [WalkController::class, 'createZone']);
             $r->delete('/safety/privacy-zones/{id:\d+}', [WalkController::class, 'deleteZone']);
+
+            // Walks meet the social graph: live cheers, co-walking, moments, publishing, co-walk album
+            $r->patch('/walk-sessions/{id:\d+}', [SocialWalkController::class, 'updateSession']);
+            $r->get('/live-walks', [SocialWalkController::class, 'liveWalks']);
+            $r->post('/walk-sessions/{id:\d+}/cheers', [SocialWalkController::class, 'cheer']);
+            $r->get('/walk-sessions/{id:\d+}/companions', [SocialWalkController::class, 'companions']);
+            $r->post('/walk-sessions/{id:\d+}/companions', [SocialWalkController::class, 'tag']);
+            $r->get('/walk-sessions/{id:\d+}/companions/suggestions', [SocialWalkController::class, 'suggestions']);
+            $r->put('/walk-sessions/{id:\d+}/companions/me', [SocialWalkController::class, 'respond']);
+            $r->delete('/walk-sessions/{id:\d+}/companions/{userId:\d+}', [SocialWalkController::class, 'untag']);
+            $r->get('/me/cowalk-tags', [SocialWalkController::class, 'myTags']);
+            $r->get('/walk-sessions/{id:\d+}/moments', [SocialWalkController::class, 'moments']);
+            $r->post('/walk-sessions/{id:\d+}/moments', [SocialWalkController::class, 'addMoment']);
+            $r->delete('/walk-sessions/{id:\d+}/moments/{momentId:\d+}', [SocialWalkController::class, 'deleteMoment']);
+            $r->post('/routes/{id:\d+}/publish', [SocialWalkController::class, 'publish']);
+            $r->post('/routes/{id:\d+}/unpublish', [SocialWalkController::class, 'unpublish']);
+            $r->post('/posts/{id:\d+}/album', [SocialWalkController::class, 'addAlbumPhotos']);
+            $r->delete('/posts/{id:\d+}/album/{mediaId:\d+}', [SocialWalkController::class, 'removeAlbumPhoto']);
             $r->delete('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'removePhoto']);
 
             // Notifications, devices, reports
@@ -186,6 +205,7 @@ return static function (Router $r): void {
     $r->get('/@{username:[a-z0-9._]{3,30}}', [PublicProfileController::class, 'user']);
     $r->get('/clubs/{slug:[a-z0-9-]{1,90}}', [PublicProfileController::class, 'club']);
     $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
+    $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);
 
     $r->group('', [new VerifyCsrf()], static function (Router $r): void {
         $r->get('/account-deletion', [AccountDeletionController::class, 'show']);

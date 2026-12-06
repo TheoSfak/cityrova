@@ -1,10 +1,13 @@
-// CITYROVA app shell (Phase 4): sign-in, walk recorder driving the native WalkRecorder plugin, my walks.
+// CITYROVA app shell: sign-in, home (live cheers, co-walk tags, feed), walk recorder driving the
+// native WalkRecorder plugin (with moments and cheers), my walks (companions, moments, publishing, Story Card).
 // No bundler: www/vendor/capacitor.js is @capacitor/core's browser build (copied by "npm run sync").
 
 const DEFAULT_API = 'http://10.0.2.2/cityrova/api/v1';
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
 const Recorder = native ? window.capacitorExports.registerPlugin('WalkRecorder') : null;
+const Share = native ? window.capacitorExports.registerPlugin('Share') : null;
+const Files = native ? window.capacitorExports.registerPlugin('Filesystem') : null;
 
 const app = document.getElementById('app');
 const tabs = document.getElementById('tabs');
@@ -14,6 +17,8 @@ const store = {
     set api(v) { localStorage.setItem('crv.api', v); },
     get tokens() { try { return JSON.parse(localStorage.getItem('crv.tokens')); } catch { return null; } },
     set tokens(v) { v ? localStorage.setItem('crv.tokens', JSON.stringify(v)) : localStorage.removeItem('crv.tokens'); },
+    get liveCheers() { return localStorage.getItem('crv.liveCheers') === '1'; },
+    set liveCheers(v) { localStorage.setItem('crv.liveCheers', v ? '1' : '0'); },
 };
 
 // ------------------------------------------------------------------ helpers
@@ -27,6 +32,22 @@ const clock = (ms) => {
 };
 const pace = (secPerKm) => secPerKm ? Math.floor(secPerKm / 60) + '′' + String(Math.round(secPerKm % 60)).padStart(2, '0') + '″' : '—';
 const when = (iso) => new Date(iso).toLocaleString('el-GR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const time = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+const ago = (iso) => {
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return 'μόλις τώρα';
+    if (m < 60) return m + ' λεπ.';
+    if (m < 1440) return Math.round(m / 60) + ' ώρ.';
+    return new Date(iso).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' });
+};
+const name = (u) => u?.display_name || (u?.username ? '@' + u.username : 'Χρήστης');
+const CHEERS = { bravo: ['👏', 'Μπράβο'], clap: ['🙌', 'Πάμε'], fire: ['🔥', 'Φωτιά'], heart: ['❤️', 'Καρδιά'] };
+const VIBES = {
+    coffee_walk: ['☕', 'Βόλτα για καφέ'], sunset: ['🌅', 'Ηλιοβασίλεμα'], dog_walk: ['🐕', 'Με τον σκύλο'],
+    photo_hunt: ['📷', 'Κυνήγι φωτογραφιών'], deep_talk: ['💬', 'Κουβέντα'], sea_breeze: ['🌊', 'Αύρα της θάλασσας'],
+    city_lights: ['🌃', 'Φώτα της πόλης'], nature: ['🌿', 'Φύση'],
+};
+const VISIBILITY = { buddies: 'Walking Buddies', followers: 'Ακόλουθοι', public: 'Δημόσια' };
 const STATUS = { processing: 'Επεξεργασία', completed: 'Ολοκληρώθηκε', failed: 'Απέτυχε', recording: 'Καταγραφή', paused: 'Παύση' };
 const VALIDATION = { valid: null, too_short: 'Πολύ μικρή', suspicious: 'Ύποπτη ταχύτητα', pending: null };
 
@@ -41,11 +62,12 @@ class ApiError extends Error {
 
 async function api(path, { method = 'GET', body, auth = true, retry = true } = {}) {
     const headers = { Accept: 'application/json', 'Accept-Language': 'el' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const form = body instanceof FormData;
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
     if (auth && store.tokens) headers.Authorization = 'Bearer ' + store.tokens.access_token;
     let res;
     try {
-        res = await fetch(store.api + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+        res = await fetch(store.api + path, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
     } catch (e) {
         console.warn("fetch failed", String(e));
         throw new ApiError(0, { error: { message: 'Δεν υπάρχει σύνδεση με τον διακομιστή.' } });
@@ -95,7 +117,7 @@ function show(view, arg) {
     current = view;
     tabs.hidden = view === 'login';
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === view || (view === 'walk' && b.dataset.tab === 'walks') ? 'page' : 'false'));
-    ({ login: viewLogin, record: viewRecord, walks: viewWalks, walk: viewWalk, settings: viewSettings })[view](arg);
+    ({ login: viewLogin, home: viewHome, record: viewRecord, walks: viewWalks, walk: viewWalk, settings: viewSettings })[view](arg);
     window.scrollTo(0, 0);
 }
 
@@ -126,12 +148,143 @@ function viewLogin() {
             const r = await api('/auth/login', { method: 'POST', auth: false, body: { email: f.get('email'), password: f.get('password'), device_name: 'CITYROVA Android' } });
             store.tokens = r.data.tokens;
             await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
-            show('record');
+            show('home');
         } catch (err) {
             app.querySelector('#err').textContent = err.message;
             btn.disabled = false;
         }
     });
+}
+
+// ------------------------------------------------------------------ home: live cheers, co-walk tags, feed
+
+function viewHome() {
+    app.innerHTML = `
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <section id="live" class="live" aria-label="Περπατούν τώρα"></section>
+        <section id="tags" aria-label="Προσκλήσεις συνοδοιπόρου"></section>
+        <h2 class="section-title">Ροή</h2>
+        <div id="feed"><p class="muted">Φόρτωση…</p></div>
+        <p class="error" id="err" role="alert"></p>`;
+    let timer = null;
+    const pollLive = async () => {
+        try {
+            const r = await api('/live-walks');
+            if (current !== 'home') return;
+            renderLive(r.data);
+            timer = setTimeout(pollLive, r.meta?.poll_after_ms || 30000);
+        } catch { if (current === 'home') timer = setTimeout(pollLive, 60000); }
+    };
+    pollLive();
+    loadTags();
+    loadFeed();
+    cleanup = () => clearTimeout(timer);
+}
+
+function renderLive(walks) {
+    const box = app.querySelector('#live');
+    if (!box) return;
+    box.innerHTML = walks.map((w) => `
+        <article class="live-card" data-session="${w.session_id}">
+            <p class="live-card__who"><i class="dot ${w.state === 'paused' ? 'dot--paused' : ''}"></i>
+                <strong>${esc(name(w.walker))}</strong> ${w.state === 'paused' ? 'έκανε μια στάση' : 'περπατάει τώρα'}</p>
+            <p class="live-card__facts">${w.distance_meters ? km(w.distance_meters) + ' km · ' : ''}από τις ${esc(time(w.started_at))}${w.cheer_count ? ` · ${w.cheer_count} cheers` : ''}</p>
+            <div class="cheers" role="group" aria-label="Στείλε cheer">
+                ${Object.entries(CHEERS).map(([type, [icon, label]]) =>
+                    `<button type="button" data-cheer="${type}" ${w.can_cheer ? '' : 'disabled'} aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
+            </div>
+            ${w.can_cheer ? '' : `<p class="muted small">${w.my_cheers ? 'Το cheer σου στάλθηκε.' : ''}</p>`}
+        </article>`).join('');
+    box.querySelectorAll('[data-cheer]').forEach((b) => b.addEventListener('click', async () => {
+        const card = b.closest('[data-session]');
+        card.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; });
+        try {
+            await api('/walk-sessions/' + card.dataset.session + '/cheers', { method: 'POST', body: { type: b.dataset.cheer } });
+            card.querySelector('.cheers').insertAdjacentHTML('afterend', `<p class="muted small">Στάλθηκε ${CHEERS[b.dataset.cheer][0]}</p>`);
+            navigator.vibrate?.(30);
+        } catch (e) {
+            card.querySelector('.cheers').insertAdjacentHTML('afterend', `<p class="error small">${esc(e.message)}</p>`);
+        }
+    }));
+}
+
+async function loadTags() {
+    try {
+        const r = await api('/me/cowalk-tags?status=invited');
+        const box = app.querySelector('#tags');
+        if (!box || current !== 'home') return;
+        box.innerHTML = r.data.map((t) => `
+            <article class="invite" data-session="${t.session_id}">
+                <p><strong>${esc(name(t.owner))}</strong> σε πρόσθεσε ως συνοδοιπόρο σε μια βόλτα.</p>
+                <p class="muted small">${esc(when(t.started_at))}${t.distance_meters ? ' · ' + km(t.distance_meters) + ' km' : ''}</p>
+                <div class="row">
+                    <button class="button" data-decision="accept">Ήμουν κι εγώ</button>
+                    <button class="button button--quiet" data-decision="decline">Όχι</button>
+                </div>
+                <p class="muted small">Αν δεχτείς, η βόλτα εμφανίζεται στη ροή ως κοινή και στο προφίλ σου.</p>
+            </article>`).join('');
+        box.querySelectorAll('[data-decision]').forEach((b) => b.addEventListener('click', async () => {
+            const card = b.closest('[data-session]');
+            try {
+                await api('/walk-sessions/' + card.dataset.session + '/companions/me', { method: 'PUT', body: { decision: b.dataset.decision } });
+                card.remove();
+                if (b.dataset.decision === 'accept') loadFeed();
+            } catch (e) { app.querySelector('#err').textContent = e.message; }
+        }));
+    } catch { /* the feed still loads */ }
+}
+
+async function loadFeed() {
+    const box = app.querySelector('#feed');
+    try {
+        const r = await api('/feed?limit=20');
+        if (!box || current !== 'home') return;
+        if (!r.data.length) {
+            box.innerHTML = '<p class="notice">Η ροή σου είναι άδεια. Ακολούθησε φίλους από το site ή μοιράσου την επόμενη βόλτα σου.</p>';
+            return;
+        }
+        box.innerHTML = r.data.map(postCard).join('');
+        box.querySelectorAll('canvas[data-post]').forEach((c) => {
+            const p = r.data.find((x) => x.id === Number(c.dataset.post));
+            drawLine(c, p.walk.route.polyline_shareable.map(decode), { pins: p.walk.moments.map((m) => m.pin).filter(Boolean) });
+        });
+    } catch (e) {
+        if (box) box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    }
+}
+
+function postCard(p) {
+    const w = p.walk;
+    const photos = [...(w?.moments || []).map((m) => m.photo).filter(Boolean), ...p.media].filter((m) => m?.thumb_url);
+    const people = w?.companions?.length ? ` με ${w.companions.map((c) => esc(name(c))).join(', ')}` : '';
+    return `<article class="post">
+        <header><strong>${esc(name(p.author))}</strong>${people}<span class="muted small"> · ${esc(ago(p.created_at))}</span></header>
+        ${p.text ? `<p class="post__text">${esc(p.text)}</p>` : ''}
+        ${w ? `
+            ${w.route.polyline_shareable.length ? `<canvas class="post__map" data-post="${p.id}" width="800" height="440" aria-label="Η διαδρομή"></canvas>` : ''}
+            <div class="post__stats">
+                <span><strong>${km(w.distance_meters)}</strong> km</span>
+                <span><strong>${clock(w.duration_seconds * 1000)}</strong></span>
+                ${w.vibe_tag ? `<span>${VIBES[w.vibe_tag][0]} ${esc(VIBES[w.vibe_tag][1])}</span>` : ''}
+                ${w.cheer_count ? `<span>👏 ${w.cheer_count}</span>` : ''}
+            </div>
+            ${w.route.title ? `<p class="small"><strong>${esc(w.route.title)}</strong></p>` : ''}
+            ${(w.moments || []).filter((m) => m.caption).slice(0, 2).map((m) => `<p class="small muted">${m.vibe_tag ? VIBES[m.vibe_tag][0] + ' ' : ''}${esc(m.caption)}</p>`).join('')}` : ''}
+        ${photos.length ? `<div class="thumbs">${photos.slice(0, 4).map((m) => `<img src="${esc(mediaUrl(m.thumb_url))}" alt="" loading="lazy">`).join('')}</div>` : ''}
+        <footer class="muted small">${p.reaction_count ? p.reaction_count + ' αντιδράσεις' : ''}${p.reaction_count && p.comment_count ? ' · ' : ''}${p.comment_count ? p.comment_count + ' σχόλια' : ''}</footer>
+    </article>`;
+}
+
+/** Signed media URLs carry the server's own host; on the emulator that is the host machine, i.e. the API host. */
+function mediaUrl(u) {
+    if (!u) return '';
+    try {
+        const url = new URL(u), apiOrigin = new URL(store.api).origin;
+        if (['localhost', '127.0.0.1'].includes(url.hostname) && new URL(apiOrigin).hostname !== url.hostname) {
+            return apiOrigin + url.pathname + url.search;
+        }
+    } catch { /* leave it */ }
+    return u;
 }
 
 // ------------------------------------------------------------------ recorder
@@ -145,11 +298,42 @@ function setLive(s) {
     if (current === 'record') renderRecorder();
 }
 
+let cheers = { count: 0, recent: [], sessionId: null };
+
 function viewRecord() {
     renderRecorder();
     Recorder?.status().then(setLive);
     const t = setInterval(() => { if (live.state === 'recording') renderClock(); }, 1000);
-    cleanup = () => clearInterval(t);
+    // Cheers arrive on the server; while the walk is open, look every 20 s and buzz when a new one lands.
+    let poll = null;
+    const pollCheers = async () => {
+        const id = live.serverId;
+        if (id && (live.state === 'recording' || live.state === 'paused')) {
+            try {
+                const w = (await api('/walk-sessions/' + id)).data;
+                if (cheers.sessionId !== id) cheers = { count: w.cheer_count, recent: w.cheers || [], sessionId: id };
+                else if (w.cheer_count > cheers.count) {
+                    navigator.vibrate?.([60, 80, 60]);
+                    cheers = { count: w.cheer_count, recent: w.cheers || [], sessionId: id, fresh: true };
+                }
+                renderCheers();
+            } catch { /* offline: try again later */ }
+        }
+        if (current === 'record') poll = setTimeout(pollCheers, 20000);
+    };
+    pollCheers();
+    cleanup = () => { clearInterval(t); clearTimeout(poll); };
+}
+
+function renderCheers() {
+    const box = app.querySelector('#cheers');
+    if (!box) return;
+    if (!cheers.count) { box.innerHTML = ''; return; }
+    const last = cheers.recent[0];
+    box.innerHTML = `<p class="cheer-toast ${cheers.fresh ? 'cheer-toast--fresh' : ''}">
+        <span class="cheer-toast__icon" aria-hidden="true">${last ? CHEERS[last.type][0] : '👏'}</span>
+        <span>${last ? `<strong>${esc(name(last.sender))}</strong> σου έστειλε cheer` : 'Cheers'} · σύνολο ${cheers.count}</span></p>`;
+    cheers.fresh = false;
 }
 
 function renderClock() {
@@ -181,21 +365,47 @@ function renderRecorder() {
                 </svg>
             </div>
             ${active ? `
+                <div id="cheers" aria-live="polite"></div>
+                <button class="button button--moment" data-moment>＋ Στιγμή της βόλτας</button>
                 <div class="controls">
                     ${s.state === 'recording'
                         ? '<button class="button button--quiet" data-act="pause">Παύση</button>'
                         : '<button class="button" data-act="resume">Συνέχεια</button>'}
                     <button class="button button--route" data-act="finish">Τέλος</button>
                     <button class="button button--danger wide" data-act="cancel">Ακύρωση βόλτας</button>
-                </div>`
-            : `<button class="button button--route start" data-act="start">Ξεκίνα βόλτα</button>
+                </div>
+                <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
+                    <span>Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers</span></label>`
+            : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
+                    <span>Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)</span></label>
+               <button class="button button--route start" data-act="start">Ξεκίνα βόλτα</button>
                <p class="muted small">Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα, με ορατή ειδοποίηση. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.</p>`}
             <p class="sync"><span>${syncLabel(s)}</span><span>${s.pending ? s.pending + ' σε αναμονή' : ''}</span></p>
             <p class="error" id="err" role="alert"></p>
             <div id="result"></div>
         </section>`;
     app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
+    app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
+    app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
+    if (active) renderCheers();
     if (lastResult) renderResult(lastResult);
+}
+
+async function toggleLive(input) {
+    const on = input.checked;
+    store.liveCheers = on;
+    if (live.state !== 'recording' && live.state !== 'paused') return;
+    const err = app.querySelector('#err');
+    try {
+        const r = await Recorder.setLiveCheers({ enabled: on });
+        // Not on the server yet (offline start): the create call will carry the choice.
+        if (r.serverId) await api('/walk-sessions/' + r.serverId, { method: 'PATCH', body: { live_cheers_enabled: on } });
+        live.liveCheers = on;
+    } catch (e) {
+        input.checked = !on;
+        await Recorder.setLiveCheers({ enabled: !on }).catch(() => {});
+        err.textContent = e.code === 'CHEERS_DISABLED' ? 'Τα live cheers είναι κλειστά στις ρυθμίσεις απορρήτου σου (στο site).' : e.message;
+    }
 }
 
 function syncLabel(s) {
@@ -216,7 +426,8 @@ async function act(what) {
                 return;
             }
             lastResult = null;
-            await Recorder.start({ liveCheers: false });
+            cheers = { count: 0, recent: [], sessionId: null };
+            await Recorder.start({ liveCheers: !!app.querySelector('[data-live]')?.checked });
         } else if (what === 'finish') {
             if (!confirm('Τέλος βόλτας;')) return;
             // Read the previous id first: the native side may sync the finish before finish() even resolves.
@@ -271,7 +482,7 @@ function renderResult(r) {
         const w = r.walk;
         const flag = VALIDATION[w.validation_status];
         box.innerHTML = `<div class="notice"><strong>${km(w.distance_meters)} km σε ${clock(w.active_duration_seconds * 1000)}</strong>
-            ${flag ? `<p class="muted small">${esc(flag)}: η βόλτα μένει ιδιωτική.</p>` : ''}
+            ${flag ? `<p class="muted small">${esc(flag)}: η βόλτα μένει ιδιωτική.</p>` : `<p class="muted small">Πρόσθεσε συνοδοιπόρους, μοιράσου τη βόλτα ή φτιάξε Story Card.</p>`}
             <div class="row"><button class="button" data-open="${w.id}">Δες τη διαδρομή</button></div></div>`;
         box.querySelector('[data-open]').addEventListener('click', () => show('walk', w.id));
     } else {
@@ -307,15 +518,24 @@ async function viewWalks() {
 
 async function viewWalk(id) {
     app.innerHTML = `<p class="muted">Φόρτωση…</p>`;
-    let w;
+    let w, moments = [], companions = [];
     try {
         w = (await api('/walk-sessions/' + id)).data;
+        if (w.route) {
+            [moments, companions] = await Promise.all([
+                api('/walk-sessions/' + id + '/moments').then((r) => r.data).catch(() => []),
+                api('/walk-sessions/' + id + '/companions').then((r) => r.data).catch(() => []),
+            ]);
+        }
     } catch (e) {
         app.innerHTML = `<p class="error">${esc(e.message)}</p>`;
         return;
     }
     if (current !== 'walk') return;
     const route = w.route;
+    const valid = w.status === 'completed' && w.validation_status === 'valid';
+    const shareable = valid && route && route.polyline_shareable.length > 0;
+    const published = route && route.visibility !== 'private';
     app.innerHTML = `
         <button class="back" data-back>‹ Οι βόλτες μου</button>
         <h1>${esc(route?.title || 'Βόλτα')}</h1>
@@ -328,10 +548,41 @@ async function viewWalk(id) {
             <div><strong>${clock(w.active_duration_seconds * 1000)}</strong><span>χρόνος</span></div>
             <div><strong>${pace(w.average_pace_sec_per_km)}</strong><span>ρυθμός /km</span></div>
         </div>
+        ${w.cheer_count ? `<section class="block"><h2>👏 ${w.cheer_count} cheers στη βόλτα</h2>
+            <ul class="people">${(w.cheers || []).map((c) => `<li><span aria-hidden="true">${CHEERS[c.type][0]}</span> ${esc(name(c.sender))} <span class="muted small">${esc(time(c.created_at))}</span></li>`).join('')}</ul></section>` : ''}
+        ${route ? `<section class="block"><h2>Στιγμές</h2>
+            ${moments.length ? `<ul class="moments">${moments.map((m) => `<li>
+                ${m.photo?.thumb_url ? `<img src="${esc(mediaUrl(m.photo.thumb_url))}" alt="">` : `<span class="moments__wait">${m.photo ? 'Επεξεργασία…' : (m.vibe_tag ? VIBES[m.vibe_tag][0] : '✎')}</span>`}
+                <div><p>${m.vibe_tag ? VIBES[m.vibe_tag][0] + ' ' + esc(VIBES[m.vibe_tag][1]) : ''}</p>${m.caption ? `<p class="small">${esc(m.caption)}</p>` : ''}
+                <p class="muted small">${esc(time(m.taken_at))}${m.position ? '' : ' · χωρίς σημείο'}</p></div>
+                <button class="icon" data-del-moment="${m.id}" aria-label="Διαγραφή στιγμής">✕</button></li>`).join('')}</ul>`
+                : '<p class="muted small">Φωτογραφίες και σημειώσεις από τη βόλτα. Στον χάρτη των άλλων μπαίνουν μόνο πάνω στο κοινό κομμάτι της διαδρομής.</p>'}
+            <div class="row"><button class="button button--quiet" data-add-moment>＋ Στιγμή</button></div></section>` : ''}
+        ${valid ? `<section class="block"><h2>Συνοδοιπόροι</h2>
+            ${companions.length ? `<ul class="people">${companions.map((c) => `<li>${esc(name(c.user))}
+                <span class="tag tag--${c.status}">${{ invited: 'Περιμένει', accepted: 'Επιβεβαίωσε', declined: 'Αρνήθηκε' }[c.status]}</span>
+                <button class="icon" data-untag="${c.user.id}" aria-label="Αφαίρεση">✕</button></li>`).join('')}</ul>` : '<p class="muted small">Περπάτησες με Walking Buddies; Πρόσθεσέ τους· η βόλτα γίνεται κοινή όταν επιβεβαιώσουν.</p>'}
+            <div class="row"><button class="button button--quiet" data-tag>＋ Πρόσθεσε συνοδοιπόρο</button></div>
+            <div id="picker"></div></section>` : ''}
+        ${shareable ? `<section class="block"><h2>Κοινοποίηση</h2>
+            ${published ? `<p>Δημοσιευμένη: <strong>${esc(VISIBILITY[route.visibility] || route.visibility)}</strong></p>
+                ${route.web_url ? `<p class="small muted">Δημόσια σελίδα: ${esc(route.web_url)}</p>` : ''}` : ''}
+            <form id="publish">
+                <label>Ποιοι τη βλέπουν <select name="visibility">${Object.entries(VISIBILITY).map(([v, l]) => `<option value="${v}" ${route.visibility === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+                <label>Κείμενο <textarea name="text" maxlength="2000" rows="2" placeholder="Πώς ήταν η βόλτα;"></textarea></label>
+                <button class="button button--route" type="submit">${published ? 'Ενημέρωση' : 'Δημοσίευση στη ροή'}</button>
+            </form>
+            ${published ? '<div class="row"><button class="button button--quiet" data-unpublish>Απόσυρση</button></div>' : ''}
+            <p class="muted small">Οι άλλοι βλέπουν μόνο τη ροζ γραμμή: η αρχή, το τέλος και οι ζώνες απορρήτου σου μένουν κρυφά.</p>
+            <div class="row"><button class="button" data-story>Story Card</button></div>
+            <div id="story"></div></section>` : ''}
         ${route ? `<form id="title"><label>Τίτλος <input name="title" maxlength="120" value="${esc(route.title || '')}"></label>
             <button class="button button--quiet" type="submit">Αποθήκευση τίτλου</button></form>` : ''}
         <div class="row"><button class="button button--danger" data-delete>Διαγραφή βόλτας</button></div>
         <p class="error" id="err" role="alert"></p>`;
+
+    const err = (e) => { app.querySelector('#err').textContent = e.message; };
+    const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(el).catch?.(err)));
     app.querySelector('[data-back]').addEventListener('click', () => show('walks'));
     if (route) {
         drawRoute(app.querySelector('canvas'), route.polyline_private.map(decode), route.polyline_shareable.map(decode));
@@ -340,15 +591,125 @@ async function viewWalk(id) {
             try {
                 await api('/routes/' + route.id, { method: 'PATCH', body: { title: new FormData(e.target).get('title') } });
                 show('walk', id);
-            } catch (err) { app.querySelector('#err').textContent = err.message; }
+            } catch (x) { err(x); }
         });
     }
+    on('[data-add-moment]', async () => momentSheet({ sessionId: id, onDone: () => show('walk', id) }));
+    on('[data-del-moment]', async (b) => {
+        if (!confirm('Να διαγραφεί η στιγμή;')) return;
+        await api('/walk-sessions/' + id + '/moments/' + b.dataset.delMoment, { method: 'DELETE' });
+        show('walk', id);
+    });
+    on('[data-untag]', async (b) => {
+        await api('/walk-sessions/' + id + '/companions/' + b.dataset.untag, { method: 'DELETE' });
+        show('walk', id);
+    });
+    on('[data-tag]', async () => companionPicker(id, companions));
+    app.querySelector('#publish')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        try {
+            await api('/routes/' + route.id + '/publish', { method: 'POST', body: { visibility: f.get('visibility'), text: f.get('text') || null } });
+            show('walk', id);
+        } catch (x) { err(x); }
+    });
+    on('[data-unpublish]', async () => {
+        if (!confirm('Η βόλτα θα γίνει ξανά ιδιωτική.')) return;
+        await api('/routes/' + route.id + '/unpublish', { method: 'POST' });
+        show('walk', id);
+    });
+    on('[data-story]', async (b) => {
+        b.disabled = true;
+        try { await storyCard(w, moments, companions); } finally { b.disabled = false; }
+    });
     app.querySelector('[data-delete]').addEventListener('click', async () => {
         if (!confirm('Να διαγραφεί οριστικά η βόλτα και η διαδρομή της;')) return;
         try {
             await api('/walk-sessions/' + id, { method: 'DELETE' });
             show('walks');
-        } catch (err) { app.querySelector('#err').textContent = err.message; }
+        } catch (x) { err(x); }
+    });
+}
+
+/** Buddies to tag, with people from an overlapping group walk first. */
+async function companionPicker(sessionId, existing) {
+    const box = app.querySelector('#picker');
+    box.innerHTML = '<p class="muted small">Φόρτωση…</p>';
+    const [buddies, suggested] = await Promise.all([
+        api('/me/buddies?limit=100').then((r) => r.data),
+        api('/walk-sessions/' + sessionId + '/companions/suggestions').then((r) => r.data).catch(() => []),
+    ]);
+    const taken = new Set(existing.map((c) => c.user.id));
+    const hint = new Map(suggested.map((s) => [s.user.id, s.walk_event_title]));
+    const people = buddies.map((b) => b.user || b).filter((u) => !taken.has(u.id))
+        .sort((a, b) => (hint.has(b.id) ? 1 : 0) - (hint.has(a.id) ? 1 : 0));
+    if (!people.length) {
+        box.innerHTML = '<p class="notice">Μόνο Walking Buddies (ακολουθείτε ο ένας τον άλλον) μπορούν να μπουν ως συνοδοιπόροι.</p>';
+        return;
+    }
+    box.innerHTML = `<form id="tagform" class="picker">${people.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}">
+        <span>${esc(name(u))}${hint.has(u.id) ? `<small class="muted"> · ${esc(hint.get(u.id))}</small>` : ''}</span></label>`).join('')}
+        <button class="button" type="submit">Αποστολή πρόσκλησης</button></form>`;
+    box.querySelector('#tagform').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ids = new FormData(e.target).getAll('u').map(Number);
+        if (!ids.length) return;
+        try {
+            await api('/walk-sessions/' + sessionId + '/companions', { method: 'POST', body: { user_ids: ids } });
+            show('walk', sessionId);
+        } catch (x) { app.querySelector('#err').textContent = x.message; }
+    });
+}
+
+// ------------------------------------------------------------------ walk moments
+
+/** A sheet over the screen (outside #app, so live recorder updates do not close it). */
+function momentSheet({ sessionId, live: during = false, onDone }) {
+    document.querySelector('.sheet')?.remove();
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.innerHTML = `<form class="sheet__body" novalidate>
+        <h2>Στιγμή της βόλτας</h2>
+        <label class="photo-pick"><input type="file" name="file" accept="image/*"><span>📷 Φωτογραφία (προαιρετικά)</span></label>
+        <fieldset class="vibes"><legend>Vibe</legend>${Object.entries(VIBES).map(([v, [icon, label]]) =>
+            `<label><input type="radio" name="vibe" value="${v}"><span>${icon} ${label}</span></label>`).join('')}</fieldset>
+        <label>Λεζάντα <textarea name="caption" maxlength="280" rows="2"></textarea></label>
+        ${during ? '<p class="muted small">Το σημείο κρατιέται στρογγυλεμένο· οι άλλοι βλέπουν την καρφίτσα μόνο πάνω στο κοινό κομμάτι της διαδρομής.</p>' : ''}
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--route" type="submit">Αποθήκευση</button><button class="button button--quiet" type="button" data-close>Άκυρο</button></div>
+    </form>`;
+    document.body.append(sheet);
+    const form = sheet.querySelector('form'), out = sheet.querySelector('.error');
+    const file = form.elements.file;
+    file.addEventListener('change', () => { form.querySelector('.photo-pick span').textContent = file.files[0] ? '📷 ' + file.files[0].name : '📷 Φωτογραφία (προαιρετικά)'; });
+    sheet.querySelector('[data-close]').addEventListener('click', () => sheet.remove());
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        out.textContent = '';
+        if (!sessionId) { out.textContent = 'Η βόλτα δεν έχει φτάσει ακόμη στον διακομιστή. Δοκίμασε σε λίγο.'; return; }
+        const f = new FormData(form);
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            const body = { vibe_tag: f.get('vibe') || null, caption: (f.get('caption') || '').trim() || null, taken_at: new Date().toISOString() };
+            if (file.files[0]) {
+                const up = new FormData();
+                up.append('purpose', 'moment');
+                up.append('file', file.files[0]);
+                body.media_id = (await api('/media', { method: 'POST', body: up })).data.id;
+            }
+            if (during) {
+                const fix = (await Recorder.status()).lastFix;
+                if (fix) { body.lat = fix.lat; body.lng = fix.lng; }
+            }
+            await api('/walk-sessions/' + sessionId + '/moments', { method: 'POST', body });
+            sheet.remove();
+            navigator.vibrate?.(30);
+            onDone?.();
+        } catch (x) {
+            out.textContent = Object.values(x.fields)[0] || x.message;
+            btn.disabled = false;
+        }
     });
 }
 
@@ -398,6 +759,159 @@ function drawRoute(canvas, privatePieces, sharePieces) {
     ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
 }
 
+/** Fits pieces of [lat, lng] into a w×h box (north up, proportions kept) and returns a projector. */
+function fit(pieces, x, y, w, h, pad) {
+    const all = pieces.flat();
+    const lat0 = all.reduce((s, p) => s + p[0], 0) / all.length;
+    const kx = Math.cos(lat0 * Math.PI / 180);
+    const xs = all.map((p) => p[1] * kx), ys = all.map((p) => p[0]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const scale = Math.min((w - 2 * pad) / (maxX - minX || 1e-6), (h - 2 * pad) / (maxY - minY || 1e-6));
+    const ox = x + (w - (maxX - minX) * scale) / 2, oy = y + (h - (maxY - minY) * scale) / 2;
+    return (p) => [ox + (p[1] * kx - minX) * scale, oy + (maxY - p[0]) * scale];
+}
+
+function strokePieces(ctx, pieces, at, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    pieces.forEach((piece) => {
+        ctx.beginPath();
+        piece.forEach((p, i) => { const [x, y] = at(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+    });
+}
+
+function drawPin(ctx, x, y, r) {
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = r * 0.45; ctx.strokeStyle = '#14324A'; ctx.stroke();
+}
+
+/** The shareable line only (feed cards, Story Card): white casing under bougainvillea, moment pins on top. */
+function drawLine(canvas, pieces, { pins = [] } = {}) {
+    if (!pieces.flat().length) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#DCE5E0';
+    ctx.fillRect(0, 0, W, H);
+    const at = fit(pieces, 0, 0, W, H, 40);
+    strokePieces(ctx, pieces, at, '#FFFFFF', 16);
+    strokePieces(ctx, pieces, at, '#C2306F', 8);
+    pins.forEach((p) => { const [x, y] = at([p.lat, p.lng]); drawPin(ctx, x, y, 9); });
+}
+
+/** Like the server's Geo::snap: the nearest point ON the shareable line within maxMeters, or null. */
+function snap(lat, lng, pieces, maxMeters = 40) {
+    const kx = 111195.08 * Math.cos(lat * Math.PI / 180), ky = 111195.08;
+    let best = null, bestD = maxMeters;
+    for (const piece of pieces) {
+        for (let i = 0; i < piece.length; i++) {
+            const a = piece[i], b = piece[Math.min(i + 1, piece.length - 1)];
+            const ax = (a[1] - lng) * kx, ay = (a[0] - lat) * ky, bx = (b[1] - lng) * kx, by = (b[0] - lat) * ky;
+            const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+            const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+            const px = ax + t * dx, py = ay + t * dy, d = Math.hypot(px, py);
+            if (d <= bestD) { bestD = d; best = { lat: lat + py / ky, lng: lng + px / kx }; }
+        }
+    }
+    return best;
+}
+
+function loadImage(src) {
+    return new Promise((ok) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous'; // the media server answers CORS for the app origin, so the canvas stays exportable
+        img.onload = () => ok(img);
+        img.onerror = () => ok(null);
+        img.src = src;
+    });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/**
+ * Story Card, 1080×1920: the shareable line only (never the private line, start or end), moment pins
+ * snapped onto it, stats, vibe, companions who confirmed, and the first moment photo. Shared as a PNG.
+ */
+async function storyCard(w, moments, companions) {
+    const pieces = w.route.polyline_shareable.map(decode);
+    const photo = moments.find((m) => m.photo?.url);
+    const img = photo ? await loadImage(mediaUrl(photo.photo.url)) : null;
+    const c = document.createElement('canvas');
+    c.width = 1080; c.height = 1920;
+    const ctx = c.getContext('2d');
+    const font = (size, weight = 700) => `${weight} ${size}px "Segoe UI", Roboto, "Noto Sans", sans-serif`;
+
+    ctx.fillStyle = '#14324A';
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = font(44, 800);
+    ctx.letterSpacing = '10px';
+    ctx.fillText('CITYROVA', 60, 120);
+    ctx.letterSpacing = '0px';
+    ctx.fillStyle = '#B8C7CF';
+    ctx.font = font(30, 600);
+    ctx.fillText('Walk. Discover. Connect.', 60, 168);
+
+    // Photo band, then the map; without a photo the map takes the space.
+    let mapY = 220, mapH = 1000;
+    if (img) {
+        const ph = 560;
+        ctx.save(); roundRect(ctx, 60, 220, 960, ph, 36); ctx.clip();
+        const s = Math.max(960 / img.width, ph / img.height);
+        ctx.drawImage(img, 60 + (960 - img.width * s) / 2, 220 + (ph - img.height * s) / 2, img.width * s, img.height * s);
+        ctx.restore();
+        mapY = 220 + ph + 30; mapH = 600;
+    }
+    ctx.save(); roundRect(ctx, 60, mapY, 960, mapH, 36); ctx.clip();
+    ctx.fillStyle = '#DCE5E0'; ctx.fillRect(60, mapY, 960, mapH);
+    const at = fit(pieces, 60, mapY, 960, mapH, 70);
+    strokePieces(ctx, pieces, at, '#FFFFFF', 30);
+    strokePieces(ctx, pieces, at, '#C2306F', 16);
+    moments.forEach((m) => {
+        const pin = m.position && snap(m.position.lat, m.position.lng, pieces);
+        if (pin) { const [x, y] = at([pin.lat, pin.lng]); drawPin(ctx, x, y, 16); }
+    });
+    ctx.restore();
+
+    let y = mapY + mapH + 130;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = font(150, 800);
+    const dist = km(w.distance_meters);
+    ctx.fillText(dist, 60, y);
+    const dw = ctx.measureText(dist).width;
+    ctx.font = font(52, 700);
+    ctx.fillStyle = '#B8C7CF';
+    ctx.fillText('km', 60 + dw + 18, y);
+    y += 80;
+    ctx.font = font(44, 600);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`${clock(w.active_duration_seconds * 1000)}  ·  ${pace(w.average_pace_sec_per_km)} /km${w.cheer_count ? '  ·  👏 ' + w.cheer_count : ''}`, 60, y);
+    const vibe = (() => {
+        const n = {}; moments.forEach((m) => { if (m.vibe_tag) n[m.vibe_tag] = (n[m.vibe_tag] || 0) + 1; });
+        return Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    })();
+    const line2 = [w.route.title, vibe ? VIBES[vibe][0] + ' ' + VIBES[vibe][1] : null].filter(Boolean).join('  ·  ');
+    if (line2) { y += 70; ctx.fillStyle = '#E0457E'; ctx.font = font(42, 700); ctx.fillText(line2.slice(0, 44), 60, y); }
+    const withWho = companions.filter((x) => x.status === 'accepted').map((x) => name(x.user));
+    if (withWho.length) { y += 64; ctx.fillStyle = '#B8C7CF'; ctx.font = font(38, 600); ctx.fillText(('με ' + withWho.join(', ')).slice(0, 50), 60, y); }
+    ctx.fillStyle = '#B8C7CF';
+    ctx.font = font(34, 600);
+    ctx.fillText('cityrova.gr', 60, 1860);
+
+    const data = c.toDataURL('image/png');
+    const box = app.querySelector('#story');
+    if (box) box.innerHTML = `<img class="story-preview" src="${data}" alt="Story Card">`;
+    if (!Share || !Files) return;
+    const file = await Files.writeFile({ path: 'cityrova-story-' + w.id + '.png', data: data.split(',')[1], directory: 'CACHE' });
+    // A public route travels with its link; otherwise only the picture is shared.
+    await Share.share({ title: 'CITYROVA', text: w.route.web_url || undefined, files: [file.uri], dialogTitle: 'Μοιράσου τη βόλτα' }).catch((e) => {
+        if (!/cancel/i.test(e.message || '')) throw e;
+    });
+}
+
 // ------------------------------------------------------------------ settings
 
 function viewSettings() {
@@ -408,7 +922,7 @@ function viewSettings() {
             <button class="button button--quiet" type="submit">Αποθήκευση</button>
         </form>
         <div class="row"><button class="button button--danger" data-signout>Αποσύνδεση</button></div>
-        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.4 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
+        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.5 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
     app.querySelector('#settings').addEventListener('submit', async (e) => {
         e.preventDefault();
         store.api = String(new FormData(e.target).get('api')).replace(/\/+$/, '');
@@ -435,5 +949,6 @@ if (Recorder) {
 (async () => {
     if (!store.tokens) return show('login');
     await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
-    show('record');
+    const s = await Recorder?.status().catch(() => null);
+    show(s && (s.state === 'recording' || s.state === 'paused') ? 'record' : 'home');
 })();

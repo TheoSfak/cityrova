@@ -21,6 +21,7 @@ final class NotificationService
         'club_join_request', 'club_join_approved', 'walk_ping', 'ping_response', 'export_ready',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
+        'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
     ];
 
     public const PUSH_TYPES = [
@@ -28,6 +29,7 @@ final class NotificationService
         'club_join_request', 'club_join_approved', 'walk_ping', 'ping_response',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
+        'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void
@@ -78,8 +80,10 @@ final class NotificationService
                     $data[$key] = (string) $value;
                 }
             }
+            // One tray entry per walk event, ping or cheered walk: a burst of cheers replaces itself.
             $collapse = isset($payload['event_id']) ? 'event-' . $payload['event_id']
-                : (isset($payload['ping_id']) ? 'ping-' . $payload['ping_id'] : null);
+                : (isset($payload['ping_id']) ? 'ping-' . $payload['ping_id']
+                : (isset($payload['session_id']) ? 'walk-' . $payload['session_id'] : null));
             PushService::send([(int) $n['user_id']], 'CITYROVA', $body, $data, $collapse);
             Database::execute('UPDATE notifications SET pushed_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => (int) $n['id']]);
         }

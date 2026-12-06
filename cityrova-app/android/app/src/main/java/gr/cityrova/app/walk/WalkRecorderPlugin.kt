@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 /**
  * JavaScript bridge to the native walk recorder.
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
- *   finish() · cancel() · status() · syncNow() · checkPermissions() · requestPermissions()
+ *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
  */
 @CapacitorPlugin(
@@ -118,6 +118,11 @@ class WalkRecorderPlugin : Plugin() {
                 put("pending", store.pendingCount())
                 put("unsentWalks", store.unsent().size)
                 put("lastFinishedServerId", store.get(WalkSync.KEY_LAST_FINISHED)?.toLongOrNull())
+                put("liveCheers", s?.liveCheers ?: false)
+                // The last fix stays on the phone except for a Walk Moment the user adds (the server rounds it).
+                if (s?.lastLat != null && s.lastLng != null) {
+                    put("lastFix", JSObject().put("lat", s.lastLat).put("lng", s.lastLng).put("at", s.lastTs))
+                }
                 put("configured", store.get(WalkSync.KEY_API_BASE) != null)
                 put("hasToken", store.get(WalkSync.KEY_TOKEN) != null)
             })
@@ -131,6 +136,20 @@ class WalkRecorderPlugin : Plugin() {
             if (r == WalkSync.Result.AUTH_REQUIRED) notifyListeners("authRequired", JSObject())
             call.resolve(JSObject().put("result", r.name.lowercase()).put("pending", store.pendingCount()).put("unsentWalks", store.unsent().size)
                 .put("lastFinishedServerId", store.get(WalkSync.KEY_LAST_FINISHED)?.toLongOrNull()))
+        }
+    }
+
+    @PluginMethod
+    fun setLiveCheers(call: PluginCall) {
+        val enabled = call.getBoolean("enabled", false) ?: false
+        io.execute {
+            val s = store.active()
+            if (s == null) {
+                call.reject("No walk is being recorded", "NO_WALK")
+                return@execute
+            }
+            store.setLiveCheers(s.clientId, enabled)
+            call.resolve(JSObject().put("liveCheers", enabled).put("serverId", s.serverId))
         }
     }
 

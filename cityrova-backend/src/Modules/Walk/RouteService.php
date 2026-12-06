@@ -8,11 +8,12 @@ use Cityrova\Core\Database;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\City\CityService;
+use Cityrova\Modules\Social\UserCards;
 
 /**
- * Routes produced by the GPS worker. In Phase 4 a route is the owner's own record: only they can
- * read or rename it. Publishing, discovery and curated routes build on it in later phases, and
- * those will expose polyline_shareable and its bounding box only, never polyline_private.
+ * Routes produced by the GPS worker. The owner reads both polylines; everyone else (feed posts,
+ * the public /r/{slug} page, later discovery) only ever gets polyline_shareable and its bounding
+ * box, never polyline_private. Publishing lives in WalkPostService.
  */
 final class RouteService
 {
@@ -62,9 +63,54 @@ final class RouteService
             'duration_seconds' => (int) $r['duration_seconds'],
             'city' => $r['city_id'] !== null && ($c = CityService::find((int) $r['city_id'])) ? CityService::toApi($c) : null,
             'visibility' => $r['visibility'],
+            // The public page link, only while the route is public (the page itself re-checks every rule).
+            'web_url' => $r['visibility'] === 'public' ? absolute_url('/r/' . $r['slug']) : null,
             'moderation_status' => $r['moderation_status'],
             'published_at' => iso8601($r['published_at']),
             'created_at' => iso8601($r['created_at']),
+        ];
+    }
+
+    /**
+     * The public /r/{slug} view, for anonymous visitors: only a route its owner made public, from a
+     * valid walk, of an active user with a public profile, and not removed by moderation. It holds
+     * the shareable polyline and moments with snapped pins; never the private line or raw points.
+     */
+    public static function publicBySlug(string $slug): ?array
+    {
+        $r = Database::fetch(
+            "SELECT r.*, s.started_at, s.active_duration_seconds, s.average_pace_sec_per_km, s.cheer_count
+             FROM walking_routes r
+             JOIN walking_sessions s ON s.id = r.session_id AND s.status = 'completed' AND s.validation_status = 'valid'
+             JOIN users u ON u.id = r.user_id AND u.status = 'active'
+             JOIN user_profiles p ON p.user_id = r.user_id AND p.profile_visibility = 'public'
+             WHERE r.slug = :slug AND r.visibility = 'public' AND r.moderation_status <> 'removed'",
+            ['slug' => $slug]
+        );
+        if (!$r) {
+            return null;
+        }
+        $pieces = self::pieces($r['polyline_shareable']);
+        if (!$pieces) {
+            return null;
+        }
+        $moments = MomentService::publicFor([(int) $r['session_id'] => $pieces])[(int) $r['session_id']] ?? [];
+        return [
+            'id' => (int) $r['id'],
+            'slug' => $r['slug'],
+            'title' => $r['title'],
+            'description' => $r['description'],
+            'author' => UserCards::one((int) $r['user_id']),
+            'started_at' => iso8601($r['started_at']),
+            'distance_meters' => (int) $r['distance_meters'],
+            'duration_seconds' => (int) $r['active_duration_seconds'],
+            'average_pace_sec_per_km' => $r['average_pace_sec_per_km'] !== null ? (int) $r['average_pace_sec_per_km'] : null,
+            'cheer_count' => (int) $r['cheer_count'],
+            'polyline_shareable' => $pieces,
+            'city' => $r['city_id'] !== null && ($c = CityService::find((int) $r['city_id'])) ? CityService::toApi($c) : null,
+            'moments' => $moments,
+            'vibe_tag' => MomentService::mainVibe($moments),
+            'web_url' => absolute_url('/r/' . $r['slug']),
         ];
     }
 

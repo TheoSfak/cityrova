@@ -15,6 +15,7 @@ use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Notification\NotificationService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\UserCards;
+use Cityrova\Modules\Walk\WalkPostService;
 use Cityrova\Support\Cursor;
 
 /** Posts, reactions, comments, saved posts and feeds. Every read goes through PostVisibility. */
@@ -126,7 +127,8 @@ final class PostService
             Database::fetchAll('SELECT media_id FROM post_media WHERE post_id = :p', ['p' => $postId]),
             'media_id'
         ));
-        Database::execute('UPDATE posts SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => $postId]);
+        // Releasing session_id lets the owner share that walk again later.
+        Database::execute('UPDATE posts SET deleted_at = UTC_TIMESTAMP(), session_id = NULL, updated_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => $postId]);
         MediaService::purge($mediaIds);
     }
 
@@ -355,11 +357,13 @@ final class PostService
 
         $media = [];
         foreach (Database::fetchAll(
-            "SELECT pm.post_id, m.* FROM post_media pm JOIN media_files m ON m.id = pm.media_id AND m.deleted_at IS NULL
+            "SELECT pm.post_id, pm.added_by_user_id, m.* FROM post_media pm JOIN media_files m ON m.id = pm.media_id AND m.deleted_at IS NULL
              WHERE pm.post_id IN ({$in}) AND m.status <> 'failed' ORDER BY pm.post_id, pm.sort_order",
             $inParams
         ) as $m) {
-            $media[(int) $m['post_id']][] = MediaService::toApi($m);
+            $media[(int) $m['post_id']][] = MediaService::toApi($m) + [
+                'added_by' => $m['added_by_user_id'] !== null ? (int) $m['added_by_user_id'] : null,
+            ];
         }
 
         $reactions = [];
@@ -397,8 +401,9 @@ final class PostService
         }
 
         $walks = EventService::summaries(array_map(static fn ($r) => (int) ($r['walk_event_id'] ?? 0), $rows), $viewerId);
+        $recorded = WalkPostService::blocks($rows, $viewerId);
 
-        return array_map(static function (array $p) use ($authors, $media, $reactions, $mine, $saved, $clubs, $walks, $viewerId): array {
+        return array_map(static function (array $p) use ($authors, $media, $reactions, $mine, $saved, $clubs, $walks, $recorded, $viewerId): array {
             $id = (int) $p['id'];
             return [
                 'id' => $id,
@@ -408,6 +413,7 @@ final class PostService
                 'text' => $p['text_content'],
                 'media' => $media[$id] ?? [],
                 'walk_event' => $p['walk_event_id'] !== null ? ($walks[(int) $p['walk_event_id']] ?? null) : null,
+                'walk' => $recorded[$id] ?? null,
                 'visibility' => $p['visibility'],
                 'reaction_count' => (int) $p['reaction_count'],
                 'reactions' => (object) ($reactions[$id] ?? []),

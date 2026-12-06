@@ -156,9 +156,17 @@ final class WalkSessionService
             );
         }
         $count = (int) Database::fetchValue('SELECT COUNT(*) FROM walking_points WHERE session_id = :s', ['s' => $sessionId]);
+        // The phone's own running distance, shown (rounded) on buddies' Live Cheers banners.
+        $live = $input['live_distance_meters'] ?? null;
+        $liveSql = '';
+        $liveParams = [];
+        if ((is_int($live) || is_float($live)) && $live >= 0 && $live <= 1_000_000) {
+            $liveSql = ', live_distance_meters = GREATEST(live_distance_meters, :ld), live_updated_at = UTC_TIMESTAMP()';
+            $liveParams['ld'] = (int) $live;
+        }
         Database::execute(
-            'UPDATE walking_sessions SET point_count = :n, last_activity_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = :id',
-            ['n' => $count, 'id' => $sessionId]
+            "UPDATE walking_sessions SET point_count = :n, last_activity_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP(){$liveSql} WHERE id = :id",
+            ['n' => $count, 'id' => $sessionId] + $liveParams
         );
         return [
             'received' => count($points),
@@ -344,11 +352,17 @@ final class WalkSessionService
             'validation_status' => $s['validation_status'],
             'visibility' => $s['visibility'],
             'live_cheers_enabled' => (bool) $s['live_cheers_enabled'],
+            'live_distance_meters' => (int) $s['live_distance_meters'],
+            'cheer_count' => (int) $s['cheer_count'],
             'city' => $s['city_id'] !== null && ($c = CityService::find((int) $s['city_id'])) ? CityService::toApi($c) : null,
             'processed_at' => iso8601($s['processed_at']),
         ];
         $route = Database::fetch('SELECT * FROM walking_routes WHERE session_id = :s', ['s' => (int) $s['id']]);
         $out['route'] = $route ? ($withRoute ? RouteService::toOwnerApi($route) : ['id' => (int) $route['id'], 'slug' => $route['slug']]) : null;
+        if ($withRoute) {
+            $out['cheers'] = CheerService::recent((int) $s['user_id'], (int) $s['id']);
+            $out['post_id'] = WalkPostService::postIdFor((int) $s['id']);
+        }
         return $out;
     }
 
@@ -380,7 +394,7 @@ final class WalkSessionService
         );
     }
 
-    private static function owned(int $userId, int $sessionId): array
+    public static function owned(int $userId, int $sessionId): array
     {
         $s = self::find($sessionId);
         if (!$s || (int) $s['user_id'] !== $userId) {

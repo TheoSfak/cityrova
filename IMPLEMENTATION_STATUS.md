@@ -377,5 +377,87 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Notification permission denial is untested.
   - `npm audit` flags `tar` inside `@capacitor/cli`, which is a dev-only tool.
 
-## Next: Phase 5 (Co-Walking, Walk Moments, Live Cheers & Story Cards)
-Connect GPS sessions to the Social Core and add the 9:16 Canvas Story Card generator.
+## Phase 5: Co-Walking, Walk Moments, Live Cheers & Story Cards (CR-004, CR-005 cheers, CR-011) ✅ server tested; Android debug build verified end to end on the emulator (not yet on a real phone)
+
+**Plan**
+1. **Migration `0008_social_walks`:**
+   - `walk_session_companions`, `walk_moments`, `walk_cheers`.
+   - `post_media.added_by_user_id`, for the shared co-walk album.
+   - `walking_sessions.live_distance_meters` / `live_updated_at`, for the cheers banner.
+2. **Co-Walking:**
+   - The owner tags 1–10 Walking Buddies during or up to 7 days after a walk. Suggestions come from buddies who went on a group walk that overlaps it.
+   - A tagged buddy accepts or declines. The first acceptance creates **one** `co_walk` post (or turns the walk's route post into one), with the companions and a shared album that accepted companions can add photos to.
+   - Blocking removes tags between the two people.
+3. **Walk Moments:**
+   - A photo (already EXIF-stripped by the media pipeline) and/or a caption, with a vibe tag. Up to 30 per walk.
+   - The phone's position is stored rounded to 4 decimals. Others only ever see a pin snapped onto the **shareable** polyline, and only when the moment is within 40 m of it. Otherwise the photo shows with no pin.
+4. **Live Cheers:**
+   - The walker opts in at start or mid-walk. Buddies see `GET /live-walks`: name, live distance and time, with **no coordinates and no city**.
+   - Buddies send `POST /walk-sessions/{id}/cheers` (rate-limited). The walker gets a discreet notification, pushed with a collapse key, and a cheer count in the app.
+5. **Publishing routes and the public page:**
+   - `POST /routes/{id}/publish|unpublish` sets the route's visibility and creates or updates the walk's feed post. Only valid routes can be published.
+   - `/r/{slug}` is server-rendered: an SVG of the shareable path only, stats, moment photos and pins, Open Graph tags, and a Play CTA with the `route:{id}` referrer. Public routes of public profiles only.
+6. **Story Card (app):** an HTML5 canvas at 1080×1920:
+   - shareable path, distance, time, vibe tag, a moment photo and the `CITYROVA` watermark;
+   - shared through `@capacitor/share` + `@capacitor/filesystem`, with the `/r/{slug}` link when the route is public;
+   - photos load through CORS on `/media/…` for the app origins only.
+7. **App screens:**
+   - an "Αρχική" (Home) tab: live-walk banners with Cheer, pending tags, and the home feed with route/co-walk cards;
+   - a cheers toggle and a moment button in the recorder;
+   - companions, moments, publish and story card on the walk detail.
+8. **GDPR:** export and deletion cover tags, moments and cheers.
+9. **Tests:** unit, integration and HTTP for every rule above; an emulator run with a second account driven through the API.
+
+**Done**
+- **Server:**
+  - Migration `0008_social_walks` (applied).
+  - `CompanionService`, `MomentService`, `CheerService`, `WalkPostService`, `Geo::snap`, `RouteSvg`.
+  - `SocialWalkController` with 16 routes, plus `/r/{slug}` (`PublicProfileController::route`, view `public/route.php`).
+  - The worker syncs the walk's post after processing.
+  - Notification types `cowalk_tag`, `cowalk_accepted` and `walk_cheer` (pushed, collapse key `walk-{session}`; at most one unread cheer notification per buddy and walk).
+  - CORS on signed `/media/…` URLs for the configured app origins only.
+  - Export and account deletion cover tags, moments and cheers.
+  - The owner's route data carries `web_url` while the route is public.
+- **Privacy rules enforced in code and tests:**
+  - Live walks carry no coordinates and no city; the distance is rounded to 100 m.
+  - Only buddies who are not blocked see a live walk or can cheer; anyone else gets 404.
+  - Moment positions are rounded to 4 decimals and shown to the owner only. Others get a pin snapped onto the shareable line within 40 m, or none.
+  - The feed, the public page and the Story Card use the shareable line only. The public page holds no coordinates and no polyline text.
+- **Android app (0.5.0):**
+  - A new **Αρχική** (Home) tab:
+    - live-walk banners with four cheer types (polled at the server's `poll_after_ms`);
+    - co-walk invitations with accept/decline;
+    - the home feed, with route and co-walk cards that draw the shareable line and moment pins.
+  - **Recorder:**
+    - a "notify my Walking Buddies" switch, before the start or mid-walk (native `setLiveCheers` + `PATCH`);
+    - a cheer toast with vibration (polled every 20 s);
+    - a **Στιγμή** (Moment) sheet: photo, vibe, caption, and the last fix.
+  - **Native:** `WalkSync` sends `live_distance_meters` with each batch, and `status()` returns `liveCheers` and `lastFix`.
+  - **Walk detail:** cheers received, moments (add/delete), companions (picker of buddies with group-walk suggestions first; remove), publish/update/unpublish with visibility and text, and the **Story Card**.
+  - **Story Card:** a 1080×1920 canvas, shared as a PNG through `@capacitor/filesystem` + `@capacitor/share`, with the public link when the route is public.
+  - In development, signed media URLs on `localhost` are rewritten to the API host, because the emulator reaches the server at 10.0.2.2.
+
+**Tested**
+- `php tests/run.php`: **108 passed, 0 failed**.
+  - Unit: `SocialWalksUnitTest` (3).
+  - Integration: `SocialWalksTest` (8).
+  - HTTP: `SocialWalksApiTest` (3) — live cheers, co-walking into the buddy's feed, a moment with a photo, publish, `/r/{slug}`, the `web_url` link, and CORS for the app origin only.
+- **Emulator run (Pixel 8, Android 17 image), with a second account driven through the API:**
+  - The buddy's live walk showed on Home as "2,30 km", with no place. A real tap on 🔥 stored the cheer.
+  - The buddy tagged the app user. The invite card appeared; tapping accept put the shared co-walk post in the feed with the line drawn.
+  - Recorded a walk with live cheers on:
+    - the server received the phone's running distance;
+    - the buddy saw it and cheered, and the app showed the toast within 20 s;
+    - switching off mid-walk sent `PATCH`, the buddy's list went empty, and cheers got 409.
+  - Added a moment with a JPEG mid-walk: uploaded, stored with a 4-decimal position, and processed by the media worker.
+  - Finished; the walk was processed. In the walk detail:
+    - tagged the buddy from the picker, and the buddy accepted;
+    - published it as public (the `/r/{slug}` page returned 200 with one pin and no coordinates);
+    - the Story Card drew the moment photo through CORS, the shareable line with the snapped pin, stats, vibe and companion, and opened Android's share sheet.
+
+**Not done / known gaps**
+- Not yet run on a real phone.
+- On the emulator the photo was set through DevTools, so the native file chooser and camera were not exercised.
+- No app screen yet for companions adding photos to the co-walk album (the API is done and tested).
+- Feed cards in the app show reactions and comments as counts only; reacting and commenting stay on the web for now.
+- The walker learns about cheers by polling while the app is open. Device push delivery (FCM) for `walk_cheer` / `cowalk_tag` is queued server-side but not yet wired in the app.

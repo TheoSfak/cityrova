@@ -626,8 +626,34 @@ p { margin: 0 0 1em; }
 .post-card__walk span { display: flex; flex-direction: column; }
 .post-card__walk small { color: var(--ink-soft); }
 
+/* ------------------------------------------------------------------ public route page /r/{slug} */
+/* The route is the page: a chalk "map" with the one bougainvillea line, lemon pins for moments. */
+.route-page { grid-template-columns: minmax(16rem, 20rem) minmax(0, 40rem); }
+.route-page__kicker { color: var(--ink-soft); font-weight: 600; margin-bottom: .6rem; }
+.route-map { margin: 0 0 1.5rem; background: var(--land); border-radius: var(--radius-m); overflow: hidden; }
+.route-map svg { display: block; width: 100%; height: auto; }
+.route-map__land { fill: var(--land); }
+.route-map__casing { fill: none; stroke: var(--paper); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.route-map__line { fill: none; stroke: var(--bougainvillea); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.route-map__end { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.route-map__end--finish { fill: var(--ink); }
+.route-map__pin circle { fill: var(--lemon); stroke: var(--ink); stroke-width: 2.5; }
+.route-map__pin text { font: 800 12px var(--font); fill: var(--ink); }
+.route-map figcaption { background: var(--paper); color: var(--ink-soft); font-size: var(--step--1); padding: .7rem 1rem; }
+.route-stats { display: flex; flex-wrap: wrap; gap: 2rem; margin: 0 0 2.25rem; }
+.route-stats div { display: flex; flex-direction: column-reverse; }
+.route-stats dt { color: var(--ink-soft); font-size: var(--step--1); }
+.route-stats dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--step-3); line-height: 1; font-variant-numeric: tabular-nums; }
+.route-stats small { font-size: var(--step-0); color: var(--ink-soft); font-weight: 700; }
+.route-moments { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; }
+.route-moments li { background: var(--paper); border-radius: var(--radius-m); overflow: hidden; }
+.route-moments img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; height: auto; }
+.route-moments p { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: 0; padding: .75rem .9rem; }
+.route-moments__num { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--lemon); font-size: var(--step--1); }
+.route-moments__caption { flex-basis: 100%; overflow-wrap: anywhere; }
+
 @media (max-width: 800px) {
-    .profile { grid-template-columns: 1fr; }
+    .profile, .route-page { grid-template-columns: 1fr; }
     .profile__card { position: static; }
 }
 

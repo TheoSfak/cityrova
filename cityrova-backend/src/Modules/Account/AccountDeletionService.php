@@ -19,6 +19,7 @@ use Cityrova\Modules\Mail\Mailer;
 use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\User\UserService;
+use Cityrova\Modules\Walk\WalkPostService;
 use Cityrova\Modules\Walk\WalkSessionService;
 
 /**
@@ -171,6 +172,26 @@ final class AccountDeletionService
         // Walks: raw GPS points (partitioned table, no FK), sessions, routes, privacy zones.
         WalkSessionService::purgeUser($userId);
         Database::execute('DELETE FROM walking_routes WHERE user_id = :u', $u);
+        // Co-walk tags on other people's walks (their shared posts update) and cheers the user sent.
+        $tagged = array_map('intval', array_column(
+            Database::fetchAll('SELECT DISTINCT session_id FROM walk_session_companions WHERE companion_user_id = :u', $u),
+            'session_id'
+        ));
+        Database::execute('DELETE FROM walk_session_companions WHERE companion_user_id = :u', $u);
+        foreach ($tagged as $sessionId) {
+            WalkPostService::sync($sessionId);
+        }
+        $cheered = array_map('intval', array_column(
+            Database::fetchAll('SELECT DISTINCT session_id FROM walk_cheers WHERE sender_user_id = :u', $u),
+            'session_id'
+        ));
+        Database::execute('DELETE FROM walk_cheers WHERE sender_user_id = :u', $u);
+        foreach ($cheered as $sessionId) {
+            Database::execute(
+                'UPDATE walking_sessions SET cheer_count = (SELECT COUNT(*) FROM walk_cheers WHERE session_id = :s) WHERE id = :id',
+                ['s' => $sessionId, 'id' => $sessionId]
+            );
+        }
         Database::execute('DELETE FROM user_privacy_zones WHERE user_id = :u', $u);
         MediaService::purge(array_map('intval', array_column(
             Database::fetchAll('SELECT id FROM media_files WHERE owner_user_id = :u', $u),

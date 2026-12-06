@@ -164,13 +164,13 @@ final class MediaService
         return [$dir . '/' . $storageKey . '.jpg', $dir . '/' . $storageKey . '_t.jpg'];
     }
 
-    /** True if any of the media is already attached to a post, an event album or an event chat message. */
+    /** True if any of the media is already attached to a post, an event album, an event chat message or a walk moment. */
     public static function attached(array $mediaIds): bool
     {
         if (!$mediaIds) {
             return false;
         }
-        $checks = ['post_media' => 'a1', 'walk_event_album' => 'a2', 'walk_event_messages' => 'a3'];
+        $checks = ['post_media' => 'a1', 'walk_event_album' => 'a2', 'walk_event_messages' => 'a3', 'walk_moments' => 'a4'];
         foreach ($checks as $table => $prefix) {
             [$in, $params] = Database::in(array_values($mediaIds), $prefix);
             if (Database::fetchValue("SELECT 1 FROM {$table} WHERE media_id IN ({$in}) LIMIT 1", $params)) {
