@@ -20,8 +20,11 @@ $bodyClass = $bodyClass ?? '';
     <meta property="og:description" content="<?= e($pageDescription) ?>">
     <meta property="og:locale" content="el_GR">
     <?php if ($canonical): ?><meta property="og:url" content="<?= e($canonical) ?>"><?php endif; ?>
-    <?php if (!empty($ogImage)): ?><meta property="og:image" content="<?= e($ogImage) ?>"><?php endif; ?>
-    <meta name="twitter:card" content="summary">
+    <meta property="og:image" content="<?= e(!empty($ogImage) ? $ogImage : absolute_url('/assets/img/og-default.png')) ?>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="<?= e($pageTitle) ?>">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
     <?php foreach ($styles ?? [] as $style): ?><link rel="stylesheet" href="<?= e(asset($style)) ?>"><?php endforeach; ?>
     <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
@@ -33,7 +36,8 @@ $bodyClass = $bodyClass ?? '';
     <aside class="app-banner" data-app-banner hidden>
         <svg class="app-banner__icon" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#14324A"/><path d="M9 29c5-2 4-9 10-11s8 3 12-6" fill="none" stroke="#E0457E" stroke-width="3.5" stroke-linecap="round"/><circle cx="31" cy="12" r="3.5" fill="#F2C230"/></svg>
         <p class="app-banner__text"><strong>CITYROVA</strong><span><?= e(__('site.banner_text')) ?></span></p>
-        <a class="app-banner__cta" href="<?= e(\Cityrova\Support\PlayStore::url()) ?>"><?= e(__('site.banner_cta')) ?></a>
+        <?php /* On a shared page the banner carries the page's referrer too (deferred deep link). */ ?>
+        <a class="app-banner__cta" href="<?= e($playUrl ?? \Cityrova\Support\PlayStore::url()) ?>"><?= e(__('site.banner_cta')) ?></a>
         <button class="app-banner__close" type="button" data-app-banner-close aria-label="<?= e(__('site.close')) ?>">×</button>
     </aside>
 <?php endif; ?>

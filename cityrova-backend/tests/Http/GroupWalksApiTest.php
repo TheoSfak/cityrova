@@ -11,6 +11,7 @@ declare(strict_types=1);
 use Cityrova\Core\Database;
 
 require_once dirname(__DIR__) . '/Support/fixtures.php';
+require_once dirname(__DIR__) . '/Support/http.php';
 
 if (config('app.env') !== 'development') {
     echo "  (skipped: HTTP tests run only with APP_ENV=development)\n";

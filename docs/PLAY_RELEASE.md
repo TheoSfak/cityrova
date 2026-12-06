@@ -1,0 +1,117 @@
+# CITYROVA Google Play release (Phase 7)
+
+This is the checklist for the first Play release.
+
+- **Already done in the code:** app identity `gr.cityrova.app`, version 0.7.0 (versionCode 7), release build with R8 and resource shrinking, HTTPS-only network config, App Links, Install Referrer, Play compliance pages.
+- **Needs your accounts and keys:** the Play Console, the signing key, the production server and the listing. Steps marked **(you)** can't be done from the code.
+
+## 1. Signing (you)
+
+1. Create an **upload key**, once, and keep it outside the repository:
+   ```
+   keytool -genkeypair -v -keystore cityrova-upload.jks -alias cityrova-upload -keyalg RSA -keysize 4096 -validity 10000
+   ```
+2. Copy `cityrova-app/android/keystore.properties.example` to `keystore.properties` and fill it in. It is git-ignored, as are `*.jks` and `*.keystore`.
+3. In Play Console, enrol in **Play App Signing**. Google holds the app signing key; you upload with the upload key.
+
+## 2. Production server (you)
+
+1. Point the domain's document root at `cityrova-backend/public/`, with HTTPS.
+2. Fill `.env` from `.env.example`:
+   - `APP_ENV=production`, `APP_DEBUG=false`
+   - `APP_URL=https://cityrova.gr`, `APP_BASE_PATH=` (empty)
+   - `SECURE_COOKIES=true`
+   - a new `JWT_SECRET`
+   - SMTP mail; FCM push if wanted
+   - `DEV_ADMIN_*` left empty
+3. `ANDROID_SHA256_FINGERPRINTS`:
+   - the **app signing key** SHA-256, from Play Console → Setup → App signing;
+   - plus the upload key, so internal-sharing builds also verify;
+   - comma-separated, `AA:BB:…` form.
+4. `APP_LINK_HOSTS`: only if the app should also answer `www.cityrova.gr`. Then build the app for that host too (step 3).
+5. Run the migrations, the worker (`bin/worker.php` on the `default` and `gps` queues, e.g. under systemd or cron), and:
+   ```
+   php bin/console.php preflight
+   ```
+   It must print "Ready for production".
+6. Check that `https://cityrova.gr/.well-known/assetlinks.json` returns the statement over HTTPS, with no redirect.
+
+## 3. Build the bundle
+
+From `cityrova-app/`:
+```
+npm run sync
+cd android
+gradlew.bat bundleRelease
+```
+- The output is `android/app/build/outputs/bundle/release/app-release.aab`, signed with the upload key from `keystore.properties`.
+- Defaults: API `https://cityrova.gr/api/v1`, App Link host `cityrova.gr`. Override with `-PcityrovaLinkHost=…` / `-PcityrovaApiBase=…`.
+- Raise `versionCode` and `versionName` in `android/app/build.gradle` for every upload.
+
+## 4. Play Console (you)
+
+### App content
+
+| Item | Answer for CITYROVA |
+|---|---|
+| Privacy policy URL | `https://cityrova.gr/privacy` |
+| Account deletion URL | `https://cityrova.gr/account-deletion`. The app links to it from Settings → "Διαγραφή λογαριασμού" |
+| Target audience | 18+ only (sign-up requires age 18+; spec §1) |
+| Ads | No ads |
+| Content rating | Questionnaire: social / user-generated content (posts, comments, chat, photos), users can interact and meet, location is shared by choice. No violence, gambling or purchases |
+| News app / COVID / government | No |
+| Foreground service declaration | Type **location**. The use case is recording a walk the user started, shown by an ongoing notification. Play asks for a short video: start a walk, show the notification, stop it |
+| Background location | **Not requested.** The app has no `ACCESS_BACKGROUND_LOCATION`; recording runs only in the foreground service the user starts |
+
+### Data safety
+
+| Data | Collected | Shared | Purpose | Optional | Notes |
+|---|---|---|---|---|---|
+| Precise location | Yes | No | App functionality (walk recording, routes) | Yes (only when you record a walk) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out |
+| Email address | Yes | No | Account management, communications | No | |
+| Name (display name), username | Yes | No | App functionality | Display name optional | |
+| Date of birth | Yes | No | Age check (18+) | No | Never shown |
+| Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
+| Messages, posts, comments | Yes | No | App functionality | Yes | |
+| App interactions (follows, reactions, cheers) | Yes | No | App functionality | Yes | |
+| Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled |
+
+- Encrypted in transit: **yes** (HTTPS only in release).
+- Users can request deletion: **yes**, in the app (link) and on the web.
+- Data is not sold.
+- Map tiles load from the configured tile server (OpenStreetMap by default), which sees the device's IP like any image request.
+
+### Store listing (Greek first, English second)
+
+- **App name:** CITYROVA
+- **Short description (≤ 80):** Περπάτα την πόλη σου, ανακάλυψε διαδρομές και βρες παρέα για βόλτα.
+- **Full description:** what the app does (record walks privately, share a route without its start and end, group walks in public places with a safety notice, clubs, city map, curated routes). Privacy-first wording; no fake numbers or testimonials.
+- **Category:** Health & Fitness. **Contact email:** `SUPPORT_EMAIL`. **Website:** `https://cityrova.gr`.
+- **Graphics:**
+  - icon 512×512;
+  - feature graphic 1024×500;
+  - 2–8 phone screenshots (1080×1920 or larger): Home feed, Recorder, Walk detail (private vs shareable line), Map (city heatmap), a shared route, a group walk.
+  - Use the `[DEV]` demo set only to *take* screenshots on a development build, never against production.
+
+### Release tracks
+
+1. **Internal testing:** upload the `.aab` and add testers. Then:
+   - Install from Play.
+   - Check that `adb shell pm get-app-links gr.cityrova.app` shows `cityrova.gr: verified`.
+   - Open a `/r/…` link from Chrome.
+   - Tap a page's "Get it on Google Play" button on a phone without the app, install, sign in, and confirm the shared item opens (Install Referrer).
+2. **Closed testing:** new personal developer accounts need at least 12 testers for 14 days before production access.
+3. Complete the real-device runs in `GPS_DEVICE_MATRIX.md`.
+4. **Production:** staged rollout (e.g. 10 % → 50 % → 100 %).
+
+## 5. What has been verified here
+
+- Debug and release builds compile. The release build is minified with R8 (1.3 MB APK, unsigned).
+- A local test copy signed with the debug key:
+  - boots with the plugins intact;
+  - talks to `https://cityrova.gr/api/v1`;
+  - hides the API server setting.
+- On the emulator, debug build:
+  - App Links fired by intent open routes, walks, clubs, profiles and city pages;
+  - a first launch with a referrer (debug intent extra) waits for sign-in, then opens the club.
+- Not verified: Play-delivered Install Referrer (needs a Play install), App Link domain verification (needs the live domain and the Play signing key), any real device.

@@ -78,14 +78,25 @@ final class RouteService
      */
     public static function publicBySlug(string $slug): ?array
     {
+        return self::publicWhere('r.slug = :k', $slug);
+    }
+
+    /** The same public route by id (deep links from the Play Install Referrer carry "route:{id}"). */
+    public static function publicById(int $routeId): ?array
+    {
+        return self::publicWhere('r.id = :k', $routeId);
+    }
+
+    private static function publicWhere(string $where, int|string $key): ?array
+    {
         $r = Database::fetch(
             "SELECT r.*, s.started_at, s.active_duration_seconds, s.average_pace_sec_per_km, s.cheer_count
              FROM walking_routes r
              JOIN walking_sessions s ON s.id = r.session_id AND s.status = 'completed' AND s.validation_status = 'valid'
              JOIN users u ON u.id = r.user_id AND u.status = 'active'
              JOIN user_profiles p ON p.user_id = r.user_id AND p.profile_visibility = 'public'
-             WHERE r.slug = :slug AND r.visibility = 'public' AND r.moderation_status <> 'removed'",
-            ['slug' => $slug]
+             WHERE {$where} AND r.visibility = 'public' AND r.moderation_status <> 'removed'",
+            ['k' => $key]
         );
         if (!$r) {
             return null;

@@ -323,4 +323,6 @@ return [
     'public.curated_difficulty' => 'Δυσκολία',
     'public.curated_photos' => 'Φωτογραφίες',
     'public.curated_full_note' => 'Η διαδρομή περνά από δημόσιους χώρους και φαίνεται ολόκληρη.',
+    'links.invalid' => 'Ο σύνδεσμος δεν είναι σύνδεσμος του CITYROVA.',
+    'links.not_found' => 'Αυτό που άνοιξες δεν υπάρχει πια ή δεν είναι διαθέσιμο σε σένα.',
 ];

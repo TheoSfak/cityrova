@@ -59,10 +59,30 @@ final class Router
         $full = '/' . trim($prefix . $path, '/');
         $this->routes[] = [
             'method' => $method,
+            'path' => $full,
             'regex' => $this->compile($full),
             'handler' => $handler,
             'middleware' => array_merge($stack, $middleware),
         ];
+    }
+
+    /**
+     * Every registered route as [method, path template, middleware class names], for the access
+     * audit test (it fails when an endpoint taking an id has no cross-user check).
+     * @return list<array{method:string, path:string, middleware:list<string>, permissions:list<string>}>
+     */
+    public function routes(): array
+    {
+        return array_map(static fn (array $r): array => [
+            'method' => $r['method'],
+            'path' => $r['path'],
+            'middleware' => array_map(static fn ($m): string => is_object($m) ? get_class($m) : (string) $m, $r['middleware']),
+            // All permissions the stacked AdminAuth middleware require (group-wide first, then the route's own).
+            'permissions' => array_values(array_filter(array_map(
+                static fn ($m): ?string => is_object($m) && method_exists($m, 'permission') ? $m->permission() : null,
+                $r['middleware']
+            ))),
+        ], $this->routes);
     }
 
     private function compile(string $path): string

@@ -1,0 +1,358 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Phase 7 security audit (IDOR/BOLA, spec §8) against the running site.
+ *
+ * 1. Route guards, read from the router itself so new endpoints are covered automatically:
+ *    every /api/v1 route needs ApiAuth unless it is on the short public list, every /admin route
+ *    (but the login pages) needs AdminAuth, and every route with an id or slug in its path must be
+ *    either in the cross-user matrix below or on the allowlist with the reason it is not object-private.
+ * 2. Cross-user matrix: user A owns one of everything; stranger B and blocked user C call every
+ *    object endpoint on A's objects. Each call must answer 403/404, and a fingerprint of A's rows
+ *    must be identical before and after (no write slipped through, whatever the status).
+ * 3. Admin RBAC: a moderator gets exactly the admin pages their role allows.
+ */
+
+use Cityrova\Core\Database;
+use Cityrova\Core\Http\Router;
+use Cityrova\Modules\Admin\RoleService;
+use Cityrova\Modules\Club\ClubService;
+use Cityrova\Modules\Event\EventChatService;
+use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Media\MediaService;
+use Cityrova\Modules\Ping\PingService;
+use Cityrova\Modules\Post\PostService;
+use Cityrova\Modules\Social\GraphService;
+use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Modules\Walk\MomentService;
+use Cityrova\Modules\Walk\PrivacyZoneService;
+use Cityrova\Modules\Walk\WalkProcessor;
+use Cityrova\Modules\Walk\WalkSessionService;
+
+require_once dirname(__DIR__) . '/Support/fixtures.php';
+require_once dirname(__DIR__) . '/Support/http.php';
+
+if (config('app.env') !== 'development') {
+    echo "  (skipped: HTTP tests run only with APP_ENV=development)\n";
+    return;
+}
+
+$base = rtrim((string) (getenv('TEST_BASE_URL') ?: config('app.url')), '/');
+Database::execute('DELETE FROM rate_limits');
+cleanup_test_users();
+$jobsBefore = (int) Database::fetchValue('SELECT COALESCE(MAX(id), 0) FROM jobs');
+
+$router = new Router();
+(require CITYROVA_ROOT . '/config/routes.php')($router);
+$routes = $router->routes();
+$norm = static fn (string $path): string => preg_replace('/\{(\w+):(?:[^{}]|\{[^{}]*\})+\}/', '{$1}', $path);
+
+/** Public API endpoints (no token). Everything else under /api/v1 must require ApiAuth. */
+const AUDIT_PUBLIC_API = [
+    'GET /api/v1/health', 'GET /api/v1/cities', 'GET /api/v1/map/config',
+    'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/google', 'POST /api/v1/auth/refresh',
+    'POST /api/v1/auth/forgot-password', 'POST /api/v1/auth/reset-password', 'POST /api/v1/auth/resend-verification',
+    'GET /api/v1/auth/username-available',
+];
+
+/** Routes with an id/slug that are not object-private, and why. */
+const AUDIT_ALLOW = [
+    'POST /api/v1/users/{id}/block' => "changes the caller's own block list",
+    'DELETE /api/v1/users/{id}/block' => "changes the caller's own block list",
+    'POST /api/v1/users/{id}/mute' => "changes the caller's own mute list",
+    'DELETE /api/v1/users/{id}/mute' => "changes the caller's own mute list",
+    'DELETE /api/v1/users/{id}/follow' => "removes the caller's own follow edge",
+    'DELETE /api/v1/me/followers/{id}' => "the caller's own followers",
+    'POST /api/v1/me/follow-requests/{id}/accept' => "the caller's own incoming requests",
+    'DELETE /api/v1/me/follow-requests/{id}' => "the caller's own incoming requests",
+    'GET /api/v1/clubs/{id}' => 'a club card is public (private clubs hide posts and members, tested here)',
+    'POST /api/v1/clubs/{id}/join' => 'joining is the public action; a private club turns it into a request',
+    'DELETE /api/v1/clubs/{id}/membership' => "the caller's own membership",
+    'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
+    'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
+    'GET /account/export/{token}' => 'random 256-bit token, expiring (tested in SocialApiTest)',
+    'GET /@{username}' => 'public pages only; private profiles 404 (SocialApiTest)',
+    'GET /clubs/{slug}' => 'public club page (SocialApiTest)',
+    'GET /walks/{slug}' => 'public walks only; private walks 404 (GroupWalksApiTest)',
+    'GET /r/{slug}' => 'public routes of public profiles only (SocialWalksApiTest, ExploreApiTest)',
+    'GET /explore/{slug}' => 'aggregated, anonymous city page (ExploreApiTest)',
+];
+
+T::test('route guards: API auth, admin auth, and every id/slug route audited', function () use ($routes, $norm) {
+    $matrixTemplates = array_unique(array_map(static fn (array $c): string => $c[1] . ' ' . $c[2], audit_matrix([])));
+    $missing = [];
+    foreach ($routes as $r) {
+        $key = $r['method'] . ' ' . $norm($r['path']);
+        $mw = $r['middleware'];
+        if (str_starts_with($r['path'], '/api/v1/') || $r['path'] === '/api/v1') {
+            $authed = in_array('Cityrova\Core\Middleware\ApiAuth', $mw, true);
+            check($authed || in_array($key, AUDIT_PUBLIC_API, true), "$key must require ApiAuth or be on the public list");
+            check(!$authed || !in_array($key, AUDIT_PUBLIC_API, true), "$key is on the public list but requires auth");
+        }
+        if (str_starts_with($r['path'], '/admin') && !in_array($norm($r['path']), ['/admin/login', '/admin/logout'], true)) {
+            check(in_array('Cityrova\Core\Middleware\AdminAuth', $mw, true), "$key must require AdminAuth");
+        }
+        if (str_contains($r['path'], '{') && !str_starts_with($r['path'], '/admin')) {
+            if (!in_array($key, $matrixTemplates, true) && !isset(AUDIT_ALLOW[$key])) {
+                $missing[] = $key;
+            }
+        }
+    }
+    check_same([], $missing, 'routes with an id or slug that are neither in the cross-user matrix nor allowlisted');
+});
+
+/** A short walk recorded, finished and processed, owned by $userId. */
+function audit_walk(int $userId): int
+{
+    $t0 = time() - 3600;
+    [$s] = WalkSessionService::start($userId, ['client_session_id' => 'e2e-acc-' . bin2hex(random_bytes(6)), 'started_at' => gmdate('Y-m-d\TH:i:s\Z', $t0 - 2)]);
+    $points = [];
+    foreach (range(0, 300) as $i) {
+        $points[] = [
+            'client_point_id' => 'a' . $i, 'lat' => 35.3431, 'lng' => 25.1375 + ($i * 5) / (111195.08 * cos(deg2rad(35.3431))),
+            'recorded_at' => gmdate('Y-m-d\TH:i:s', $t0 + 4 * $i) . '.000Z', 'accuracy' => 4, 'sequence_number' => $i,
+        ];
+    }
+    foreach (array_chunk($points, 200) as $chunk) {
+        WalkSessionService::addPoints($userId, $s['id'], ['points' => $chunk]);
+    }
+    WalkSessionService::finish($userId, $s['id'], ['point_count' => count($points)]);
+    WalkProcessor::process($s['id']);
+    return $s['id'];
+}
+
+/**
+ * [actor, method, template, path, body]. With an empty $o it only lists the templates (for the guard).
+ * Actor B is a stranger to A; C is blocked by A (for objects strangers may see, like a public post).
+ */
+function audit_matrix(array $o): array
+{
+    $v = static fn (string $k): string => (string) ($o[$k] ?? 0);
+    $rows = [
+        // Users: the blocked user sees nothing of A and cannot follow.
+        ['C', 'GET', '/api/v1/users/{id}', '/api/v1/users/' . $v('A'), null],
+        ['C', 'GET', '/api/v1/users/by-username/{username}', '/api/v1/users/by-username/' . ($o['Aname'] ?? 'nobody'), null],
+        ['C', 'GET', '/api/v1/users/{id}/posts', '/api/v1/users/' . $v('A') . '/posts', null],
+        ['C', 'GET', '/api/v1/users/{id}/followers', '/api/v1/users/' . $v('A') . '/followers', null],
+        ['C', 'GET', '/api/v1/users/{id}/following', '/api/v1/users/' . $v('A') . '/following', null],
+        ['C', 'POST', '/api/v1/users/{id}/follow', '/api/v1/users/' . $v('A') . '/follow', null],
+        // Posts: followers-only post invisible to B; A's public post not editable by B, invisible to C.
+        ['B', 'GET', '/api/v1/posts/{id}', '/api/v1/posts/' . $v('P'), null],
+        ['C', 'GET', '/api/v1/posts/{id}', '/api/v1/posts/' . $v('Ppub'), null],
+        ['B', 'PATCH', '/api/v1/posts/{id}', '/api/v1/posts/' . $v('Ppub'), ['text' => 'hacked']],
+        ['B', 'DELETE', '/api/v1/posts/{id}', '/api/v1/posts/' . $v('Ppub'), null],
+        ['B', 'PUT', '/api/v1/posts/{id}/reaction', '/api/v1/posts/' . $v('P') . '/reaction', ['type' => 'like']],
+        ['C', 'DELETE', '/api/v1/posts/{id}/reaction', '/api/v1/posts/' . $v('Ppub') . '/reaction', null],
+        ['B', 'GET', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('P') . '/comments', null],
+        ['C', 'POST', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('Ppub') . '/comments', ['body' => 'x']],
+        ['B', 'DELETE', '/api/v1/comments/{id}', '/api/v1/comments/' . $v('K'), null],
+        ['B', 'POST', '/api/v1/posts/{id}/save', '/api/v1/posts/' . $v('P') . '/save', null],
+        ['B', 'POST', '/api/v1/posts/{id}/album', '/api/v1/posts/' . $v('Ppub') . '/album', ['media_ids' => [(int) $v('MDB')]]],
+        ['B', 'DELETE', '/api/v1/posts/{id}/album/{mediaId}', '/api/v1/posts/' . $v('Ppub') . '/album/' . $v('MD'), null],
+        // Private club: B is not a member.
+        ['B', 'PATCH', '/api/v1/clubs/{id}', '/api/v1/clubs/' . $v('CL'), ['description' => 'hacked']],
+        ['B', 'GET', '/api/v1/clubs/{id}/posts', '/api/v1/clubs/' . $v('CL') . '/posts', null],
+        ['B', 'GET', '/api/v1/clubs/{id}/members', '/api/v1/clubs/' . $v('CL') . '/members', null],
+        ['B', 'POST', '/api/v1/clubs/{id}/members/{userId}/approve', '/api/v1/clubs/' . $v('CL') . '/members/' . $v('X') . '/approve', null],
+        ['B', 'PATCH', '/api/v1/clubs/{id}/members/{userId}', '/api/v1/clubs/' . $v('CL') . '/members/' . $v('A'), ['role' => 'member']],
+        ['B', 'DELETE', '/api/v1/clubs/{id}/members/{userId}', '/api/v1/clubs/' . $v('CL') . '/members/' . $v('A'), null],
+        // Buddy ping: B is not a buddy.
+        ['B', 'GET', '/api/v1/pings/{id}', '/api/v1/pings/' . $v('G'), null],
+        ['B', 'DELETE', '/api/v1/pings/{id}', '/api/v1/pings/' . $v('G'), null],
+        ['B', 'PUT', '/api/v1/pings/{id}/response', '/api/v1/pings/' . $v('G') . '/response', ['status' => 'in']],
+        ['B', 'GET', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', null],
+        ['B', 'POST', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', ['body' => 'x']],
+        // Private group walk.
+        ['B', 'GET', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), null],
+        ['B', 'PATCH', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), ['title' => 'hacked walk']],
+        ['B', 'POST', '/api/v1/walk-events/{id}/cancel', '/api/v1/walk-events/' . $v('E') . '/cancel', null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/join-requests', '/api/v1/walk-events/' . $v('E') . '/join-requests', ['safety_ack' => true]],
+        ['B', 'GET', '/api/v1/walk-events/{id}/join-requests', '/api/v1/walk-events/' . $v('E') . '/join-requests', null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/join-requests/{userId}', '/api/v1/walk-events/' . $v('E') . '/join-requests/' . $v('B'), ['decision' => 'approve']],
+        ['B', 'DELETE', '/api/v1/walk-events/{id}/participation', '/api/v1/walk-events/' . $v('E') . '/participation', null],
+        ['B', 'GET', '/api/v1/walk-events/{id}/participants', '/api/v1/walk-events/' . $v('E') . '/participants', null],
+        ['B', 'DELETE', '/api/v1/walk-events/{id}/participants/{userId}', '/api/v1/walk-events/' . $v('E') . '/participants/' . $v('A'), null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/invites', '/api/v1/walk-events/' . $v('E') . '/invites', ['user_ids' => [(int) $v('B')]]],
+        ['B', 'POST', '/api/v1/walk-events/{id}/thanks', '/api/v1/walk-events/' . $v('E') . '/thanks', null],
+        ['B', 'GET', '/api/v1/walk-events/{id}/messages', '/api/v1/walk-events/' . $v('E') . '/messages', null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/messages', '/api/v1/walk-events/' . $v('E') . '/messages', ['body' => 'x']],
+        ['B', 'DELETE', '/api/v1/walk-events/{id}/messages/{messageId}', '/api/v1/walk-events/' . $v('E') . '/messages/' . $v('M'), null],
+        ['B', 'GET', '/api/v1/walk-events/{id}/album', '/api/v1/walk-events/' . $v('E') . '/album', null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/album', '/api/v1/walk-events/' . $v('E') . '/album', ['media_ids' => [(int) $v('MDB')]]],
+        ['B', 'DELETE', '/api/v1/walk-events/{id}/album/{photoId}', '/api/v1/walk-events/' . $v('E') . '/album/1', null],
+        // A's recorded walk, route, zone, moments, companions.
+        ['B', 'GET', '/api/v1/walk-sessions/{id}', '/api/v1/walk-sessions/' . $v('S'), null],
+        ['B', 'DELETE', '/api/v1/walk-sessions/{id}', '/api/v1/walk-sessions/' . $v('S'), null],
+        ['B', 'PATCH', '/api/v1/walk-sessions/{id}', '/api/v1/walk-sessions/' . $v('S'), ['live_cheers_enabled' => true]],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/points:batch', '/api/v1/walk-sessions/' . $v('S') . '/points:batch', ['points' => []]],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/pause', '/api/v1/walk-sessions/' . $v('S') . '/pause', null],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/resume', '/api/v1/walk-sessions/' . $v('S') . '/resume', null],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/finish', '/api/v1/walk-sessions/' . $v('S') . '/finish', ['point_count' => 0]],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/cancel', '/api/v1/walk-sessions/' . $v('S') . '/cancel', null],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/cheers', '/api/v1/walk-sessions/' . $v('S') . '/cheers', ['type' => 'bravo']],
+        ['B', 'GET', '/api/v1/walk-sessions/{id}/companions', '/api/v1/walk-sessions/' . $v('S') . '/companions', null],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/companions', '/api/v1/walk-sessions/' . $v('S') . '/companions', ['user_ids' => [(int) $v('B')]]],
+        ['B', 'GET', '/api/v1/walk-sessions/{id}/companions/suggestions', '/api/v1/walk-sessions/' . $v('S') . '/companions/suggestions', null],
+        ['B', 'PUT', '/api/v1/walk-sessions/{id}/companions/me', '/api/v1/walk-sessions/' . $v('S') . '/companions/me', ['decision' => 'accept']],
+        ['B', 'DELETE', '/api/v1/walk-sessions/{id}/companions/{userId}', '/api/v1/walk-sessions/' . $v('S') . '/companions/' . $v('X'), null],
+        ['B', 'GET', '/api/v1/walk-sessions/{id}/moments', '/api/v1/walk-sessions/' . $v('S') . '/moments', null],
+        ['B', 'POST', '/api/v1/walk-sessions/{id}/moments', '/api/v1/walk-sessions/' . $v('S') . '/moments', ['caption' => 'x', 'lat' => 35.3431, 'lng' => 25.14]],
+        ['B', 'DELETE', '/api/v1/walk-sessions/{id}/moments/{momentId}', '/api/v1/walk-sessions/' . $v('S') . '/moments/' . $v('MO'), null],
+        ['B', 'GET', '/api/v1/routes/{id}', '/api/v1/routes/' . $v('R'), null],
+        ['B', 'PATCH', '/api/v1/routes/{id}', '/api/v1/routes/' . $v('R'), ['title' => 'hacked']],
+        ['B', 'POST', '/api/v1/routes/{id}/publish', '/api/v1/routes/' . $v('R') . '/publish', ['visibility' => 'public']],
+        ['B', 'POST', '/api/v1/routes/{id}/unpublish', '/api/v1/routes/' . $v('R') . '/unpublish', null],
+        ['B', 'DELETE', '/api/v1/safety/privacy-zones/{id}', '/api/v1/safety/privacy-zones/' . $v('Z'), null],
+        ['B', 'GET', '/api/v1/media/{id}', '/api/v1/media/' . $v('MD'), null],
+        ['B', 'GET', '/api/v1/routes/curated/{id}', '/api/v1/routes/curated/' . $v('CR'), null],
+        // Share images exist only while there is a public page.
+        ['anon', 'GET', '/og/{type}/{id}.png', '/og/user/' . $v('PRIV') . '.png', null],
+        ['anon', 'GET', '/og/{type}/{id}.png', '/og/walk/' . $v('E') . '.png', null],
+        ['anon', 'GET', '/og/{type}/{id}.png', '/og/route/' . $v('R') . '.png', null],
+    ];
+    return $rows;
+}
+
+/** A's rows that no call by B or C may change. */
+function audit_fingerprint(array $o): string
+{
+    $q = static fn (string $sql, array $p = []): array => Database::fetchAll($sql, $p);
+    return md5(json_encode([
+        $q('SELECT * FROM posts WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
+        $q('SELECT * FROM comments WHERE post_id IN (:p, :q) ORDER BY id', ['p' => $o['P'], 'q' => $o['Ppub']]),
+        $q('SELECT post_id, user_id FROM post_reactions WHERE post_id IN (:p, :q) ORDER BY post_id, user_id', ['p' => $o['P'], 'q' => $o['Ppub']]),
+        $q('SELECT * FROM post_media WHERE post_id IN (:p, :q) ORDER BY post_id, media_id', ['p' => $o['P'], 'q' => $o['Ppub']]),
+        $q('SELECT id, name, description, visibility, status, member_count FROM walking_clubs WHERE id = :c', ['c' => $o['CL']]),
+        $q('SELECT club_id, user_id, role, status FROM walking_club_members WHERE club_id = :c ORDER BY user_id', ['c' => $o['CL']]),
+        $q('SELECT * FROM walk_pings WHERE id = :g', ['g' => $o['G']]),
+        $q('SELECT ping_id, user_id, status FROM walk_ping_responses WHERE ping_id = :g ORDER BY user_id', ['g' => $o['G']]),
+        $q('SELECT id, deleted_at FROM walk_ping_messages WHERE ping_id = :g ORDER BY id', ['g' => $o['G']]),
+        $q('SELECT id, title, status, visibility, participant_count, cancelled_at FROM walk_events WHERE id = :e', ['e' => $o['E']]),
+        $q('SELECT event_id, user_id, status, role FROM walk_event_participants WHERE event_id = :e ORDER BY user_id', ['e' => $o['E']]),
+        $q('SELECT id, deleted_at FROM walk_event_messages WHERE event_id = :e ORDER BY id', ['e' => $o['E']]),
+        $q('SELECT id, status, validation_status, live_cheers_enabled, cheer_count FROM walking_sessions WHERE id = :s', ['s' => $o['S']]),
+        $q('SELECT id, title, description, visibility FROM walking_routes WHERE id IN (:r, :cr) ORDER BY id', ['r' => $o['R'], 'cr' => $o['CR']]),
+        $q('SELECT id, is_active FROM user_privacy_zones WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
+        $q('SELECT id FROM walk_moments WHERE session_id = :s ORDER BY id', ['s' => $o['S']]),
+        $q('SELECT session_id, companion_user_id, status FROM walk_session_companions WHERE session_id = :s ORDER BY companion_user_id', ['s' => $o['S']]),
+        $q('SELECT COUNT(*) AS n FROM walk_cheers WHERE session_id = :s', ['s' => $o['S']]),
+        $q('SELECT id, status, deleted_at FROM media_files WHERE id = :m', ['m' => $o['MD']]),
+        $q('SELECT route_id, status FROM curated_routes WHERE route_id = :cr', ['cr' => $o['CR']]),
+        $q('SELECT follower_user_id, followed_user_id, status FROM user_follows WHERE followed_user_id = :a OR follower_user_id = :b ORDER BY 1, 2', ['a' => $o['A'], 'b' => $o['A']]),
+    ], JSON_UNESCAPED_UNICODE));
+}
+
+$password = 'Audit-' . bin2hex(random_bytes(4));
+$o = [];
+foreach (['A' => 'acca', 'B' => 'accb', 'C' => 'accc', 'X' => 'accx'] as $k => $tag) {
+    $o[$k] = make_user($tag, 'public', $password);
+}
+$o['PRIV'] = make_user('accpriv', 'private', $password);
+$tok = [];
+foreach (['A', 'B', 'C'] as $k) {
+    $r = http('POST', "$base/api/v1/auth/login", ['email' => user_email($o[$k]), 'password' => $password]);
+    check_same(200, $r['status'], "login $k");
+    $tok[$k] = $r['json']['data']['tokens']['access_token'];
+}
+
+T::test('cross-user matrix: strangers and blocked users get 403/404 and change nothing', function () use ($base, $tok, $password, &$o) {
+    // A owns one of everything; X follows A (so A has a follower B could try to remove or approve).
+    GraphService::follow($o['X'], $o['A']);
+    GraphService::follow($o['A'], $o['X']);
+    GraphService::block($o['A'], $o['C']);
+    $o['Aname'] = (string) Database::fetchValue('SELECT username FROM user_profiles WHERE user_id = :u', ['u' => $o['A']]);
+    $o['S'] = audit_walk($o['A']);
+    $o['R'] = (int) Database::fetchValue('SELECT id FROM walking_routes WHERE session_id = :s', ['s' => $o['S']]);
+    $o['MO'] = MomentService::create($o['A'], $o['S'], ['caption' => 'Στιγμή', 'vibe_tag' => 'sunset', 'lat' => 35.3431, 'lng' => 25.1430])['id'];
+    $o['Z'] = PrivacyZoneService::create($o['A'], ['zone_type' => 'home', 'center' => ['lat' => 35.35, 'lng' => 25.15], 'radius_meters' => 150])['id'];
+    $o['P'] = PostService::create($o['A'], ['text' => 'Μόνο για ακόλουθους', 'visibility' => 'followers'])['id'];
+    $o['Ppub'] = PostService::create($o['A'], ['text' => 'Δημόσια ανάρτηση', 'visibility' => 'public'])['id'];
+    $o['K'] = PostService::comment($o['A'], $o['Ppub'], ['body' => 'Σχόλιο του Α'])['id'];
+    $o['CL'] = ClubService::create($o['A'], ['name' => 'E2E Ιδιωτικό ' . bin2hex(random_bytes(2)), 'city_id' => 1, 'visibility' => 'private'])['id'];
+    ClubService::join($o['X'], $o['CL']); // pending request B could try to approve
+    $o['G'] = PingService::create($o['A'], ['message' => 'Βόλτα στο λιμάνι;', 'area_label' => 'Λιμάνι'])['id'];
+    $o['E'] = EventService::create($o['A'], [
+        'title' => 'E2E Ιδιωτική βόλτα', 'city_id' => 1, 'visibility' => 'private', 'meeting_point_label' => 'Πλατεία Λιονταριών',
+        'meeting_lat' => 35.3392, 'meeting_lng' => 25.1332, 'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400),
+        'expected_duration_minutes' => 60, 'public_place_confirmed' => true,
+    ])['id'];
+    $o['M'] = EventChatService::post($o['A'], $o['E'], ['body' => 'Καλώς ήρθατε'])['id'];
+    foreach (['A' => 'MD', 'B' => 'MDB'] as $owner => $key) {
+        $tmp = tempnam(sys_get_temp_dir(), 'acc');
+        file_put_contents($tmp, jpeg_with_exif(80, 60));
+        $o[$key] = MediaService::store($o[$owner], $tmp, 'post')['id'];
+        @unlink($tmp);
+        MediaService::process($o[$key]);
+    }
+    $gpx = '<gpx><trk><trkseg><trkpt lat="35.3400" lon="25.1300"/><trkpt lat="35.3420" lon="25.1330"/><trkpt lat="35.3440" lon="25.1360"/></trkseg></trk></gpx>';
+    $o['CR'] = CuratedRouteService::createTeam($o['A'], ['title' => 'E2E draft', 'city_id' => 1, 'difficulty' => 'easy', 'status' => 'draft'], $gpx);
+
+    $before = audit_fingerprint($o);
+    $failures = [];
+    foreach (audit_matrix($o) as [$actor, $method, $template, $path, $body]) {
+        $headers = $actor === 'anon' ? [] : ['Authorization' => 'Bearer ' . $tok[$actor]];
+        $r = http($method, $base . $path, $body, $headers);
+        if (!in_array($r['status'], [403, 404], true)) {
+            $failures[] = "$actor $method $path → {$r['status']} " . substr($r['body'], 0, 160);
+        }
+    }
+    check_same([], $failures, 'every cross-user call refused');
+    check_same($before, audit_fingerprint($o), "A's rows unchanged");
+
+    // The same calls as A (the owner) are not refused across the board: the matrix tests access, not broken routes.
+    $own = http('GET', "$base/api/v1/walk-sessions/{$o['S']}", null, ['Authorization' => 'Bearer ' . $tok['A']]);
+    check_same(200, $own['status']);
+    check_same(200, http('GET', "$base/api/v1/walk-events/{$o['E']}", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
+    check_same(200, http('GET', "$base/api/v1/posts/{$o['Ppub']}", null, ['Authorization' => 'Bearer ' . $tok['B']])['status'], 'a public post is visible to a stranger');
+});
+
+T::test('unauthenticated: every protected API route answers 401', function () use ($base, $routes, $norm) {
+    $wrong = [];
+    foreach ($routes as $r) {
+        if (!in_array('Cityrova\Core\Middleware\ApiAuth', $r['middleware'], true)) {
+            continue;
+        }
+        // A value each parameter's pattern accepts, so the route matches and only auth decides.
+        $path = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', static fn (array $m): string => str_contains($m[2] ?? '', '\d') ? '1' : 'abc1', $r['path']);
+        $status = http($r['method'], $base . $path, in_array($r['method'], ['POST', 'PUT', 'PATCH'], true) ? [] : null)['status'];
+        if ($status !== 401) {
+            $wrong[] = $r['method'] . ' ' . $norm($r['path']) . " → $status";
+        }
+    }
+    check_same([], $wrong);
+    $forged = http('GET', "$base/api/v1/profile/me", null, ['Authorization' => 'Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOjF9.']);
+    check_same(401, $forged['status'], 'alg=none token refused');
+});
+
+T::test('admin RBAC: a moderator gets exactly the pages the role allows', function () use ($base, $routes, $password, $norm) {
+    $mod = make_user('accmod', 'private', $password);
+    RoleService::grant($mod, 'moderator', null);
+    $jar = tempnam(sys_get_temp_dir(), 'acm');
+    $form = http('GET', "$base/admin/login", null, [], null, $jar);
+    preg_match('/name="_csrf" value="([^"]+)"/', $form['body'], $m);
+    check_same(303, http('POST', "$base/admin/login", null, [], ['email' => user_email($mod), 'password' => $password, '_csrf' => $m[1]], $jar)['status'], 'moderator login');
+    $wrong = [];
+    $checked = 0;
+    foreach ($routes as $r) {
+        if ($r['method'] !== 'GET' || !$r['permissions'] || str_contains($r['path'], '{')) {
+            continue;
+        }
+        $allowed = array_reduce($r['permissions'], static fn (bool $ok, string $p): bool => $ok && RoleService::can(['moderator'], $p), true);
+        $expected = $allowed ? 200 : 403;
+        $status = http('GET', $base . $r['path'], null, ['Accept' => 'text/html'], null, $jar)['status'];
+        $checked++;
+        if ($status !== $expected) {
+            $wrong[] = "GET {$r['path']} (" . implode('+', $r['permissions']) . ") → $status, expected $expected";
+        }
+    }
+    check($checked >= 5, "admin pages checked: $checked");
+    check_same([], $wrong);
+    @unlink($jar);
+});
+
+Database::execute('DELETE FROM walking_routes WHERE id = :id', ['id' => $o['CR'] ?? 0]);
+Database::execute("DELETE FROM jobs WHERE id > :id AND job IN ('walk.process', 'walk.remask', 'heatmap.city', 'media.process', 'og.render', 'push.send', 'mail.send')", ['id' => $jobsBefore]);
+cleanup_test_users();
+Database::execute('DELETE FROM rate_limits');

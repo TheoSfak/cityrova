@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-06 (end of Phase 6)_
+_Last updated: 2026-12-06 (end of Phase 7)_
 
 ## Environment
 
@@ -536,4 +536,125 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - Walks flagged `suspicious` (vehicle speed) are kept out of the personal map as well as the city map.
 - The city heatmap is a full rebuild per city. That is fine for current volumes; incremental aggregation will be needed at scale.
 - No push notification or in-app "new curated route" announcement.
+
+## Phase 7: Deep Linking, Hardening & Google Play Release (CR-012) ✅ server tested; Android debug and release builds verified on the emulator; Play submission is the owner's step
+
+**Plan**
+1. **Security / IDOR audit:** an automated test that reads every route from the router; a cross-user matrix (stranger and blocked user against one owner's objects); an unauthenticated sweep; admin RBAC per role. Fix what it finds and write `docs/SECURITY_AUDIT.md`.
+2. **Deep links:** `GET /api/v1/links/resolve` for App Link paths and Play Install Referrer values, under the same visibility rules as the rest of the API.
+3. **Open Graph previews:** a generated 1200×630 share image per public route, walk, club, profile and city page.
+4. **App:**
+   - Android App Links (`autoVerify`) for `/r/`, `/walks/`, `/clubs/`, `/@`, `/explore/`;
+   - a native Install Referrer plugin;
+   - a shared-content view;
+   - a link that waits for sign-in.
+5. **Release:** per-build API server and link host, signing from an untracked `keystore.properties`, R8, version 0.7.0, HTTPS only, a production preflight command.
+6. **Docs:** `docs/SECURITY_AUDIT.md`, `docs/GPS_DEVICE_MATRIX.md`, `docs/PLAY_RELEASE.md`.
+
+**Done**
+- **Security audit (`tests/Http/AccessAuditTest.php`):**
+  - Reads 187 routes from the router (134 API, 27 admin). Every API route is behind `ApiAuth` except 11 public ones; every admin route except login/logout carries `AdminAuth`.
+  - Every route with an id/slug is either in the 73-call cross-user matrix or in an allowlist with a reason (19).
+  - Stranger and blocked user get 403/404 on everything, and a fingerprint of the owner's rows in 21 tables stays unchanged.
+  - Every protected API route answers 401 without a token, and an `alg=none` token is refused.
+  - A moderator gets exactly the admin pages the role allows.
+  - **Finding fixed:** `GET /clubs/{id}/posts` answered a non-member of a *private* club with 200 and an empty list. Nothing leaked, but it relied on the post filter alone. It now answers 403 (`ClubService::requireContentAccess`).
+  - Unsave answering 200 for any id is by design (own bookmark only, same answer for any id) and is allowlisted with that reason.
+- **SQL guard:** `ReleaseUnitTest` scans `src/` and fails if any value other than the reviewed fragments is spliced into SQL text (placeholder lists, fixed SQL with named parameters, table names from a `match`).
+- **Deep links:**
+  - `DeepLinkService` and `LinkController`:
+    - Accepts a path or URL on this site's hosts (`APP_URL` + `APP_LINK_HOSTS`), base path removed; or a referrer `type:id`, raw, URL-encoded, double-encoded or as a `referrer=` query.
+    - Organic Play installs are ignored.
+    - Anything the viewer can't open (private, removed, blocked) is a 404.
+  - `RouteService::publicById`.
+  - The Smart App Banner now carries the page's Play referrer too, so tapping it on a shared page keeps the deep link.
+- **Open Graph images (`OgImageService`, `OgImageController`, `og.render` job):**
+  - GD + FreeType (DejaVu Sans Condensed, bundled with its licence in `resources/fonts/`), drawn at 2× and scaled down.
+  - **What each image shows:**
+    - route: its shareable line on a grid;
+    - walk: a date card, the meeting point *name* and city only;
+    - club or person: the avatar (circle crop, from the EXIF-stripped media), else initials;
+    - city: the published heatmap levels and curated routes.
+    - `og-default.png` for the rest of the site.
+  - **Serving:**
+    - The image is drawn by the worker, never during a page request. Until then `/og/{type}/{id}.png` sends the site image with a 5-minute cache.
+    - Then the image is cached as `immutable` for its version (`?v=` hash of the public data). A changed title or line is a new file, and the old one is deleted.
+    - 404 once the page is not public.
+  - **Cleanup:**
+    - Housekeeping sweeps images whose page stopped being public, plus stale half-drawn files.
+    - Account deletion removes the profile image at once.
+  - Pages set `og:image` with width, height and alt, and `twitter:card summary_large_image`.
+- **Hardening:**
+  - `php bin/console.php preflight` fails on any development setting:
+    - environment, debug, non-HTTPS or sub-folder `APP_URL`, `SECURE_COOKIES` off (no HSTS), a short JWT secret;
+    - missing or malformed App Link fingerprints;
+    - mail to the log, a dev admin in `.env`;
+    - HTTP tiles, unwritable storage, no GD FreeType, missing fonts.
+    - Missing FCM push is a warning.
+  - `storage/og`, `keystore.properties`, `*.jks` and `*.keystore` are git-ignored.
+- **Android app 0.7.0 (versionCode 7):**
+  - **`@capacitor/app`:** `appUrlOpen` and `getLaunchUrl`.
+  - **Native `LinksPlugin`:**
+    - `config()` returns the build's API server and link host. They come from gradle (`cityrovaApiBase`, `cityrovaLinkHost`, `cityrovaDebugApiBase`).
+    - `installReferrer()` uses `installreferrer:2.2`, on first launch only.
+    - Debug builds also accept a `crv_referrer` intent extra for testing.
+  - **App Links:** an `autoVerify` intent filter on `https://${linkHost}` for the five path prefixes.
+  - **Shared-content view, opened from a link or a referrer:**
+    - route: map with the shareable line, km, time, difficulty, description;
+    - walk: when, meeting point name, places, organiser, safety notice with "Το κατάλαβα" (I understand), join or request;
+    - club: description, members, join or request;
+    - person: bio, counts, follow or request;
+    - city: opens the city map.
+    - Unknown or private links show a plain "not found or not available to you".
+  - A link received before sign-in is kept and opens right after login; the login screen says so.
+  - **Release builds:**
+    - API `https://cityrova.gr/api/v1`, and no "API server" setting.
+    - HTTPS only. R8 + resource shrinking (1.3 MB APK).
+    - Signing from `android/keystore.properties` (example file provided).
+  - Settings has a "Διαγραφή λογαριασμού" (Delete account) link to `/account-deletion` (Play's account-deletion requirement).
+  - The boot no longer waits on native calls one by one: config, launch URL and referrer run in parallel, each with an 8 s limit.
+- **Docs:**
+  - `docs/SECURITY_AUDIT.md`: method, findings, manual review, preflight, gaps.
+  - `docs/GPS_DEVICE_MATRIX.md`: devices, 12 test cases, emulator results; real devices still to be run.
+  - `docs/PLAY_RELEASE.md`: signing, server, bundle build, App content and Data safety answers, listing, tracks, what was verified.
+- **Test infrastructure:** `http()` moved to `tests/Support/http.php`. Test files run alphabetically, so the new `AccessAuditTest` would otherwise have run before the file that defined it.
+
+**Tested**
+- `php tests/run.php`: **140 passed, 0 failed**.
+  - HTTP: `AccessAuditTest` (4), `ShareLinksApiTest` (3).
+    - `links/resolve`: auth, private 404, foreign 422, Play referrer.
+    - Page tags and banner referrer.
+    - The image endpoint: default with a 5-minute cache → served worker draws → own PNG 1200×630, `immutable`; old version cached 1 h; 404 for private walk, private profile, missing route, unknown type.
+  - Integration: `ShareLinksTest` (5).
+    - Referrer parsing; path rules (foreign host, `javascript:`, `intent:`).
+    - Resolving each type for owner, stranger and blocked viewer.
+    - OG specs without meeting coordinates; queued once; redraw on change; deleted on unpublish; sweep and account deletion.
+  - Unit: `ReleaseUnitTest` (3): preflight pass and each failure, SQL guard. A planted `{$id}` splice made it fail as intended.
+- **Emulator (Pixel 8, API 37), with a labelled `[DEV]` demo set (test walkers, a team route, a club and a public walk) created by a scratch script and removed afterwards:**
+  - Fresh install started with a referrer `club%3A134` → login screen with the "Συνδέσου για να ανοίξει ο σύνδεσμος…" (sign in to open the link) notice → after sign-in, the club opened → "Γίνε μέλος" (Join) → "Είσαι μέλος." (You're a member.)
+  - With the app running, `am start -a VIEW -d https://cityrova.gr/...`:
+    - walk: join is blocked until the safety box is ticked, then "Είσαι μέσα" (You're in), 2 going;
+    - curated route: map, 2,17 km, ~30 min, easy;
+    - profile;
+    - `/explore/heraklion`: city map;
+    - an unknown `/r/` slug: the error view.
+  - The delete-account link opens the browser at `/account-deletion`.
+  - `pm get-app-links` lists `cityrova.gr` with `autoVerify`. It shows `none`: verification needs the live domain.
+  - **Release build** (signed locally with the debug key, for the emulator only): starts with the plugins intact after R8, calls `https://cityrova.gr/api/v1`, and Settings has no server field.
+- `npm audit --omit=dev`: 0 vulnerabilities. The `tar` advisory is in the build-time Capacitor CLI only.
+
+**Not done / known gaps**
+- **Google Play submission is the owner's step, see `docs/PLAY_RELEASE.md`:**
+  - upload key and Play App Signing, then the signing key's SHA-256 into `ANDROID_SHA256_FINGERPRINTS`;
+  - production server and `preflight`;
+  - listing graphics and screenshots;
+  - content rating, Data safety, the foreground-service (location) declaration video;
+  - internal → closed testing (12 testers for 14 days on new personal accounts) → production.
+  - No keystore was created here.
+- **Not verified:**
+  - App Link domain verification and a real Play-delivered Install Referrer (both need the live domain and a Play install);
+  - any real phone: the GPS device matrix has only the emulator row.
+- The emulator's WebView runs very slowly on cold start (resources load after ~9 s). The boot timeouts make sure a slow native answer can't hold the app up.
+- Share images use the bundled DejaVu font, not the site's web font. Avatars of private-profile users never appear (no public page).
+- No external penetration test. Production should add a reverse-proxy rate limit in front of the API throttle.
 

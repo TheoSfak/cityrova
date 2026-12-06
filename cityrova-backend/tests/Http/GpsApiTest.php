@@ -12,6 +12,7 @@ use Cityrova\Core\Database;
 use Cityrova\Modules\Walk\Geo;
 
 require_once dirname(__DIR__) . '/Support/fixtures.php';
+require_once dirname(__DIR__) . '/Support/http.php';
 
 if (config('app.env') !== 'development') {
     echo "  (skipped: HTTP tests run only with APP_ENV=development)\n";

@@ -4,7 +4,7 @@ Options -Indexes
 RewriteEngine On
 
 # Never serve application code, config, secrets or storage
-RewriteRule ^(src|config|migrations|storage|bin|lang|tests|vendor)(/|$) - [F,L]
+RewriteRule ^(src|config|migrations|storage|bin|lang|tests|vendor|resources)(/|$) - [F,L]
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule \.(md|sql|lock|json\.dist|ps1|sh)$ - [F,L]
 

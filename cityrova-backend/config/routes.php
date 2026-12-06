@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Cityrova\Api\V1\AccountController;
 use Cityrova\Api\V1\AuthController;
+use Cityrova\Api\V1\LinkController;
 use Cityrova\Api\V1\ClubController;
 use Cityrova\Api\V1\EventController;
 use Cityrova\Api\V1\MapController;
@@ -32,6 +33,7 @@ use Cityrova\Web\Controllers\Admin\ModerationController;
 use Cityrova\Web\Controllers\Admin\UserController;
 use Cityrova\Web\Controllers\AuthPagesController;
 use Cityrova\Web\Controllers\ExploreController;
+use Cityrova\Web\Controllers\OgImageController;
 use Cityrova\Web\Controllers\ExportDownloadController;
 use Cityrova\Web\Controllers\HomeController;
 use Cityrova\Web\Controllers\MediaController;
@@ -193,6 +195,9 @@ return static function (Router $r): void {
             $r->get('/routes/curated/{id:\d+}', [MapController::class, 'curatedShow']);
             $r->get('/routes/discover', [MapController::class, 'discover']);
 
+            // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
+            $r->get('/links/resolve', [LinkController::class, 'resolve']);
+
             // Notifications, devices, reports
             $r->get('/notifications', [NotificationController::class, 'index']);
             $r->get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -220,6 +225,7 @@ return static function (Router $r): void {
     $r->get('/explore', [ExploreController::class, 'index']);
     $r->get('/explore/{slug:[a-z0-9-]{2,80}}', [ExploreController::class, 'city']);
     $r->get('/sitemap.xml', [ExploreController::class, 'sitemap']);
+    $r->get('/og/{type:route|walk|club|user|city}/{id:\d+}.png', [OgImageController::class, 'show']);
 
     $r->group('', [new VerifyCsrf()], static function (Router $r): void {
         $r->get('/account-deletion', [AccountDeletionController::class, 'show']);

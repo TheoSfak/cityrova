@@ -23,6 +23,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Android App Links (spec 5.3): shared routes, walks, clubs, profiles and city pages open in the app.
+                 The host comes from the build (cityrovaLinkHost); the site proves the link with
+                 /.well-known/assetlinks.json, so other apps cannot claim these URLs. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${linkHost}" />
+                <data android:pathPrefix="/r/" />
+                <data android:pathPrefix="/walks/" />
+                <data android:pathPrefix="/clubs/" />
+                <data android:pathPrefix="/explore/" />
+                <data android:pathPrefix="/@" />
+            </intent-filter>
+
         </activity>
 
         <!-- Native GPS recorder: runs only during a walk the user started, behind a visible notification. -->

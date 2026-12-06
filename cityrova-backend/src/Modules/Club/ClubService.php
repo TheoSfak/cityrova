@@ -219,6 +219,17 @@ final class ClubService
         self::recount($clubId);
     }
 
+    /** A private club's content (posts, member list) is for its active members only. */
+    public static function requireContentAccess(int $viewerId, int $clubId): array
+    {
+        $club = self::requireActive($clubId);
+        $me = self::membership($clubId, $viewerId);
+        if ($club['visibility'] === 'private' && !($me && $me['status'] === 'active')) {
+            throw HttpException::forbidden(__('clubs.members_only'));
+        }
+        return $club;
+    }
+
     /** @return array{0:list<array>,1:?string} */
     public static function members(int $viewerId, int $clubId, string $status, mixed $cursor, mixed $limit): array
     {

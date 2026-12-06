@@ -197,6 +197,8 @@ final class AccountDeletionService
             );
         }
         Database::execute('DELETE FROM user_privacy_zones WHERE user_id = :u', $u);
+        // Their profile's share image now; images of their routes go with the next housekeeping sweep.
+        \Cityrova\Modules\Share\OgImageService::forget('user', $userId);
         if ($hadCells) {
             HeatmapService::queueRebuild();
         }

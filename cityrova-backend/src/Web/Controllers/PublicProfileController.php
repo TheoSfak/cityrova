@@ -11,6 +11,7 @@ use Cityrova\Core\View;
 use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Post\PostService;
+use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Social\ProfileViewService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\RouteService;
@@ -37,7 +38,7 @@ final class PublicProfileController
             'description' => $profile['bio'] ?: __('public.profile_description', ['name' => $profile['display_name']]),
             'canonical' => $canonical,
             'ogType' => 'profile',
-            'ogImage' => $profile['avatar_url'],
+            'ogImage' => ($og = OgImageService::specFor('user', $profile['id'])) ? OgImageService::url($og) : null,
             'showAppBanner' => true,
             'profile' => $profile,
             'posts' => $posts,
@@ -60,7 +61,7 @@ final class PublicProfileController
             'title' => $club['name'],
             'description' => $club['description'] ?: __('public.club_description', ['name' => $club['name'], 'city' => $club['city']['name'] ?? '']),
             'canonical' => $club['web_url'],
-            'ogImage' => $club['avatar_url'],
+            'ogImage' => OgImageService::url(OgImageService::clubSpec($club, $row['avatar_media_id'] !== null ? (int) $row['avatar_media_id'] : null)),
             'showAppBanner' => true,
             'club' => $club,
             'posts' => $posts,
@@ -80,7 +81,7 @@ final class PublicProfileController
             'title' => $event['title'],
             'description' => __('public.walk_description', ['title' => $event['title'], 'date' => Dates::full($event['starts_at'])]),
             'canonical' => $event['web_url'],
-            'ogImage' => $event['organizer']['avatar_url'] ?? null,
+            'ogImage' => OgImageService::url(OgImageService::walkSpec($row)),
             'showAppBanner' => true,
             'event' => $event,
             'playUrl' => PlayStore::url('walk', $event['id']),
@@ -100,18 +101,11 @@ final class PublicProfileController
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $name = $route['author']['display_name'] ?? '';
         $title = $route['title'] ?: __('public.route_default_title', ['city' => $route['city']['name'] ?? 'CITYROVA']);
-        $photo = null;
-        foreach ($route['moments'] as $m) {
-            if ($m['photo'] && $m['photo']['url']) {
-                $photo = $m['photo']['url'];
-                break;
-            }
-        }
         return Response::html(View::render('public/route', [
             'title' => $title,
             'description' => $route['description'] ?: __('public.route_description', ['name' => $name, 'km' => $km]),
             'canonical' => $route['web_url'],
-            'ogImage' => $photo ?? ($route['author']['avatar_url'] ?? null),
+            'ogImage' => OgImageService::url(OgImageService::routeSpec($route)),
             'showAppBanner' => true,
             'route' => $route,
             'routeTitle' => $title,
@@ -134,7 +128,7 @@ final class PublicProfileController
                 ? mb_substr($route['description'], 0, 200)
                 : __('public.curated_description', ['km' => $km, 'city' => $city]),
             'canonical' => $route['web_url'],
-            'ogImage' => $route['cover']['url'] ?? null,
+            'ogImage' => OgImageService::url(OgImageService::routeSpec($route)),
             'showAppBanner' => true,
             'route' => $route,
             'playUrl' => PlayStore::url('route', $route['id']),

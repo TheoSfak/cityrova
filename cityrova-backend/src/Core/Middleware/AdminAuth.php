@@ -22,6 +22,12 @@ final class AdminAuth implements Middleware
     {
     }
 
+    /** The permission this route needs (read by the access audit test). */
+    public function permission(): string
+    {
+        return $this->permission;
+    }
+
     public function handle(Request $request, callable $next): Response
     {
         Session::start();

@@ -7,6 +7,7 @@ declare(strict_types=1);
  *   php bin/console.php admin:create --email=you@example.com [--role=super_admin]
  *       (reads the password from the CITYROVA_ADMIN_PASSWORD env var or prompts on STDIN)
  *   php bin/console.php seed:dev        # development only: super admin from DEV_ADMIN_* in .env
+ *   php bin/console.php preflight       # production readiness; exits 1 if any required check fails
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -66,6 +67,21 @@ switch ($command) {
         }
         $createAdmin($email, $password, $role, (string) ($options['name'] ?? 'Admin'));
         break;
+
+    case 'preflight':
+        [$settings, $machine] = \Cityrova\Support\Preflight::current();
+        $failed = 0;
+        foreach (\Cityrova\Support\Preflight::run($settings, $machine) as $c) {
+            $failed += $c['level'] === 'fail' ? 1 : 0;
+            echo str_pad(strtoupper($c['level']), 5) . ' ' . $c['check'] . ($c['level'] === 'ok' ? '' : '  (' . $c['detail'] . ')') . "
+";
+        }
+        echo $failed ? "
+{$failed} required check(s) failed: not ready for production.
+" : "
+Ready for production.
+";
+        exit($failed ? 1 : 0);
 
     case 'seed:dev':
         if (config('app.env') !== 'development') {

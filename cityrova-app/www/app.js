@@ -3,18 +3,27 @@
 // my walks (companions, moments, publishing, Story Card).
 // No bundler: www/vendor/capacitor.js is @capacitor/core's browser build (copied by "npm run sync").
 
-const DEFAULT_API = 'http://10.0.2.2/cityrova/api/v1';
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
 const Recorder = native ? window.capacitorExports.registerPlugin('WalkRecorder') : null;
 const Share = native ? window.capacitorExports.registerPlugin('Share') : null;
 const Files = native ? window.capacitorExports.registerPlugin('Filesystem') : null;
+const AppPlugin = native ? window.capacitorExports.registerPlugin('App') : null;
+const Links = native ? window.capacitorExports.registerPlugin('Links') : null;
+
+// The API server and App Link host this build was made for (gradle: cityrovaApiBase, cityrovaLinkHost),
+// read from the native side at boot. Only debug builds (and the browser preview) let the server be changed.
+const DEBUG = !native || Cap.DEBUG !== false;
+const build = { apiBase: DEBUG ? 'http://10.0.2.2/cityrova/api/v1' : 'https://cityrova.gr/api/v1', linkHost: null };
+
+/** A native call that must not hold up the app: resolves to null after ms. */
+const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
 
 const app = document.getElementById('app');
 const tabs = document.getElementById('tabs');
 
 const store = {
-    get api() { return localStorage.getItem('crv.api') || DEFAULT_API; },
+    get api() { return (DEBUG && localStorage.getItem('crv.api')) || build.apiBase; },
     set api(v) { localStorage.setItem('crv.api', v); },
     get tokens() { try { return JSON.parse(localStorage.getItem('crv.tokens')); } catch { return null; } },
     set tokens(v) { v ? localStorage.setItem('crv.tokens', JSON.stringify(v)) : localStorage.removeItem('crv.tokens'); },
@@ -31,6 +40,7 @@ const clock = (ms) => {
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
 };
+const minutes = (sec) => Math.max(1, Math.round(sec / 60)) + ' λεπ.';
 const pace = (secPerKm) => secPerKm ? Math.floor(secPerKm / 60) + '′' + String(Math.round(secPerKm % 60)).padStart(2, '0') + '″' : '—';
 const when = (iso) => new Date(iso).toLocaleString('el-GR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const time = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
@@ -118,7 +128,7 @@ function show(view, arg) {
     current = view;
     tabs.hidden = view === 'login';
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === view || (view === 'walk' && b.dataset.tab === 'walks') ? 'page' : 'false'));
-    ({ login: viewLogin, home: viewHome, record: viewRecord, map: viewMap, walks: viewWalks, walk: viewWalk, settings: viewSettings })[view](arg);
+    ({ login: viewLogin, home: viewHome, record: viewRecord, map: viewMap, walks: viewWalks, walk: viewWalk, settings: viewSettings, link: viewLink })[view](arg);
     window.scrollTo(0, 0);
 }
 
@@ -139,7 +149,8 @@ function viewLogin() {
             <p class="error" id="err" role="alert"></p>
             <button class="button button--route" type="submit">Σύνδεση</button>
         </form>
-        <p class="muted small" style="margin-top:1.5rem">Διακομιστής: ${esc(store.api)}</p>`;
+        ${DEBUG ? `<p class="muted small" style="margin-top:1.5rem">Διακομιστής: ${esc(store.api)}</p>` : ''}
+        ${localStorage.getItem(PENDING) ? '<p class="notice" style="margin-top:1.5rem">Συνδέσου για να ανοίξει ο σύνδεσμος που σου έστειλαν.</p>' : ''}`;
     app.querySelector('#login').addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
@@ -149,7 +160,7 @@ function viewLogin() {
             const r = await api('/auth/login', { method: 'POST', auth: false, body: { email: f.get('email'), password: f.get('password'), device_name: 'CITYROVA Android' } });
             store.tokens = r.data.tokens;
             await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
-            show('home');
+            if (!openPendingLink()) show('home');
         } catch (err) {
             app.querySelector('#err').textContent = err.message;
             btn.disabled = false;
@@ -1117,19 +1128,213 @@ async function curatedDetail(route) {
     } catch { /* photos are optional */ }
 }
 
+// ------------------------------------------------------------------ shared links (App Links, Play Install Referrer)
+
+const PENDING = 'crv.pendingLink';
+const REFERRER_CHECKED = 'crv.referrerChecked';
+const LINK_TYPES = /^(route|walk|club|user|city):[1-9]\d{0,17}$/;
+
+/** What to ask the server about: an App Link's path, or a Play referrer "type:id"; null for anything else. */
+function linkTarget(value) {
+    if (!value) return null;
+    try {
+        const u = new URL(value);
+        if (u.protocol === 'https:' && (!build.linkHost || u.hostname === build.linkHost)) return u.pathname;
+        if (u.protocol === 'https:' || u.protocol === 'http:') return null;
+    } catch { /* not a URL: a referrer value */ }
+    let v = String(value);
+    const m = /(?:^|&)referrer=([^&]*)/.exec(v);
+    if (m) v = m[1];
+    for (let i = 0; i < 2 && v.includes('%'); i++) {
+        try { v = decodeURIComponent(v); } catch { break; }
+    }
+    return LINK_TYPES.test(v) ? v : null;
+}
+
+/** Keeps the link until the person is signed in, then opens it. */
+function queueLink(value) {
+    const target = linkTarget(value);
+    if (!target) return;
+    localStorage.setItem(PENDING, target);
+    if (store.tokens && current && current !== 'login') openPendingLink();
+}
+
+function openPendingLink() {
+    const target = localStorage.getItem(PENDING);
+    if (!target || !store.tokens) return false;
+    localStorage.removeItem(PENDING);
+    show('link', target);
+    return true;
+}
+
+async function viewLink(target) {
+    app.innerHTML = '<p class="muted" style="margin-top:2rem">Άνοιγμα συνδέσμου…</p>';
+    let link;
+    try {
+        link = (await api('/links/resolve?target=' + encodeURIComponent(target))).data;
+    } catch (e) {
+        if (current !== 'link') return;
+        linkError(e.status === 404 ? 'Δεν βρέθηκε, ή δεν είναι πια διαθέσιμο σε σένα.' : e.message);
+        return;
+    }
+    if (current !== 'link') return;
+    if (link.type === 'city') {
+        Object.assign(mapState, { seg: 'city', city: link.slug });
+        return show('map');
+    }
+    try {
+        await ({ route: linkRoute, walk: linkWalk, club: linkClub, user: linkUser })[link.type](link);
+    } catch (e) {
+        if (current === 'link') linkError(e.message);
+    }
+}
+
+function linkError(message) {
+    app.innerHTML = `<h1>Ο σύνδεσμος δεν ανοίγει</h1><p class="notice" style="margin-top:1rem">${esc(message)}</p>
+        <div class="row"><button class="button button--route" data-home>Στην αρχική</button></div>`;
+    app.querySelector('[data-home]').addEventListener('click', () => show('home'));
+}
+
+/** Shared header: back to home, title, one muted line. */
+function linkHead(title, line) {
+    return `<button class="back" data-home>‹ Αρχική</button><h1>${esc(title)}</h1>${line ? `<p class="muted small" style="margin-top:0.3rem">${line}</p>` : ''}`;
+}
+
+function linkBind(link) {
+    app.querySelector('[data-home]')?.addEventListener('click', () => show('home'));
+    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(link.web_url, '_blank'));
+}
+
+async function linkRoute(link) {
+    const r = link.route ?? (await api('/routes/curated/' + link.id)).data;
+    if (current !== 'link') return;
+    const duration = r.duration_seconds ?? (r.estimated_minutes ? r.estimated_minutes * 60 : null);
+    const difficulty = r.curated?.difficulty ?? r.difficulty;
+    app.innerHTML = `${linkHead(r.title || link.title || 'Διαδρομή', r.author ? 'από ' + esc(name(r.author)) : 'Από την ομάδα CITYROVA')}
+        <div class="lmap-wrap" style="margin-top:1rem"><div id="lmap" class="lmap"></div></div>
+        <div class="stats">
+            <div><strong>${km(r.distance_meters)}</strong><span>km</span></div>
+            <div><strong>${duration ? minutes(duration) : '—'}</strong><span>${r.duration_seconds ? 'διάρκεια' : 'περίπου'}</span></div>
+            <div><strong>${difficulty ? esc(DIFFICULTY[difficulty] || '—') : esc(r.city?.name || '—')}</strong><span>${difficulty ? 'δυσκολία' : 'πόλη'}</span></div>
+        </div>
+        ${r.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(r.description)}</p>` : ''}
+        <div class="row">${link.web_url ? '<button class="button button--quiet" data-web>Άνοιγμα σελίδας</button>' : ''}</div>`;
+    linkBind(link);
+    const map = await leafletMap(app.querySelector('#lmap'));
+    const bounds = window.L.latLngBounds([]);
+    addRoutes(map, [{ id: r.id, polyline: r.polyline_shareable ?? r.polyline ?? [] }], bounds, null);
+    fitTo(map, bounds, r.city?.center);
+}
+
+async function linkWalk(link) {
+    const e = (await api('/walk-events/' + link.id)).data;
+    if (current !== 'link') return;
+    const mine = e.my_participation?.status;
+    const state = e.status === 'cancelled' ? 'Ακυρώθηκε'
+        : mine === 'going' ? 'Είσαι μέσα' : mine === 'pending' ? 'Περιμένει έγκριση' : mine === 'invited' ? 'Σε προσκάλεσαν'
+        : e.phase === 'upcoming' ? null : e.phase === 'live' ? 'Η βόλτα γίνεται τώρα' : 'Η βόλτα έχει γίνει';
+    const canJoin = !!e.can?.join;
+    app.innerHTML = `${linkHead(e.title, esc(when(e.starts_at)))}
+        <div class="stats">
+            <div><strong>${esc(e.meeting_point.label)}</strong><span>σημείο συνάντησης</span></div>
+            <div><strong>${e.participant_count}</strong><span>${e.max_participants ? 'από ' + e.max_participants + ' θέσεις' : 'συμμετέχουν'}</span></div>
+            <div><strong>~${e.expected_duration_minutes}′</strong><span>διάρκεια</span></div>
+        </div>
+        <p class="muted small" style="margin-top:0.8rem">Οργανώνει: ${esc(name(e.organizer))}${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(e.city.name) : ''}</p>
+        ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
+        ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
+        ${canJoin ? `<form id="join" style="margin-top:1rem">
+            ${e.safety_notice ? `<p class="muted small">${esc(e.safety_notice)}</p><label class="check" style="margin-top:0.5rem"><input type="checkbox" name="ack" required> Το κατάλαβα</label>` : ''}
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route" type="submit">${e.requires_approval ? 'Αίτημα συμμετοχής' : 'Συμμετέχω'}</button>
+        </form>` : ''}
+        <div class="row">${link.web_url ? '<button class="button button--quiet" data-web>Άνοιγμα σελίδας</button>' : ''}</div>`;
+    linkBind(link);
+    app.querySelector('#join')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = ev.target.querySelector('button');
+        btn.disabled = true;
+        try {
+            await api('/walk-events/' + e.id + '/join-requests', { method: 'POST', body: { safety_ack: !!ev.target.ack?.checked } });
+            if (current === 'link') linkWalk(link);
+        } catch (err) {
+            app.querySelector('#err').textContent = err.message;
+            btn.disabled = false;
+        }
+    });
+}
+
+async function linkClub(link) {
+    const c = (await api('/clubs/' + link.id)).data;
+    if (current !== 'link') return;
+    const status = c.membership?.status;
+    app.innerHTML = `${linkHead(c.name, `Walking Club${c.city ? ' · ' + esc(c.city.name) : ''} · ${c.member_count} ${c.member_count === 1 ? 'μέλος' : 'μέλη'}`)}
+        ${c.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(c.description)}</p>` : ''}
+        ${status === 'active' ? '<p class="notice" style="margin-top:1rem">Είσαι μέλος.</p>' : status === 'pending' ? '<p class="notice" style="margin-top:1rem">Το αίτημά σου περιμένει έγκριση.</p>' : ''}
+        <p class="error" id="err" role="alert"></p>
+        <div class="row">
+            ${!status ? `<button class="button button--route" data-join>${c.visibility === 'private' ? 'Αίτημα συμμετοχής' : 'Γίνε μέλος'}</button>` : ''}
+            ${link.web_url ? '<button class="button button--quiet" data-web>Άνοιγμα σελίδας</button>' : ''}
+        </div>`;
+    linkBind(link);
+    app.querySelector('[data-join]')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+            await api('/clubs/' + c.id + '/join', { method: 'POST' });
+            if (current === 'link') linkClub(link);
+        } catch (err) {
+            app.querySelector('#err').textContent = err.message;
+            ev.target.disabled = false;
+        }
+    });
+}
+
+async function linkUser(link) {
+    const u = (await api('/users/' + link.id)).data;
+    if (current !== 'link') return;
+    const rel = u.relationship || {};
+    const followLabel = rel.following === 'accepted' ? null : rel.following === 'pending' ? null : u.profile_visibility === 'private' ? 'Αίτημα παρακολούθησης' : 'Ακολούθησε';
+    app.innerHTML = `${linkHead(name(u), '@' + esc(u.username) + (u.city ? ' · ' + esc(u.city.name) : ''))}
+        ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
+        ${u.counts ? `<div class="stats">
+            <div><strong>${u.counts.posts ?? 0}</strong><span>αναρτήσεις</span></div>
+            <div><strong>${u.counts.followers ?? 0}</strong><span>ακόλουθοι</span></div>
+            <div><strong>${u.counts.following ?? 0}</strong><span>ακολουθεί</span></div>
+        </div>` : ''}
+        ${rel.is_buddy ? '<p class="notice" style="margin-top:1rem">Είστε Walking Buddies.</p>' : rel.following === 'accepted' ? '<p class="notice" style="margin-top:1rem">Ακολουθείς.</p>' : rel.following === 'pending' ? '<p class="notice" style="margin-top:1rem">Το αίτημά σου περιμένει έγκριση.</p>' : ''}
+        <p class="error" id="err" role="alert"></p>
+        <div class="row">
+            ${!rel.is_self && followLabel ? `<button class="button button--route" data-follow>${followLabel}</button>` : ''}
+            ${link.web_url ? '<button class="button button--quiet" data-web>Άνοιγμα σελίδας</button>' : ''}
+        </div>`;
+    linkBind(link);
+    app.querySelector('[data-follow]')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+            await api('/users/' + u.id + '/follow', { method: 'POST' });
+            if (current === 'link') linkUser(link);
+        } catch (err) {
+            app.querySelector('#err').textContent = err.message;
+            ev.target.disabled = false;
+        }
+    });
+}
+
 // ------------------------------------------------------------------ settings
 
 function viewSettings() {
     app.innerHTML = `
         <h1>Ρυθμίσεις</h1>
-        <form id="settings">
+        ${DEBUG ? `<form id="settings">
             <label>Διακομιστής API <input name="api" type="url" value="${esc(store.api)}" required></label>
             <button class="button button--quiet" type="submit">Αποθήκευση</button>
-        </form>
+        </form>` : ''}
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="contribute" disabled>
             <span>Συμμετοχή στον χάρτη της πόλης. Οι βόλτες σου μετρούν ανώνυμα, μόνο σε περιοχές με τουλάχιστον 5 περιπατητές και χωρίς την αρχή ή το τέλος τους.</span></label>
         <div class="row"><button class="button button--danger" data-signout>Αποσύνδεση</button></div>
-        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.6 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
+        <p class="muted small" style="margin-top:1.5rem">Η διαγραφή του λογαριασμού και των δεδομένων σου γίνεται από τη σελίδα διαγραφής, όπου βλέπεις και πώς ακυρώνεται.</p>
+        <div class="row"><button class="button button--quiet" data-delete>Διαγραφή λογαριασμού</button></div>
+        <p class="muted small" style="margin-top:1.5rem">CITYROVA 0.7 · Οι ζώνες απορρήτου (σπίτι, εργασία) ορίζονται από το Κέντρο Ασφάλειας.</p>`;
     const contribute = app.querySelector('#contribute');
     api('/profile/me').then((r) => {
         contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
@@ -1146,12 +1351,13 @@ function viewSettings() {
             contribute.disabled = false;
         }
     });
-    app.querySelector('#settings').addEventListener('submit', async (e) => {
+    app.querySelector('#settings')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         store.api = String(new FormData(e.target).get('api')).replace(/\/+$/, '');
         await Recorder?.configure({ apiBase: store.api, token: store.tokens?.access_token });
         show('settings');
     });
+    app.querySelector('[data-delete]').addEventListener('click', () => window.open(store.api.replace(/\/api\/v1\/?$/, '') + '/account-deletion', '_blank'));
     app.querySelector('[data-signout]').addEventListener('click', async () => {
         if (store.tokens?.refresh_token) {
             api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token }, retry: false }).catch(() => {});
@@ -1170,8 +1376,24 @@ if (Recorder) {
 }
 
 (async () => {
+    // A shared link the app was opened with, later ones while it runs, and (first launch only) the
+    // Play Install Referrer of an install that started from a shared link's store button.
+    AppPlugin?.addListener('appUrlOpen', ({ url }) => queueLink(url));
+    const firstRun = Links && !localStorage.getItem(REFERRER_CHECKED);
+    const [config, launch, referrer] = await Promise.all([
+        within(Links?.config(), 8000),
+        within(AppPlugin?.getLaunchUrl(), 8000),
+        firstRun ? within(Links.installReferrer(), 8000) : null,
+    ]);
+    if (config?.apiBase) Object.assign(build, { apiBase: config.apiBase, linkHost: config.linkHost });
+    if (launch?.url) queueLink(launch.url);
+    if (firstRun) {
+        localStorage.setItem(REFERRER_CHECKED, '1');
+        if (referrer?.referrer && !localStorage.getItem(PENDING)) queueLink(referrer.referrer);
+    }
     if (!store.tokens) return show('login');
     await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
     const s = await Recorder?.status().catch(() => null);
-    show(s && (s.state === 'recording' || s.state === 'paused') ? 'record' : 'home');
+    if (s && (s.state === 'recording' || s.state === 'paused')) return show('record');
+    if (!openPendingLink()) show('home');
 })();

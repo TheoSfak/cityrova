@@ -17,6 +17,7 @@ use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
 use Cityrova\Workers\Jobs\HeatmapCityJob;
+use Cityrova\Workers\Jobs\OgRenderJob;
 use Cityrova\Workers\Jobs\Job;
 use Cityrova\Workers\Jobs\MediaProcessJob;
 use Cityrova\Workers\Jobs\PushNotificationsJob;
@@ -38,6 +39,7 @@ final class Worker
         'walk.process' => WalkProcessJob::class,
         'walk.remask' => WalkRemaskJob::class,
         'heatmap.city' => HeatmapCityJob::class,
+        'og.render' => OgRenderJob::class,
     ];
 
     private bool $stop = false;
@@ -96,6 +98,7 @@ final class Worker
         WalkSessionService::housekeeping();
         ExportService::purge();
         HeatmapService::schedule();
+        \Cityrova\Modules\Share\OgImageService::sweep();
     }
 
     private function process(array $job, ?callable $output): void

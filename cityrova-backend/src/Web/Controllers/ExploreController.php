@@ -11,6 +11,7 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Core\View;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Heatmap\HeatmapService;
+use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\Geo;
 use Cityrova\Support\PlayStore;
@@ -65,18 +66,11 @@ final class ExploreController
             ], $routes),
             'labels' => ['open' => __('explore.open_route')],
         ];
-        $cover = null;
-        foreach ($routes as $r) {
-            if ($r['cover']) {
-                $cover = $r['cover']['url'];
-                break;
-            }
-        }
         return Response::html(View::render('public/explore', [
             'title' => __('explore.city_title', ['city' => $city['name']]),
             'description' => __('explore.city_description', ['city' => $city['name']]),
             'canonical' => absolute_url('/explore/' . $city['slug']),
-            'ogImage' => $cover,
+            'ogImage' => OgImageService::url(OgImageService::citySpec($city, $heatmap['cells'], $routes)),
             'showAppBanner' => true,
             'styles' => ['vendor/leaflet/leaflet.css'],
             'scripts' => ['vendor/leaflet/leaflet.js', 'js/explore.js'],

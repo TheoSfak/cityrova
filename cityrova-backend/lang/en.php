@@ -317,4 +317,6 @@ return [
     'public.curated_difficulty' => 'Difficulty',
     'public.curated_photos' => 'Photos',
     'public.curated_full_note' => 'This route runs through public places and is shown in full.',
+    'links.invalid' => 'This is not a CITYROVA link.',
+    'links.not_found' => 'What you opened no longer exists or is not available to you.',
 ];

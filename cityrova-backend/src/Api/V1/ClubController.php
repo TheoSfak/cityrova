@@ -34,7 +34,7 @@ final class ClubController
 
     public function posts(Request $r): Response
     {
-        ClubService::requireActive((int) $r->param('id'));
+        ClubService::requireContentAccess($r->userId(), (int) $r->param('id'));
         [$items, $next] = PostService::clubFeed($r->userId(), (int) $r->param('id'), $r->input('cursor'), $r->input('limit'));
         return Response::ok($items, 200, ['next_cursor' => $next]);
     }
