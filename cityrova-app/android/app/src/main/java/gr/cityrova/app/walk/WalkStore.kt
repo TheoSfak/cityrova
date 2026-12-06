@@ -53,6 +53,9 @@ class WalkStore private constructor(context: Context) :
 
     data class Op(val id: Long, val kind: String, val at: Long)
 
+    /** Consecutive too-fast fixes per walk, for the live estimate only. */
+    private val jumpRuns = HashMap<String, Int>()
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE session (
@@ -212,7 +215,14 @@ class WalkStore private constructor(context: Context) :
             } else {
                 val d = Geo.distance(aLat, aLng, lat, lng)
                 val dt = (at - aTs) / 1000.0
-                if (dt > 0 && d / dt <= LIVE_MAX_SPEED_MPS && d >= LIVE_MIN_STEP_M) {
+                if (dt > 0 && d / dt > LIVE_MAX_SPEED_MPS) {
+                    // A jump. If it keeps happening, the anchor was the bad fix (e.g. a stale cached
+                    // location at start): move the anchor without counting the gap, as the server does.
+                    val run = (jumpRuns[clientId] ?: 0) + 1
+                    jumpRuns[clientId] = if (run >= LIVE_REANCHOR_AFTER) 0 else run
+                    if (run >= LIVE_REANCHOR_AFTER) anchor = Triple(lat, lng, at)
+                } else if (dt > 0 && d >= LIVE_MIN_STEP_M) {
+                    jumpRuns[clientId] = 0
                     distance += d
                     anchor = Triple(lat, lng, at)
                 }
@@ -374,6 +384,7 @@ class WalkStore private constructor(context: Context) :
         private const val LIVE_MAX_ACCURACY_M = 30f
         private const val LIVE_MAX_SPEED_MPS = 8.0
         private const val LIVE_MIN_STEP_M = 3.0
+        private const val LIVE_REANCHOR_AFTER = 3
 
         @Volatile private var instance: WalkStore? = null
 

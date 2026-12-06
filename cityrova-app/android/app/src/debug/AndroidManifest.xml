@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only. Android 17 (API 37) needs local-network permission to reach a development server on
+     the LAN or the emulator host (10.0.2.2). Release builds talk to the public HTTPS API and never ask for it.
+     Grant on a device with: adb shell pm grant gr.cityrova.app android.permission.ACCESS_LOCAL_NETWORK -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="walk_channel_name">Καταγραφή βόλτας</string>
+    <string name="walk_channel_description">Εμφανίζεται όσο το CITYROVA καταγράφει μια βόλτα που ξεκίνησες.</string>
+    <string name="walk_notification_recording">Καταγράφεται η βόλτα σου</string>
+    <string name="walk_notification_paused">Η βόλτα είναι σε παύση</string>
+    <string name="walk_notification_syncing">Αποστολή της βόλτας σου</string>
+</resources>

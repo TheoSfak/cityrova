@@ -1,0 +1,162 @@
+package gr.cityrova.app.walk
+
+import android.Manifest
+import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import java.util.concurrent.Executors
+
+/**
+ * JavaScript bridge to the native walk recorder.
+ *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
+ *   finish() · cancel() · status() · syncNow() · checkPermissions() · requestPermissions()
+ * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
+ */
+@CapacitorPlugin(
+    name = "WalkRecorder",
+    permissions = [
+        Permission(alias = "location", strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION]),
+        Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
+    ],
+)
+class WalkRecorderPlugin : Plugin() {
+
+    private lateinit var store: WalkStore
+    private val io = Executors.newSingleThreadExecutor()
+
+    override fun load() {
+        store = WalkStore.get(context)
+        WalkTrackingService.listener = { status -> notifyListeners("walkUpdate", toJs(status)) }
+        WalkTrackingService.authListener = { notifyListeners("authRequired", JSObject()) }
+        // A walk was being recorded when the app or phone went down: pick it up again.
+        io.execute {
+            if (store.active() != null) {
+                activity?.runOnUiThread { WalkTrackingService.send(context, WalkTrackingService.ACTION_START) }
+            }
+        }
+    }
+
+    override fun handleOnDestroy() {
+        WalkTrackingService.listener = null
+        WalkTrackingService.authListener = null
+        super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun configure(call: PluginCall) {
+        val base = call.getString("apiBase")
+        if (base.isNullOrBlank() || !(base.startsWith("https://") || base.startsWith("http://"))) {
+            call.reject("apiBase must be an http(s) URL", "BAD_INPUT")
+            return
+        }
+        io.execute {
+            store.set(WalkSync.KEY_API_BASE, base.trimEnd('/'))
+            call.getString("token")?.let { store.set(WalkSync.KEY_TOKEN, it) }
+            call.resolve()
+            backgroundSync()
+        }
+    }
+
+    @PluginMethod
+    fun setToken(call: PluginCall) {
+        val token = call.getString("token")
+        io.execute {
+            store.set(WalkSync.KEY_TOKEN, token)
+            call.resolve()
+            if (token != null) backgroundSync()
+        }
+    }
+
+    @PluginMethod
+    fun start(call: PluginCall) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            call.reject("Location permission is required", "PERMISSION")
+            return
+        }
+        val liveCheers = call.getBoolean("liveCheers", false) ?: false
+        io.execute {
+            if (store.active() != null) {
+                call.reject("A walk is already being recorded", "ACTIVE")
+                return@execute
+            }
+            val s = store.create(System.currentTimeMillis(), liveCheers)
+            activity.runOnUiThread {
+                WalkTrackingService.send(context, WalkTrackingService.ACTION_START)
+                call.resolve(JSObject().put("clientSessionId", s.clientId))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun pause(call: PluginCall) = transition(call, WalkTrackingService.ACTION_PAUSE) { id, now -> store.pause(id, now) }
+
+    @PluginMethod
+    fun resume(call: PluginCall) = transition(call, WalkTrackingService.ACTION_RESUME) { id, now -> store.resume(id, now) }
+
+    @PluginMethod
+    fun finish(call: PluginCall) = transition(call, WalkTrackingService.ACTION_FINISH) { id, now -> store.finish(id, now) }
+
+    @PluginMethod
+    fun cancel(call: PluginCall) = transition(call, WalkTrackingService.ACTION_CANCEL) { id, now -> store.cancel(id, now) }
+
+    @PluginMethod
+    fun status(call: PluginCall) {
+        io.execute {
+            val s = store.active()
+            call.resolve(JSObject().apply {
+                put("state", s?.state ?: "idle")
+                put("clientSessionId", s?.clientId)
+                put("serverId", s?.serverId)
+                put("elapsedMs", s?.elapsedMs(System.currentTimeMillis()) ?: 0L)
+                put("distanceMeters", s?.distance ?: 0.0)
+                put("points", s?.recorded ?: 0L)
+                put("segment", s?.segment ?: 0)
+                put("pending", store.pendingCount())
+                put("unsentWalks", store.unsent().size)
+                put("lastFinishedServerId", store.get(WalkSync.KEY_LAST_FINISHED)?.toLongOrNull())
+                put("configured", store.get(WalkSync.KEY_API_BASE) != null)
+                put("hasToken", store.get(WalkSync.KEY_TOKEN) != null)
+            })
+        }
+    }
+
+    @PluginMethod
+    fun syncNow(call: PluginCall) {
+        io.execute {
+            val r = WalkSync(store).syncOnce()
+            if (r == WalkSync.Result.AUTH_REQUIRED) notifyListeners("authRequired", JSObject())
+            call.resolve(JSObject().put("result", r.name.lowercase()).put("pending", store.pendingCount()).put("unsentWalks", store.unsent().size)
+                .put("lastFinishedServerId", store.get(WalkSync.KEY_LAST_FINISHED)?.toLongOrNull()))
+        }
+    }
+
+    private fun transition(call: PluginCall, action: String, change: (String, Long) -> Unit) {
+        io.execute {
+            val s = store.active()
+            if (s == null) {
+                call.reject("No walk is being recorded", "NO_WALK")
+                return@execute
+            }
+            change(s.clientId, System.currentTimeMillis())
+            activity.runOnUiThread {
+                WalkTrackingService.send(context, action)
+                call.resolve(JSObject().put("state", store.session(s.clientId)?.state))
+            }
+        }
+    }
+
+    /** Sends leftovers of earlier walks while no walk is running (the service handles the rest). */
+    private fun backgroundSync() {
+        if (store.active() != null) return
+        val r = WalkSync(store).syncOnce()
+        if (r == WalkSync.Result.AUTH_REQUIRED) notifyListeners("authRequired", JSObject())
+    }
+
+    private fun toJs(map: Map<String, Any?>): JSObject = JSObject().apply {
+        map.forEach { (k, v) -> if (v != null) put(k, v) }
+    }
+}

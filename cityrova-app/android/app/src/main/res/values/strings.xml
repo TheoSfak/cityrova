@@ -4,4 +4,9 @@
     <string name="title_activity_main">CITYROVA</string>
     <string name="package_name">gr.cityrova.app</string>
     <string name="custom_url_scheme">gr.cityrova.app</string>
+    <string name="walk_channel_name">Walk recording</string>
+    <string name="walk_channel_description">Shown while CITYROVA records a walk you started.</string>
+    <string name="walk_notification_recording">Recording your walk</string>
+    <string name="walk_notification_paused">Walk paused</string>
+    <string name="walk_notification_syncing">Sending your walk</string>
 </resources>

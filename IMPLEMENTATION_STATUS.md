@@ -283,10 +283,7 @@ Migration `0006_group_walks`: `walk_events`, `walk_event_participants`, `walk_ev
 - **Route linking** (`walk_events.route_id`) is stored but unused until routes exist (Phase 4/6).
 - **Production worker** must run the `push` queue too (`bin/worker.php` defaults include it).
 
-## Next: Phase 4 (GPS Engine)
-Native Kotlin foreground service, SQLite offline buffer, batch sync API (`/walk-sessions`, `points:batch`), PHP worker for filtering, encoded polyline and privacy masking.
-
-## Phase 4: GPS Engine (CR-008, CR-009) 🚧 server side done and tested; Android app in progress
+## Phase 4: GPS Engine (CR-008, CR-009) ✅ server tested; Android debug build verified end to end on the emulator (not yet on a real phone)
 
 Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `walking_points` (monthly partitions, no FK), `walking_routes` (private + shareable Encoded Polylines, bbox), `user_privacy_zones`, and an FK from `posts.route_id`.
 
@@ -332,15 +329,53 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - Integration adds 7.
 - HTTP adds 2, including the served worker processing the `gps` queue and a check that the public profile HTML contains no coordinates.
 
-**Android app (`cityrova-app/`)**, in progress:
-- Done:
-  - Capacitor 9.1 scaffold with `npx cap add android` (AGP 9.4, Gradle 9.8, compileSdk 37).
-  - SQLite offline buffer `WalkStore.kt` and `Geo.kt`.
-- Still to do:
-  - `WalkTrackingService` (foreground service using FusedLocationProvider with adaptive sampling).
-  - The batch sync loop, with 401 → `authRequired` handled in JS.
-  - The `WalkRecorder` Capacitor plugin.
-  - Manifest permissions/service and a debug-only cleartext network config for `10.0.2.2`.
-  - The web UI: login, recorder, my walks.
-  - `gradlew assembleDebug` with the Android Studio JBR 21, and an emulator run on Pixel_8 with `adb emu geo fix`.
-- Note: compileSdk 37 is not installed yet (only 36 and 36.1). `npm audit` flags `tar` inside `@capacitor/cli` (a dev tool); `npm audit fix` did not resolve it.
+**Android app (`cityrova-app/`)**
+- **Stack:**
+  - Capacitor 9.1 with AGP 9.4 (built-in Kotlin), Gradle 9.8, compileSdk/targetSdk 37, minSdk 26, and `play-services-location` 21.3.
+  - Built with the Android Studio JBR 21: `npm run build:debug`.
+  - The web layer is plain ES modules with no bundler, so `npm run sync` copies the UMD `@capacitor/core` build to `www/vendor/capacitor.js`.
+- **Native (`gr.cityrova.app.walk`):**
+  - **`WalkStore.kt`:**
+    - SQLite buffer (`session`, `point`, `op`, `kv`). The access token is kept here, `allowBackup=false`.
+    - Live estimate with the same rules as the server: accuracy ≤30 m, speed ≤8 m/s, step ≥3 m. It re-anchors after 3 straight "jumps", so a stale first fix cannot freeze it.
+  - **`WalkTrackingService.kt`:**
+    - Foreground service of type `location`, with an ongoing silent notification (Greek/English strings).
+    - FusedLocationProvider sampling every 3 s while moving, and every 10 s when the last 6 fixes are within 8 m.
+    - Restarts itself (`START_STICKY`) and recovers an active walk when the app relaunches.
+  - **`WalkSync.kt`:**
+    - Creates the server session, sends points in batches of 200 with `client_point_id = <client session>-<seq>`, then replays pause/resume/finish/cancel in order with their real times.
+    - Finish carries `point_count`, and `POINTS_MISSING` triggers a full resend.
+    - On 401 it emits `authRequired`. Only JS refreshes tokens, because refresh rotation has reuse detection.
+  - **`WalkRecorderPlugin.kt`:** `configure`, `setToken`, `start`, `pause`, `resume`, `finish`, `cancel`, `status`, `syncNow`; events `walkUpdate` and `authRequired`.
+- **Web UI (`www/`, Greek):**
+  - Login.
+  - Recorder: live distance, time, pace, points and sync state.
+  - My walks.
+  - Walk detail: canvas with the private path in grey and the shareable path in bougainvillea, title edit, delete.
+  - Settings: API base URL.
+- **Networking:**
+  - CapacitorHttp is disabled. It hung without opening a connection, so the app uses WebView `fetch` on origin `http://localhost`, which the backend CORS already allows.
+  - Cleartext is allowed only in the debug build and only for `10.0.2.2` and `localhost`.
+  - Android 17 (API 37) needs `ACCESS_LOCAL_NETWORK` to reach a LAN or emulator host. It is declared in the **debug manifest only**, and after each fresh install it must be granted with `adb shell pm grant gr.cityrova.app android.permission.ACCESS_LOCAL_NETWORK`.
+  - `loggingBehavior` is `none`. With `debug`, Capacitor printed request bodies, including the login password, to logcat.
+- **Verified on the Pixel_8 emulator (API 37)** against XAMPP with `adb emu geo fix` feeds along Heraklion harbour:
+  - Login, then a walk start. The foreground service ran with a location type and the notification showed.
+  - Points kept syncing with the screen off.
+  - Reinstalling mid-walk and relaunching recovered the same walk.
+  - Pause and resume closed segment 1 and opened segment 2. Fixes fed while paused were not recorded.
+  - Finish returned 202, then the `gps` worker ran. Result: `completed`/`valid`, 712 m in 505 s, 93 of 127 points accepted (32 jitter, 1 jump, 1 duplicate), 281 m shareable.
+  - The app showed the result card, the walk in "Οι βόλτες μου" and the detail canvas with both ends masked and a gap at the pause. A title saved through PATCH.
+  - Cancel stopped the service, and the server session became `cancelled` with its points deleted.
+  - logcat contained no password, token or `Bearer` text. The test user was removed afterwards.
+- **Fixed during the emulator run:**
+  - The finish screen stayed on "processing" because it read the last finished id after native had already synced the finish. It now reads the id before calling `finish()`, and after 3 minutes it says the walk will appear in "Οι βόλτες μου".
+  - The live distance stayed at 0 after a stale first fix. Fixed by the re-anchor rule above.
+- **Not done / not verified:**
+  - Not tested on a real phone: real GPS noise, battery, Doze and OEM background killers.
+  - No release build: signing, R8, a production HTTPS API base and the Play listing are still to come.
+  - No privacy-zone screen in the app yet; the API exists. Registration and password reset happen on the website.
+  - Notification permission denial is untested.
+  - `npm audit` flags `tar` inside `@capacitor/cli`, which is a dev-only tool.
+
+## Next: Phase 5 (Co-Walking, Walk Moments, Live Cheers & Story Cards)
+Connect GPS sessions to the Social Core and add the 9:16 Canvas Story Card generator.

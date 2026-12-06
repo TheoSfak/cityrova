@@ -4,8 +4,8 @@
   "private": true,
   "description": "CITYROVA Android app (Capacitor + native Kotlin GPS foreground service)",
   "scripts": {
-    "sync": "cap sync android",
-    "build:debug": "cap sync android && cd android && gradlew.bat assembleDebug"
+    "sync": "node -e \"require('fs').copyFileSync('node_modules/@capacitor/core/dist/capacitor.js','www/vendor/capacitor.js')\" && cap sync android",
+    "build:debug": "npm run sync && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
