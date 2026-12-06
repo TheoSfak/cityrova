@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-06 (Phase 9 in progress: steps 1–4 done)_
+_Last updated: 2026-12-06 (Phase 9 in progress: steps 1–5 done)_
 
 ## Environment
 
@@ -787,7 +787,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–4 of 10 done)
+## Phase 9: The full social app on Android (in progress: steps 1–5 of 10 done)
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1020,4 +1020,63 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Unsaving from the Saved list** keeps the card there until the list is opened again (so a mistaken tap can be undone).
 - **Comments cannot be edited**, only deleted: the server has no edit for comments.
 - Comment and reaction notifications already come from the server; showing them in the app is step 8.
+- Nothing here was tried on a real phone.
+
+### Step 5: People ✅
+
+**Done**
+- **Every profile opens in the app.** Before, another person's profile opened only from a shared link. It now opens from:
+  - search results;
+  - post and comment authors, and the people tagged on a co-walk post ("with …");
+  - followers and following lists;
+  - a conversation (new "Profile" button);
+  - the companions on a walk's detail screen, the organizer of a group walk, and names on a challenge leaderboard.
+  - Tapping your own name opens your Profile tab.
+- **A person's profile:**
+  - photo, name, @username, city, age group, "Follows you", and bio;
+  - posts, followers and following counts. The lists open from the counts, with the person's name under the title;
+  - **Follow** / **Request to follow** / **Requested** / **Following**. Cancelling a request and unfollowing ask first;
+  - **Message** when the server allows it, with the Walking Buddies notice;
+  - **Mute**, **Report** and **Block**, and "Open their page" when they have a public web page;
+  - their **posts**, 10 at a time with "More", with reactions, comments and Save.
+  - A private profile that you do not follow shows a notice instead. The notice is worded differently while your request is pending, and the counts cannot be opened.
+- **Search** (Discover → Find people): by name or @username, from 2 characters, as you type. Each result shows "Follows you" and a follow button that works in place.
+  - Back from a profile returns to the same search and results.
+  - Tapping the Discover tab starts a new search.
+- **Navigation:** going back to a screen already open below collapses the trail to it, and the screen comes back under the tab it had. Example: a profile from the Feed → Message → the conversation's Profile button returns to that profile under Feed.
+- **Server:**
+  - `GET /users/search` now says, for each person, whether the profile is private, whether it is you, how you follow them (`none`, `pending` or `accepted`) and whether they follow you. The follow states for all results come from one query.
+  - A profile's post count is now the number of posts the viewer may see, the same rule as their post list. Before, it counted everything.
+    - Example: "1 post", but "No posts yet" for a stranger looking at a followers-only post.
+
+**Tested**
+- `php tests/run.php`: **163 passed, 0 failed**. Two new tests in `SocialCoreTest`:
+  - search says how the viewer stands with each person;
+  - the post count follows what the viewer can see: 3 for themselves, 2 for a follower, 1 for a stranger.
+- `npm run check`: 537 texts, all translated; native check passes.
+- **Emulator** (debug build). `[DEV]` data from a scratch script, removed afterwards with every file it made:
+  - an account;
+  - a public person who follows it and has posts and a follower;
+  - a private person with a followers-only post;
+  - a Walking Buddy whose co-walk post tags the account;
+  - one more person.
+- **English:**
+  - **search:** results with Follow, Request to follow, Following and "Follows you";
+  - **follow requests:** a request, then cancelled with a real tap on the confirmation; a follow from the list; each checked in the database;
+  - **a public profile:** counts, "Follows you" and posts; followers → a person → Back three times, staying under Discover;
+  - **following a Walking Buddy:** the Message button appears; the conversation, then its Profile button. Unfollowing them, confirmed with a real tap, made Message go away;
+  - **a private profile:** the notice, the posts count shown as "–", and Request to follow, stored as `pending`. After the request was approved in the database, the followers-only post and the counts showed;
+  - **your own name** on the co-walk post opened the Profile tab;
+  - **Back from a profile** kept the search, with the on-screen Back and with the phone's Back button.
+- **Greek:** search results and a profile with posts.
+- **Found and fixed during the run:**
+  - **Post count:** a profile said "1 post" above "No posts yet" after unfollowing. The server now counts only what the viewer can see.
+  - **Wrong tab:** going back to an earlier screen through the trail showed it under the wrong tab. Example: profile → conversation → Profile switched to Feed.
+  - **Lost search:** Back to Discover lost the search and its results.
+
+**Not done / known gaps**
+- **Not tried on the emulator:** opening a person from a walk's companions, a group walk's organizer and a challenge leaderboard. No walk, group walk or challenge was seeded. The code is the same `show('user', id)` as the screens that were tried.
+- **Co-walk posts:** a tagged companion who stops following the post's owner can no longer see a followers-only co-walk post, even though it shows their walk. This is the existing visibility rule, unchanged here.
+- **Search** needs 2 characters, and shows no "suggested people". Suggestions come with Discover (step 6).
+- **WebView crash:** Android System WebView 147 on the emulator crashed once (SIGILL in WebView's own memory-trim code) after Home was pressed. This is not the app's code. The app needed relaunching and a new sign-in. Watch for it on real phones.
 - Nothing here was tried on a real phone.

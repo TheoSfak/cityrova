@@ -8,6 +8,7 @@ use Cityrova\Core\Database;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Media\MediaUrl;
+use Cityrova\Modules\Post\PostVisibility;
 
 /**
  * Profiles as other people see them. Never exposes email, date of birth or settings;
@@ -41,12 +42,14 @@ final class ProfileViewService
         }
         $city = $row['city_id'] ? CityService::find((int) $row['city_id']) : null;
         $canSee = GraphService::canSeeContent($viewerId, $userId, $row['profile_visibility']);
+        // Posts are counted as the viewer's list of them shows them: only the ones this viewer may see.
+        [$vis, $visParams] = PostVisibility::where($viewerId);
         $counts = Database::fetch(
-            'SELECT
-                (SELECT COUNT(*) FROM user_follows WHERE followed_user_id = :a AND status = \'accepted\') AS followers,
-                (SELECT COUNT(*) FROM user_follows WHERE follower_user_id = :b AND status = \'accepted\') AS following,
-                (SELECT COUNT(*) FROM posts WHERE user_id = :c AND deleted_at IS NULL AND moderation_status <> \'removed\' AND club_id IS NULL) AS posts',
-            ['a' => $userId, 'b' => $userId, 'c' => $userId]
+            "SELECT
+                (SELECT COUNT(*) FROM user_follows WHERE followed_user_id = :a AND status = 'accepted') AS followers,
+                (SELECT COUNT(*) FROM user_follows WHERE follower_user_id = :b AND status = 'accepted') AS following,
+                (SELECT COUNT(*) FROM posts p WHERE p.user_id = :c AND p.club_id IS NULL AND {$vis}) AS posts",
+            ['a' => $userId, 'b' => $userId, 'c' => $userId] + $visParams
         );
         return [
             'id' => (int) $row['id'],

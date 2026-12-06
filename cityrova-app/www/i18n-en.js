@@ -220,7 +220,6 @@ export const EN = {
     'ακόλουθοι': 'followers',
     'ακολουθεί': 'following',
     'Είστε Walking Buddies.': 'You are Walking Buddies.',
-    'Ακολουθείς.': 'You follow them.',
     'Μήνυμα': 'Message',
 
     // settings
@@ -558,4 +557,13 @@ export const EN = {
     'επεξεργάστηκε': 'edited',
     '📷 Πρόσθεσε φωτογραφίες': '📷 Add photos',
     '📷 Φωτογραφίες (έως 10, προαιρετικά)': '📷 Photos (up to 10, optional)',
+    'Ακολουθείς': 'Following',
+    'Ζητήθηκε': 'Requested',
+    'Να ακυρωθεί το αίτημα να ακολουθήσεις τον/την {name};': 'Take back your request to follow {name}?',
+    'Αναρτήσεις': 'Posts',
+    'Ιδιωτικό προφίλ. Θα βλέπεις τις αναρτήσεις όταν εγκριθεί το αίτημά σου.': 'Private profile. You will see the posts once your request is approved.',
+    'Ιδιωτικό προφίλ. Τις αναρτήσεις τις βλέπουν όσοι εγκρίνει να τον/την ακολουθούν.': 'Private profile. Only the followers they approve see the posts.',
+    'Δεν έχει αναρτήσει τίποτα ακόμη.': 'No posts yet.',
+    'Δεν τον/την ακολουθεί κανείς ακόμη.': 'No followers yet.',
+    'Δεν ακολουθεί κανέναν ακόμη.': 'Not following anyone yet.',
 };

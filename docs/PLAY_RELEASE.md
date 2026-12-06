@@ -138,5 +138,7 @@ gradlew.bat bundleRelease
   - **Data safety:** the profile photo was already listed (photos, user content). Account deletion is now also in the app, as Play prefers.
 - **Posts (step 4):** reactions, comments with Report and Delete, Save and a Saved list, a post screen, new text and photo posts, editing and deleting your own posts, and the shared album of co-walk posts. Verified on the emulator in English and Greek.
   - **Data safety:** no new data types: posts, photos and comments are already listed as user content. Comments can be reported, as Play's user-generated content policy asks.
+- **People (step 5):** every profile opens in the app (search, post authors, followers lists, conversations, walk companions), with its posts, Follow or Request to follow, Message, Mute, Report and Block. Verified on the emulator in English and Greek.
+  - **Data safety:** no new data types. Search shows only what profiles already show, and a private profile shows its posts only to approved followers.
 - **Google sign-in:** written (Credential Manager and `POST /auth/google`, with a completion form for new accounts), but hidden and **never run**: it needs the client ids above.
 - **Data safety:** no new data. The sign-up asks for what the table above already lists (email, name, date of birth, optional city).

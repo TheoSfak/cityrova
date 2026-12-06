@@ -1,0 +1,229 @@
+// People (Phase 9 step 5): finding people, and anyone's profile with their posts.
+// Profiles open as the "user" screen from anywhere in the app; shared links reach the same screen through "link".
+
+import { tr } from './i18n.js';
+import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawPostMaps } from './app.js';
+import { reportSheet, blockUser, openConversation, myId } from './social.js';
+import { avatar } from './profile.js';
+import { bindPosts } from './posts.js';
+
+/** What the follow button says: following, asked and waiting, or not yet (a private profile is asked). */
+function followLabel(state, isPrivate) {
+    if (state === 'accepted') return tr('Ακολουθείς');
+    if (state === 'pending') return tr('Ζητήθηκε');
+    return isPrivate ? tr('Αίτημα παρακολούθησης') : tr('Ακολούθησε');
+}
+
+/**
+ * Follows, or (after asking) unfollows or takes back a request. Returns the new state, or the old one when
+ * the person changed their mind. who: the person, for the question.
+ */
+async function changeFollow(who, state) {
+    if (state === 'none') return (await api('/users/' + who.id + '/follow', { method: 'POST' })).data.status;
+    const ask = state === 'pending'
+        ? tr('Να ακυρωθεί το αίτημα να ακολουθήσεις τον/την {name};', { name: name(who) })
+        : tr('Να σταματήσεις να ακολουθείς τον/την {name};', { name: name(who) });
+    if (!confirm(ask)) return state;
+    await api('/users/' + who.id + '/follow', { method: 'DELETE' });
+    return 'none';
+}
+
+// ====================================================================== search
+
+function resultRow(p) {
+    return `<li data-row="${p.id}">
+        <button type="button" class="person" data-user="${p.id}">${avatar(p, 'mini-avatar')}
+            <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${p.follows_you ? ' · ' + tr('Σε ακολουθεί') : ''}</span></span></button>
+        ${p.is_self ? '' : `<button type="button" class="button${p.following === 'none' ? '' : ' button--quiet'}" data-follow>${followLabel(p.following, p.profile_visibility === 'private')}</button>`}
+    </li>`;
+}
+
+/**
+ * Finding people by name or @username: searched as typed, after a short pause, from 2 characters.
+ * Each result opens the profile; its button follows, asks to follow, unfollows or takes the request back.
+ * Returns a function that stops a pending search (for when the screen closes).
+ */
+let lastQuery = ''; // kept so that Back from a person's profile finds the results still there
+
+/** Searches people as they type. With `again`, the screen was reopened by Back and the last search comes back. */
+export function bindPeopleSearch(input, out, again = false) {
+    let timer = null;
+    let asked = '';
+    const run = async (q) => {
+        asked = q;
+        try {
+            const r = await api('/users/search?q=' + encodeURIComponent(q.replace(/^@/, '')));
+            if (!out.isConnected || asked !== input.value.trim()) return;
+            out.innerHTML = r.data.length ? r.data.map(resultRow).join('') : `<li class="muted small">${tr('Δεν βρέθηκε κανείς.')}</li>`;
+            out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+            out.querySelectorAll('[data-follow]').forEach((b) => b.addEventListener('click', async () => {
+                const li = b.closest('[data-row]');
+                const p = r.data.find((x) => x.id === Number(li.dataset.row));
+                b.disabled = true;
+                li.querySelector('.error')?.remove();
+                try {
+                    p.following = await changeFollow(p, p.following);
+                    b.textContent = followLabel(p.following, p.profile_visibility === 'private');
+                    b.classList.toggle('button--quiet', p.following !== 'none');
+                } catch (e) {
+                    li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);
+                } finally {
+                    b.disabled = false;
+                }
+            }));
+        } catch (e) {
+            if (out.isConnected) out.innerHTML = `<li class="error">${esc(e.message)}</li>`;
+        }
+    };
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        lastQuery = q;
+        if (q.replace(/^@/, '').length < 2) { out.innerHTML = ''; asked = ''; return; }
+        timer = setTimeout(() => run(q), 350);
+    });
+    if (again && lastQuery.replace(/^@/, '').length >= 2) {
+        input.value = lastQuery;
+        run(lastQuery);
+    } else {
+        lastQuery = '';
+    }
+    return () => clearTimeout(timer);
+}
+
+// ====================================================================== profile
+
+let shown = 0; // which profile is being drawn, so a slow answer for an earlier one does not land on a later one
+
+/**
+ * Someone's profile: photo, name, city, bio, counts (followers and following open their lists), follow,
+ * message, mute, report, block, and their posts when the viewer may see them. My own id opens the Profile tab.
+ * view: the screen it is drawn on ("user" in the app, "link" for a shared link); web: the link's web page.
+ */
+export async function viewUser(id, view = 'user', web = null) {
+    const ticket = ++shown;
+    const alive = () => ticket === shown && isCurrent(view);
+    if (view === 'user') app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]')?.addEventListener('click', () => goBack('home'));
+    let u, me;
+    try {
+        [u, me] = await Promise.all([api('/users/' + id).then((r) => r.data), myId()]);
+    } catch (e) {
+        if (!alive()) return;
+        app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button>
+            <p class="notice" style="margin-top:1rem">${esc(e.status === 404 ? tr('Δεν βρέθηκε, ή δεν είναι πια διαθέσιμο σε σένα.') : e.message)}</p>`;
+        app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
+        return;
+    }
+    if (!alive()) return;
+    const rel = u.relationship || {};
+    if (rel.is_self || u.id === me) return show('profile');
+    const isPrivate = u.profile_visibility === 'private';
+    const can = !!u.can_view_content;
+    const count = (n) => (n === null || n === undefined ? '–' : n);
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button>
+        <header class="me" style="margin-top:0.5rem">
+            ${avatar(u)}
+            <div><h1>${esc(name(u))}</h1>
+                <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}${u.age_range ? ' · ' + esc(u.age_range) : ''}</p>
+                ${rel.follows_you ? `<span class="tag">${tr('Σε ακολουθεί')}</span>` : ''}</div>
+        </header>
+        ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
+        <div class="stats stats--links">
+            <button type="button" data-jump ${can ? '' : 'disabled'}><strong>${count(u.counts?.posts)}</strong><span>${u.counts?.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></button>
+            <button type="button" data-people="followers" ${can ? '' : 'disabled'}><strong>${count(u.counts?.followers)}</strong><span>${u.counts?.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
+            <button type="button" data-people="following" ${can ? '' : 'disabled'}><strong>${count(u.counts?.following)}</strong><span>${tr('ακολουθεί')}</span></button>
+        </div>
+        ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>` : ''}
+        <p class="error" id="err" role="alert"></p>
+        <div class="row">
+            <button class="button${rel.following === 'accepted' || rel.following === 'pending' ? ' button--quiet' : ' button--route'}" data-follow>${followLabel(rel.following || 'none', isPrivate)}</button>
+            ${u.can_message ? `<button class="button" data-message>💬 ${tr('Μήνυμα')}</button>` : ''}
+            ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
+        </div>
+        <div class="row row--tools">
+            <button class="button button--quiet" data-mute>${rel.muted ? tr('Άρση σίγασης') : tr('Σίγαση')}</button>
+            <button class="button button--quiet" data-report>${tr('Αναφορά')}</button>
+            <button class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
+        </div>
+        ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}
+        <h2 class="section-title" id="user-posts-title">${tr('Αναρτήσεις')}</h2>
+        ${can ? `<div id="user-posts" class="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
+            <div class="row" hidden><button class="button button--quiet" type="button" data-more-posts>${tr('Περισσότερες')}</button></div>`
+        : `<p class="notice">${rel.following === 'pending'
+            ? tr('Ιδιωτικό προφίλ. Θα βλέπεις τις αναρτήσεις όταν εγκριθεί το αίτημά σου.')
+            : tr('Ιδιωτικό προφίλ. Τις αναρτήσεις τις βλέπουν όσοι εγκρίνει να τον/την ακολουθούν.')}</p>`}`;
+
+    const err = app.querySelector('#err');
+    const redraw = () => { if (alive()) viewUser(id, view, web); };
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
+    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
+    app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, who: name(u) })));
+    app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#user-posts-title').scrollIntoView({ behavior: 'smooth' }));
+    app.querySelector('[data-follow]').addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+            const before = rel.following || 'none';
+            if ((await changeFollow(u, before)) !== before) return redraw();
+        } catch (e) {
+            err.textContent = e.message;
+        }
+        ev.target.disabled = false;
+    });
+    app.querySelector('[data-message]')?.addEventListener('click', (ev) => {
+        ev.target.disabled = true;
+        openConversation(u.id).catch((e) => { err.textContent = e.message; ev.target.disabled = false; });
+    });
+    app.querySelector('[data-mute]').addEventListener('click', async (ev) => {
+        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
+        ev.target.disabled = true;
+        try {
+            await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });
+            redraw();
+        } catch (e) {
+            err.textContent = e.message;
+            ev.target.disabled = false;
+        }
+    });
+    app.querySelector('[data-report]').addEventListener('click', () => reportSheet('user', u.id, { user: u, onBlocked: () => show('home') }));
+    app.querySelector('[data-block]').addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+            if (await blockUser(u)) show('home'); else ev.target.disabled = false;
+        } catch (e) {
+            err.textContent = e.message;
+            ev.target.disabled = false;
+        }
+    });
+    if (can) loadPosts(u, me, alive);
+}
+
+/** Their posts, newest first, 10 at a time. */
+function loadPosts(u, me, alive) {
+    const box = app.querySelector('#user-posts');
+    const moreBtn = app.querySelector('[data-more-posts]');
+    const posts = [];
+    let cursor = null;
+    const page = async () => {
+        moreBtn.disabled = true;
+        try {
+            const r = await api('/users/' + u.id + '/posts?limit=10' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            if (!alive()) return;
+            if (!posts.length) box.innerHTML = '';
+            box.insertAdjacentHTML('beforeend', r.data.map((p) => postCard(p)).join(''));
+            drawPostMaps(box, r.data);
+            posts.push(...r.data);
+            // Blocking them from a post's menu leaves nothing of theirs to show.
+            bindPosts(box, posts, { me, onGone: () => show('home') });
+            cursor = r.meta?.next_cursor || null;
+            moreBtn.parentElement.hidden = !cursor;
+            if (!posts.length) box.innerHTML = `<p class="muted">${tr('Δεν έχει αναρτήσει τίποτα ακόμη.')}</p>`;
+        } catch (e) {
+            if (alive()) box.insertAdjacentHTML('beforeend', `<p class="error">${esc(e.message)}</p>`);
+        } finally {
+            moreBtn.disabled = false;
+        }
+    };
+    moreBtn.addEventListener('click', page);
+    page();
+}

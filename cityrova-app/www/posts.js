@@ -69,8 +69,10 @@ function bindCard(card, p, opts) {
         card.insertAdjacentHTML('beforeend', `<p class="error small post__err" role="alert">${esc(message)}</p>`);
     };
     card.querySelector('[data-author]')?.addEventListener('click', () => {
-        if (!p.is_mine) show('link', 'user:' + p.author.id);
+        if (!p.is_mine) show('user', p.author.id);
     });
+    // The people who walked together (a co-walk post): my own name opens my Profile.
+    card.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.person))));
     if (!opts.full) {
         card.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => show('post', p.id)));
     }
@@ -244,7 +246,7 @@ async function loadComments(p, me, onCount) {
     const empty = () => { if (!list.querySelector('[data-comment]')) list.innerHTML = `<li class="muted" data-empty>${tr('Κανένα σχόλιο ακόμη. Γράψε το πρώτο.')}</li>`; };
     const bind = (root) => {
         root.querySelectorAll('[data-author]').forEach((b) => b.addEventListener('click', () => {
-            if (Number(b.dataset.author) !== me) show('link', 'user:' + b.dataset.author);
+            if (Number(b.dataset.author) !== me) show('user', Number(b.dataset.author));
         }));
         root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
             if (!confirm(tr('Να διαγραφεί το σχόλιο;'))) return;

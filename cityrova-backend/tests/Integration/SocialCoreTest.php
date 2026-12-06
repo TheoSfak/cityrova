@@ -138,6 +138,42 @@ T::test('block removes follows both ways and hides users everywhere', function (
     check_same([$post], $visibleIds($fil, [$post]), 'visible again after unblock');
 });
 
+T::test('search results say how the viewer stands with each person', function () {
+    $run = bin2hex(random_bytes(3));
+    $me = make_user('srme', 'public');
+    $pub = make_user('srpub', 'public');
+    $priv = make_user('srpriv', 'private');
+    $fan = make_user('srfan', 'public');
+    foreach ([$pub => 'Αλκυόνη', $priv => 'Αλκμήνη', $fan => 'Αλκης'] as $id => $n) {
+        Database::execute('UPDATE user_profiles SET display_name = :n WHERE user_id = :u', ['n' => "E2E {$n} {$run}", 'u' => $id]);
+    }
+    GraphService::follow($me, $pub);
+    GraphService::follow($me, $priv); // a request: the profile is private
+    GraphService::follow($fan, $me);
+    $byId = [];
+    foreach (GraphService::search($me, 'E2E Αλκ', 30) as $row) {
+        $byId[$row['id']] = $row;
+    }
+    check_same(['accepted', false, 'public'], [$byId[$pub]['following'], $byId[$pub]['follows_you'], $byId[$pub]['profile_visibility']]);
+    check_same(['pending', 'private'], [$byId[$priv]['following'], $byId[$priv]['profile_visibility']]);
+    check_same(['none', true, false], [$byId[$fan]['following'], $byId[$fan]['follows_you'], $byId[$fan]['is_self']]);
+    check(!array_key_exists('date_of_birth', $byId[$fan]) && !array_key_exists('email', $byId[$fan]), 'no private fields');
+});
+
+T::test('profile post count is what the viewer can see of them', function () {
+    $author = make_user('pcauthor', 'public');
+    $fan = make_user('pcfan', 'public');
+    $passer = make_user('pcpasser', 'public');
+    GraphService::follow($fan, $author);
+    PostService::create($author, ['text' => 'Για όλους', 'visibility' => 'public']);
+    PostService::create($author, ['text' => 'Για όσους με ακολουθούν', 'visibility' => 'followers']);
+    PostService::create($author, ['text' => 'Μόνο εγώ', 'visibility' => 'private']);
+    check_same(3, ProfileViewService::byId($author, $author)['counts']['posts'], 'all of their own');
+    check_same(2, ProfileViewService::byId($fan, $author)['counts']['posts'], 'a follower');
+    check_same(1, ProfileViewService::byId($passer, $author)['counts']['posts'], 'someone else');
+    check_same(1, count(PostService::userFeed($passer, $author, null, 20)[0]), 'the same as the list');
+});
+
 T::test('visibility rule: public/followers/buddies/private for every kind of viewer', function () use ($visibleIds) {
     $author = make_user('author', 'private');
     $follower = make_user('follower');

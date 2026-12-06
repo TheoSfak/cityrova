@@ -105,6 +105,7 @@ export async function viewThread(id) {
         <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${esc(name(conv.with))}</h1>
         <div class="row thread-tools">
+            <button type="button" class="button button--quiet" data-profile>${tr('Προφίλ')}</button>
             <button type="button" class="button button--quiet" data-mute>${conv.muted ? tr('Ενεργοποίηση ειδοποιήσεων') : tr('Σίγαση')}</button>
             <button type="button" class="button button--quiet" data-clear>${tr('Διαγραφή συνομιλίας')}</button>
             <button type="button" class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
@@ -120,6 +121,7 @@ export async function viewThread(id) {
         <p class="notice" id="cannot" hidden>${tr('Δεν μπορείς να στείλεις μήνυμα σε αυτό το άτομο τώρα (το επιτρέπει μόνο σε όσους έχει επιλέξει).')}</p>
         <p class="error" id="err" role="alert"></p>`;
     bindBack('messages');
+    app.querySelector('[data-profile]').addEventListener('click', () => show('user', conv.with.id));
     const list = app.querySelector('#thread');
     const err = app.querySelector('#err');
     const form = app.querySelector('#send');
@@ -457,7 +459,7 @@ export async function viewChallenge(id) {
             ${me.status === 'invited' ? `<button class="button button--quiet" data-leave>${tr('Όχι, ευχαριστώ')}</button>` : ''}</div></section>` : ''}
         ${board ? `<section class="block"><h2>${tr('Κατάταξη')}</h2>
             ${board.entries.length ? `<ol class="board">${board.entries.map((e) => `<li class="${e.is_me ? 'board--me' : ''}">
-                <span class="board__rank">${e.rank}</span><span class="board__who">${esc(name(e.user))}${e.completed ? ' 🏅' : ''}</span>
+                <span class="board__rank">${e.rank}</span>${e.is_me || !e.user?.id ? `<span class="board__who">${esc(name(e.user))}${e.completed ? ' 🏅' : ''}</span>` : `<button type="button" class="board__who" data-user="${e.user.id}">${esc(name(e.user))}${e.completed ? ' 🏅' : ''}</button>`}
                 <span class="board__value">${esc(amount(c.metric, e.progress_value))}</span>${bar(e.percent)}</li>`).join('')}</ol>` : `<p class="muted small">${tr('Κανείς δεν έχει επιλέξει να φαίνεται ακόμη.')}</p>`}
             <p class="muted small">${board.shown === 1 ? tr('1 άτομο φαίνεται στην κατάταξη.') : tr('{n} άτομα φαίνονται στην κατάταξη.', { n: board.shown })}</p></section>` : ''}
         ${c.can_invite ? `<section class="block"><h2>${tr('Πρόσκληση')}</h2><div id="invite"></div>
@@ -469,6 +471,7 @@ export async function viewChallenge(id) {
         </div>
         <p class="error" id="err" role="alert"></p>`;
     bindBack('challenges');
+    app.querySelectorAll('.board [data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
     const err = (e) => { app.querySelector('#err').textContent = Object.values(e.fields || {})[0] || e.message; };
     const reload = () => show('challenge', id);
     app.querySelector('[data-join]')?.addEventListener('click', () => api('/challenges/' + id + '/join', { method: 'POST', body: { show_on_leaderboard: !!app.querySelector('[data-join-shown]')?.checked } }).then(reload, err));

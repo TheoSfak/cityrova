@@ -439,3 +439,10 @@ input[type="date"] { width: 100%; }
 .lightbox { display: block; width: 100%; max-height: 75vh; object-fit: contain; border-radius: 12px; background: #000; }
 /* Long text reads better in the normal weight; labels are semi-bold and inputs inherit it. */
 label textarea { font-weight: 400; }
+
+/* ---------- people (Phase 9 step 5) */
+.post__with { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.people li .linkish { margin-left: 0; }
+.me .tag { display: inline-block; margin-top: 0.3rem; }
+.stats--links button:disabled { cursor: default; color: inherit; opacity: 1; }
+button.board__who { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }

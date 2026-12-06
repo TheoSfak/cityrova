@@ -12,6 +12,7 @@ import {
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
+import { viewUser, bindPeopleSearch } from './people.js';
 
 const VERSION = '0.8';
 
@@ -148,27 +149,34 @@ let cleanup = null;
 // The five tabs of the spec (§3.1). Every other screen belongs to the tab it lives under; a shared-link
 // screen ('link') stays under the tab it was opened from.
 const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
-/** Screens that stay under the tab they were opened from (a shared link, a post, writing a post). */
-const STAYS = new Set(['link', 'post', 'compose']);
+/** Screens that stay under the tab they were opened from (a shared link, a post, writing a post, a person and their lists). */
+const STAYS = new Set(['link', 'post', 'compose', 'user', 'people']);
 const TAB_OF = {
-    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', people: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
+    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
     messages: 'home', thread: 'home', follow: 'home', challenges: 'discover', challenge: 'discover',
 };
 
 /**
  * The screens under the current one, for Back. A tab resets it. Opening a screen already in it goes back
  * to that screen (so "Messages" from a thread, or the list after leaving a challenge, does not stack up).
- * Showing the current screen again only redraws it.
+ * Showing the current screen again only redraws it. A screen is the view with its argument, so going from
+ * one person to another (or to their followers) steps forward, and Back walks the way back.
  */
 const trail = [];
+const sameArg = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function show(view, arg) {
     if (ROOTS.has(view) || AUTH_VIEWS.has(view)) {
         trail.length = 0;
-    } else if (current && current !== view && !AUTH_VIEWS.has(current)) {
-        const at = trail.findIndex((s) => s.view === view);
-        if (at >= 0) trail.length = at;
-        else trail.push({ view: current, arg: currentArg, tab: currentTab });
+    } else if (current && !(current === view && sameArg(currentArg, arg)) && !AUTH_VIEWS.has(current)) {
+        const at = trail.findIndex((s) => s.view === view && sameArg(s.arg, arg));
+        if (at >= 0) {
+            // Back to a screen already open below: it comes back under the tab it had.
+            const { tab } = trail[at];
+            trail.length = at;
+            return reopen(view, arg, tab);
+        }
+        trail.push({ view: current, arg: currentArg, tab: currentTab });
     }
     render(view, arg, TAB_OF[view] ?? (STAYS.has(view) ? (ROOTS.has(current) ? current : currentTab) : view));
 }
@@ -177,8 +185,19 @@ function show(view, arg) {
 function back() {
     const prev = trail.pop();
     if (!prev) return false;
-    render(prev.view, prev.arg, prev.tab);
+    reopen(prev.view, prev.arg, prev.tab);
     return true;
+}
+
+/** Draws a screen the person is going back to, so it can bring back what they had there (a search). */
+let returning = false;
+function reopen(view, arg, tab) {
+    returning = true;
+    try {
+        render(view, arg, tab);
+    } finally {
+        returning = false;
+    }
 }
 
 function render(view, arg, tab) {
@@ -194,7 +213,7 @@ function render(view, arg, tab) {
         home: viewHome, discover: viewDiscover, record: viewRecord, map: viewMap, profile: viewProfile,
         walks: viewWalks, walk: viewWalk, settings: viewSettings, link: viewLink, pendingDeletion: viewPendingDeletion,
         editProfile: viewEditProfile, people: viewPeople, requests: viewRequests, safety: viewSafety, zone: viewZone,
-        post: viewPost, compose: viewCompose, saved: viewSaved,
+        post: viewPost, compose: viewCompose, saved: viewSaved, user: viewUser,
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
     })[view](arg);
     window.scrollTo(0, 0);
@@ -688,7 +707,7 @@ function postCard(p, opts = {}) {
     const w = p.walk;
     const photos = postPhotos(p);
     const shown = opts.full ? photos : photos.slice(0, 4);
-    const people = w?.companions?.length ? ` ${tr('με')} ${w.companions.map((c) => esc(name(c))).join(', ')}` : '';
+    const people = w?.companions?.length ? ` ${tr('με')} ${w.companions.map((c) => `<button type="button" class="post__with" data-person="${c.id}">${esc(name(c))}</button>`).join(', ')}` : '';
     // Co-walk album photos: the post's owner, or whoever added the photo, can take it out on the post screen.
     const removable = (m) => opts.full && opts.me && p.type === 'co_walk' && p.media.includes(m)
         && (p.is_mine || (m.added_by ?? p.author.id) === opts.me);
@@ -1013,7 +1032,7 @@ async function viewWalk(id) {
                 : `<p class="muted small">${tr('Φωτογραφίες και σημειώσεις από τη βόλτα. Στον χάρτη των άλλων μπαίνουν μόνο πάνω στο κοινό κομμάτι της διαδρομής.')}</p>`}
             <div class="row"><button class="button button--quiet" data-add-moment>${tr('＋ Στιγμή')}</button></div></section>` : ''}
         ${valid ? `<section class="block"><h2>${tr('Συνοδοιπόροι')}</h2>
-            ${companions.length ? `<ul class="people">${companions.map((c) => `<li>${esc(name(c.user))}
+            ${companions.length ? `<ul class="people">${companions.map((c) => `<li><button type="button" class="linkish" data-user="${c.user.id}">${esc(name(c.user))}</button>
                 <span class="tag tag--${c.status}">${{ invited: tr('Περιμένει'), accepted: tr('Επιβεβαίωσε'), declined: tr('Αρνήθηκε') }[c.status]}</span>
                 <button class="icon" data-untag="${c.user.id}" aria-label="${tr('Αφαίρεση')}">✕</button></li>`).join('')}</ul>` : `<p class="muted small">${tr('Περπάτησες με Walking Buddies; Πρόσθεσέ τους· η βόλτα γίνεται κοινή όταν επιβεβαιώσουν.')}</p>`}
             <div class="row"><button class="button button--quiet" data-tag>${tr('＋ Πρόσθεσε συνοδοιπόρο')}</button></div>
@@ -1059,6 +1078,7 @@ async function viewWalk(id) {
         show('walk', id);
     });
     on('[data-tag]', async () => companionPicker(id, companions));
+    app.querySelectorAll('.people [data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
     app.querySelector('#publish')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
@@ -1691,7 +1711,7 @@ async function linkWalk(link) {
             <div><strong>${e.participant_count}</strong><span>${e.max_participants ? (tr('από') + ' ') + e.max_participants + (' ' + tr('θέσεις')) : tr('συμμετέχουν')}</span></div>
             <div><strong>~${e.expected_duration_minutes}′</strong><span>${tr('διάρκεια')}</span></div>
         </div>
-        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} ${esc(name(e.organizer))}${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
+        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} <button type="button" class="linkish" data-organizer>${esc(name(e.organizer))}</button>${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
         ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
         ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
         ${canJoin ? `<form id="join" style="margin-top:1rem">
@@ -1703,6 +1723,7 @@ async function linkWalk(link) {
             ${e.my_participation?.role === 'organizer' ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}</div>`;
     linkBind(link);
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }));
+    app.querySelector('[data-organizer]')?.addEventListener('click', () => show('user', e.organizer.id));
     app.querySelector('#join')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const btn = ev.target.querySelector('button');
@@ -1744,70 +1765,9 @@ async function linkClub(link) {
     });
 }
 
-async function linkUser(link) {
-    const u = (await api('/users/' + link.id)).data;
-    if (current !== 'link') return;
-    const rel = u.relationship || {};
-    const followLabel = rel.following === 'accepted' ? null : rel.following === 'pending' ? null : u.profile_visibility === 'private' ? tr('Αίτημα παρακολούθησης') : tr('Ακολούθησε');
-    app.innerHTML = `${linkHead(name(u), '@' + esc(u.username) + (u.city ? ' · ' + esc(cityName(u.city)) : ''))}
-        ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
-        ${u.counts ? `<div class="stats">
-            <div><strong>${u.counts.posts ?? 0}</strong><span>${u.counts.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></div>
-            <div><strong>${u.counts.followers ?? 0}</strong><span>${u.counts.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></div>
-            <div><strong>${u.counts.following ?? 0}</strong><span>${tr('ακολουθεί')}</span></div>
-        </div>` : ''}
-        ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>` : rel.following === 'accepted' ? `<p class="notice" style="margin-top:1rem">${tr('Ακολουθείς.')}</p>` : rel.following === 'pending' ? `<p class="notice" style="margin-top:1rem">${tr('Το αίτημά σου περιμένει έγκριση.')}</p>` : ''}
-        <p class="error" id="err" role="alert"></p>
-        <div class="row">
-            ${!rel.is_self && followLabel ? `<button class="button button--route" data-follow>${followLabel}</button>` : ''}
-            ${u.can_message ? `<button class="button" data-message>💬 ${tr('Μήνυμα')}</button>` : ''}
-            ${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-        </div>
-        ${rel.is_self ? '' : `<div class="row row--tools">
-            <button class="button button--quiet" data-mute>${rel.muted ? tr('Άρση σίγασης') : tr('Σίγαση')}</button>
-            <button class="button button--quiet" data-report>${tr('Αναφορά')}</button>
-            <button class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
-        </div>
-        ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}`}`;
-    linkBind(link);
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('user', u.id, { user: u, onBlocked: () => show('home') }));
-    app.querySelector('[data-mute]')?.addEventListener('click', async (ev) => {
-        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
-        ev.target.disabled = true;
-        try {
-            await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });
-            if (current === 'link') linkUser(link);
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
-            ev.target.disabled = false;
-        }
-    });
-    app.querySelector('[data-block]')?.addEventListener('click', async (ev) => {
-        ev.target.disabled = true;
-        try {
-            if (await blockUser(u)) show('home'); else ev.target.disabled = false;
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
-            ev.target.disabled = false;
-        }
-    });
-    app.querySelector('[data-message]')?.addEventListener('click', (ev) => {
-        ev.target.disabled = true;
-        openConversation(u.id).catch((err) => {
-            app.querySelector('#err').textContent = err.message;
-            ev.target.disabled = false;
-        });
-    });
-    app.querySelector('[data-follow]')?.addEventListener('click', async (ev) => {
-        ev.target.disabled = true;
-        try {
-            await api('/users/' + u.id + '/follow', { method: 'POST' });
-            if (current === 'link') linkUser(link);
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
-            ev.target.disabled = false;
-        }
-    });
+/** A shared link to a person opens their profile, with "Open page" for the website's. */
+function linkUser(link) {
+    return viewUser(link.id, 'link', link.web_url);
 }
 
 // ------------------------------------------------------------------ profile tab
@@ -1929,7 +1889,7 @@ async function viewDiscover() {
         <h1>${tr('Ανακάλυψη')}</h1>
         <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
             <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-        <ul class="people people--results" id="people" aria-live="polite"></ul>
+        <ul class="people people--list people--results" id="people" aria-live="polite"></ul>
         <h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
         <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <h2 class="section-title">Walking Clubs</h2>
@@ -1942,30 +1902,8 @@ async function viewDiscover() {
     app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
     app.querySelector('[data-go]').addEventListener('click', () => show('challenges'));
 
-    // People: searched as typed, after a short pause, from 2 characters.
-    const input = app.querySelector('#people-q');
-    const out = app.querySelector('#people');
-    let timer = null;
-    let asked = '';
-    input.addEventListener('input', () => {
-        clearTimeout(timer);
-        const q = input.value.trim();
-        if (q.length < 2) { out.innerHTML = ''; return; }
-        timer = setTimeout(async () => {
-            asked = q;
-            try {
-                const r = await api('/users/search?q=' + encodeURIComponent(q));
-                if (current !== 'discover' || asked !== input.value.trim()) return;
-                out.innerHTML = r.data.length ? r.data.map((p) => `<li><button type="button" class="person" data-user="${p.id}">
-                    <strong>${esc(name(p))}</strong> <span class="muted small">@${esc(p.username)}</span></button></li>`).join('')
-                    : `<li class="muted small">${tr('Δεν βρέθηκε κανείς.')}</li>`;
-                out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('link', 'user:' + b.dataset.user)));
-            } catch (e) {
-                out.innerHTML = `<li class="error">${esc(e.message)}</li>`;
-            }
-        }, 350);
-    });
-    onLeave(() => clearTimeout(timer));
+    // People: searched as typed; each result can be followed from the list.
+    onLeave(bindPeopleSearch(app.querySelector('#people-q'), app.querySelector('#people'), returning));
 
     const fill = (id, html) => { if (current === 'discover') app.querySelector(id).innerHTML = html; };
     api('/walk-events?scope=upcoming&limit=5').then((r) => {

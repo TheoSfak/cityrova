@@ -287,14 +287,39 @@ final class GraphService
         }
         $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($query)) . '%';
         $rows = Database::fetchAll(
-            "SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
+            "SELECT p.user_id, p.profile_visibility FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
              WHERE (p.username LIKE :q OR p.display_name LIKE :q2 OR p.display_name LIKE :q3)"
             . self::notBlockedSql('p.user_id', $viewerId) .
             ' ORDER BY (p.username = :exact) DESC, p.username LIMIT ' . Cursor::limit($limit, 20, 30),
             ['q' => $like, 'q2' => $like, 'q3' => '% ' . $like, 'exact' => mb_strtolower($query)] + self::notBlockedParams($viewerId)
         );
-        $cards = UserCards::load(array_map(static fn ($r) => (int) $r['user_id'], $rows));
-        return array_values(array_filter(array_map(static fn ($r) => $cards[(int) $r['user_id']] ?? null, $rows)));
+        $ids = array_map(static fn ($r) => (int) $r['user_id'], $rows);
+        $cards = UserCards::load($ids);
+        // How the viewer stands with each person, so a result can say Follow, Requested or Following without opening it.
+        $following = $followsYou = [];
+        if ($ids && $viewerId) {
+            [$in, $params] = Database::in($ids, 'sr');
+            foreach (Database::fetchAll("SELECT followed_user_id AS id, status FROM user_follows WHERE follower_user_id = :v AND followed_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
+                $following[(int) $f['id']] = $f['status'];
+            }
+            foreach (Database::fetchAll("SELECT follower_user_id AS id FROM user_follows WHERE followed_user_id = :v AND status = 'accepted' AND follower_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
+                $followsYou[(int) $f['id']] = true;
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['user_id'];
+            if (!isset($cards[$id])) {
+                continue;
+            }
+            $out[] = $cards[$id] + [
+                'profile_visibility' => $r['profile_visibility'],
+                'is_self' => $id === $viewerId,
+                'following' => $following[$id] ?? 'none',
+                'follows_you' => isset($followsYou[$id]),
+            ];
+        }
+        return $out;
     }
 
     /** SQL "AND <col> not blocked either way with viewer" (no-op for anonymous viewers). */

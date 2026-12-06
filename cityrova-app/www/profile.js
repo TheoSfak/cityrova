@@ -29,7 +29,7 @@ function personRow(u, actions = '') {
 }
 
 function bindPeople(box) {
-    box.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('link', 'user:' + b.dataset.user)));
+    box.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
 }
 
 /**
@@ -70,19 +70,21 @@ const withCursor = (path, cursor) => path + (cursor ? '&cursor=' + encodeURIComp
 
 /** arg: { kind: 'followers' | 'following', id, mine } */
 export async function viewPeople(arg) {
-    const { kind, id, mine } = arg;
+    const { kind, id, mine, who } = arg;
     app.innerHTML = `${backButton}
         <h1>${kind === 'followers' ? tr('Ακόλουθοι') : tr('Ακολουθεί')}</h1>
+        ${!mine && who ? `<p class="muted small">${esc(who)}</p>` : ''}
         ${mine && kind === 'followers' ? `<p class="muted small">${tr('Αν αφαιρέσεις κάποιον, δεν ειδοποιείται· μπορεί να ζητήσει ξανά να σε ακολουθήσει.')}</p>` : ''}
         <div id="list" style="margin-top:1rem"><p class="muted">${tr('Φόρτωση…')}</p></div>`;
-    back('profile');
+    back(mine ? 'profile' : 'home');
     const action = !mine ? ''
         : kind === 'followers' ? `<button type="button" class="button button--quiet" data-act>${tr('Αφαίρεση')}</button>`
         : `<button type="button" class="button button--quiet" data-act>${tr('Διακοπή')}</button>`;
     await pagedList(app.querySelector('#list'), {
         load: (c) => api(withCursor(`/users/${id}/${kind}?limit=50`, c)),
         row: (u) => personRow(u, action),
-        empty: kind === 'followers' ? tr('Δεν σε ακολουθεί κανείς ακόμη.') : tr('Δεν ακολουθείς κανέναν ακόμη.'),
+        empty: mine ? (kind === 'followers' ? tr('Δεν σε ακολουθεί κανείς ακόμη.') : tr('Δεν ακολουθείς κανέναν ακόμη.'))
+            : (kind === 'followers' ? tr('Δεν τον/την ακολουθεί κανείς ακόμη.') : tr('Δεν ακολουθεί κανέναν ακόμη.')),
         after: (ul) => ul.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
             const li = b.closest('[data-row]');
             const who = li.querySelector('strong').textContent;
