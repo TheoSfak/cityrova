@@ -13,6 +13,7 @@ use Cityrova\Api\V1\PingController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
+use Cityrova\Api\V1\WalkController;
 use Cityrova\Core\Http\Router;
 use Cityrova\Core\Middleware\AdminAuth;
 use Cityrova\Core\Middleware\ApiAuth;
@@ -144,6 +145,22 @@ return static function (Router $r): void {
             $r->delete('/walk-events/{id:\d+}/messages/{messageId:\d+}', [EventController::class, 'deleteMessage']);
             $r->get('/walk-events/{id:\d+}/album', [EventController::class, 'album']);
             $r->post('/walk-events/{id:\d+}/album', [EventController::class, 'addPhotos']);
+
+            // GPS engine: recorded walks (owner only), routes, privacy zones
+            $r->get('/walk-sessions', [WalkController::class, 'index']);
+            $r->post('/walk-sessions', [WalkController::class, 'start']);
+            $r->get('/walk-sessions/{id:\d+}', [WalkController::class, 'show']);
+            $r->delete('/walk-sessions/{id:\d+}', [WalkController::class, 'delete']);
+            $r->post('/walk-sessions/{id:\d+}/points:batch', [WalkController::class, 'points']);
+            $r->post('/walk-sessions/{id:\d+}/pause', [WalkController::class, 'pause']);
+            $r->post('/walk-sessions/{id:\d+}/resume', [WalkController::class, 'resume']);
+            $r->post('/walk-sessions/{id:\d+}/finish', [WalkController::class, 'finish']);
+            $r->post('/walk-sessions/{id:\d+}/cancel', [WalkController::class, 'cancel']);
+            $r->get('/routes/{id:\d+}', [WalkController::class, 'route']);
+            $r->patch('/routes/{id:\d+}', [WalkController::class, 'updateRoute']);
+            $r->get('/safety/privacy-zones', [WalkController::class, 'zones']);
+            $r->post('/safety/privacy-zones', [WalkController::class, 'createZone']);
+            $r->delete('/safety/privacy-zones/{id:\d+}', [WalkController::class, 'deleteZone']);
             $r->delete('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'removePhoto']);
 
             // Notifications, devices, reports

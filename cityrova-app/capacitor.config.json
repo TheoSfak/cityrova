@@ -1,0 +1,13 @@
+{
+  "appId": "gr.cityrova.app",
+  "appName": "CITYROVA",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

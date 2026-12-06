@@ -11,6 +11,7 @@ use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Export\ExportService;
 use Cityrova\Modules\Ping\PingService;
+use Cityrova\Modules\Walk\WalkSessionService;
 use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
@@ -18,6 +19,8 @@ use Cityrova\Workers\Jobs\Job;
 use Cityrova\Workers\Jobs\MediaProcessJob;
 use Cityrova\Workers\Jobs\PushNotificationsJob;
 use Cityrova\Workers\Jobs\SendMailJob;
+use Cityrova\Workers\Jobs\WalkProcessJob;
+use Cityrova\Workers\Jobs\WalkRemaskJob;
 
 /** Long-running PHP CLI worker (run under Supervisor/cron). Polls the `jobs` table. */
 final class Worker
@@ -30,6 +33,8 @@ final class Worker
         'account.export' => AccountExportJob::class,
         'push.notifications' => PushNotificationsJob::class,
         'event.chat_push' => EventChatPushJob::class,
+        'walk.process' => WalkProcessJob::class,
+        'walk.remask' => WalkRemaskJob::class,
     ];
 
     private bool $stop = false;
@@ -85,6 +90,7 @@ final class Worker
         RateLimiter::purgeExpired();
         PingService::housekeeping();
         EventService::housekeeping();
+        WalkSessionService::housekeeping();
         ExportService::purge();
     }
 

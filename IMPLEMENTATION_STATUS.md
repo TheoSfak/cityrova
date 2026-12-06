@@ -285,3 +285,62 @@ Migration `0006_group_walks`: `walk_events`, `walk_event_participants`, `walk_ev
 
 ## Next: Phase 4 (GPS Engine)
 Native Kotlin foreground service, SQLite offline buffer, batch sync API (`/walk-sessions`, `points:batch`), PHP worker for filtering, encoded polyline and privacy masking.
+
+## Phase 4: GPS Engine (CR-008, CR-009) 🚧 server side done and tested; Android app in progress
+
+Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `walking_points` (monthly partitions, no FK), `walking_routes` (private + shareable Encoded Polylines, bbox), `user_privacy_zones`, and an FK from `posts.route_id`.
+
+**API `/api/v1` (owner only)**
+- `GET|POST /walk-sessions`: start is idempotent by `client_session_id`, and only one walk can be active at a time (409 `SESSION_ACTIVE`).
+- `GET|DELETE /walk-sessions/{id}`
+- `POST /walk-sessions/{id}/points:batch`:
+  - Up to 500 points per batch, idempotent through `client_point_id`.
+  - Every point is accounted for in the answer as stored, duplicate or rejected (`out_of_range`).
+- `POST /walk-sessions/{id}/pause|resume`: takes an optional `at`, so a pause made offline arrives with its real time.
+- `POST /walk-sessions/{id}/finish`: answers 409 `POINTS_MISSING` (with the server's count) or 202 `processing`, and queues the `walk.process` job on the new `gps` queue.
+- `POST /walk-sessions/{id}/cancel`: discards the walk's points.
+- `GET|PATCH /routes/{id}`: title and description.
+- `GET|POST /safety/privacy-zones`, `DELETE /safety/privacy-zones/{id}`: up to 5 zones, radius 100–1000 m.
+
+**Worker (`WalkProcessor`)**
+- **Filtering:**
+  - Points with accuracy above 50 m, jumps above 8 m/s, duplicate times, jitter under 3 m, and points outside the walk's time are dropped.
+  - When 3 later points agree with each other, a bad anchor is outvoted.
+- **Stats:**
+  - Distance and active time are counted within segments only, never across a pause.
+  - Pace is derived from them.
+  - Validation results: `too_short` (no route is created), `suspicious` (the route stays private) or `valid`.
+- **Polylines:**
+  - A private polyline with one piece per segment.
+  - A shareable polyline with the first and last 200 m removed (along the path and as a circle), every privacy zone removed, and any straight line that would cross a zone cut.
+  - Both are simplified with Douglas–Peucker at 3 m. The bbox comes from the shareable path only.
+- **Other outputs:**
+  - The city is the nearest within 30 km, otherwise the profile city.
+  - The route gets an unguessable 16-character slug and takes its visibility from the user's default.
+- **Changing privacy zones:** queues `walk.remask`, which rebuilds every shareable route. The owner's title stays.
+- **Housekeeping:**
+  - A walk with no activity for 24 h is finished as `interrupted` at its last point.
+  - Walks stuck in processing for more than 6 h are marked `failed`.
+  - Monthly partitions are kept 2 months ahead by splitting `p_future`.
+
+**GDPR:**
+- Export includes walks with raw points, routes and zones.
+- Account deletion erases points, sessions, routes and zones.
+
+**Tests:** `php cityrova-backend/tests/run.php`: **94 passed, 0 failed**. The run was repeated twice and the DB was clean afterwards.
+- Unit adds 8: haversine, Google polyline reference vector, Douglas–Peucker, filtering, re-anchoring, masking, zone crossing, bbox.
+- Integration adds 7.
+- HTTP adds 2, including the served worker processing the `gps` queue and a check that the public profile HTML contains no coordinates.
+
+**Android app (`cityrova-app/`)**, in progress:
+- Done:
+  - Capacitor 9.1 scaffold with `npx cap add android` (AGP 9.4, Gradle 9.8, compileSdk 37).
+  - SQLite offline buffer `WalkStore.kt` and `Geo.kt`.
+- Still to do:
+  - `WalkTrackingService` (foreground service using FusedLocationProvider with adaptive sampling).
+  - The batch sync loop, with 401 → `authRequired` handled in JS.
+  - The `WalkRecorder` Capacitor plugin.
+  - Manifest permissions/service and a debug-only cleartext network config for `10.0.2.2`.
+  - The web UI: login, recorder, my walks.
+  - `gradlew assembleDebug` with the Android Studio JBR 21, and an emulator run on Pixel_8 with `adb emu geo fix`.
+- Note: compileSdk 37 is not installed yet (only 36 and 36.1). `npm audit` flags `tar` inside `@capacitor/cli` (a dev tool); `npm audit fix` did not resolve it.

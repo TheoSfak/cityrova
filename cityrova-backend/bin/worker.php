@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $options = getopt('', ['queue:', 'once', 'max-jobs:', 'sleep:']);
-$queues = isset($options['queue']) ? explode(',', (string) $options['queue']) : ['mail', 'push', 'media', 'default'];
+$queues = isset($options['queue']) ? explode(',', (string) $options['queue']) : ['mail', 'push', 'gps', 'media', 'default'];
 
 $worker = new Cityrova\Workers\Worker($queues, (int) ($options['sleep'] ?? 2));
 $count = $worker->run(

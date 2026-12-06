@@ -19,6 +19,7 @@ use Cityrova\Modules\Mail\Mailer;
 use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\User\UserService;
+use Cityrova\Modules\Walk\WalkSessionService;
 
 /**
  * In-app and web account deletion (Google Play requirement, GDPR art. 17).
@@ -167,6 +168,10 @@ final class AccountDeletionService
     {
         $u = ['u' => $userId];
         EventService::purgeUser($userId); // before the user's media go, so album/chat rows are handled in order
+        // Walks: raw GPS points (partitioned table, no FK), sessions, routes, privacy zones.
+        WalkSessionService::purgeUser($userId);
+        Database::execute('DELETE FROM walking_routes WHERE user_id = :u', $u);
+        Database::execute('DELETE FROM user_privacy_zones WHERE user_id = :u', $u);
         MediaService::purge(array_map('intval', array_column(
             Database::fetchAll('SELECT id FROM media_files WHERE owner_user_id = :u', $u),
             'id'

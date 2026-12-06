@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Workers\Jobs;
+
+use Cityrova\Modules\Walk\WalkProcessor;
+
+/** GPS filtering, distance/pace, privacy masking and Encoded Polyline for a finished walk. */
+final class WalkProcessJob implements Job
+{
+    public function handle(array $payload): void
+    {
+        ini_set('memory_limit', '512M');
+        WalkProcessor::process((int) $payload['session_id']);
+    }
+}

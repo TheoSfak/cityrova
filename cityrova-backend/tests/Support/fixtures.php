@@ -47,6 +47,8 @@ function cleanup_test_users(): void
         [$in2, $params2] = Database::in($ids, 'cr');
         Database::execute("DELETE FROM user_reports WHERE reporter_user_id IN ({$in}) OR target_user_id IN ({$in2})", $params + $params2);
         Database::execute("DELETE FROM moderation_actions WHERE target_type = 'user' AND target_id IN ({$in})", $params);
+        // GPS points live in a partitioned table without a foreign key, so they do not cascade.
+        Database::execute("DELETE p FROM walking_points p JOIN walking_sessions s ON s.id = p.session_id WHERE s.user_id IN ({$in})", $params);
     }
     Database::execute("DELETE FROM walking_clubs WHERE slug LIKE 'e2e-%'");
     Database::execute("DELETE FROM users WHERE email LIKE 'e2e-%@cityrova.test'");
@@ -58,6 +60,15 @@ function cleanup_test_users(): void
     }
     $GLOBALS['__test_user_ids'] = [];
     drop_orphan_push_jobs();
+    // GPS jobs for walks or users that are gone.
+    Database::execute(
+        "DELETE j FROM jobs j LEFT JOIN walking_sessions s ON s.id = JSON_VALUE(j.payload_json, '$.session_id')
+         WHERE j.job = 'walk.process' AND j.reserved_at IS NULL AND s.id IS NULL"
+    );
+    Database::execute(
+        "DELETE j FROM jobs j LEFT JOIN users u ON u.id = JSON_VALUE(j.payload_json, '$.user_id')
+         WHERE j.job = 'walk.remask' AND j.reserved_at IS NULL AND u.id IS NULL"
+    );
 }
 
 /** Push jobs whose notifications or walk were deleted with the test users would only idle in the queue. */

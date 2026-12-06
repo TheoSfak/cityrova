@@ -11,6 +11,8 @@ use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Mail\Mailer;
 use Cityrova\Modules\Media\MediaUrl;
 use Cityrova\Modules\User\UserService;
+use Cityrova\Modules\Walk\PrivacyZoneService;
+use Cityrova\Modules\Walk\RouteService;
 
 /**
  * GDPR art. 15/20 data export. Built by the worker as one JSON file; photos are linked with
@@ -101,6 +103,31 @@ final class ExportService
         }
     }
 
+    /** Recorded walks with their raw GPS points ([lat, lng, recorded_at UTC, accuracy m, accepted]). */
+    private static function walks(int $userId): array
+    {
+        $sessions = Database::fetchAll(
+            "SELECT id, status, finish_reason, started_at, finished_at, active_duration_seconds, distance_meters,
+                    average_pace_sec_per_km, point_count, accepted_point_count, validation_status, visibility
+             FROM walking_sessions WHERE user_id = :u AND status <> 'cancelled' ORDER BY id",
+            ['u' => $userId]
+        );
+        foreach ($sessions as &$s) {
+            $s['points'] = array_map(
+                static fn (array $p): array => [(float) $p['latitude'], (float) $p['longitude'], $p['recorded_at'],
+                    $p['horizontal_accuracy_m'] !== null ? (float) $p['horizontal_accuracy_m'] : null,
+                    $p['is_accepted'] !== null ? (bool) $p['is_accepted'] : null],
+                Database::fetchAll(
+                    'SELECT latitude, longitude, recorded_at, horizontal_accuracy_m, is_accepted FROM walking_points
+                     WHERE session_id = :s ORDER BY segment_number, recorded_at, sequence_number',
+                    ['s' => (int) $s['id']]
+                )
+            );
+        }
+        unset($s);
+        return $sessions;
+    }
+
     private static function collect(int $userId): array
     {
         $u = ['u' => $userId];
@@ -168,7 +195,13 @@ final class ExportService
                 static fn (array $a): array => ['event_id' => (int) $a['event_id'], 'photo' => $photo((int) $a['media_id']), 'caption' => $a['caption'], 'created_at' => $a['created_at']],
                 Database::fetchAll('SELECT event_id, media_id, caption, created_at FROM walk_event_album WHERE user_id = :u ORDER BY id', $u)
             ),
-            'reports_filed' => Database::fetchAll('SELECT target_type, reason, details, status, created_at FROM user_reports WHERE reporter_user_id = :u ORDER BY id', $u),
+            'walks' => self::walks($userId),
+            'routes' => array_map(
+                static fn (array $r): array => RouteService::toOwnerApi($r),
+                Database::fetchAll('SELECT * FROM walking_routes WHERE user_id = :u ORDER BY id', $u)
+            ),
+            'privacy_zones' => PrivacyZoneService::list($userId),
+            'reports_filed' =>Database::fetchAll('SELECT target_type, reason, details, status, created_at FROM user_reports WHERE reporter_user_id = :u ORDER BY id', $u),
             'notifications' => Database::fetchAll('SELECT event_type, payload_json, read_at, created_at FROM notifications WHERE user_id = :u ORDER BY id DESC LIMIT 1000', $u),
         ];
     }
