@@ -65,7 +65,7 @@ final class AccountDeletionService
 
         AuditLog::record($actorUserId ?? $userId, 'account.deletion_scheduled', 'user', $userId, ['source' => $source], $ip);
         if ($user['email']) {
-            Mailer::queue((string) $user['email'], __('mail.deletion_scheduled_subject'), 'deletion_scheduled', [
+            Mailer::queue((string) $user['email'], 'mail.deletion_scheduled_subject', 'deletion_scheduled', [
                 'date' => gmdate('d/m/Y', strtotime($scheduledFor . ' UTC')),
             ]);
         }
@@ -104,7 +104,7 @@ final class AccountDeletionService
             return;
         }
         $token = UserTokenService::issue((int) $user['id'], UserTokenService::ACCOUNT_DELETION, (int) config('auth.deletion_confirm_ttl'));
-        Mailer::queue((string) $user['email'], __('mail.deletion_confirm_subject'), 'deletion_confirm', [
+        Mailer::queue((string) $user['email'], 'mail.deletion_confirm_subject', 'deletion_confirm', [
             'url' => absolute_url('/account-deletion/confirm', ['token' => $token]),
         ]);
     }
@@ -170,6 +170,10 @@ final class AccountDeletionService
     {
         $u = ['u' => $userId];
         EventService::purgeUser($userId); // before the user's media go, so album/chat rows are handled in order
+        // Phase 8: conversations (with both sides' photos), live location shares and challenges.
+        \Cityrova\Modules\Message\DirectMessageService::purgeUser($userId);
+        Database::execute('DELETE FROM live_location_shares WHERE owner_user_id = :u1 OR viewer_user_id = :u2', ['u1' => $userId, 'u2' => $userId]);
+        \Cityrova\Modules\Challenge\ChallengeService::purgeUser($userId);
         // Personal heatmap cells; the derived city heatmap is rebuilt without them (spec §8).
         $hadCells = (bool) Database::fetchValue('SELECT 1 FROM user_heatmap_visits WHERE user_id = :u LIMIT 1', $u);
         // Walks: raw GPS points (partitioned table, no FK), sessions, routes, privacy zones.

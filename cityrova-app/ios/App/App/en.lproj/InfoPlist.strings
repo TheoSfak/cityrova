@@ -1,0 +1,4 @@
+/* Permission texts in English (the Info.plist values are the same). */
+"NSLocationWhenInUseUsageDescription" = "CITYROVA records your route only while a walk you started is running, also with the screen off. Where your walks start and end, and your privacy zones, are never shown to others.";
+"NSCameraUsageDescription" = "Take a photo for a Walk Moment, a post or a message.";
+"NSPhotoLibraryAddUsageDescription" = "Save your Story Card to your photos.";

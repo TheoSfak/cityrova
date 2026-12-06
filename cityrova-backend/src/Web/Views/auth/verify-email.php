@@ -1,11 +1,11 @@
 <?php /** @var bool $ok */ ?>
 <div class="form-page">
     <?php if ($ok): ?>
-        <h1>Το email σου επιβεβαιώθηκε</h1>
-        <p>Άνοιξε την εφαρμογή CITYROVA και συνδέσου για να δεις ποιος περπατάει στην πόλη σου.</p>
-        <p><a class="button" href="<?= e(\Cityrova\Support\PlayStore::url()) ?>">Άνοιγμα στο Google Play</a></p>
+        <h1><?= e(__('web.verified_title')) ?></h1>
+        <p><?= e(__('web.verified_body')) ?></p>
+        <p><a class="button" href="<?= e(\Cityrova\Support\PlayStore::url()) ?>"><?= e(__('web.open_play')) ?></a></p>
     <?php else: ?>
-        <h1>Ο σύνδεσμος δεν ισχύει πια</h1>
-        <p>Ο σύνδεσμος επιβεβαίωσης μπορεί να έληξε ή να έχει ήδη χρησιμοποιηθεί. Αν δεν μπορείς να συνδεθείς, ζήτησε νέο email επιβεβαίωσης από την οθόνη σύνδεσης της εφαρμογής.</p>
+        <h1><?= e(__('web.verify_invalid_title')) ?></h1>
+        <p><?= e(__('web.verify_invalid_body')) ?></p>
     <?php endif; ?>
 </div>

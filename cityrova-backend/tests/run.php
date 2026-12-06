@@ -56,12 +56,18 @@ function check_throws(callable $fn, string $class, string $message = ''): Throwa
     throw new RuntimeException($message ?: "expected {$class}");
 }
 
+// php tests/run.php [all|unit|<TestName>]: the whole suite, unit tests only, or one test file.
 $suite = $argv[1] ?? 'all';
-foreach (glob(__DIR__ . '/Unit/*.php') as $file) {
+$only = in_array($suite, ['all', 'unit'], true) ? [] : glob(__DIR__ . '/*/' . basename($suite) . '.php');
+if (!in_array($suite, ['all', 'unit'], true) && !$only) {
+    fwrite(STDERR, "No test file named {$suite}\n");
+    exit(2);
+}
+foreach ($only ?: glob(__DIR__ . '/Unit/*.php') as $file) {
     echo basename($file, '.php') . "\n";
     require $file;
 }
-if ($suite !== 'unit') {
+if ($suite === 'all') {
     foreach (array_merge(glob(__DIR__ . '/Integration/*.php'), glob(__DIR__ . '/Http/*.php')) as $file) {
         echo basename($file, '.php') . "\n";
         require $file;

@@ -159,6 +159,8 @@ final class GraphService
         });
         // Co-walk tags between them go too (their shared post updates accordingly).
         CompanionService::forgetBetween($userId, $targetId);
+        // So does any live location either was sharing with the other.
+        \Cityrova\Modules\Walk\LiveLocationService::endBetween($userId, $targetId);
     }
 
     public static function unblock(int $userId, int $targetId): void

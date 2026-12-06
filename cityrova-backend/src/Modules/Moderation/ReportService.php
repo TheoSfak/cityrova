@@ -17,6 +17,8 @@ use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\User\UserService;
+use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Modules\Walk\RouteService;
 
 /**
  * User reports and the moderation actions taken on them. Content with several open reports
@@ -24,7 +26,7 @@ use Cityrova\Modules\User\UserService;
  */
 final class ReportService
 {
-    public const TARGETS = ['user', 'post', 'comment', 'club', 'ping', 'ping_message', 'event', 'event_message'];
+    public const TARGETS = ['user', 'post', 'comment', 'club', 'ping', 'ping_message', 'route', 'event', 'event_message', 'dm_message', 'challenge'];
     public const REASONS = ['spam', 'harassment', 'hate', 'violence', 'nudity', 'unsafe_location', 'impersonation', 'underage', 'other'];
     public const AUTO_FLAG_THRESHOLD = 3;
 
@@ -75,6 +77,13 @@ final class ReportService
             })(),
             'club' => ClubService::requireActive($id)['creator_user_id'],
             'ping' => Database::fetchValue('SELECT user_id FROM walk_pings WHERE id = :id', ['id' => $id]) ?? throw HttpException::notFound(),
+            // A public route (its /r/ page) or a featured one on the city map: whatever the reporter can open.
+            'route' => (function () use ($viewerId, $id) {
+                if (!RouteService::publicById($id)) {
+                    CuratedRouteService::show($viewerId, $id);
+                }
+                return Database::fetchValue('SELECT user_id FROM walking_routes WHERE id = :id', ['id' => $id]);
+            })(),
             'ping_message' => Database::fetchValue('SELECT sender_user_id FROM walk_ping_messages WHERE id = :id AND deleted_at IS NULL', ['id' => $id]) ?? throw HttpException::notFound(),
             'event' => EventService::requireVisible($viewerId, $id)['organizer_user_id'],
             'event_message' => (function () use ($viewerId, $id) {
@@ -84,6 +93,9 @@ final class ReportService
                 }
                 return $m['sender_user_id'];
             })(),
+            // Only someone in the conversation can report a direct message, and only that message reaches moderators.
+            'dm_message' => (\Cityrova\Modules\Message\DirectMessageService::messageForMember($viewerId, $id) ?? throw HttpException::notFound())['sender_user_id'],
+            'challenge' => (\Cityrova\Modules\Challenge\ChallengeService::visibleTo($viewerId, $id) ?? throw HttpException::notFound())['creator_user_id'],
         };
         return $owner !== null ? (int) $owner : null;
     }
@@ -143,8 +155,11 @@ final class ReportService
             'club' => Database::fetch('SELECT CONCAT(name, \' – \', COALESCE(description, \'\')) AS text, status AS state, creator_user_id AS user_id FROM walking_clubs WHERE id = :id', ['id' => $id]),
             'ping' => Database::fetch('SELECT CONCAT(message, \' (\', COALESCE(area_label, \'—\'), \')\') AS text, status AS state, user_id FROM walk_pings WHERE id = :id', ['id' => $id]),
             'ping_message' => Database::fetch('SELECT body AS text, IF(deleted_at IS NULL, \'visible\', \'removed\') AS state, sender_user_id AS user_id FROM walk_ping_messages WHERE id = :id', ['id' => $id]),
+            'route' => Database::fetch("SELECT CONCAT(COALESCE(title, '(χωρίς τίτλο)'), ' – ', COALESCE(description, '')) AS text, moderation_status AS state, user_id FROM walking_routes WHERE id = :id", ['id' => $id]),
             'event' => Database::fetch('SELECT CONCAT(title, \' – \', meeting_point_label, \' – \', COALESCE(description, \'\')) AS text, status AS state, organizer_user_id AS user_id FROM walk_events WHERE id = :id', ['id' => $id]),
             'event_message' => Database::fetch('SELECT COALESCE(body, \'[φωτογραφία]\') AS text, IF(deleted_at IS NULL, \'visible\', \'removed\') AS state, sender_user_id AS user_id FROM walk_event_messages WHERE id = :id', ['id' => $id]),
+            'dm_message' => Database::fetch("SELECT COALESCE(body, '[φωτογραφία]') AS text, IF(deleted_at IS NULL, 'visible', 'removed') AS state, sender_user_id AS user_id FROM dm_messages WHERE id = :id", ['id' => $id]),
+            'challenge' => Database::fetch("SELECT CONCAT(title, ' – ', COALESCE(description, '')) AS text, status AS state, creator_user_id AS user_id FROM challenges WHERE id = :id", ['id' => $id]),
             'user' => Database::fetch('SELECT CONCAT(p.display_name, \' (@\', p.username, \') \', COALESCE(p.bio, \'\')) AS text, u.status AS state, u.id AS user_id FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id', ['id' => $id]),
             default => null,
         };
@@ -219,6 +234,9 @@ final class ReportService
             case 'ping_message':
                 Database::execute('UPDATE walk_ping_messages SET deleted_at = ' . ($visible ? 'NULL' : 'UTC_TIMESTAMP()') . ' WHERE id = :id', ['id' => $id]);
                 break;
+            case 'route':
+                Database::execute('UPDATE walking_routes SET moderation_status = :s, updated_at = UTC_TIMESTAMP() WHERE id = :id', ['s' => $visible ? 'visible' : 'removed', 'id' => $id]);
+                break;
             case 'event':
                 // Restoring returns the walk to what it would be now: cancelled, completed or scheduled.
                 Database::execute(
@@ -230,6 +248,12 @@ final class ReportService
                 break;
             case 'event_message':
                 Database::execute('UPDATE walk_event_messages SET deleted_at = ' . ($visible ? 'NULL' : 'UTC_TIMESTAMP()') . ' WHERE id = :id', ['id' => $id]);
+                break;
+            case 'dm_message':
+                Database::execute('UPDATE dm_messages SET deleted_at = ' . ($visible ? 'NULL' : 'UTC_TIMESTAMP()') . ' WHERE id = :id', ['id' => $id]);
+                break;
+            case 'challenge':
+                Database::execute("UPDATE challenges SET status = :s, updated_at = UTC_TIMESTAMP() WHERE id = :id", ['s' => $visible ? 'active' : 'removed', 'id' => $id]);
                 break;
             case 'user':
                 throw new ValidationException(['action' => __('reports.use_suspend')]);

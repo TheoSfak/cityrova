@@ -21,6 +21,9 @@ return [
     // Comma-separated SHA-256 signing certificate fingerprints for assetlinks.json
     'android_cert_fingerprints' => array_values(array_filter(array_map('trim', explode(',', (string) env('ANDROID_SHA256_FINGERPRINTS', ''))))),
 
+    // iOS Universal Links: comma-separated TEAMID.bundle ids for apple-app-site-association
+    'ios_app_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('IOS_APP_IDS', ''))))),
+
     // Extra hosts the Android App Links are declared for (comma-separated; APP_URL's host is always one)
     'link_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('APP_LINK_HOSTS', ''))))),
 

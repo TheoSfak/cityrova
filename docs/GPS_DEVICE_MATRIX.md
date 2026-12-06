@@ -40,6 +40,7 @@ Pick at least one phone from each row. OEM background killers are the main risk 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Pixel 8 **emulator** (Play image) | 17 (API 37) | 2026-12-06 and Phases 4–6 | ✅ | ⚠️ simulated | — | — | ✅ (reinstall mid-walk) | — | — | ✅ | — | ✅ (re-anchor) | ⚠️ ends masked on the emulator; zones by server tests | ✅ (App Links by intent; referrer via the debug intent extra) | `adb emu geo fix` feeds; no real GPS noise, battery or OEM behaviour |
 | *(real devices pending)* | | | | | | | | | | | | | | | |
+| *iPhone (Phase 8 iOS app)* | | | — | — | — | — | — | — | — | — | — | — | — | — | Not built yet: needs a Mac. Run G1–G12 plus I1–I8 from `IOS_RELEASE.md` |
 
 Legend: ✅ passed · ❌ failed · ⚠️ partial · — not run.
 

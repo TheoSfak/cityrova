@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Modules\Share;
 
 use Cityrova\Core\Database;
+use Cityrova\Core\Lang;
 use Cityrova\Core\Queue;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Club\ClubService;
@@ -45,14 +46,14 @@ final class OgImageService
 
     public static function routeSpec(array $route): array
     {
-        $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
+        $km = self::number($route['distance_meters'] / 1000);
         $minutes = $route['estimated_minutes'] ?? ($route['curated']['estimated_minutes'] ?? null)
             ?? (isset($route['duration_seconds']) ? (int) round($route['duration_seconds'] / 60) : null);
-        $facts = array_filter([$km . ' km', $minutes ? $minutes . ' λεπτά' : null, $route['city']['name'] ?? null]);
-        $by = isset($route['author']['display_name']) ? 'από ' . $route['author']['display_name'] : null;
+        $facts = array_filter([$km . ' km', $minutes ? __('og.minutes', ['n' => $minutes]) : null, $route['city']['name'] ?? null]);
+        $by = isset($route['author']['display_name']) ? __('og.by', ['name' => $route['author']['display_name']]) : null;
         return [
-            'type' => 'route', 'id' => (int) $route['id'],
-            'title' => (string) ($route['title'] ?: 'Βόλτα' . (isset($route['city']['name']) ? ' στο ' . $route['city']['name'] : '')),
+            'type' => 'route', 'id' => (int) $route['id'], 'locale' => Lang::locale(),
+            'title' => (string) ($route['title'] ?: (isset($route['city']['name']) ? __('og.walk_in', ['city' => $route['city']['name']]) : __('og.walk'))),
             'lines' => array_values(array_filter([implode(' · ', $facts), $by])),
             'pieces' => array_values($route['polyline_shareable'] ?? $route['polyline'] ?? []),
         ];
@@ -66,10 +67,10 @@ final class OgImageService
         $city = $e['city_id'] !== null && ($c = CityService::find((int) $e['city_id'])) ? $c['name'] : null;
         $going = (int) $e['participant_count'];
         return [
-            'type' => 'walk', 'id' => (int) $e['id'], 'title' => (string) $e['title'],
+            'type' => 'walk', 'id' => (int) $e['id'], 'locale' => Lang::locale(), 'title' => (string) $e['title'],
             'lines' => array_values(array_filter([
                 implode(' · ', array_filter([(string) $e['meeting_point_label'], $city])),
-                $e['status'] === 'cancelled' ? 'Ακυρώθηκε' : ($going > 0 ? $going . ($going === 1 ? ' συμμετέχει' : ' συμμετέχουν') : null),
+                $e['status'] === 'cancelled' ? __('og.cancelled') : ($going > 0 ? __($going === 1 ? 'og.going_one' : 'og.going_many', ['n' => $going]) : null),
             ])),
             'date' => ['dow' => Dates::dayName($iso), 'day' => $local->format('j'), 'month' => Dates::monthName($iso), 'time' => $local->format('H:i')],
         ];
@@ -79,8 +80,8 @@ final class OgImageService
     {
         $members = (int) $club['member_count'];
         return [
-            'type' => 'club', 'id' => (int) $club['id'], 'title' => (string) $club['name'],
-            'lines' => array_values(array_filter(['Walking Club' . (isset($club['city']['name']) ? ' · ' . $club['city']['name'] : ''), $members . ($members === 1 ? ' μέλος' : ' μέλη')])),
+            'type' => 'club', 'id' => (int) $club['id'], 'locale' => Lang::locale(), 'title' => (string) $club['name'],
+            'lines' => array_values(array_filter(['Walking Club' . (isset($club['city']['name']) ? ' · ' . $club['city']['name'] : ''), __($members === 1 ? 'og.member_one' : 'og.members', ['n' => $members])])),
             'avatar' => self::mediaKey($avatarMediaId), 'initials' => self::initials((string) $club['name']),
         ];
     }
@@ -88,7 +89,7 @@ final class OgImageService
     public static function userSpec(array $profile, ?int $avatarMediaId): array
     {
         return [
-            'type' => 'user', 'id' => (int) $profile['id'], 'title' => (string) ($profile['display_name'] ?: '@' . $profile['username']),
+            'type' => 'user', 'id' => (int) $profile['id'], 'locale' => Lang::locale(), 'title' => (string) ($profile['display_name'] ?: '@' . $profile['username']),
             'lines' => array_values(array_filter(['@' . $profile['username'], $profile['city']['name'] ?? null])),
             'avatar' => self::mediaKey($avatarMediaId), 'initials' => self::initials((string) ($profile['display_name'] ?: $profile['username'])),
         ];
@@ -98,8 +99,8 @@ final class OgImageService
     {
         $n = count($routes);
         return [
-            'type' => 'city', 'id' => (int) $city['id'], 'title' => (string) $city['name'],
-            'lines' => [$n ? $n . ($n === 1 ? ' επιλεγμένη διαδρομή' : ' επιλεγμένες διαδρομές') : 'Χάρτης βόλτας', 'Πού περπατάει η πόλη'],
+            'type' => 'city', 'id' => (int) $city['id'], 'locale' => Lang::locale(), 'title' => (string) $city['name'],
+            'lines' => [$n ? __($n === 1 ? 'og.curated_one' : 'og.curated_many', ['n' => $n]) : __('og.map'), __('og.city_tagline')],
             'cells' => array_map(static fn (array $c): array => [$c['level'], $c['boundary']], array_slice($cells, 0, 800)),
             'routes' => array_merge(...array_map(static fn (array $r): array => $r['polyline'], $routes ?: [['polyline' => []]])),
         ];
@@ -157,56 +158,80 @@ final class OgImageService
     public static function url(array $spec): string
     {
         $hash = self::hash($spec);
-        if (!is_file(self::file($spec['type'], $spec['id'], $hash))) {
-            self::queue($spec['type'], $spec['id']);
+        $locale = Lang::locale();
+        if (!is_file(self::file($spec['type'], $spec['id'], $hash, $locale))) {
+            self::queue($spec['type'], $spec['id'], $locale);
         }
-        return absolute_url('/og/' . $spec['type'] . '/' . $spec['id'] . '.png', ['v' => $hash]);
+        $query = ['v' => $hash] + ($locale !== (string) config('app.locale', 'el') ? ['lang' => $locale] : []);
+        return absolute_url('/og/' . $spec['type'] . '/' . $spec['id'] . '.png', $query);
     }
 
-    public static function file(string $type, int $id, string $hash): string
+    /** One file per thing, language and version: route-12-en-<hash>.png */
+    public static function file(string $type, int $id, string $hash, ?string $locale = null): string
     {
-        return self::dir() . '/' . $type . '-' . $id . '-' . $hash . '.png';
+        return self::dir() . '/' . $type . '-' . $id . '-' . ($locale ?? Lang::locale()) . '-' . $hash . '.png';
     }
 
-    public static function queue(string $type, int $id): void
+    public static function queue(string $type, int $id, ?string $locale = null): void
     {
-        $payload = json_encode(['type' => $type, 'id' => $id], JSON_UNESCAPED_SLASHES);
+        $job = ['type' => $type, 'id' => $id, 'locale' => $locale ?? Lang::locale()];
+        $payload = json_encode($job, JSON_UNESCAPED_SLASHES);
         $pending = Database::fetchValue(
             "SELECT 1 FROM jobs WHERE job = 'og.render' AND payload_json = :p AND reserved_at IS NULL AND failed_at IS NULL LIMIT 1",
             ['p' => $payload]
         );
         if (!$pending) {
-            Queue::push('og.render', ['type' => $type, 'id' => $id], 'default');
+            Queue::push('og.render', $job, 'default');
         }
     }
 
-    /** Worker: draws the current image (removing older versions); removes all of them when there is no public page any more. */
-    public static function render(string $type, int $id): ?string
+    /**
+     * Worker: draws the current image in one language (removing that language's older versions);
+     * removes every image of the thing when it has no public page any more.
+     */
+    public static function render(string $type, int $id, ?string $locale = null): ?string
     {
-        $old = glob(self::dir() . '/' . $type . '-' . $id . '-*.png') ?: [];
-        $spec = in_array($type, self::TYPES, true) ? self::specFor($type, $id) : null;
-        if ($spec === null) {
-            array_map('unlink', $old);
-            return null;
-        }
-        $file = self::file($type, $id, self::hash($spec));
-        if (!is_file($file)) {
-            $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-            file_put_contents($tmp, self::draw($spec));
-            rename($tmp, $file);
-        }
-        foreach ($old as $f) {
-            if ($f !== $file) {
-                @unlink($f);
+        return Lang::using($locale, static function () use ($type, $id): ?string {
+            $locale = Lang::locale();
+            $spec = in_array($type, self::TYPES, true) ? self::specFor($type, $id) : null;
+            if ($spec === null) {
+                self::forget($type, $id);
+                return null;
             }
-        }
-        return $file;
+            $old = glob(self::dir() . '/' . $type . '-' . $id . '-' . $locale . '-*.png') ?: [];
+            $file = self::file($type, $id, self::hash($spec), $locale);
+            if (!is_file($file)) {
+                $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+                file_put_contents($tmp, self::draw($spec));
+                rename($tmp, $file);
+            }
+            foreach ($old as $f) {
+                if ($f !== $file) {
+                    @unlink($f);
+                }
+            }
+            return $file;
+        });
+    }
+
+    /** 1,5 / 1.5: the decimal mark of the language. */
+    private static function number(float $value): string
+    {
+        return Lang::locale() === 'en' ? number_format($value, 1, '.', ',') : number_format($value, 1, ',', '.');
     }
 
     /** The site-wide image (home, legal pages, anything without its own); written to public/assets by bin/og-default.php. */
     public static function defaultSpec(): array
     {
-        return ['type' => 'site', 'id' => 0, 'title' => 'Περπάτα την πόλη σου με παρέα', 'lines' => ['Ομαδικές βόλτες και διαδρομές', 'κοντά στη γειτονιά σου']];
+        return ['type' => 'site', 'id' => 0, 'title' => __('og.default_title'), 'lines' => [__('og.default_line1'), __('og.default_line2')]];
+    }
+
+    /** The site-wide image in the current language (og-default.png is Greek, og-default-en.png English). */
+    public static function defaultFile(?string $locale = null): string
+    {
+        $locale ??= Lang::locale();
+        $suffix = $locale === (string) config('app.locale', 'el') ? '' : '-' . $locale;
+        return CITYROVA_ROOT . '/public/assets/img/og-default' . $suffix . '.png';
     }
 
     /** Deletes every version of one thing's image at once (account deletion). */
@@ -231,7 +256,11 @@ final class OgImageService
                 }
                 continue;
             }
-            if (!preg_match('/^(route|walk|club|user|city)-(\d+)-[0-9a-f]{16}\.png$/', $name, $m)) {
+            if (preg_match('/^(route|walk|club|user|city)-\d+-[0-9a-f]{16}\.png$/', $name)) {
+                $removed += (int) @unlink($path); // named before images had a language
+                continue;
+            }
+            if (!preg_match('/^(route|walk|club|user|city)-(\d+)-[a-z]{2}-[0-9a-f]{16}\.png$/', $name, $m)) {
                 continue;
             }
             $key = $m[1] . ':' . $m[2];

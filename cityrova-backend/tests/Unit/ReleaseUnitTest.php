@@ -8,11 +8,12 @@ declare(strict_types=1);
  * of the reviewed fragments (placeholder lists, fixed SQL with named parameters, table names from a match).
  */
 
+use Cityrova\Modules\Link\DeepLinkService;
 use Cityrova\Support\Preflight;
 
 $prod = [
     'env' => 'production', 'debug' => false, 'url' => 'https://cityrova.gr', 'base_path' => '', 'secure_cookies' => true,
-    'jwt_secret' => bin2hex(random_bytes(32)) . 'x', 'android_fingerprints' => [implode(':', str_split(strtoupper(hash('sha256', 'k')), 2))],
+    'jwt_secret' => bin2hex(random_bytes(32)) . 'x', 'android_fingerprints' => [implode(':', str_split(strtoupper(hash('sha256', 'k')), 2))], 'ios_app_ids' => ['ABCDE12345.gr.cityrova.app'],
     'mail_driver' => 'smtp', 'push_driver' => 'fcm', 'fcm_credentials' => __FILE__, 'dev_admin_email' => '', 'dev_admin_password' => '',
     'tile_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 ];
@@ -42,6 +43,8 @@ T::test('preflight: each development setting fails its own check', function () u
     check_same('fail', $levels(array_merge($prod, ['url' => 'https://example.gr/cityrova']), $machine)['APP_URL is https at the domain root'], 'sub-folder');
     check_same('fail', $levels(array_merge($prod, ['android_fingerprints' => ['aa:bb']]), $machine)['ANDROID_SHA256_FINGERPRINTS set (App Links)'], 'malformed fingerprint');
     check_same('warn', $levels(array_merge($prod, ['push_driver' => 'log']), $machine)['PUSH_DRIVER is fcm with a credentials file'], 'push is a warning');
+    check_same('warn', $levels(array_merge($prod, ['ios_app_ids' => []]), $machine)['IOS_APP_IDS set (Universal Links)'], 'no iOS app yet is a warning');
+    check_same('fail', $levels(array_merge($prod, ['ios_app_ids' => ['gr.cityrova.app']]), $machine)['IOS_APP_IDS set (Universal Links)'], 'iOS id without team');
     check_same('fail', $levels($prod, ['gd_freetype' => false] + $machine)['GD with FreeType (share images)']);
 });
 
@@ -50,6 +53,7 @@ T::test('SQL: only reviewed fragments are spliced into query text', function () 
         'in', 'cin', 'gin', 'oin', 'tin',                   // Database::in() placeholder lists
         'where', 'whereSql', 'extraWhere', 'sessionWhere', 'vis', 'box', 'sets', 'liveSql', 'notBlocked', // fixed SQL with :named params
         'table',                                             // from a match / constant map
+        'order',                                             // a fixed ORDER BY chosen by a match
     ];
     $found = [];
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(CITYROVA_ROOT . '/src', FilesystemIterator::SKIP_DOTS));
@@ -73,4 +77,22 @@ T::test('SQL: only reviewed fragments are spliced into query text', function () 
         }
     }
     check_same([], array_values(array_unique($found)), 'unreviewed value spliced into SQL');
+});
+
+T::test('iOS Universal Links: apple-app-site-association lists the app paths, only for well-formed ids', function () {
+    check_same(['applinks' => ['details' => []]], DeepLinkService::appleAssociation([]), 'no app: Safari opens every link');
+    check_same(['applinks' => ['details' => []]], DeepLinkService::appleAssociation(['gr.cityrova.app', 'abcde12345.gr.cityrova.app']), 'malformed ids are left out');
+    $a = DeepLinkService::appleAssociation(['ABCDE12345.gr.cityrova.app']);
+    check_same(['ABCDE12345.gr.cityrova.app'], $a['applinks']['details'][0]['appIDs']);
+    check_same([['/' => '/r/*'], ['/' => '/walks/*'], ['/' => '/clubs/*'], ['/' => '/explore/*'], ['/' => '/@*']], $a['applinks']['details'][0]['components']);
+    check(DeepLinkService::validAppleAppId('ABCDE12345.gr.cityrova.app') && !DeepLinkService::validAppleAppId('ABCDE12345.app'), 'needs a bundle id with a dot');
+});
+
+T::test('app links: the Android manifest and the iOS entitlements open exactly DeepLinkService::APP_PATHS', function () {
+    $app = dirname(CITYROVA_ROOT) . '/cityrova-app';
+    $manifest = (string) file_get_contents($app . '/android/app/src/main/AndroidManifest.xml');
+    preg_match_all('#android:pathPrefix="([^"]+)"#', $manifest, $m);
+    check_same(DeepLinkService::APP_PATHS, $m[1], 'AndroidManifest.xml pathPrefix list');
+    // iOS opens the same paths through apple-app-site-association (built from APP_PATHS); the app claims the domain.
+    check(str_contains((string) file_get_contents($app . '/ios/App/App/App.entitlements'), 'applinks:$(CITYROVA_LINK_HOST)'), 'iOS associated domains declared');
 });

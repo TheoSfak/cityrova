@@ -84,5 +84,5 @@ T::test('OG image: 404 without a public page', function () use ($base, $sp, $pri
 foreach (glob($serverRoot . '/storage/og/club-' . $club['id'] . '-*.png') ?: [] as $f) {
     @unlink($f);
 }
-Database::execute("DELETE FROM jobs WHERE job = 'og.render' AND failed_at IS NULL AND reserved_at IS NULL AND payload_json LIKE :p", ['p' => '%"club","id":' . $club['id'] . '}']);
+Database::execute("DELETE FROM jobs WHERE job = 'og.render' AND failed_at IS NULL AND reserved_at IS NULL AND payload_json LIKE :p", ['p' => '%"club","id":' . $club['id'] . ',%']);
 cleanup_test_users();

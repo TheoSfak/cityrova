@@ -25,7 +25,33 @@ use Cityrova\Modules\Walk\RouteService;
 final class DeepLinkService
 {
     public const TYPES = ['route', 'walk', 'club', 'user', 'city'];
+    /** The path prefixes the apps open (Android manifest, iOS Universal Links); the rest stays on the web. */
+    public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@'];
     private const MAX_LENGTH = 500;
+
+    /**
+     * /.well-known/apple-app-site-association: the iOS apps (TEAMID.bundle) that may open APP_PATHS.
+     * With no app configured the list is empty, so iOS opens every link in Safari.
+     * @param list<string> $appIds
+     */
+    public static function appleAssociation(array $appIds): array
+    {
+        $appIds = array_values(array_filter($appIds, static fn ($id): bool => self::validAppleAppId((string) $id)));
+        $details = [];
+        if ($appIds) {
+            $details[] = [
+                'appIDs' => $appIds,
+                'components' => array_map(static fn (string $p): array => ['/' => $p . '*'], self::APP_PATHS),
+            ];
+        }
+        return ['applinks' => ['details' => $details]];
+    }
+
+    /** "ABCDE12345.gr.cityrova.app": a 10-character Apple team id, a dot, the bundle id. */
+    public static function validAppleAppId(string $id): bool
+    {
+        return (bool) preg_match('/^[A-Z0-9]{10}\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/', $id);
+    }
 
     /** @return array{type:string, id:int, title:string, web_url:?string, route?:array, curated?:bool} */
     public static function resolve(int $viewerId, string $target): array

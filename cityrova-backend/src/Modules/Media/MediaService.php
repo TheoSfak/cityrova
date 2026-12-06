@@ -24,7 +24,7 @@ final class MediaService
     private const FULL_EDGE = 2048;
     private const THUMB_EDGE = 480;
     private const ALLOWED = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat', 'curated'];
+    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat', 'curated', 'dm'];
 
     public static function upload(int $userId, ?array $file, string $purpose): array
     {
@@ -171,7 +171,7 @@ final class MediaService
         if (!$mediaIds) {
             return false;
         }
-        $checks = ['post_media' => 'a1', 'walk_event_album' => 'a2', 'walk_event_messages' => 'a3', 'walk_moments' => 'a4'];
+        $checks = ['post_media' => 'a1', 'walk_event_album' => 'a2', 'walk_event_messages' => 'a3', 'walk_moments' => 'a4', 'dm_messages' => 'a5'];
         foreach ($checks as $table => $prefix) {
             [$in, $params] = Database::in(array_values($mediaIds), $prefix);
             if (Database::fetchValue("SELECT 1 FROM {$table} WHERE media_id IN ({$in}) LIMIT 1", $params)) {

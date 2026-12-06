@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-06 (end of Phase 7)_
+_Last updated: 2026-12-06 (end of Phase 8)_
 
 ## Environment
 
@@ -658,3 +658,131 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - Share images use the bundled DejaVu font, not the site's web font. Avatars of private-profile users never appear (no public page).
 - No external penetration test. Production should add a reverse-proxy rate limit in front of the API throttle.
 
+## Phase 8: Post-MVP Scale (Direct Messages, Live Location Sharing, iOS, English, Challenges) ✅ server tested; Android debug build verified on the emulator; iOS app written but never compiled (needs a Mac)
+
+**Plan**
+1. **Server:** migration `0010_post_mvp.sql`; services, API and push for direct messages, live location sharing and challenges; English for the site, API, emails, push and share images; an admin page for official challenges.
+2. **Access audit:** extend `AccessAuditTest` to the new objects.
+3. **Android app 0.8.0:** messages, following a buddy's walk on a map, challenges, and the whole interface in English as well as Greek.
+4. **iOS:** Universal Links from the server, and a Capacitor iOS project with Swift versions of the native plugins. Marked clearly as not compiled, since there is no Mac here.
+5. **Docs and tests:** this section, the security audit, the Play checklist, a new iOS checklist.
+
+**Done**
+- **Migration `0010_post_mvp.sql`:**
+  - `users.locale` (`el`/`en`);
+  - `allow_messages_from` becomes buddies / following / nobody (default buddies);
+  - media purpose `dm`, report targets `dm_message` and `challenge`;
+  - tables `dm_conversations`, `dm_members`, `dm_messages`, `live_location_shares`, `challenges`, `challenge_participants`.
+- **Direct messages (`DirectMessageService`, `MessageController`, `dm.push` job):**
+  - one conversation per pair, text and one photo per message;
+  - **who may write** is the recipient's setting, checked on every message (so replies too); a block either way hides the conversation from both and stops messages; 30 new conversations a day;
+  - **delivery:** the app polls `GET …/messages?after_id=` (every 5 s in an open thread); unread count for the badge; read receipt; mute; clear my copy; delete my own message;
+  - **push:** only to a recipient who isn't reading the thread and hasn't muted it, once per burst (5 s delay), naming the sender and never the text, in the recipient's language;
+  - **report** by members only; moderators see only the reported message;
+  - **export and account deletion:** messages are in the export; deletion removes the person's conversations, with both sides' photos.
+- **Live location sharing (`LiveLocationService`, `LiveLocationController`):**
+  - off by default; the walker picks up to 10 Walking Buddies for one walk (`PUT /walk-sessions/{id}/live-location`);
+  - viewers see only the walk's latest uploaded point, rounded to 4 decimals (~11 m), never the line;
+  - nothing inside the walker's privacy zones; "waiting" when the point is older than 3 minutes;
+  - ends when the walk finishes or is cancelled, on a block either way, when they stop being buddies, or when housekeeping finds the walk quiet;
+  - anyone else gets 404, as if no walk existed. A viewer can stop following (deletes only their own view).
+- **Challenges (`ChallengeService`, `ChallengeController`, `ChallengeAdminController`):**
+  - kinds: **official** (set in `/admin`, open to all, optionally one city's walks), **club** (set by club admins, for active members), **buddies** (anyone, for the Walking Buddies they invite, up to 30);
+  - metrics: distance, walks, active minutes, active days and longest streak (days in Athens time);
+  - progress is recomputed from the walks after every processed or deleted walk, so it can't drift; only completed walks that passed validation, started inside the dates, count;
+  - **leaderboard:** name and progress only, top 50, participants only; each person chooses to appear (default off for official, on for club and buddies); blocked people never see each other;
+  - a notification on completion; limits of 366 days and 10 open challenges created per person;
+  - **admin:** `/admin/challenges` under `challenges.manage`, with CSRF, Athens time to UTC, km to metres, status changes, audit log.
+- **English:**
+  - **Site:** chosen by `?lang=`, then a cookie, then `Accept-Language`. Pages carry hreflang alternates, `Content-Language`, `Vary: Accept-Language` and `og:locale`. English home, privacy, terms and safety pages.
+  - **API:** messages follow the app's `Accept-Language`, and the account remembers it in `users.locale`.
+  - **Emails and push** are written in the recipient's language (`Lang::using`).
+  - **Share images:** a default image per language.
+  - `/admin` stays Greek.
+- **iOS links on the server:**
+  - `GET /.well-known/apple-app-site-association` is built from `DeepLinkService::APP_PATHS`, the same list the Android manifest uses (a test compares them).
+  - It lists apps from `IOS_APP_IDS` (`TEAMID.bundle`) only when they are well-formed.
+  - The preflight warns while the list is empty and fails on a malformed id.
+- **Access audit:** 214 routes (157 API, 30 admin); 88 cross-user calls, including A's conversation, live walk and buddies challenge; 21 allowlisted routes; fingerprint over 26 tables.
+- **Android app 0.8.0 (versionCode 8):**
+  - **Home:** chips for Messages (with an unread badge) and Challenges, and a "following" card when a buddy shares a walk.
+  - **Messages:** inbox and thread with polling, older messages, photo, mute, clear, delete own, report, "Seen". The composer hides when the other person can't receive messages.
+  - **Live location:**
+    - In the recorder, "Show where I walk" opens a sheet to pick buddies; the button shows how many can see you.
+    - The follow view is a map with the walker's dot, refreshed every 20 s, with hidden, waiting and ended states.
+  - **Challenges:** lists (mine, available, finished); detail with join, appear on the leaderboard, leave, cancel, invite, leaderboard; a "new challenge with Walking Buddies" form.
+  - **Profiles:** a "Message" button when the person accepts messages from you.
+  - **Settings:** "Who can message me" and "Language" (phone default, Ελληνικά, English).
+  - **Report and block (required by Apple 1.2 and Google Play's UGC policy):**
+    - **Report** opens one sheet everywhere: nine reasons, optional details, sent to `POST /reports`. The thank-you offers to block the person too.
+    - It is on other people's posts (a "⋯" menu, which also has Block), profiles, clubs, group walks, people's routes (shared link and featured on the map), Walking Buddies challenges, and direct messages.
+    - It is hidden on the person's own things, on official challenges and on team routes.
+    - **Block** is on profiles, in the post menu and in a message thread. It asks first, explains what blocking does, then calls `POST /users/{id}/block`.
+    - **Settings → Blocked people** lists them, each with "Unblock".
+  - **Server:** a new report type, `route`. A public route or a featured community route can be reported. Moderators see its title and description and can remove or restore it; removal takes down its `/r/` page and its place on the map. Admin labels and moderation routes include it.
+  - **Language handling:**
+    - All texts go through `tr()`; Greek is the source, `www/i18n-en.js` holds the English.
+    - `scripts/i18n-check.mjs` fails on a missing translation, mismatched placeholders, Greek left outside `tr()` or an unused entry (329 texts). It runs before every build.
+    - Dates and numbers follow the language.
+- **iOS app (not compiled):**
+  - **Project:** `cityrova-app/ios`, made by `npx cap add ios` (Capacitor 9, Swift Package Manager, iOS 16+).
+  - **Swift plugins** behind the same JavaScript interface as Android:
+    - `WalkRecorderPlugin`, `WalkStore` (SQLite, same schema), `WalkSync` (same upload order) and `WalkTracker`. The tracker uses Core Location with "When In Use" only, background updates only during a walk, and the blue indicator.
+    - `LinksPlugin`.
+  - **Project settings:**
+    - associated domains for Universal Links;
+    - permission texts in Greek and English;
+    - per-build API server and link host.
+  - **Web layer:** knows the platform (device name on sign-in, the simulator's localhost in debug, the iOS wording of the recording notice).
+  - **`scripts/native-check.mjs`** compares both apps' plugin methods with what the web layer calls, and checks the iOS plist, entitlements and Xcode target. A planted missing method made it fail as intended.
+- **Docs:** `docs/IOS_RELEASE.md` (new); `docs/SECURITY_AUDIT.md`, `docs/PLAY_RELEASE.md` (0.8, Data safety notes) and `docs/GPS_DEVICE_MATRIX.md` (iPhone row) updated.
+- **Tests:** `php tests/run.php <TestName>` runs one file.
+
+**Tested**
+- `php tests/run.php`: **160 passed, 0 failed**.
+  - **Integration, `PostMvpTest` (11):** includes route reports: private routes and your own cannot be reported; one open report per person; the moderator sees the title; removal hides the public page; restore brings it back.
+  - **Integration, `PostMvpTest` (10):**
+    - messages: who may write, blocks, thread and read state, push rules, photo, report, export, deletion;
+    - live location: rules, and each way a share ends;
+    - challenges: metrics and Athens streaks; buddies, official and club challenges;
+    - English: header, `using()`, emails, share images.
+  - **HTTP, `PostMvpApiTest` (7):**
+    - the English site and API;
+    - `apple-app-site-association`;
+    - the message, live-location and challenge APIs end to end;
+    - the admin challenges page.
+  - **Unit, `ReleaseUnitTest` (5):** the iOS preflight check; the association file; the Android manifest paths equal `APP_PATHS`.
+  - **HTTP, `AccessAuditTest` (4):** extended to the new objects.
+- **Emulator (Pixel 8, Android debug build, phone in English), with two `[DEV]` test users created by a scratch script and removed by the test cleanup afterwards:**
+  - **English:**
+    - Home showed the chips with a badge of 2 and the shared-walk card.
+    - The thread received a reply by polling and showed "Seen".
+    - The follow map showed the dot with "Walking · since 14:44 · 1.50 km".
+    - Joining the invited challenge showed the leaderboard with my row highlighted.
+  - **Greek:**
+    - Switched in Settings; the whole interface, tabs included, turned Greek.
+    - "Who can message me → Nobody" was saved on the server.
+    - Challenge progress read "0,00 km από 20,00 km".
+    - A new "[DEV] 5 βόλτες" challenge was created with local-day dates and an invited buddy.
+    - A profile's "💬 Μήνυμα" opened the existing conversation.
+    - A walk started, was shared with a buddy ("Σε βλέπουν 1 Walking Buddies"), then cancelled; the share ended on the server.
+  - **After the platform-aware change:** Android still shows its own recording notice, and the session is named "CITYROVA Android".
+
+**Not done / known gaps**
+- **iOS:**
+  - Never compiled or run: there is no Mac here, and no Swift toolchain with the iOS frameworks exists on Windows.
+  - No push on iOS (needs APNs).
+  - No deferred deep links (the App Store has no install referrer).
+  - Recording stops while the app is closed mid-walk.
+  - Owner steps are in `docs/IOS_RELEASE.md`.
+- **Report and block:**
+  - Comments have no Report button: neither the app nor the website shows comment text yet, only counts. The API accepts comment reports for when they are shown.
+  - Reporting a featured route from the map sheet has not been tried on the emulator; it uses the same sheet as the route link, which was.
+- **Product gaps:**
+  - The app has no in-app notice when the privacy policy or terms change.
+  - `/admin` is Greek only.
+  - The English texts have not been reviewed by a native speaker.
+- **Not verified:**
+  - Messages, live location and challenges have run only on the emulator, with simulated positions, not on a real phone.
+  - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
+- **How messages are delivered:** by polling, not a socket. This is fine at the current scale.

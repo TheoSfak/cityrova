@@ -158,7 +158,7 @@ final class TokenService
             throw HttpException::unauthorized();
         }
         $user = Database::fetch(
-            'SELECT id, email, status, token_version, email_verified_at FROM users WHERE id = :id',
+            'SELECT id, email, status, locale, token_version, email_verified_at FROM users WHERE id = :id',
             ['id' => (int) ($claims['sub'] ?? 0)]
         );
         if (!$user || (int) $user['token_version'] !== (int) ($claims['tv'] ?? -1)) {

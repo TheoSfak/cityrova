@@ -1,0 +1,75 @@
+<?php
+$entity = config('app.legal_entity');
+$address = config('app.legal_address');
+$privacyEmail = config('app.privacy_email');
+$grace = (int) config('auth.deletion_grace_days', 14);
+?>
+<h1>Privacy Policy</h1>
+<p class="lede">CITYROVA is a social network for walking. To work it needs some of your personal data, including your location while you record a walk. Here we explain what we collect, why, who sees it and how you delete it.</p>
+
+<div class="callout">
+    <p><strong>In short:</strong> your exact real-time location is never public; only the buddies you pick see it, on a walk where you turn it on. Your routes stay private until you choose to publish them. The start and end of every route are hidden automatically. We do not sell your data.</p>
+</div>
+
+<h2>1. Who is responsible</h2>
+<p>The controller is <?= e($entity) ?><?= $address ? ', ' . e($address) : '' ?>. For anything about your data write to <a href="mailto:<?= e($privacyEmail) ?>"><?= e($privacyEmail) ?></a>.</p>
+
+<h2>2. What we collect</h2>
+<table>
+    <thead><tr><th>Category</th><th>What it includes</th><th>Why</th></tr></thead>
+    <tbody>
+    <tr><td>Account</td><td>Email, password (only as an encrypted hash), Google identifier if you sign in with Google</td><td>Signing in and account security</td></tr>
+    <tr><td>Profile</td><td>Username, display name, bio, city, profile photo</td><td>So your friends can find and recognise you</td></tr>
+    <tr><td>Date of birth</td><td>Only to confirm you are 18+. Never shown to anyone</td><td>The service's age limit</td></tr>
+    <tr><td>Location (GPS)</td><td>GPS points only while you record a walk you started</td><td>Recording the route, distance, pace, personal map</td></tr>
+    <tr><td>Social content</td><td>Posts, comments, reactions, photos, group walk chat messages, direct messages</td><td>Running the social network</td></tr>
+    <tr><td>Challenges</td><td>Which challenges you take part in and your progress (distance, walks, minutes or days), worked out from your walks</td><td>Running challenges and their leaderboards</td></tr>
+    <tr><td>Technical data</td><td>IP address, device type, notification token, app language</td><td>Security, preventing abuse, sending notifications</td></tr>
+    <tr><td>Consents</td><td>Which version of the Terms and this Policy you accepted, and when</td><td>Proof of compliance</td></tr>
+    </tbody>
+</table>
+
+<h2>3. How we protect your location</h2>
+<ul>
+    <li>GPS runs only during a walk you started, with a visible notification on your phone. It stops as soon as you press "Finish" or "Cancel".</li>
+    <li>There is no public live location. Live Cheers show your buddies only that you are walking and how far you have gone.</li>
+    <li><strong>Live location sharing</strong> is off by default. You turn it on for one walk, for the Walking Buddies you pick. They see your latest position, rounded to about 10 metres, not your route. While you are inside a privacy zone they see nothing. Sharing stops when you turn it off or the walk ends, and we keep no separate copy of your position.</li>
+    <li>Every route is private by default. It becomes visible only if you publish it, and only to the audience you choose.</li>
+    <li>Before anything is published we automatically remove the start and end of the route, and the parts inside your privacy zones (for example home or work).</li>
+    <li>The city activity map is aggregated: it shows only areas where at least 5 different people walked, at least 24 hours later, and nobody can see individual routes.</li>
+    <li>We remove EXIF metadata, GPS coordinates included, from every photo you upload.</li>
+</ul>
+
+<h2>4. Legal basis</h2>
+<p>We process your data to perform our contract with you, that is to provide the service (GDPR Article 6(1)(b)). For security and abuse prevention we rely on our legitimate interest (Article 6(1)(f)). For push notifications and the phone's location permission we ask for your consent, which you can withdraw at any time in your phone's settings.</p>
+
+<h2>5. Who sees what</h2>
+<ul>
+    <li><strong>Public profile:</strong> username, display name, photo, bio and whatever you publish as public. Profiles are private by default.</li>
+    <li><strong>Walking Buddies</strong> (people who follow each other): also what you share with "buddies", "Fancy a walk?" invitations and Live Cheers.</li>
+    <li><strong>Group walk members:</strong> your name and your messages in the walk's chat.</li>
+    <li><strong>Direct messages:</strong> only you and the recipient. You decide who can message you (buddies, people you follow, or nobody). If you report a message, the moderation team sees only that message.</li>
+    <li><strong>Challenge participants:</strong> your name and progress on the leaderboard, unless you choose not to appear. Never your routes.</li>
+    <li><strong>Processors:</strong> our hosting provider, email provider and Google (Sign-In, and Firebase Cloud Messaging for notifications). They receive only what they need to do their job.</li>
+</ul>
+<p>We do not sell personal data and do not use it for targeted advertising.</p>
+
+<h2>6. How long we keep it</h2>
+<ul>
+    <li>We keep your account data while the account is active.</li>
+    <li>Raw GPS points are deleted periodically, once the route has been worked out.</li>
+    <li>Security records (such as sign-ins) are kept for a limited time.</li>
+    <li>After account deletion your personal data is deleted or anonymised, and the city map is recalculated without it.</li>
+</ul>
+
+<h2>7. Your rights</h2>
+<p>You have the right of access, rectification, erasure, restriction, portability and objection. You can exercise most of them yourself in the app (Settings). For the rest write to <a href="mailto:<?= e($privacyEmail) ?>"><?= e($privacyEmail) ?></a>. You can also complain to the Hellenic Data Protection Authority (www.dpa.gr).</p>
+
+<h2>8. Deleting your account</h2>
+<p>Delete your account in the app or on the <a href="<?= e(url('/account-deletion')) ?>">Delete account</a> page, even if you no longer have the app. The account is deactivated at once and permanently deleted after <?= $grace ?> days. Until then you can cancel the deletion by signing in again.</p>
+
+<h2>9. Age</h2>
+<p>CITYROVA is for adults aged 18 and over only. If we learn that an account belongs to a minor, we will delete it.</p>
+
+<h2>10. Changes</h2>
+<p>If we change anything important in this policy, we will tell you in the app before it takes effect.</p>

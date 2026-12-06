@@ -33,7 +33,7 @@ final class OgImageController
             ]);
         }
         OgImageService::queue($type, $id);
-        return new Response((string) file_get_contents(CITYROVA_ROOT . '/public/assets/img/og-default.png'), 200, [
+        return new Response((string) file_get_contents(OgImageService::defaultFile()), 200, [
             'Content-Type' => 'image/png',
             'Cache-Control' => 'public, max-age=300',
         ]);

@@ -271,6 +271,7 @@ final class WalkSessionService
                 ['id' => $sessionId]
             );
             Database::execute('DELETE FROM walking_points WHERE session_id = :s', ['s' => $sessionId]);
+            LiveLocationService::endForSession($sessionId);
         });
     }
 
@@ -282,6 +283,7 @@ final class WalkSessionService
             throw new HttpException(409, 'SESSION_PROCESSING', __('walks.session_processing'));
         }
         self::purge([$sessionId]);
+        \Cityrova\Modules\Challenge\ChallengeService::recomputeForUser($userId);
     }
 
     /** Deletes sessions with their points (no FK on the partitioned table) and routes (FK cascade). */
@@ -380,6 +382,7 @@ final class WalkSessionService
             if ($changed === 0) {
                 return;
             }
+            LiveLocationService::endForSession($sessionId);
             self::closeSegment($sessionId, $finishedAt);
             Queue::push('walk.process', ['session_id' => $sessionId], self::QUEUE);
         });

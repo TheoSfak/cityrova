@@ -4,12 +4,23 @@ declare(strict_types=1);
 
 namespace Cityrova\Support;
 
-/** Human-friendly Greek dates for the website (Europe/Athens). */
+/** Human-friendly dates for the website (Europe/Athens), in the request's language. */
 final class Dates
 {
-    private const MONTHS = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+    private const MONTHS = [
+        'el' => ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'],
+        'en' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    ];
 
-    private const DAYS = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
+    private const DAYS = [
+        'el' => ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'],
+        'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    ];
+
+    private static function names(array $table): array
+    {
+        return $table[\Cityrova\Core\Lang::locale()] ?? $table['el'];
+    }
 
     /** Athens local time of an ISO instant. */
     public static function local(string $iso): \DateTimeImmutable
@@ -17,7 +28,7 @@ final class Dates
         return (new \DateTimeImmutable($iso))->setTimezone(new \DateTimeZone('Europe/Athens'));
     }
 
-    /** "Κυριακή 10 Μαΐ, 08:00" (year added when it is not this year). */
+    /** "Κυριακή 10 Μαΐ, 08:00" / "Sunday 10 May, 08:00" (year added when it is not this year). */
     public static function full(string $iso): string
     {
         $local = self::local($iso);
@@ -27,12 +38,12 @@ final class Dates
 
     public static function dayName(string $iso): string
     {
-        return self::DAYS[(int) self::local($iso)->format('w')];
+        return self::names(self::DAYS)[(int) self::local($iso)->format('w')];
     }
 
     public static function monthName(string $iso): string
     {
-        return self::MONTHS[(int) self::local($iso)->format('n') - 1];
+        return self::names(self::MONTHS)[(int) self::local($iso)->format('n') - 1];
     }
 
     public static function friendly(string $iso, ?int $now = null): string
@@ -52,7 +63,7 @@ final class Dates
             return __('time.hours', ['n' => intdiv($diff, 3600)]);
         }
         $local = (new \DateTimeImmutable('@' . $time))->setTimezone(new \DateTimeZone('Europe/Athens'));
-        $label = $local->format('j') . ' ' . self::MONTHS[(int) $local->format('n') - 1];
+        $label = $local->format('j') . ' ' . self::names(self::MONTHS)[(int) $local->format('n') - 1];
         return $local->format('Y') === gmdate('Y', $now ?? time()) ? $label : $label . ' ' . $local->format('Y');
     }
 }

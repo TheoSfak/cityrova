@@ -268,3 +268,67 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 .curated button { width: 100%; display: flex; gap: 0.8rem; align-items: center; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: 16px; padding: 0.6rem; }
 .curated img, .curated__noimg { width: 4.5rem; height: 4.5rem; border-radius: 12px; object-fit: cover; flex: none; background: var(--land); }
 .curated__text { display: grid; gap: 0.1rem; }
+
+/* ---------------------------------------------------------------- Phase 8: messages, live location, challenges */
+.home-chips { margin-top: 1rem; }
+.home-chips button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.5rem 0.95rem; font-size: 0.95rem; }
+.badge { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--bougainvillea); color: #fff; font-size: 0.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.badge[hidden] { display: none; }
+
+.following { display: grid; gap: 0.5rem; margin-top: 0.9rem; }
+.following:empty { display: none; }
+.follow-card { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; font: inherit; border: 0; border-radius: 18px; padding: 0.85rem 1rem; background: var(--sea); color: #fff; cursor: pointer; }
+.follow-card__go { margin-left: auto; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+.live-dot { fill: var(--bougainvillea); fill-opacity: 1; stroke: #fff; stroke-width: 4; }
+.live-dot--stale { fill: var(--ink-soft); }
+
+.inbox { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.inbox button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 0.6rem; text-align: left; font: inherit; color: inherit; border: 0; background: var(--paper); border-radius: 14px; padding: 0.75rem 0.9rem; cursor: pointer; }
+.inbox__preview { grid-column: 1; color: var(--ink-soft); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox__meta { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: grid; justify-items: end; gap: 0.25rem; color: var(--ink-soft); font-size: 0.8rem; }
+.inbox--unread .inbox__preview { color: var(--ink); font-weight: 600; }
+
+.thread-tools { margin-top: 0.6rem; }
+.thread-tools .button { padding: 0.45rem 0.8rem; font-size: 0.85rem; }
+.thread { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.msg { display: grid; justify-items: start; max-width: 85%; }
+.msg--mine { justify-self: end; justify-items: end; }
+.msg__bubble { background: var(--paper); border-radius: 18px 18px 18px 6px; padding: 0.55rem 0.85rem; overflow-wrap: anywhere; white-space: pre-line; }
+.msg--mine .msg__bubble { background: var(--ink); color: #fff; border-radius: 18px 18px 6px 18px; }
+.msg--mine .msg__bubble .muted { color: #B8C7CF; }
+.msg__bubble img { display: block; max-width: 100%; border-radius: 12px; margin: 0.15rem 0 0.3rem; }
+.msg__meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 0.15rem; display: flex; gap: 0.6rem; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+.thread__seen { text-align: right; margin-top: 0.3rem; min-height: 1.2em; }
+.composer { position: sticky; bottom: calc(var(--safe-bottom) + 4.6rem); display: flex; align-items: flex-end; gap: 0.5rem; margin-top: 0.8rem; background: var(--chalk); padding: 0.4rem 0; }
+.composer[hidden] { display: none; }
+.composer textarea { flex: 1; min-height: 2.7rem; max-height: 8rem; resize: vertical; margin: 0; }
+.composer .button { padding: 0.65rem 1rem; }
+.composer__photo { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; flex: none; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
+.composer__photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.progress { display: block; height: 0.55rem; border-radius: 999px; background: var(--land); overflow: hidden; margin: 0.45rem 0 0.25rem; }
+.progress i { display: block; height: 100%; border-radius: inherit; background: var(--bougainvillea); }
+.challenges { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.challenges button { width: 100%; display: grid; gap: 0.15rem; text-align: left; font: inherit; color: inherit; border: 0; background: var(--paper); border-radius: 16px; padding: 0.85rem 1rem; cursor: pointer; }
+.challenges__top { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.board li { display: grid; grid-template-columns: 1.8rem 1fr auto; align-items: center; gap: 0 0.5rem; background: var(--paper); border-radius: 12px; padding: 0.5rem 0.8rem; }
+.board li .progress { grid-column: 2 / span 2; margin: 0.3rem 0 0; height: 0.35rem; }
+.board--me { box-shadow: inset 0 0 0 2px var(--bougainvillea); }
+.board__rank { font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.board__value { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.wide { width: 100%; }
+
+/* ---------- report & block */
+.post { position: relative; }
+.post--more header { padding-right: 2.2rem; }
+.post__more { position: absolute; top: 0.45rem; right: 0.5rem; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.post__more:focus-visible { outline: 3px solid var(--bougainvillea); outline-offset: 1px; }
+.reasons { border: 0; padding: 0; margin: 0.9rem 0 0; display: grid; gap: 0.4rem; }
+.reasons legend { font-weight: 600; margin-bottom: 0.4rem; }
+.stack-form > label { display: block; margin-top: 0.9rem; }
+.stack-buttons { display: grid; gap: 0.5rem; margin-top: 1rem; }
+.people li button { margin-left: auto; }
+.row--tools { margin-top: 0.8rem; }
+.stack-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 0.35rem; }

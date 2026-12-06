@@ -27,8 +27,8 @@ android {
     defaultConfig {
         applicationId "gr.cityrova.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 7
-        versionName "0.7.0"
+        versionCode 8
+        versionName "0.8.0"
         manifestPlaceholders = [linkHost: linkHost]
         resValue "string", "cityrova_link_host", linkHost
         resValue "string", "cityrova_api_base", apiBase

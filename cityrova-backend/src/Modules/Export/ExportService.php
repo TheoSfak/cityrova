@@ -62,10 +62,10 @@ final class ExportService
                 expires_at = UTC_TIMESTAMP() + INTERVAL :ttl SECOND WHERE id = :id',
             ['h' => token_hash($token), 'k' => $fileKey, 'ttl' => self::TTL, 'id' => $exportId]
         );
-        Mailer::queue((string) $user['email'], __('mail.export_ready_subject'), 'export_ready', [
+        Mailer::queue((string) $user['email'], 'mail.export_ready_subject', 'export_ready', [
             'url' => absolute_url('/account/export/' . $token),
             'days' => (int) (self::TTL / 86400),
-        ]);
+        ], (string) ($user['locale'] ?? ''));
     }
 
     /** Returns the file path for a valid download token, or null. */
@@ -187,6 +187,9 @@ final class ExportService
             ],
             'consents' => Database::fetchAll('SELECT consent_type, version, source, accepted_at FROM privacy_consents WHERE user_id = :u ORDER BY id', $u),
             'posts' => $posts,
+            'direct_messages' => \Cityrova\Modules\Message\DirectMessageService::export($userId),
+            'challenges' => \Cityrova\Modules\Challenge\ChallengeService::export($userId),
+            'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),
             'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'reactions' => Database::fetchAll('SELECT post_id, reaction_type, created_at FROM post_reactions WHERE user_id = :u ORDER BY id', $u),
             'saved_posts' => Database::fetchAll('SELECT post_id, created_at FROM saved_posts WHERE user_id = :u', $u),

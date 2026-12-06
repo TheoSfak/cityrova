@@ -13,5 +13,10 @@ final class WalkProcessJob implements Job
     {
         ini_set('memory_limit', '512M');
         WalkProcessor::process((int) $payload['session_id']);
+        // Challenges count only processed, validated walks: recount the walker's running ones.
+        $session = \Cityrova\Modules\Walk\WalkSessionService::find((int) $payload['session_id']);
+        if ($session && $session['status'] === 'completed') {
+            \Cityrova\Modules\Challenge\ChallengeService::recomputeForUser((int) $session['user_id']);
+        }
     }
 }

@@ -5,10 +5,13 @@ declare(strict_types=1);
 use Cityrova\Api\V1\AccountController;
 use Cityrova\Api\V1\AuthController;
 use Cityrova\Api\V1\LinkController;
+use Cityrova\Api\V1\ChallengeController;
 use Cityrova\Api\V1\ClubController;
 use Cityrova\Api\V1\EventController;
 use Cityrova\Api\V1\MapController;
 use Cityrova\Api\V1\MediaController as ApiMediaController;
+use Cityrova\Api\V1\LiveLocationController;
+use Cityrova\Api\V1\MessageController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
 use Cityrova\Api\V1\PingController;
@@ -26,6 +29,7 @@ use Cityrova\Core\Middleware\VerifyCsrf;
 use Cityrova\Web\Controllers\AccountDeletionController;
 use Cityrova\Web\Controllers\Admin\AdminAuthController;
 use Cityrova\Web\Controllers\Admin\AuditController;
+use Cityrova\Web\Controllers\Admin\ChallengeAdminController;
 use Cityrova\Web\Controllers\Admin\CuratedController;
 use Cityrova\Web\Controllers\Admin\DashboardController;
 use Cityrova\Web\Controllers\Admin\JobController;
@@ -195,6 +199,35 @@ return static function (Router $r): void {
             $r->get('/routes/curated/{id:\d+}', [MapController::class, 'curatedShow']);
             $r->get('/routes/discover', [MapController::class, 'discover']);
 
+            // Direct Messages (Phase 8)
+            $r->get('/conversations', [MessageController::class, 'index']);
+            $r->post('/conversations', [MessageController::class, 'open']);
+            $r->get('/conversations/unread-count', [MessageController::class, 'unread']);
+            $r->get('/conversations/{id:\d+}', [MessageController::class, 'show']);
+            $r->patch('/conversations/{id:\d+}', [MessageController::class, 'update']);
+            $r->delete('/conversations/{id:\d+}', [MessageController::class, 'clear']);
+            $r->get('/conversations/{id:\d+}/messages', [MessageController::class, 'messages']);
+            $r->post('/conversations/{id:\d+}/messages', [MessageController::class, 'post']);
+            $r->delete('/conversations/{id:\d+}/messages/{messageId:\d+}', [MessageController::class, 'delete']);
+
+            // Live Location Sharing (Phase 8): the walker picks buddies; viewers see the latest position
+            $r->get('/walk-sessions/{id:\d+}/live-location', [LiveLocationController::class, 'viewers']);
+            $r->put('/walk-sessions/{id:\d+}/live-location', [LiveLocationController::class, 'share']);
+            $r->get('/live-locations', [LiveLocationController::class, 'index']);
+            $r->get('/live-locations/{id:\d+}', [LiveLocationController::class, 'show']);
+            $r->delete('/live-locations/{id:\d+}', [LiveLocationController::class, 'dismiss']);
+
+            // Challenges (Phase 8)
+            $r->get('/challenges', [ChallengeController::class, 'index']);
+            $r->post('/challenges', [ChallengeController::class, 'create']);
+            $r->get('/challenges/{id:\d+}', [ChallengeController::class, 'show']);
+            $r->patch('/challenges/{id:\d+}', [ChallengeController::class, 'update']);
+            $r->post('/challenges/{id:\d+}/cancel', [ChallengeController::class, 'cancel']);
+            $r->post('/challenges/{id:\d+}/join', [ChallengeController::class, 'join']);
+            $r->patch('/challenges/{id:\d+}/participation', [ChallengeController::class, 'updateParticipation']);
+            $r->delete('/challenges/{id:\d+}/participation', [ChallengeController::class, 'leave']);
+            $r->post('/challenges/{id:\d+}/invites', [ChallengeController::class, 'invite']);
+
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);
 
@@ -215,6 +248,7 @@ return static function (Router $r): void {
     $r->get('/safety', [PageController::class, 'safety']);
     $r->get('/robots.txt', [PageController::class, 'robots']);
     $r->get('/.well-known/assetlinks.json', [WellKnownController::class, 'assetLinks']);
+    $r->get('/.well-known/apple-app-site-association', [WellKnownController::class, 'appleAppSiteAssociation']);
     $r->get('/qr/play.svg', [HomeController::class, 'playQr']);
     $r->get('/media/{id:\d+}/{variant:full|thumb}', [MediaController::class, 'show']);
     $r->get('/account/export/{token:[A-Za-z0-9_-]{20,128}}', [ExportDownloadController::class, 'download']);
@@ -266,9 +300,12 @@ return static function (Router $r): void {
             $r->post('/curated/{id:\d+}/photos/{photoId:\d+}/cover', [CuratedController::class, 'cover'], [new AdminAuth('routes.curate')]);
             $r->get('/heatmaps', [CuratedController::class, 'heatmaps'], [new AdminAuth('routes.curate')]);
             $r->post('/heatmaps/rebuild', [CuratedController::class, 'rebuild'], [new AdminAuth('routes.curate')]);
+            $r->get('/challenges', [ChallengeAdminController::class, 'index'], [new AdminAuth('challenges.manage')]);
+            $r->post('/challenges', [ChallengeAdminController::class, 'store'], [new AdminAuth('challenges.manage')]);
+            $r->post('/challenges/{id:\d+}/status', [ChallengeAdminController::class, 'status'], [new AdminAuth('challenges.manage')]);
             $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);
-            $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
-            $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|event|event_message}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);
+            $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
+            $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);
         });
     });
 };

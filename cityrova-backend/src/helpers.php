@@ -53,6 +53,23 @@ function __(string $key, array $replace = []): string
     return Lang::get($key, $replace);
 }
 
+/**
+ * A site URL in one language: ?lang= is replaced, or dropped for the default language when $explicit
+ * is false (canonical links); the language switch passes $explicit to override a remembered choice.
+ */
+function with_lang(string $url, string $lang, bool $explicit = false): string
+{
+    [$base, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+    [$path, $query] = array_pad(explode('?', $base, 2), 2, '');
+    parse_str((string) $query, $params);
+    unset($params['lang']);
+    if ($explicit || $lang !== (string) config('app.locale', 'el')) {
+        $params['lang'] = $lang;
+    }
+    $qs = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    return $path . ($qs !== '' ? '?' . $qs : '') . ($fragment !== null ? '#' . $fragment : '');
+}
+
 function request_id(): string
 {
     return RequestContext::id();

@@ -6,32 +6,32 @@
 $min = (int) config('auth.password_min', 10);
 ?>
 <div class="form-page">
-    <h1>Νέος κωδικός</h1>
+    <h1><?= e(__('web.reset_title')) ?></h1>
     <?php if ($done): ?>
         <div class="notice" role="status">
-            <p><strong>Ο κωδικός σου άλλαξε.</strong> Για ασφάλεια σε αποσυνδέσαμε από όλες τις συσκευές. Συνδέσου ξανά στην εφαρμογή με τον νέο κωδικό.</p>
+            <p><strong><?= e(__('web.reset_done_strong')) ?></strong> <?= e(__('web.reset_done')) ?></p>
         </div>
     <?php elseif (!$valid): ?>
         <div class="notice notice--error" role="alert">
-            <p><strong>Ο σύνδεσμος δεν ισχύει πια.</strong> Μπορεί να έληξε ή να έχει ήδη χρησιμοποιηθεί.</p>
+            <p><strong><?= e(__('web.link_invalid_strong')) ?></strong> <?= e(__('web.link_invalid')) ?></p>
         </div>
-        <p><a class="button" href="<?= e(url('/forgot-password')) ?>">Ζήτησε νέο σύνδεσμο</a></p>
+        <p><a class="button" href="<?= e(url('/forgot-password')) ?>"><?= e(__('web.request_new_link')) ?></a></p>
     <?php else: ?>
         <form class="form" method="post" action="<?= e(url('/reset-password')) ?>" novalidate>
             <?= \Cityrova\Core\Csrf::field() ?>
             <input type="hidden" name="token" value="<?= e($token) ?>">
             <div class="field<?= isset($errors['password']) ? ' field--invalid' : '' ?>">
-                <label for="password">Νέος κωδικός</label>
+                <label for="password"><?= e(__('web.new_password')) ?></label>
                 <input id="password" name="password" type="password" autocomplete="new-password" minlength="<?= $min ?>" required>
-                <span class="field__hint">Τουλάχιστον <?= $min ?> χαρακτήρες.</span>
+                <span class="field__hint"><?= e(__('web.min_chars', ['n' => $min])) ?></span>
                 <?php if (isset($errors['password'])): ?><span class="field__error"><?= e($errors['password']) ?></span><?php endif; ?>
             </div>
             <div class="field<?= isset($errors['password_confirmation']) ? ' field--invalid' : '' ?>">
-                <label for="password_confirmation">Επανάληψη κωδικού</label>
+                <label for="password_confirmation"><?= e(__('web.repeat_password')) ?></label>
                 <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
                 <?php if (isset($errors['password_confirmation'])): ?><span class="field__error"><?= e($errors['password_confirmation']) ?></span><?php endif; ?>
             </div>
-            <button class="button" type="submit">Αποθήκευση κωδικού</button>
+            <button class="button" type="submit"><?= e(__('web.save_password')) ?></button>
         </form>
     <?php endif; ?>
 </div>

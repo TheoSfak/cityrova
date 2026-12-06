@@ -1,8 +1,8 @@
-# CITYROVA Google Play release (Phase 7)
+# CITYROVA Google Play release (Phase 7, updated for 0.8 in Phase 8)
 
 This is the checklist for the first Play release.
 
-- **Already done in the code:** app identity `gr.cityrova.app`, version 0.7.0 (versionCode 7), release build with R8 and resource shrinking, HTTPS-only network config, App Links, Install Referrer, Play compliance pages.
+- **Already done in the code:** app identity `gr.cityrova.app`, version 0.8.0 (versionCode 8), release build with R8 and resource shrinking, HTTPS-only network config, App Links, Install Referrer, Play compliance pages.
 - **Needs your accounts and keys:** the Play Console, the signing key, the production server and the listing. Steps marked **(you)** can't be done from the code.
 
 ## 1. Signing (you)
@@ -67,18 +67,23 @@ gradlew.bat bundleRelease
 
 | Data | Collected | Shared | Purpose | Optional | Notes |
 |---|---|---|---|---|---|
-| Precise location | Yes | No | App functionality (walk recording, routes) | Yes (only when you record a walk) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out |
+| Precise location | Yes | No | App functionality (walk recording, routes, live location sharing) | Yes (only when you record a walk) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out. Live location sharing (0.8) is off by default, per walk, to chosen Walking Buddies only: their latest point rounded to ~11 m, nothing inside privacy zones, ends with the walk |
 | Email address | Yes | No | Account management, communications | No | |
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
-| Messages, posts, comments | Yes | No | App functionality | Yes | |
-| App interactions (follows, reactions, cheers) | Yes | No | App functionality | Yes | |
+| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators |
+| App interactions (follows, reactions, cheers, challenges) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them |
 | Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled |
 
 - Encrypted in transit: **yes** (HTTPS only in release).
 - Users can request deletion: **yes**, in the app (link) and on the web.
 - Data is not sold.
+- Sharing with other users that the person starts (a message, a live location share) is not "sharing" in Play's Data safety sense, which covers transfers to third parties.
+- **User-generated content.** Play's UGC policy asks for in-app reporting of content and blocking of users. The app has both:
+  - "Report" on other people's posts (in the "⋯" menu), profiles, clubs, group walks, routes, Walking Buddies challenges and direct messages, with a reason and optional details;
+  - "Block" on profiles, in the post menu and in a message thread, and Settings → Blocked people to undo it.
+  - Moderators handle reports in `/admin/moderation`. The terms forbid harassment and hate speech.
 - Map tiles load from the configured tile server (OpenStreetMap by default), which sees the device's IP like any image request.
 
 ### Store listing (Greek first, English second)
@@ -115,3 +120,10 @@ gradlew.bat bundleRelease
   - App Links fired by intent open routes, walks, clubs, profiles and city pages;
   - a first launch with a referrer (debug intent extra) waits for sign-in, then opens the club.
 - Not verified: Play-delivered Install Referrer (needs a Play install), App Link domain verification (needs the live domain and the Play signing key), any real device.
+
+## 6. Version 0.8 (Phase 8)
+
+- New in the app: direct messages, live location sharing for a walk, challenges, English.
+- The location use is unchanged for the foreground-service declaration: still only during a walk the user started. Live location sharing reuses the points the recording already uploads.
+- Verified on the emulator (debug build): messages, live location (sharing and following), challenges (list, join, create, leaderboard), the English and Greek interfaces.
+- The iOS app has its own checklist: `IOS_RELEASE.md`.

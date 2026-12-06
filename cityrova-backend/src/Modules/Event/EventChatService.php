@@ -170,10 +170,9 @@ final class EventChatService
             return;
         }
         $sender = UserCards::one($senderId);
-        PushService::send(
+        PushService::sendLocalized(
             $recipients,
-            'CITYROVA',
-            __('push.event_message', ['name' => $sender['display_name'] ?? 'CITYROVA', 'title' => $event['title']]),
+            static fn (): string => __('push.event_message', ['name' => $sender['display_name'] ?? 'CITYROVA', 'title' => $event['title']]),
             ['type' => 'event_message', 'event_id' => (string) $eventId, 'event_slug' => $event['slug'], 'message_id' => (string) $messageId],
             'event-' . $eventId . '-chat'
         );

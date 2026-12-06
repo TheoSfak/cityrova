@@ -74,7 +74,7 @@ final class AuthService
         if ($existing) {
             // Tell the real owner, not the requester.
             if ($existing['status'] === 'active') {
-                Mailer::queue($data['email'], __('mail.existing_account_subject'), 'existing_account', [
+                Mailer::queue($data['email'], 'mail.existing_account_subject', 'existing_account', [
                     'resetUrl' => absolute_url('/forgot-password'),
                 ]);
             }
@@ -99,7 +99,7 @@ final class AuthService
     public static function sendVerificationEmail(int $userId, string $email, string $name): void
     {
         $token = UserTokenService::issue($userId, UserTokenService::EMAIL_VERIFICATION, (int) config('auth.email_verification_ttl'));
-        Mailer::queue($email, __('mail.verify_subject'), 'verify_email', [
+        Mailer::queue($email, 'mail.verify_subject', 'verify_email', [
             'name' => $name,
             'url' => absolute_url('/verify-email', ['token' => $token]),
         ]);
@@ -296,7 +296,7 @@ final class AuthService
             return;
         }
         $token = UserTokenService::issue((int) $user['id'], UserTokenService::PASSWORD_RESET, (int) config('auth.password_reset_ttl'));
-        Mailer::queue((string) $user['email'], __('mail.reset_subject'), 'reset_password', [
+        Mailer::queue((string) $user['email'], 'mail.reset_subject', 'reset_password', [
             'url' => absolute_url('/reset-password', ['token' => $token]),
         ]);
         AuditLog::record((int) $user['id'], 'auth.password_reset_requested', 'user', (int) $user['id'], [], $ip);

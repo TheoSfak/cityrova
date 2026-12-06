@@ -147,7 +147,7 @@ T::test('OG images: public data only, drawn once by the worker, 1200×630 PNG', 
 
     $count = static fn (): int => (int) Database::fetchValue(
         "SELECT COUNT(*) FROM jobs WHERE job = 'og.render' AND payload_json = :p AND reserved_at IS NULL",
-        ['p' => json_encode(['type' => 'route', 'id' => $route])]
+        ['p' => json_encode(['type' => 'route', 'id' => $route, 'locale' => 'el'])]
     );
     $before = $count();
     $url = OgImageService::url($spec);

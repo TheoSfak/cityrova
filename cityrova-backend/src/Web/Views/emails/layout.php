@@ -1,5 +1,5 @@
 <?php /** @var string $content */ /** @var string $subject */ ?><!DOCTYPE html>
-<html lang="el">
+<html lang="<?= e(\Cityrova\Core\Lang::locale()) ?>">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title><?= e($subject) ?></title></head>
 <body style="margin:0;padding:0;background:#EEF2EF;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:#14324A;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF2EF;padding:32px 12px;">
@@ -11,7 +11,7 @@
 </td></tr>
 </table>
 <p style="max-width:520px;font-size:12px;color:#46606F;line-height:1.5;margin:16px auto 0;">
-Λαμβάνεις αυτό το email επειδή κάποιος χρησιμοποίησε αυτή τη διεύθυνση στο CITYROVA. Αν δεν ήσουν εσύ, αγνόησέ το.
+<?= e(__('mail.footer')) ?>
 </p>
 </td></tr>
 </table>

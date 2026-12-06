@@ -66,6 +66,8 @@ final class ProfileViewService
             ],
             'can_view_content' => $canSee,
             'relationship' => $viewerId ? GraphService::relationship($viewerId, $userId) : null,
+            // Whether the app shows "Message": the profile owner's own rule (buddies / people they follow / nobody).
+            'can_message' => $viewerId && $viewerId !== $userId && \Cityrova\Modules\Message\DirectMessageService::canMessage($viewerId, $userId),
         ];
     }
 

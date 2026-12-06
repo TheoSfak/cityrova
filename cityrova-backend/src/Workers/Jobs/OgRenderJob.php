@@ -11,6 +11,6 @@ final class OgRenderJob implements Job
 {
     public function handle(array $payload): void
     {
-        OgImageService::render((string) ($payload['type'] ?? ''), (int) ($payload['id'] ?? 0));
+        OgImageService::render((string) ($payload['type'] ?? ''), (int) ($payload['id'] ?? 0), isset($payload['locale']) ? (string) $payload['locale'] : null);
     }
 }

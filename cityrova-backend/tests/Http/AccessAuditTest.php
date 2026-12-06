@@ -18,14 +18,17 @@ declare(strict_types=1);
 use Cityrova\Core\Database;
 use Cityrova\Core\Http\Router;
 use Cityrova\Modules\Admin\RoleService;
+use Cityrova\Modules\Challenge\ChallengeService;
 use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventChatService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Media\MediaService;
+use Cityrova\Modules\Message\DirectMessageService;
 use Cityrova\Modules\Ping\PingService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Modules\Walk\LiveLocationService;
 use Cityrova\Modules\Walk\MomentService;
 use Cityrova\Modules\Walk\PrivacyZoneService;
 use Cityrova\Modules\Walk\WalkProcessor;
@@ -70,6 +73,8 @@ const AUDIT_ALLOW = [
     'GET /api/v1/clubs/{id}' => 'a club card is public (private clubs hide posts and members, tested here)',
     'POST /api/v1/clubs/{id}/join' => 'joining is the public action; a private club turns it into a request',
     'DELETE /api/v1/clubs/{id}/membership' => "the caller's own membership",
+    'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
+    'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
     'GET /account/export/{token}' => 'random 256-bit token, expiring (tested in SocialApiTest)',
@@ -207,6 +212,27 @@ function audit_matrix(array $o): array
         ['B', 'DELETE', '/api/v1/safety/privacy-zones/{id}', '/api/v1/safety/privacy-zones/' . $v('Z'), null],
         ['B', 'GET', '/api/v1/media/{id}', '/api/v1/media/' . $v('MD'), null],
         ['B', 'GET', '/api/v1/routes/curated/{id}', '/api/v1/routes/curated/' . $v('CR'), null],
+        // Direct messages: the conversation is between A and X; B is outside it.
+        ['B', 'GET', '/api/v1/conversations/{id}', '/api/v1/conversations/' . $v('DM'), null],
+        ['B', 'PATCH', '/api/v1/conversations/{id}', '/api/v1/conversations/' . $v('DM'), ['muted' => true]],
+        ['B', 'DELETE', '/api/v1/conversations/{id}', '/api/v1/conversations/' . $v('DM'), null],
+        ['B', 'GET', '/api/v1/conversations/{id}/messages', '/api/v1/conversations/' . $v('DM') . '/messages', null],
+        ['B', 'POST', '/api/v1/conversations/{id}/messages', '/api/v1/conversations/' . $v('DM') . '/messages', ['body' => 'x']],
+        ['B', 'DELETE', '/api/v1/conversations/{id}/messages/{messageId}', '/api/v1/conversations/' . $v('DM') . '/messages/' . $v('DMM'), null],
+        ['C', 'GET', '/api/v1/conversations/{id}/messages', '/api/v1/conversations/' . $v('DM') . '/messages', null],
+        // Live location: A's walk in progress is shared with buddy X only.
+        ['B', 'GET', '/api/v1/walk-sessions/{id}/live-location', '/api/v1/walk-sessions/' . $v('LS') . '/live-location', null],
+        ['B', 'PUT', '/api/v1/walk-sessions/{id}/live-location', '/api/v1/walk-sessions/' . $v('LS') . '/live-location', ['viewer_ids' => []]],
+        ['B', 'GET', '/api/v1/live-locations/{id}', '/api/v1/live-locations/' . $v('LS'), null],
+        ['C', 'GET', '/api/v1/live-locations/{id}', '/api/v1/live-locations/' . $v('LS'), null],
+        // A buddies challenge of A's (X invited): invisible to B and to the blocked C.
+        ['B', 'GET', '/api/v1/challenges/{id}', '/api/v1/challenges/' . $v('CH'), null],
+        ['C', 'GET', '/api/v1/challenges/{id}', '/api/v1/challenges/' . $v('CH'), null],
+        ['B', 'PATCH', '/api/v1/challenges/{id}', '/api/v1/challenges/' . $v('CH'), ['title' => 'hacked']],
+        ['B', 'POST', '/api/v1/challenges/{id}/cancel', '/api/v1/challenges/' . $v('CH') . '/cancel', null],
+        ['B', 'POST', '/api/v1/challenges/{id}/join', '/api/v1/challenges/' . $v('CH') . '/join', null],
+        ['B', 'PATCH', '/api/v1/challenges/{id}/participation', '/api/v1/challenges/' . $v('CH') . '/participation', ['show_on_leaderboard' => false]],
+        ['B', 'POST', '/api/v1/challenges/{id}/invites', '/api/v1/challenges/' . $v('CH') . '/invites', ['user_ids' => [(int) $v('B')]]],
         // Share images exist only while there is a public page.
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/user/' . $v('PRIV') . '.png', null],
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/walk/' . $v('E') . '.png', null],
@@ -240,6 +266,12 @@ function audit_fingerprint(array $o): string
         $q('SELECT COUNT(*) AS n FROM walk_cheers WHERE session_id = :s', ['s' => $o['S']]),
         $q('SELECT id, status, deleted_at FROM media_files WHERE id = :m', ['m' => $o['MD']]),
         $q('SELECT route_id, status FROM curated_routes WHERE route_id = :cr', ['cr' => $o['CR']]),
+        $q('SELECT conversation_id, user_id, last_read_message_id, cleared_through_id, muted FROM dm_members WHERE conversation_id = :c ORDER BY user_id', ['c' => $o['DM']]),
+        $q('SELECT id, body, media_id, deleted_at FROM dm_messages WHERE conversation_id = :c ORDER BY id', ['c' => $o['DM']]),
+        $q('SELECT id, status FROM walking_sessions WHERE id = :s', ['s' => $o['LS']]),
+        $q('SELECT viewer_user_id, ended_at FROM live_location_shares WHERE session_id = :s ORDER BY viewer_user_id', ['s' => $o['LS']]),
+        $q('SELECT id, title, description, status, participant_count FROM challenges WHERE id = :c', ['c' => $o['CH']]),
+        $q('SELECT user_id, status, show_on_leaderboard FROM challenge_participants WHERE challenge_id = :c ORDER BY user_id', ['c' => $o['CH']]),
         $q('SELECT follower_user_id, followed_user_id, status FROM user_follows WHERE followed_user_id = :a OR follower_user_id = :b ORDER BY 1, 2', ['a' => $o['A'], 'b' => $o['A']]),
     ], JSON_UNESCAPED_UNICODE));
 }
@@ -286,6 +318,20 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
         @unlink($tmp);
         MediaService::process($o[$key]);
     }
+    // Phase 8: a conversation A–X, a walk in progress shared with X, a buddies challenge with X invited.
+    $o['DM'] = DirectMessageService::open($o['A'], ['user_id' => $o['X']])['id'];
+    $o['DMM'] = DirectMessageService::post($o['A'], $o['DM'], ['body' => 'Γεια σου'])['id'];
+    DirectMessageService::post($o['X'], $o['DM'], ['body' => 'Γεια']);
+    [$live] = WalkSessionService::start($o['A'], ['client_session_id' => 'e2e-acc-live-' . bin2hex(random_bytes(4)), 'started_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 60)]);
+    $o['LS'] = $live['id'];
+    WalkSessionService::addPoints($o['A'], $o['LS'], ['points' => [[
+        'client_point_id' => 'l0', 'lat' => 35.3391, 'lng' => 25.1442, 'recorded_at' => gmdate('Y-m-d\TH:i:s', time() - 20) . '.000Z', 'accuracy' => 5, 'sequence_number' => 0,
+    ]]]);
+    LiveLocationService::share($o['A'], $o['LS'], ['viewer_ids' => [$o['X']]]);
+    $o['CH'] = ChallengeService::create($o['A'], [
+        'kind' => 'buddies', 'title' => 'E2E 20 km', 'metric' => 'distance', 'goal_value' => 20000,
+        'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600), 'ends_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 7 * 86400), 'invite_ids' => [$o['X']],
+    ])['id'];
     $gpx = '<gpx><trk><trkseg><trkpt lat="35.3400" lon="25.1300"/><trkpt lat="35.3420" lon="25.1330"/><trkpt lat="35.3440" lon="25.1360"/></trkseg></trk></gpx>';
     $o['CR'] = CuratedRouteService::createTeam($o['A'], ['title' => 'E2E draft', 'city_id' => 1, 'difficulty' => 'easy', 'status' => 'draft'], $gpx);
 
@@ -306,6 +352,14 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     check_same(200, $own['status']);
     check_same(200, http('GET', "$base/api/v1/walk-events/{$o['E']}", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
     check_same(200, http('GET', "$base/api/v1/posts/{$o['Ppub']}", null, ['Authorization' => 'Bearer ' . $tok['B']])['status'], 'a public post is visible to a stranger');
+    check_same(200, http('GET', "$base/api/v1/conversations/{$o['DM']}/messages", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
+    check_same(200, http('GET', "$base/api/v1/walk-sessions/{$o['LS']}/live-location", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
+    check_same(200, http('GET', "$base/api/v1/challenges/{$o['CH']}", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
+    // The allowlisted DELETEs answer for anyone but touch only the caller's own rows (fingerprint below).
+    $mark = audit_fingerprint($o);
+    http('DELETE', "$base/api/v1/live-locations/{$o['LS']}", null, ['Authorization' => 'Bearer ' . $tok['B']]);
+    http('DELETE', "$base/api/v1/challenges/{$o['CH']}/participation", null, ['Authorization' => 'Bearer ' . $tok['B']]);
+    check_same($mark, audit_fingerprint($o), 'own-row DELETEs by a stranger change nothing of A\'s');
 });
 
 T::test('unauthenticated: every protected API route answers 401', function () use ($base, $routes, $norm) {
@@ -353,6 +407,6 @@ T::test('admin RBAC: a moderator gets exactly the pages the role allows', functi
 });
 
 Database::execute('DELETE FROM walking_routes WHERE id = :id', ['id' => $o['CR'] ?? 0]);
-Database::execute("DELETE FROM jobs WHERE id > :id AND job IN ('walk.process', 'walk.remask', 'heatmap.city', 'media.process', 'og.render', 'push.send', 'mail.send')", ['id' => $jobsBefore]);
+Database::execute("DELETE FROM jobs WHERE id > :id AND job IN ('walk.process', 'walk.remask', 'heatmap.city', 'media.process', 'og.render', 'push.send', 'mail.send', 'dm.push')", ['id' => $jobsBefore]);
 cleanup_test_users();
 Database::execute('DELETE FROM rate_limits');

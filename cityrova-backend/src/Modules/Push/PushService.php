@@ -37,6 +37,31 @@ final class PushService
     }
 
     /**
+     * Like send(), but the text is written once per language: $body() runs in each recipient's locale.
+     * @param callable():string $body
+     */
+    public static function sendLocalized(array $userIds, callable $body, array $data = [], ?string $collapseKey = null): array
+    {
+        $stats = ['sent' => 0, 'failed' => 0, 'removed' => 0];
+        $userIds = array_values(array_unique(array_map('intval', $userIds)));
+        if (!$userIds) {
+            return $stats;
+        }
+        [$in, $params] = Database::in($userIds, 'pl');
+        $byLocale = [];
+        foreach (Database::fetchAll("SELECT id, locale FROM users WHERE id IN ({$in})", $params) as $u) {
+            $byLocale[(string) $u['locale']][] = (int) $u['id'];
+        }
+        foreach ($byLocale as $locale => $ids) {
+            $result = \Cityrova\Core\Lang::using($locale, static fn (): array => self::send($ids, 'CITYROVA', $body(), $data, $collapseKey));
+            foreach ($stats as $k => $v) {
+                $stats[$k] = $v + $result[$k];
+            }
+        }
+        return $stats;
+    }
+
+    /**
      * Sends one message to every registered device of the given users.
      * @return array{sent:int, failed:int, removed:int}
      */

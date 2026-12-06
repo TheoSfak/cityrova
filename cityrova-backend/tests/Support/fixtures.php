@@ -44,6 +44,8 @@ function cleanup_test_users(): void
         [$in, $params] = Database::in($ids, 'cu');
         MediaService::purge(array_map('intval', array_column(Database::fetchAll("SELECT id FROM media_files WHERE owner_user_id IN ({$in})", $params), 'id')));
         Database::execute("DELETE FROM walking_clubs WHERE creator_user_id IN ({$in})", $params);
+        // Challenges keep their row when the creator goes (SET NULL); test ones go with the test users.
+        Database::execute("DELETE FROM challenges WHERE creator_user_id IN ({$in})", $params);
         [$in2, $params2] = Database::in($ids, 'cr');
         Database::execute("DELETE FROM user_reports WHERE reporter_user_id IN ({$in}) OR target_user_id IN ({$in2})", $params + $params2);
         Database::execute("DELETE FROM moderation_actions WHERE target_type = 'user' AND target_id IN ({$in})", $params);
@@ -74,12 +76,14 @@ function cleanup_test_users(): void
 /** Push jobs whose notifications or walk were deleted with the test users would only idle in the queue. */
 function drop_orphan_push_jobs(): void
 {
-    foreach (Database::fetchAll("SELECT id, job, payload_json FROM jobs WHERE job IN ('push.notifications', 'event.chat_push') AND reserved_at IS NULL") as $job) {
+    foreach (Database::fetchAll("SELECT id, job, payload_json FROM jobs WHERE job IN ('push.notifications', 'event.chat_push', 'dm.push') AND reserved_at IS NULL") as $job) {
         $payload = json_decode((string) $job['payload_json'], true) ?: [];
         if ($job['job'] === 'push.notifications') {
             $ids = array_map('intval', (array) ($payload['ids'] ?? []));
             [$in, $params] = $ids ? Database::in($ids, 'pj') : ['0', []];
             $alive = (bool) Database::fetchValue("SELECT 1 FROM notifications WHERE id IN ({$in}) LIMIT 1", $params);
+        } elseif ($job['job'] === 'dm.push') {
+            $alive = (bool) Database::fetchValue('SELECT 1 FROM dm_messages WHERE id = :id', ['id' => (int) ($payload['message_id'] ?? 0)]);
         } else {
             $alive = (bool) Database::fetchValue('SELECT 1 FROM walk_events WHERE id = :id', ['id' => (int) ($payload['event_id'] ?? 0)]);
         }

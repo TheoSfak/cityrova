@@ -5,7 +5,7 @@
 /** @var array $reports */
 /** @var ?string $flash */
 $stateLabels = ['visible' => 'Ορατό', 'flagged' => 'Επισημασμένο', 'removed' => 'Αφαιρέθηκε', 'active' => 'Ενεργό', 'suspended' => 'Σε αναστολή', 'archived' => 'Αρχειοθετημένο', 'cancelled' => 'Ακυρώθηκε', 'expired' => 'Έληξε', 'pending_deletion' => 'Προς διαγραφή', 'deleted' => 'Διαγράφηκε', 'missing' => 'Δεν υπάρχει', 'open' => 'Ανοιχτή', 'actioned' => 'Με ενέργεια', 'dismissed' => 'Απορρίφθηκε', 'scheduled' => 'Προγραμματισμένη', 'completed' => 'Ολοκληρώθηκε'];
-$typeLabels = ['user' => 'Χρήστης', 'post' => 'Ανάρτηση', 'comment' => 'Σχόλιο', 'club' => 'Club', 'ping' => 'Πρόσκληση για βόλτα', 'ping_message' => 'Μήνυμα βόλτας', 'event' => 'Ομαδική βόλτα', 'event_message' => 'Μήνυμα ομαδικής βόλτας'];
+$typeLabels = ['user' => 'Χρήστης', 'post' => 'Ανάρτηση', 'comment' => 'Σχόλιο', 'club' => 'Club', 'ping' => 'Πρόσκληση για βόλτα', 'ping_message' => 'Μήνυμα βόλτας', 'route' => 'Διαδρομή', 'event' => 'Ομαδική βόλτα', 'event_message' => 'Μήνυμα ομαδικής βόλτας', 'dm_message' => 'Προσωπικό μήνυμα', 'challenge' => 'Πρόκληση'];
 $reasonLabels = [
     'spam' => 'Spam', 'harassment' => 'Παρενόχληση', 'hate' => 'Μίσος', 'violence' => 'Βία', 'nudity' => 'Γυμνό',
     'unsafe_location' => 'Επικίνδυνη τοποθεσία', 'impersonation' => 'Πλαστοπροσωπία', 'underage' => 'Ανήλικος', 'other' => 'Άλλο',

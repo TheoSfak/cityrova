@@ -17,6 +17,7 @@ use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
 use Cityrova\Workers\Jobs\HeatmapCityJob;
+use Cityrova\Workers\Jobs\DirectMessagePushJob;
 use Cityrova\Workers\Jobs\OgRenderJob;
 use Cityrova\Workers\Jobs\Job;
 use Cityrova\Workers\Jobs\MediaProcessJob;
@@ -40,6 +41,7 @@ final class Worker
         'walk.remask' => WalkRemaskJob::class,
         'heatmap.city' => HeatmapCityJob::class,
         'og.render' => OgRenderJob::class,
+        'dm.push' => DirectMessagePushJob::class,
     ];
 
     private bool $stop = false;
@@ -96,6 +98,8 @@ final class Worker
         PingService::housekeeping();
         EventService::housekeeping();
         WalkSessionService::housekeeping();
+        \Cityrova\Modules\Walk\LiveLocationService::housekeeping();
+        \Cityrova\Modules\Challenge\ChallengeService::housekeeping();
         ExportService::purge();
         HeatmapService::schedule();
         \Cityrova\Modules\Share\OgImageService::sweep();

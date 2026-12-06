@@ -26,6 +26,8 @@ final class App
     {
         try {
             $request ??= Request::capture((string) config('app.base_path', ''));
+            Lang::setLocale(Lang::forRequest($request));
+            $this->rememberLanguage($request);
             $response = $this->router->dispatch($request);
         } catch (HttpException $e) {
             $response = $this->renderHttpException($e, $request ?? null);
@@ -42,6 +44,22 @@ final class App
             );
         }
         return $this->secure($response, $request ?? null);
+    }
+
+    /** A ?lang= choice on the site sticks for a year (a cookie with the two letters only). */
+    private function rememberLanguage(Request $request): void
+    {
+        $asked = $request->query['lang'] ?? null;
+        if ($request->isApi() || !Lang::isSupported($asked) || ($request->cookies[Lang::COOKIE] ?? null) === $asked || headers_sent()) {
+            return;
+        }
+        setcookie(Lang::COOKIE, $asked, [
+            'expires' => time() + 31536000,
+            'path' => '/' . ltrim((string) config('app.base_path', ''), '/'),
+            'secure' => (bool) config('app.secure_cookies'),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 
     private function renderHttpException(HttpException $e, ?Request $request): Response
@@ -73,7 +91,9 @@ final class App
 
         $type = $response->headers['Content-Type'] ?? '';
         if (str_starts_with($type, 'text/html')) {
-            $response->withHeader('X-Frame-Options', 'DENY')
+            $response->withHeader('Content-Language', Lang::locale())
+                ->withHeader('Vary', 'Accept-Language, Cookie')
+                ->withHeader('X-Frame-Options', 'DENY')
                 ->withHeader('Content-Security-Policy', implode('; ', [
                     "default-src 'self'",
                     "img-src 'self' data:" . self::tileOrigin(),

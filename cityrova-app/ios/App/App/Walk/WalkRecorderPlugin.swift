@@ -1,0 +1,225 @@
+// NOT YET COMPILED: written on Windows without Xcode. Build and test on a Mac before release
+// (docs/IOS_RELEASE.md). Port of android/.../walk/WalkRecorderPlugin.kt; keep the two in step.
+
+import Capacitor
+import CoreLocation
+import Foundation
+
+/**
+ * JavaScript bridge to the native walk recorder, with the same methods and events as on Android:
+ *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
+ *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
+ * iOS needs no notification permission for recording, so "notifications" always reads granted.
+ */
+@objc(WalkRecorderPlugin)
+public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
+    public let identifier = "WalkRecorderPlugin"
+    public let jsName = "WalkRecorder"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "configure", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setToken", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "resume", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "syncNow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setLiveCheers", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestPermissions", returnType: CAPPluginReturnPromise),
+    ]
+
+    private let store = WalkStore.shared
+    private let tracker = WalkTracker.shared
+    private var io: DispatchQueue { tracker.io }
+    private var permissionManager: CLLocationManager?
+    private var permissionCalls: [CAPPluginCall] = []
+
+    override public func load() {
+        DispatchQueue.main.async {
+            self.tracker.listener = { [weak self] status in self?.notifyListeners("walkUpdate", data: status) }
+            self.tracker.authListener = { [weak self] in self?.notifyListeners("authRequired", data: [:]) }
+            let pm = CLLocationManager()
+            pm.delegate = self
+            self.permissionManager = pm
+        }
+        // A walk was being recorded when the app was closed: pick it up again.
+        io.async {
+            if self.store.active() != nil {
+                DispatchQueue.main.async { self.tracker.handle(.recover) }
+            }
+        }
+    }
+
+    @objc func configure(_ call: CAPPluginCall) {
+        guard let base = call.getString("apiBase"), base.hasPrefix("https://") || base.hasPrefix("http://") else {
+            call.reject("apiBase must be an http(s) URL", "BAD_INPUT")
+            return
+        }
+        let token = call.getString("token")
+        io.async {
+            self.store.set(WalkSync.keyApiBase, base.hasSuffix("/") ? String(base.dropLast()) : base)
+            if let token { self.store.set(WalkSync.keyToken, token) }
+            call.resolve()
+            self.backgroundSync()
+        }
+    }
+
+    @objc func setToken(_ call: CAPPluginCall) {
+        let token = call.getString("token")
+        io.async {
+            self.store.set(WalkSync.keyToken, token)
+            call.resolve()
+            if token != nil { self.backgroundSync() }
+        }
+    }
+
+    @objc func start(_ call: CAPPluginCall) {
+        let liveCheers = call.getBool("liveCheers") ?? false
+        // CLLocationManager is read on the main thread only.
+        DispatchQueue.main.async {
+            guard Self.locationState(self.permissionManager?.authorizationStatus ?? .notDetermined) == "granted" else {
+                call.reject("Location permission is required", "PERMISSION")
+                return
+            }
+            self.io.async {
+                if self.store.active() != nil {
+                    call.reject("A walk is already being recorded", "ACTIVE")
+                    return
+                }
+                guard let s = self.store.create(now: nowMs(), liveCheers: liveCheers) else {
+                    call.reject("Could not start the walk", "STORE")
+                    return
+                }
+                DispatchQueue.main.async {
+                    self.tracker.handle(.start)
+                    call.resolve(["clientSessionId": s.clientId])
+                }
+            }
+        }
+    }
+
+    @objc func pause(_ call: CAPPluginCall) { transition(call, .pause) { id, now in self.store.pause(id, now: now) } }
+    @objc func resume(_ call: CAPPluginCall) { transition(call, .resume) { id, now in self.store.resume(id, now: now) } }
+    @objc func finish(_ call: CAPPluginCall) { transition(call, .finish) { id, now in self.store.finish(id, now: now) } }
+    @objc func cancel(_ call: CAPPluginCall) { transition(call, .cancel) { id, now in self.store.cancel(id, now: now) } }
+
+    @objc func status(_ call: CAPPluginCall) {
+        io.async {
+            let s = self.store.active()
+            var out: [String: Any] = [
+                "state": s?.state ?? "idle",
+                "elapsedMs": s?.elapsedMs(nowMs()) ?? 0,
+                "distanceMeters": s?.distance ?? 0.0,
+                "points": s?.recorded ?? 0,
+                "segment": s?.segment ?? 0,
+                "pending": self.store.pendingCount(),
+                "unsentWalks": self.store.unsent().count,
+                "liveCheers": s?.liveCheers ?? false,
+                "configured": self.store.get(WalkSync.keyApiBase) != nil,
+                "hasToken": self.store.get(WalkSync.keyToken) != nil,
+            ]
+            if let s { out["clientSessionId"] = s.clientId }
+            if let id = s?.serverId { out["serverId"] = id }
+            if let last = self.store.get(WalkSync.keyLastFinished).flatMap({ Int64($0) }) { out["lastFinishedServerId"] = last }
+            // The last fix stays on the phone except for a Walk Moment the user adds (the server rounds it).
+            if let s, let lat = s.lastLat, let lng = s.lastLng {
+                var fix: [String: Any] = ["lat": lat, "lng": lng]
+                if let at = s.lastTs { fix["at"] = at }
+                out["lastFix"] = fix
+            }
+            call.resolve(out)
+        }
+    }
+
+    @objc func syncNow(_ call: CAPPluginCall) {
+        io.async {
+            let r = WalkSync.shared.syncOnce()
+            if r == .auth_required { self.notifyListeners("authRequired", data: [:]) }
+            var out: [String: Any] = ["result": r.rawValue, "pending": self.store.pendingCount(), "unsentWalks": self.store.unsent().count]
+            if let last = self.store.get(WalkSync.keyLastFinished).flatMap({ Int64($0) }) { out["lastFinishedServerId"] = last }
+            call.resolve(out)
+        }
+    }
+
+    @objc func setLiveCheers(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled") ?? false
+        io.async {
+            guard let s = self.store.active() else {
+                call.reject("No walk is being recorded", "NO_WALK")
+                return
+            }
+            self.store.setLiveCheers(s.clientId, enabled)
+            var out: [String: Any] = ["liveCheers": enabled]
+            if let id = s.serverId { out["serverId"] = id }
+            call.resolve(out)
+        }
+    }
+
+    // ------------------------------------------------------------------ permissions
+
+    @objc override public func checkPermissions(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(self.permissionResult())
+        }
+    }
+
+    /// Asks for "When In Use" only; recording with the screen off works with it (background mode "location").
+    @objc override public func requestPermissions(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let pm = self.permissionManager, pm.authorizationStatus == .notDetermined else {
+                call.resolve(self.permissionResult())
+                return
+            }
+            self.permissionCalls.append(call)
+            pm.requestWhenInUseAuthorization()
+        }
+    }
+
+    public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard manager.authorizationStatus != .notDetermined, !permissionCalls.isEmpty else { return }
+        let result = permissionResult()
+        permissionCalls.forEach { $0.resolve(result) }
+        permissionCalls.removeAll()
+    }
+
+    private func permissionResult() -> [String: Any] {
+        let status = permissionManager?.authorizationStatus ?? .notDetermined
+        return ["location": Self.locationState(status), "notifications": "granted"]
+    }
+
+    private static func locationState(_ status: CLAuthorizationStatus) -> String {
+        switch status {
+        case .authorizedWhenInUse, .authorizedAlways: return "granted"
+        case .notDetermined: return "prompt"
+        default: return "denied"
+        }
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private func transition(_ call: CAPPluginCall, _ action: WalkTracker.Action, _ change: @escaping (String, Int64) -> Void) {
+        io.async {
+            guard let s = self.store.active() else {
+                call.reject("No walk is being recorded", "NO_WALK")
+                return
+            }
+            change(s.clientId, nowMs())
+            let state = self.store.session(s.clientId)?.state
+            DispatchQueue.main.async {
+                self.tracker.handle(action)
+                call.resolve(["state": state ?? "idle"])
+            }
+        }
+    }
+
+    /// Sends leftovers of earlier walks while no walk is running (the tracker handles the rest).
+    private func backgroundSync() {
+        guard store.active() == nil else { return }
+        if WalkSync.shared.syncOnce() == .auth_required {
+            notifyListeners("authRequired", data: [:])
+        }
+    }
+}

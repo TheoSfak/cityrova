@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Modules\Notification;
 
 use Cityrova\Core\Database;
+use Cityrova\Core\Lang;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\Push\PushService;
 use Cityrova\Modules\Social\UserCards;
@@ -22,6 +23,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
+        'live_location_shared', 'challenge_invite', 'challenge_completed',
     ];
 
     public const PUSH_TYPES = [
@@ -30,6 +32,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
+        'live_location_shared', 'challenge_invite', 'challenge_completed',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void
@@ -62,7 +65,7 @@ final class NotificationService
         }
         [$in, $params] = Database::in($ids, 'np');
         $rows = Database::fetchAll(
-            "SELECT n.* FROM notifications n JOIN users u ON u.id = n.user_id AND u.status = 'active'
+            "SELECT n.*, u.locale FROM notifications n JOIN users u ON u.id = n.user_id AND u.status = 'active'
              WHERE n.id IN ({$in}) AND n.pushed_at IS NULL AND n.read_at IS NULL",
             $params
         );
@@ -70,10 +73,10 @@ final class NotificationService
         foreach ($rows as $n) {
             $payload = $n['payload_json'] ? (array) json_decode($n['payload_json'], true) : [];
             $actor = $n['actor_user_id'] !== null ? ($actors[(int) $n['actor_user_id']] ?? null) : null;
-            $body = __('push.' . $n['event_type'], [
+            $body = Lang::using((string) $n['locale'], static fn (): string => __('push.' . $n['event_type'], [
                 'name' => $actor['display_name'] ?? 'CITYROVA',
                 'title' => (string) ($payload['title'] ?? ''),
-            ]);
+            ]));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
             foreach ($payload as $key => $value) {
                 if (is_scalar($value) && $key !== 'title') {

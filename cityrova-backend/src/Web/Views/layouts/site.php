@@ -5,6 +5,10 @@ $pageDescription = $description ?? __('site.meta_description');
 $canonical = $canonical ?? null;
 $showAppBanner = $showAppBanner ?? false;
 $bodyClass = $bodyClass ?? '';
+$locale = \Cityrova\Core\Lang::locale();
+$otherLocale = $locale === 'el' ? 'en' : 'el';
+// The page in each language: the canonical URL plus ?lang=en for English (hreflang alternates).
+$here = $canonical ?? absolute_url(strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/');
 ?><!DOCTYPE html>
 <html lang="<?= e(\Cityrova\Core\Lang::locale()) ?>">
 <head>
@@ -13,14 +17,17 @@ $bodyClass = $bodyClass ?? '';
     <title><?= e($pageTitle) ?></title>
     <meta name="description" content="<?= e($pageDescription) ?>">
     <meta name="theme-color" content="#14324A">
-    <?php if ($canonical): ?><link rel="canonical" href="<?= e($canonical) ?>"><?php endif; ?>
+    <?php if ($canonical): ?><link rel="canonical" href="<?= e(with_lang($canonical, $locale)) ?>">
+    <link rel="alternate" hreflang="el" href="<?= e(with_lang($canonical, 'el')) ?>">
+    <link rel="alternate" hreflang="en" href="<?= e(with_lang($canonical, 'en')) ?>">
+    <link rel="alternate" hreflang="x-default" href="<?= e(with_lang($canonical, 'el')) ?>"><?php endif; ?>
     <meta property="og:site_name" content="CITYROVA">
     <meta property="og:type" content="<?= e($ogType ?? 'website') ?>">
     <meta property="og:title" content="<?= e($pageTitle) ?>">
     <meta property="og:description" content="<?= e($pageDescription) ?>">
-    <meta property="og:locale" content="el_GR">
-    <?php if ($canonical): ?><meta property="og:url" content="<?= e($canonical) ?>"><?php endif; ?>
-    <meta property="og:image" content="<?= e(!empty($ogImage) ? $ogImage : absolute_url('/assets/img/og-default.png')) ?>">
+    <meta property="og:locale" content="<?= $locale === 'en' ? 'en_GB' : 'el_GR' ?>">
+    <?php if ($canonical): ?><meta property="og:url" content="<?= e(with_lang($canonical, $locale)) ?>"><?php endif; ?>
+    <meta property="og:image" content="<?= e(!empty($ogImage) ? $ogImage : absolute_url('/assets/img/' . basename(\Cityrova\Modules\Share\OgImageService::defaultFile()))) ?>">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="<?= e($pageTitle) ?>">
@@ -70,6 +77,7 @@ $bodyClass = $bodyClass ?? '';
             <a href="<?= e(url('/safety')) ?>"><?= e(__('site.nav_safety')) ?></a>
             <a href="<?= e(url('/account-deletion')) ?>"><?= e(__('site.nav_deletion')) ?></a>
             <a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a>
+            <a class="site-footer__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>"><?= $otherLocale === 'en' ? 'English' : 'Ελληνικά' ?></a>
         </nav>
         <p class="site-footer__legal">© <?= gmdate('Y') ?> <?= e(config('app.legal_entity')) ?>. <?= e(__('site.footer_age')) ?></p>
     </div>

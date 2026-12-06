@@ -80,9 +80,10 @@ final class UserService
     {
         return Database::transaction(static function () use ($data): int {
             $userId = Database::insert(
-                'INSERT INTO users (email, password_hash, google_sub, email_verified_at, status, token_version, created_at, updated_at)
-                 VALUES (:email, :ph, :gs, :ev, \'active\', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+                'INSERT INTO users (email, password_hash, google_sub, email_verified_at, status, locale, token_version, created_at, updated_at)
+                 VALUES (:email, :ph, :gs, :ev, \'active\', :loc, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
                 [
+                    'loc' => \Cityrova\Core\Lang::locale(),
                     'email' => $data['email'] ?? null,
                     'ph' => $data['password_hash'] ?? null,
                     'gs' => $data['google_sub'] ?? null,
@@ -136,7 +137,7 @@ final class UserService
     public static function me(int $userId): ?array
     {
         $row = Database::fetch(
-            'SELECT u.id, u.email, u.email_verified_at, u.status, u.google_sub, u.password_hash, u.created_at,
+            'SELECT u.id, u.email, u.email_verified_at, u.status, u.locale, u.google_sub, u.password_hash, u.created_at,
                     p.username, p.display_name, p.bio, p.date_of_birth, p.age_visibility, p.city_id,
                     p.avatar_media_id, p.cover_media_id, p.profile_visibility,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
@@ -160,6 +161,7 @@ final class UserService
             'email' => $row['email'],
             'email_verified' => $row['email_verified_at'] !== null,
             'status' => $row['status'],
+            'locale' => $row['locale'],
             'has_password' => $row['password_hash'] !== null,
             'google_linked' => $row['google_sub'] !== null,
             'created_at' => iso8601($row['created_at']),
@@ -251,7 +253,7 @@ final class UserService
             'default_post_visibility' => $visibility,
             'allow_walk_pings' => 'bool',
             'allow_live_cheers' => 'bool',
-            'allow_messages_from' => 'in:buddies,nobody',
+            'allow_messages_from' => 'in:buddies,following,nobody',
             'contribute_city_heatmap' => 'bool',
         ]);
         if (!$data) {

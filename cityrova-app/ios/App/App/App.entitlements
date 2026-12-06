@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal Links (spec 5.3): shared routes, walks, clubs, profiles and city pages open in the app.
+	     The site proves the link with /.well-known/apple-app-site-association (IOS_APP_IDS in .env). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:$(CITYROVA_LINK_HOST)</string>
+	</array>
+</dict>
+</plist>

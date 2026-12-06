@@ -17,10 +17,18 @@ use RuntimeException;
  */
 final class Mailer
 {
-    /** Queue an email for asynchronous delivery. */
-    public static function queue(string $to, string $subject, string $template, array $data = []): void
+    /**
+     * Queue an email for asynchronous delivery. $subject is a lang key or plain text; with $locale
+     * (the recipient's language, for mail sent outside their own request) both are written in it.
+     */
+    public static function queue(string $to, string $subject, string $template, array $data = [], ?string $locale = null): void
     {
-        $html = View::render('emails/' . $template, $data + ['subject' => $subject], 'emails/layout');
+        [$subject, $html] = \Cityrova\Core\Lang::using($locale, static function () use ($subject, $template, $data): array {
+            $subject = str_starts_with($subject, 'mail.') ? __($subject) : $subject;
+            $local = 'emails/' . \Cityrova\Core\Lang::locale() . '/' . $template;
+            $view = is_file(CITYROVA_ROOT . '/src/Web/Views/' . $local . '.php') ? $local : 'emails/el/' . $template;
+            return [$subject, View::render($view, $data + ['subject' => $subject], 'emails/layout')];
+        });
         Queue::push('mail.send', ['to' => $to, 'subject' => $subject, 'html' => $html], 'mail');
     }
 
