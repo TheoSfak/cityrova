@@ -566,6 +566,57 @@ T::test('reports: walks and chat messages can be reported; moderators remove and
     Database::execute("DELETE FROM audit_logs WHERE target_type IN ('event','event_message') AND target_id IN (:e, :m)", ['e' => $ev['id'], 'm' => $m['id']]);
 });
 
+T::test('people suggestions: followers, walk companions, then people followed by those you follow', function () {
+    $me = make_user('sgme', 'public');
+    $fan = make_user('sgfan', 'public');         // follows me, not followed back
+    $org = make_user('sgorg', 'public');         // organised a walk I went on
+    $walker = make_user('sgwalker', 'public');   // went on it too
+    $friend = make_user('sgfriend', 'public');
+    $friend2 = make_user('sgfriend2', 'private');
+    $two = make_user('sgtwo', 'public');         // followed by two people I follow
+    $one = make_user('sgone', 'private');        // followed by one
+    $muted = make_user('sgmuted', 'public');
+    $blocked = make_user('sgblocked', 'public');
+    $back = make_user('sgback', 'public');       // we follow each other already
+    GraphService::follow($fan, $me);
+    GraphService::follow($muted, $me);
+    GraphService::mute($me, $muted);
+    GraphService::follow($blocked, $me);
+    GraphService::block($me, $blocked);
+    GraphService::follow($back, $me);
+    GraphService::follow($me, $back);
+    GraphService::follow($me, $friend);
+    GraphService::follow($me, $friend2);
+    GraphService::acceptRequest($friend2, $me);
+    foreach ([[$friend, $two], [$friend2, $two], [$friend, $one], [$friend, $me]] as [$a, $b]) {
+        GraphService::follow($a, $b);
+    }
+    check(!in_array($one, array_column(GraphService::suggested($me, 20), 'id'), true), 'a follow request is not a follow');
+    GraphService::acceptRequest($one, $friend);
+    $event = EventService::create($org, gw_input())['id'];
+    EventService::join($me, $event, ['safety_ack' => true]);
+    EventService::join($walker, $event, ['safety_ack' => true]);
+    gw_shift($event, -4 * 3600);
+
+    $rows = GraphService::suggested($me, 20);
+    $got = array_map(static fn ($r) => [$r['id'], $r['reason'], $r['mutual_count']], $rows);
+    $walked = array_slice($got, 1, 2);
+    sort($walked);
+    $expectWalked = [[$org, 'walked_together', null], [$walker, 'walked_together', null]];
+    sort($expectWalked);
+    check_same([$fan, 'follows_you', null], $got[0] ?? null, 'a follower I do not follow back comes first');
+    check_same($expectWalked, $walked, 'then the people from the walk');
+    check_same([[$two, 'mutual', 2], [$one, 'mutual', 1]], array_slice($got, 3), 'then by how many I follow follow them');
+    check_same(5, count($rows), 'never myself, people I follow, muted or blocked people');
+    check_same(['none', true], [$rows[0]['following'], $rows[0]['follows_you']], 'how I stand with them');
+    check_same('private', $rows[4]['profile_visibility']);
+    check(!array_key_exists('email', $rows[0]) && !array_key_exists('date_of_birth', $rows[0]), 'no private fields');
+
+    GraphService::follow($me, $fan);
+    check(!in_array($fan, array_column(GraphService::suggested($me, 20), 'id'), true), 'gone once followed');
+    check_same([], GraphService::suggested(make_user('sgnew', 'public'), 20), 'nobody for a new account');
+});
+
 T::test('export and account deletion: walks, participations and messages', function () {
     $org = make_user('gdorg');
     $a = make_user('gda');

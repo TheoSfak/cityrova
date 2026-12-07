@@ -18,6 +18,12 @@ final class SocialController
         return Response::ok(GraphService::search($r->userId(), (string) $r->input('q', ''), $r->input('limit')));
     }
 
+    /** GET /users/suggested — people to follow, for Discover. */
+    public function suggested(Request $r): Response
+    {
+        return Response::ok(GraphService::suggested($r->userId(), $r->input('limit')));
+    }
+
     public function show(Request $r): Response
     {
         return Response::ok(ProfileViewService::byId($r->userId(), (int) $r->param('id')));

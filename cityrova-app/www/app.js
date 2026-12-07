@@ -12,7 +12,9 @@ import {
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
-import { viewUser, bindPeopleSearch } from './people.js';
+import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
+import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
+import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 
 const VERSION = '0.8';
 
@@ -79,6 +81,8 @@ const VIBES = {
     city_lights: ['🌃', tr('Φώτα της πόλης')], nature: ['🌿', tr('Φύση')],
 };
 const VISIBILITY = { buddies: 'Walking Buddies', followers: tr('Ακόλουθοι'), public: tr('Δημόσια') };
+// What a feed card says about a walk that is no longer ahead (texts shared with the walk screen).
+const WALK_STATE = { live: tr('Η βόλτα γίνεται τώρα.'), ended: tr('Η βόλτα έχει γίνει.'), cancelled: tr('Η βόλτα ακυρώθηκε.') };
 const STATUS = { processing: tr('Επεξεργασία'), completed: tr('Ολοκληρώθηκε'), failed: tr('Απέτυχε'), recording: tr('Καταγραφή'), paused: tr('Παύση') };
 const VALIDATION = { valid: null, too_short: tr('Πολύ μικρή'), suspicious: tr('Ύποπτη ταχύτητα'), pending: null };
 
@@ -149,11 +153,14 @@ let cleanup = null;
 // The five tabs of the spec (§3.1). Every other screen belongs to the tab it lives under; a shared-link
 // screen ('link') stays under the tab it was opened from.
 const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
-/** Screens that stay under the tab they were opened from (a shared link, a post, writing a post, a person and their lists). */
-const STAYS = new Set(['link', 'post', 'compose', 'user', 'people']);
+/**
+ * Screens that stay under the tab they were opened from: a shared link, a post, writing a post, a person and their
+ * lists, and a group walk or club with their screens (a walk opens from the Feed, a club from the Profile tab too).
+ */
+const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
-    messages: 'home', thread: 'home', follow: 'home', challenges: 'discover', challenge: 'discover',
+    messages: 'home', thread: 'home', follow: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
 /**
@@ -215,6 +222,8 @@ function render(view, arg, tab) {
         editProfile: viewEditProfile, people: viewPeople, requests: viewRequests, safety: viewSafety, zone: viewZone,
         post: viewPost, compose: viewCompose, saved: viewSaved, user: viewUser,
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
+        events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
+        clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
     })[view](arg);
     window.scrollTo(0, 0);
 }
@@ -714,9 +723,15 @@ function postCard(p, opts = {}) {
     const comments = p.comment_count === 0 ? tr('Σχόλιο') : p.comment_count === 1 ? tr('1 σχόλιο') : tr('{n} σχόλια', { n: p.comment_count });
     return `<article class="post post--more" data-post-id="${p.id}">
         <button type="button" class="post__more" data-more aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>
-        <header><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· ${esc(p.club.name)}</span>` : ''}
+        <header><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· <button type="button" class="post__club" data-club-of>${esc(p.club.name)}</button></span>` : ''}${p.type === 'club_announcement' ? ` <span class="tag">📣 ${tr('Ανακοίνωση')}</span>` : ''}
             <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></header>
         ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${esc(p.text)}</p>` : ''}
+        ${p.walk_event ? `<button type="button" class="post__event" data-event-of>
+            <strong>🚶 ${esc(p.walk_event.title)}</strong>
+            <span class="muted small">${esc(when(p.walk_event.starts_at))}</span>
+            <span class="muted small">📍 ${esc(p.walk_event.meeting_point_label)} · ${p.walk_event.participant_count === 1 ? tr('1 συμμετέχει') : tr('{n} συμμετέχουν', { n: p.walk_event.participant_count })}</span>
+            ${WALK_STATE[p.walk_event.phase] ? `<span class="tag">${WALK_STATE[p.walk_event.phase]}</span>` : ''}
+        </button>` : p.type === 'walk_invitation' ? `<p class="muted small">${tr('Η ομαδική βόλτα δεν είναι πια διαθέσιμη.')}</p>` : ''}
         ${w ? `
             ${w.route.polyline_shareable.length ? `<canvas class="post__map" data-post="${p.id}" ${opts.full ? '' : 'data-open'} width="800" height="440" aria-label="${tr('Η διαδρομή')}"></canvas>` : ''}
             <div class="post__stats">
@@ -1697,72 +1712,13 @@ async function linkRoute(link) {
     fitTo(map, bounds, r.city?.center);
 }
 
-async function linkWalk(link) {
-    const e = (await api('/walk-events/' + link.id)).data;
-    if (current !== 'link') return;
-    const mine = e.my_participation?.status;
-    const state = e.status === 'cancelled' ? tr('Ακυρώθηκε')
-        : mine === 'going' ? tr('Είσαι μέσα') : mine === 'pending' ? tr('Περιμένει έγκριση') : mine === 'invited' ? tr('Σε προσκάλεσαν')
-        : e.phase === 'upcoming' ? null : e.phase === 'live' ? tr('Η βόλτα γίνεται τώρα') : tr('Η βόλτα έχει γίνει');
-    const canJoin = !!e.can?.join;
-    app.innerHTML = `${linkHead(e.title, esc(when(e.starts_at)))}
-        <div class="stats">
-            <div><strong>${esc(e.meeting_point.label)}</strong><span>${tr('σημείο συνάντησης')}</span></div>
-            <div><strong>${e.participant_count}</strong><span>${e.max_participants ? (tr('από') + ' ') + e.max_participants + (' ' + tr('θέσεις')) : tr('συμμετέχουν')}</span></div>
-            <div><strong>~${e.expected_duration_minutes}′</strong><span>${tr('διάρκεια')}</span></div>
-        </div>
-        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} <button type="button" class="linkish" data-organizer>${esc(name(e.organizer))}</button>${e.club ? ' · ' + esc(e.club.name) : ''}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
-        ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
-        ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
-        ${canJoin ? `<form id="join" style="margin-top:1rem">
-            ${e.safety_notice ? `<p class="muted small">${esc(e.safety_notice)}</p><label class="check" style="margin-top:0.5rem"><input type="checkbox" name="ack" required> ${tr('Το κατάλαβα')}</label>` : ''}
-            <p class="error" id="err" role="alert"></p>
-            <button class="button button--route" type="submit">${e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
-        </form>` : ''}
-        <div class="row">${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-            ${e.my_participation?.role === 'organizer' ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}</div>`;
-    linkBind(link);
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }));
-    app.querySelector('[data-organizer]')?.addEventListener('click', () => show('user', e.organizer.id));
-    app.querySelector('#join')?.addEventListener('submit', async (ev) => {
-        ev.preventDefault();
-        const btn = ev.target.querySelector('button');
-        btn.disabled = true;
-        try {
-            await api('/walk-events/' + e.id + '/join-requests', { method: 'POST', body: { safety_ack: !!ev.target.ack?.checked } });
-            if (current === 'link') linkWalk(link);
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
-            btn.disabled = false;
-        }
-    });
+/** A shared link to a group walk or a club opens its screen, with "Open page" for the website's. */
+function linkWalk(link) {
+    return viewEvent(link.id, 'link', link.web_url);
 }
 
-async function linkClub(link) {
-    const c = (await api('/clubs/' + link.id)).data;
-    if (current !== 'link') return;
-    const status = c.membership?.status;
-    app.innerHTML = `${linkHead(c.name, `Walking Club${c.city ? ' · ' + esc(cityName(c.city)) : ''} · ${c.member_count} ${c.member_count === 1 ? tr('μέλος') : tr('μέλη')}`)}
-        ${c.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(c.description)}</p>` : ''}
-        ${status === 'active' ? `<p class="notice" style="margin-top:1rem">${tr('Είσαι μέλος.')}</p>` : status === 'pending' ? `<p class="notice" style="margin-top:1rem">${tr('Το αίτημά σου περιμένει έγκριση.')}</p>` : ''}
-        <p class="error" id="err" role="alert"></p>
-        <div class="row">
-            ${!status ? `<button class="button button--route" data-join>${c.visibility === 'private' ? tr('Αίτημα συμμετοχής') : tr('Γίνε μέλος')}</button>` : ''}
-            ${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-            ${c.membership?.role === 'admin' && status === 'active' ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
-        </div>`;
-    linkBind(link);
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('club', c.id));
-    app.querySelector('[data-join]')?.addEventListener('click', async (ev) => {
-        ev.target.disabled = true;
-        try {
-            await api('/clubs/' + c.id + '/join', { method: 'POST' });
-            if (current === 'link') linkClub(link);
-        } catch (err) {
-            app.querySelector('#err').textContent = err.message;
-            ev.target.disabled = false;
-        }
-    });
+function linkClub(link) {
+    return viewClub(link.id, 'link', link.web_url);
 }
 
 /** A shared link to a person opens their profile, with "Open page" for the website's. */
@@ -1843,11 +1799,9 @@ async function viewProfile() {
 
     api('/clubs?mine=1&limit=20').then((r) => {
         if (current !== 'profile') return;
-        app.querySelector('#my-clubs').innerHTML = r.data.length ? `<ul class="cards">${r.data.map((c) => `<li><button type="button" data-club="${c.id}">
-            <strong>${esc(c.name)}</strong>
-            <span class="muted small">${c.city ? esc(cityName(c.city)) + ' · ' : ''}${c.member_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: c.member_count })}</span>
-        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν είσαι μέλος σε κανένα Walking Club. Θα τα βρεις στην Ανακάλυψη.')}</p>`;
-        app.querySelectorAll('[data-club]').forEach((b) => b.addEventListener('click', () => show('link', 'club:' + b.dataset.club)));
+        const box = app.querySelector('#my-clubs');
+        box.innerHTML = r.data.length ? `<ul class="cards">${r.data.map(clubCard).join('')}</ul>` : `<p class="muted">${tr('Δεν είσαι μέλος σε κανένα Walking Club. Θα τα βρεις στην Ανακάλυψη.')}</p>`;
+        bindClubCards(box);
     }).catch((e) => { if (current === 'profile') app.querySelector('#my-clubs').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
 
     // My posts, newest first, 10 at a time.
@@ -1882,45 +1836,72 @@ async function viewProfile() {
 
 // ------------------------------------------------------------------ discover tab
 
-const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
-
+/**
+ * Discover: find people (and people you may know), group walks, Walking Clubs, the city's curated routes and
+ * challenges. Each section shows a few, with the whole list one tap away.
+ */
 async function viewDiscover() {
     app.innerHTML = `
         <h1>${tr('Ανακάλυψη')}</h1>
         <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
             <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <ul class="people people--list people--results" id="people" aria-live="polite"></ul>
-        <h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
+        <section id="suggest-box" hidden>
+            <h2 class="section-title">${tr('Ίσως γνωρίζεις')}</h2>
+            <ul class="people people--list people--results" id="suggest"></ul>
+        </section>
+        <div class="section-head"><h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
+            <button type="button" class="linkish" data-go="events">${tr('Όλες')} ›</button></div>
         <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <h2 class="section-title">Walking Clubs</h2>
+        <div class="row"><button type="button" class="button button--quiet" data-new-walk>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
+        <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
+            <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
         <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <h2 class="section-title">${tr('Για να περπατήσεις')}</h2>
-        <nav class="menu">
-            <button type="button" data-curated><span>🗺️ ${tr('Επιλεγμένες διαδρομές της πόλης')}</span><span aria-hidden="true">›</span></button>
+        <div class="section-head"><h2 class="section-title">${tr('Επιλεγμένες διαδρομές')}</h2>
+            <button type="button" class="linkish" data-curated>${tr('Στον χάρτη')} ›</button></div>
+        <div id="curated"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <nav class="menu" style="margin-top:1.2rem">
             <button type="button" data-go="challenges"><span>🏅 ${tr('Προκλήσεις')}</span><span aria-hidden="true">›</span></button>
         </nav>`;
     app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
-    app.querySelector('[data-go]').addEventListener('click', () => show('challenges'));
+    app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+    app.querySelector('[data-new-walk]').addEventListener('click', () => show('eventEdit', {}));
 
     // People: searched as typed; each result can be followed from the list.
     onLeave(bindPeopleSearch(app.querySelector('#people-q'), app.querySelector('#people'), returning));
+    peopleSuggestions(app.querySelector('#suggest'), app.querySelector('#suggest-box'));
 
-    const fill = (id, html) => { if (current === 'discover') app.querySelector(id).innerHTML = html; };
+    const fill = (id, html) => {
+        if (current !== 'discover') return null;
+        const box = app.querySelector(id);
+        box.innerHTML = html;
+        return box;
+    };
     api('/walk-events?scope=upcoming&limit=5').then((r) => {
-        fill('#events', r.data.length ? `<ul class="cards">${r.data.map((e) => `<li><button type="button" data-walk="${e.id}">
-            <strong>${esc(e.title)}</strong>
-            <span class="muted small">${esc(when(e.starts_at))}</span>
-            <span class="muted small">📍 ${esc(e.meeting_point?.label || '')}${e.pace ? ' · ' + esc(PACE[e.pace] || '') : ''} · ${e.participant_count === 1 ? tr('1 συμμετέχει') : tr('{n} συμμετέχουν', { n: e.participant_count ?? 0 })}</span>
-        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις.')}</p>`);
-        app.querySelectorAll('[data-walk]').forEach((b) => b.addEventListener('click', () => show('link', 'walk:' + b.dataset.walk)));
+        const box = fill('#events', r.data.length ? `<ul class="cards">${r.data.map(eventCard).join('')}</ul>`
+            : `<p class="muted">${tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις.')}</p>`);
+        if (box) bindEventCards(box);
     }).catch((e) => fill('#events', `<p class="error">${esc(e.message)}</p>`));
     api('/clubs?limit=5').then((r) => {
-        fill('#clubs', r.data.length ? `<ul class="cards">${r.data.map((c) => `<li><button type="button" data-club="${c.id}">
-            <strong>${esc(c.name)}</strong>
-            <span class="muted small">${c.city ? esc(cityName(c.city)) + ' · ' : ''}${c.member_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: c.member_count })}${c.membership?.status === 'active' ? ' · ' + tr('Είσαι μέλος') : ''}</span>
-        </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ακόμη Walking Club.')}</p>`);
-        app.querySelectorAll('[data-club]').forEach((b) => b.addEventListener('click', () => show('link', 'club:' + b.dataset.club)));
+        const box = fill('#clubs', r.data.length ? `<ul class="cards">${r.data.map(clubCard).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ακόμη Walking Club.')}</p>`);
+        if (box) bindClubCards(box);
     }).catch((e) => fill('#clubs', `<p class="error">${esc(e.message)}</p>`));
+    (async () => {
+        cities ??= (await api('/cities')).data;
+        mapState.city ??= await homeCity();
+        if (!mapState.city) return fill('#curated', `<p class="muted">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`);
+        const r = await api('/routes/curated?city=' + encodeURIComponent(mapState.city));
+        const list = r.data.slice(0, 3);
+        const box = fill('#curated', list.length ? `<ul class="curated">${list.map((c) => `
+            <li><button type="button" data-route="${c.id}">
+                ${c.cover ? `<img src="${esc(mediaUrl(c.cover.thumb_url))}" alt="">` : '<span class="curated__noimg"></span>'}
+                <span class="curated__text">
+                    <strong>${esc(c.title || tr('Διαδρομή'))}</strong>
+                    <span class="muted small">${km(c.distance_meters)} km${c.estimated_minutes ? ' · ~' + c.estimated_minutes + (' ' + tr('λεπ.')) : ''}${c.difficulty ? ' · ' + esc(DIFFICULTY[c.difficulty] || '') : ''}</span>
+                </span>
+            </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`);
+        box?.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => curatedDetail(list.find((c) => c.id === Number(b.dataset.route)))));
+    })().catch((e) => fill('#curated', `<p class="error">${esc(e.message)}</p>`));
 }
 
 // ------------------------------------------------------------------ settings

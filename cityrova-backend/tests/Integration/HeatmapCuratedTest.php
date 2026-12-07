@@ -104,13 +104,15 @@ T::test('personal heatmap: a valid walk records its cells; only its owner reads 
     check_same('1', (string) $byCell[H3::latLngToCell(HC_LAT, hc_east(750), 10)], 'the middle does');
     check_same((new DateTimeImmutable('now', new DateTimeZone('Europe/Athens')))->modify('-1 hour')->format('Y-m-d'), $rows[0]['visit_date'], 'local date');
 
-    $mine = HeatmapService::personal($u[1], ['period' => 'month']);
+    // Periods around the walk's own local date, so the test also holds in the first hour of a week or a month.
+    $day = $rows[0]['visit_date'];
+    $mine = HeatmapService::personal($u[1], ['period' => 'month', 'date' => $day]);
     check_same(count($rows), count($mine['cells']));
     check_same([1, 1, 2000], [$mine['stats']['walks'], count($mine['routes']), (int) round($mine['stats']['distance_meters'] / 100) * 100]);
     check(count($mine['routes'][0]['polyline']) >= 1, 'the owner gets their full line');
     check_same(6, count($mine['cells'][0]['boundary']));
     check_same(1, $mine['max_walks']);
-    $coarse = HeatmapService::personal($u[1], ['period' => 'week', 'res' => 9]);
+    $coarse = HeatmapService::personal($u[1], ['period' => 'week', 'res' => 9, 'date' => $day]);
     check(count($coarse['cells']) < count($mine['cells']), 'parents merge cells');
     check_same(9, H3::getResolution(H3::fromString($coarse['cells'][0]['id'])));
     check_same([], HeatmapService::personal($u[1], ['period' => 'day', 'date' => '2026-01-01'])['cells'], 'outside the period');

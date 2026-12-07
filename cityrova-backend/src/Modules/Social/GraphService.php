@@ -287,33 +287,106 @@ final class GraphService
         }
         $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($query)) . '%';
         $rows = Database::fetchAll(
-            "SELECT p.user_id, p.profile_visibility FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
+            "SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
              WHERE (p.username LIKE :q OR p.display_name LIKE :q2 OR p.display_name LIKE :q3)"
             . self::notBlockedSql('p.user_id', $viewerId) .
             ' ORDER BY (p.username = :exact) DESC, p.username LIMIT ' . Cursor::limit($limit, 20, 30),
             ['q' => $like, 'q2' => $like, 'q3' => '% ' . $like, 'exact' => mb_strtolower($query)] + self::notBlockedParams($viewerId)
         );
-        $ids = array_map(static fn ($r) => (int) $r['user_id'], $rows);
-        $cards = UserCards::load($ids);
-        // How the viewer stands with each person, so a result can say Follow, Requested or Following without opening it.
-        $following = $followsYou = [];
-        if ($ids && $viewerId) {
-            [$in, $params] = Database::in($ids, 'sr');
-            foreach (Database::fetchAll("SELECT followed_user_id AS id, status FROM user_follows WHERE follower_user_id = :v AND followed_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
-                $following[(int) $f['id']] = $f['status'];
+        return self::withStanding($viewerId, array_map(static fn ($r) => (int) $r['user_id'], $rows));
+    }
+
+    /**
+     * People the viewer may want to follow, for Discover: who follows them and is not followed back, who went
+     * on a group walk with them, and who is followed by people they follow (lists they can already see).
+     * Never themselves, anyone they follow or asked to follow, muted, blocked either way, or inactive.
+     * Each comes with `reason` (follows_you, walked_together, mutual) and, for mutual, `mutual_count`.
+     * @return list<array>
+     */
+    public static function suggested(int $viewerId, mixed $limit): array
+    {
+        $limit = Cursor::limit($limit, 10, 20);
+        $why = [];
+        $add = static function (array $rows, string $reason) use (&$why): void {
+            foreach ($rows as $r) {
+                $why[(int) $r['id']] ??= ['reason' => $reason, 'n' => (int) ($r['n'] ?? 0)];
             }
-            foreach (Database::fetchAll("SELECT follower_user_id AS id FROM user_follows WHERE followed_user_id = :v AND status = 'accepted' AND follower_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
-                $followsYou[(int) $f['id']] = true;
+        };
+        $add(Database::fetchAll(
+            "SELECT follower_user_id AS id FROM user_follows WHERE followed_user_id = :v AND status = 'accepted'
+             ORDER BY accepted_at DESC LIMIT 30",
+            ['v' => $viewerId]
+        ), 'follows_you');
+        $add(Database::fetchAll(
+            "SELECT o.user_id AS id, MAX(e.ends_at) AS last_walk FROM walk_event_participants me
+             JOIN walk_events e ON e.id = me.event_id AND e.status NOT IN ('cancelled', 'removed') AND e.ends_at <= UTC_TIMESTAMP()
+             JOIN walk_event_participants o ON o.event_id = me.event_id AND o.user_id <> me.user_id AND o.status = 'going'
+             WHERE me.user_id = :v AND me.status = 'going'
+             GROUP BY o.user_id ORDER BY last_walk DESC LIMIT 30",
+            ['v' => $viewerId]
+        ), 'walked_together');
+        $add(Database::fetchAll(
+            "SELECT f2.followed_user_id AS id, COUNT(*) AS n FROM user_follows f1
+             JOIN user_follows f2 ON f2.follower_user_id = f1.followed_user_id AND f2.status = 'accepted'
+             WHERE f1.follower_user_id = :v AND f1.status = 'accepted'
+             GROUP BY f2.followed_user_id ORDER BY n DESC LIMIT 30",
+            ['v' => $viewerId]
+        ), 'mutual');
+        unset($why[$viewerId]);
+        if (!$why) {
+            return [];
+        }
+        [$in, $params] = Database::in(array_keys($why), 'sg');
+        $allowed = Database::fetchAll(
+            "SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
+             WHERE p.user_id IN ({$in})
+               AND NOT EXISTS (SELECT 1 FROM user_follows mf WHERE mf.follower_user_id = :v1 AND mf.followed_user_id = p.user_id)
+               AND NOT EXISTS (SELECT 1 FROM user_mutes mm WHERE mm.muter_user_id = :v2 AND mm.muted_user_id = p.user_id)"
+            . self::notBlockedSql('p.user_id', $viewerId),
+            $params + ['v1' => $viewerId, 'v2' => $viewerId] + self::notBlockedParams($viewerId)
+        );
+        $rank = ['follows_you' => 0, 'walked_together' => 1, 'mutual' => 2];
+        $ids = array_map(static fn ($r) => (int) $r['user_id'], $allowed);
+        usort($ids, static fn (int $a, int $b) => [$rank[$why[$a]['reason']], -$why[$a]['n'], $a] <=> [$rank[$why[$b]['reason']], -$why[$b]['n'], $b]);
+        $out = [];
+        foreach (self::withStanding($viewerId, array_slice($ids, 0, $limit)) as $card) {
+            $w = $why[$card['id']];
+            $out[] = $card + ['reason' => $w['reason'], 'mutual_count' => $w['reason'] === 'mutual' ? $w['n'] : null];
+        }
+        return $out;
+    }
+
+    /**
+     * People cards, in the given order, with how the viewer stands with each person, so a row can say
+     * Follow, Requested or Following without opening the profile.
+     * @param list<int> $ids
+     * @return list<array>
+     */
+    private static function withStanding(int $viewerId, array $ids): array
+    {
+        $cards = UserCards::load($ids);
+        $following = $followsYou = $visibility = [];
+        if ($ids) {
+            [$in, $params] = Database::in($ids, 'sr');
+            foreach (Database::fetchAll("SELECT user_id, profile_visibility FROM user_profiles WHERE user_id IN ({$in})", $params) as $p) {
+                $visibility[(int) $p['user_id']] = $p['profile_visibility'];
+            }
+            if ($viewerId) {
+                foreach (Database::fetchAll("SELECT followed_user_id AS id, status FROM user_follows WHERE follower_user_id = :v AND followed_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
+                    $following[(int) $f['id']] = $f['status'];
+                }
+                foreach (Database::fetchAll("SELECT follower_user_id AS id FROM user_follows WHERE followed_user_id = :v AND status = 'accepted' AND follower_user_id IN ({$in})", ['v' => $viewerId] + $params) as $f) {
+                    $followsYou[(int) $f['id']] = true;
+                }
             }
         }
         $out = [];
-        foreach ($rows as $r) {
-            $id = (int) $r['user_id'];
+        foreach ($ids as $id) {
             if (!isset($cards[$id])) {
                 continue;
             }
             $out[] = $cards[$id] + [
-                'profile_visibility' => $r['profile_visibility'],
+                'profile_visibility' => $visibility[$id] ?? 'private',
                 'is_self' => $id === $viewerId,
                 'following' => $following[$id] ?? 'none',
                 'follows_you' => isset($followsYou[$id]),

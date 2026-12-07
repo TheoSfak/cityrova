@@ -446,3 +446,20 @@ label textarea { font-weight: 400; }
 .me .tag { display: inline-block; margin-top: 0.3rem; }
 .stats--links button:disabled { cursor: default; color: inherit; opacity: 1; }
 button.board__who { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+
+/* ---------- group walks and clubs (Phase 9 step 6) */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.section-head .linkish { margin-top: 1.75rem; flex: none; }
+.cards button.card-row { display: flex; align-items: center; gap: 0.7rem; }
+.cards button.card-row > span { display: grid; gap: 0.2rem; min-width: 0; }
+.lmap--small { height: 30vh; min-height: 200px; }
+.meet-dot { fill: var(--bougainvillea); fill-opacity: 0.9; stroke: #fff; stroke-width: 3; }
+.thread--group .msg__who { background: none; border: 0; padding: 0 0.2rem; font: inherit; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.row--tight { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin: 0; }
+.row--tight .button { padding-inline: 0.9rem; }
+.people li .row--tight { margin-left: auto; }
+.row--fields { margin-top: 0; }
+.row--fields label { flex: 1 1 9rem; }
+.avatar-pick { display: flex; align-items: center; gap: 1rem; }
+.post__club { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.post__event { display: grid; gap: 0.2rem; width: 100%; margin-top: 0.7rem; text-align: left; font: inherit; color: var(--ink); background: var(--land); border: 0; border-left: 4px solid var(--sea); border-radius: 0 14px 14px 0; padding: 0.7rem 0.9rem; cursor: pointer; }

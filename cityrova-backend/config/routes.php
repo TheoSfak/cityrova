@@ -80,6 +80,7 @@ return static function (Router $r): void {
 
             // People & graph
             $r->get('/users/search', [SocialController::class, 'search']);
+            $r->get('/users/suggested', [SocialController::class, 'suggested']);
             $r->get('/users/by-username/{username:[a-z0-9._]{3,30}}', [SocialController::class, 'showByUsername']);
             $r->get('/users/{id:\d+}', [SocialController::class, 'show']);
             $r->get('/users/{id:\d+}/posts', [SocialController::class, 'posts']);

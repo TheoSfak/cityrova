@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-06 (Phase 9 in progress: steps 1–5 done)_
+_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–6 done)_
 
 ## Environment
 
@@ -787,7 +787,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–5 of 10 done)
+## Phase 9: The full social app on Android (in progress: steps 1–6 of 10 done)
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1079,4 +1079,92 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Co-walk posts:** a tagged companion who stops following the post's owner can no longer see a followers-only co-walk post, even though it shows their walk. This is the existing visibility rule, unchanged here.
 - **Search** needs 2 characters, and shows no "suggested people". Suggestions come with Discover (step 6).
 - **WebView crash:** Android System WebView 147 on the emulator crashed once (SIGILL in WebView's own memory-trim code) after Home was pressed. This is not the app's code. The app needed relaunching and a new sign-in. Watch for it on real phones.
+- Nothing here was tried on a real phone.
+
+### Step 6: Discover ✅
+
+**Done**
+- **Discover** is now a hub, top to bottom:
+  - Find people (step 5);
+  - **"Ίσως γνωρίζεις" (People you may know):** up to 5 people, each with the reason and a Follow button that works in place. The section hides itself when there is nobody to suggest;
+  - **group walks:** the next 5 you can see, "All ›" and "＋ New group walk";
+  - **Walking Clubs:** 5, with "All ›";
+  - **curated routes:** 3 for your city, each opening its route screen, and "On the map ›";
+  - Challenges.
+- **Group walks:**
+  - **The list:** Upcoming (with a city filter), Mine and Past, 20 at a time with "More". Each card says where you stand: you organise it, going, waiting for approval, invited, cancelled; and for a past walk, "You organised it" or "You were there". New chat messages are counted on the card.
+  - **A walk:** date, place name, people, duration, distance, pace, organiser (opens their profile) and club (opens the club).
+    - The meeting point on a small map, only for the people going. The server gives its coordinates to nobody else.
+    - **Join** shows the safety notice first, when the server asks for it (the organiser is not your Walking Buddy), and needs the box ticked. A walk with approval says "Ask to join", then "Waiting for approval" with Cancel request. An invitation shows "I'm coming".
+    - **Chat**, **Who is going**, **Leave** (asks first), Open page and Report.
+    - **After the walk:** "Thank the organiser" and the **walk album**. People who went add photos and remove their own (asks first). A walk that has happened says "Who came" and offers no Leave.
+  - **The organiser:**
+    - **Edit walk**: everything but the city and who sees it. The meeting point is sent only if the pin moved;
+    - **Cancel walk** (asks first; everyone going is told);
+    - "N requests to join ›", which opens **People and invitations**: approve or decline requests; invite people you follow or who follow you (an invitation counts as approval); remove someone (asks first).
+    - Once a walk is cancelled or over, those tools go and the screen is just "Participants".
+  - **New group walk:** title, description, date and time, duration, distance, pace, most people, approval, city, who sees it (everyone, your Walking Buddies, only people you invite, or the members of one of your clubs), and posting an invitation to the feed.
+    - **The meeting point:** move the map until the pin is on the spot, and name the place.
+    - **The walk is not created until you tick that the place is public** (a square, a park, a museum entrance), not a home.
+  - **The walk chat:** like a conversation, with polling while it is open; each message shows who wrote it (tap for their profile), Delete for your own, Report for others, and photos. After it closes it says so.
+- **Walking Clubs:**
+  - **The list:** All or Mine, search by name (from 2 characters), a city filter, and "＋ New Walking Club".
+  - **A club:** picture, description, members (opens the list), Join or Ask to join, its upcoming walks, its posts (or a notice for a private club you are not in), Leave or Cancel request (asks first; the last member is warned), Open page and Report.
+  - **Members** post to the club through the post composer; staff can mark a post as an announcement ("📣 Announcement" on the card). Members also start a club walk, with the club already chosen.
+  - **Admin tools:** approve or decline requests, change a role (asks first), remove a member and optionally ban them (two questions), edit the club (picture, name, description, open or private; going private asks first). Moderators manage members only.
+- **The feed:**
+  - a walk invitation card opens the walk and says when it was cancelled, has happened or is under way;
+  - a club's name on a post opens the club.
+- **Server:** `GET /users/suggested?limit=` (10 by default, at most 20). It lists, in this order:
+  - people who follow you;
+  - people you went on a group walk with (both going, the walk over, not cancelled or removed);
+  - people followed by those you follow, most shared follows first.
+  - It leaves out you, anyone you follow or asked to follow, muted and blocked people (either way) and closed accounts.
+  - Each person comes with the reason, the count of shared follows, and the same follow state as search. It uses only follows and walks the viewer already takes part in.
+
+**Tested**
+- `php tests/run.php`: **164 tests**. The full run gave 163 passed and 1 failed; the failing test then passed after the fix below (7 passed, 0 failed in `HeatmapCuratedTest`). One new test in `GroupWalksTest`, covering people suggestions:
+  - the order of the three reasons;
+  - a pending follow request does not count;
+  - the exclusions and the follow state;
+  - someone you follow leaves the list;
+  - a new account gets an empty list.
+- `npm run check`: 671 texts, all translated; native check passes.
+- **Emulator** (debug build). `[DEV]` data from a scratch script, removed afterwards with every file it made: an account, five people, three walks (open, with approval, and one that took place two hours earlier with a chat and an album photo), a public club with an announcement, and a private club the account runs, with a member and a request.
+- **English:**
+  - **the feed:** the invitation cards open the walk under the Feed tab;
+  - **joining:** the safety notice; joining with it ticked (database: going, notice accepted); the meeting map appears after joining;
+  - **chat:** sending, and a message from another person arriving by polling within 7 seconds, with their name and Report;
+  - **Discover:** suggestions with all three reasons; following from a suggestion (database: accepted);
+  - **a walk with approval:** Ask to join, then Cancel request with a real tap on the confirmation;
+  - **the past walk:** Thank (database, and the organiser's notification); adding an album photo through Android's photo picker (database: ready, location and camera details removed); removing it with a real tap on the confirmation;
+  - **creating a walk:** refused until the public place box was ticked; created with a moved pin (database: the new coordinates, 10:00 Athens stored as 08:00 UTC, and the feed invitation);
+  - **as organiser:**
+    - editing (most people and approval);
+    - inviting two people;
+    - approving one request and declining another (two requests made on the server);
+    - removing an invitation and cancelling the walk, both with real taps on the confirmation.
+    - The database showed each state, and the notifications for the invitations, requests, approval and cancellation.
+  - **clubs:**
+    - joining the public club and seeing its announcement;
+    - posting to it;
+    - in the private club: approving a request, making a member moderator, then removing and banning another member, all confirmed with real taps. The server then refused that person's new request;
+    - editing the description, a club walk (created for the club, then listed on the club with its post), and creating a club.
+- **Greek:** the feed (with the cancelled walk's card), Discover with the suggestions, the walks list and Past, the cancelled walk, a club and its members.
+- **Found and fixed during the run:**
+  - **A walk that had happened** said "You are going." and offered Leave. It now says "Who came", and its card says "You were there".
+  - **The album** showed on upcoming and cancelled walks. It now shows once the walk has started.
+  - **The Edit buttons** on a walk and a club read "Processing" in English, because they shared a Greek word with the upload status. They now say "Edit walk" and "Edit club".
+  - **A cancelled walk** still offered the organiser requests, invitations and Remove, and its feed card looked like a live invitation.
+  - **A test** (`HeatmapCuratedTest`) failed in the first hour of a Monday: its walk, an hour old, fell in the previous week. It now asks for the week and month around the walk's own date. Step 6 did not change that code.
+
+**Not done / known gaps**
+- **Curated routes on Discover were not seen with data:** the development database has no curated routes for Heraklion. Only the empty message was seen.
+- **Not tried on the emulator:**
+  - a photo in the walk chat (the same upload code as the album and conversations), and deleting a chat message;
+  - a club picture;
+  - the moderator's view of the members;
+  - leaving a club as its last member;
+  - the club name search and the Mine filter.
+- **Invitations:** a person whose invitation is withdrawn keeps the invitation notification. What it opens then was not tried.
 - Nothing here was tried on a real phone.

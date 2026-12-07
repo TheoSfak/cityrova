@@ -73,6 +73,9 @@ function bindCard(card, p, opts) {
     });
     // The people who walked together (a co-walk post): my own name opens my Profile.
     card.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.person))));
+    // An invitation post opens its group walk; a club post's club name opens the club.
+    card.querySelector('[data-event-of]')?.addEventListener('click', () => show('event', p.walk_event.id));
+    card.querySelector('[data-club-of]')?.addEventListener('click', () => show('club', p.club.id));
     if (!opts.full) {
         card.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => show('post', p.id)));
     }
@@ -332,9 +335,10 @@ async function uploadPhotos(files, onEach) {
     return ids;
 }
 
-/** arg: { edit: post } to edit one of mine; otherwise a new post. */
+/** arg: { edit: post } to edit one of mine; { club: { id, name, staff } } for a post in a club; otherwise a new post. */
 export async function viewCompose(arg = {}) {
     const edit = arg.edit || null;
+    const club = edit ? edit.club : arg.club || null;
     const title = edit ? tr('Επεξεργασία ανάρτησης') : tr('Νέα ανάρτηση');
     app.innerHTML = `${backButton}
         <h1>${title}</h1>
@@ -345,12 +349,13 @@ export async function viewCompose(arg = {}) {
             : `<label class="photo-pick"><input type="file" name="photos" accept="image/*" multiple><span>${tr('📷 Φωτογραφίες (έως 10, προαιρετικά)')}</span></label>
                <div class="thumbs thumbs--pick" id="picked"></div>
                <p class="muted small">${tr('Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας από κάθε φωτογραφία.')}</p>`}
-            ${edit?.club ? `<p class="muted small">${tr('Ανάρτηση στο club {name}: τη βλέπουν τα μέλη του.', { name: edit.club.name })}</p>`
+            ${club && !edit && arg.club.staff ? `<label class="switch"><input type="checkbox" name="announcement"> <span>${tr('Ανακοίνωση του club')}</span></label>` : ''}
+            ${club ? `<p class="muted small">${tr('Ανάρτηση στο club {name}: τη βλέπουν τα μέλη του.', { name: club.name })}</p>`
             : `<label>${tr('Ποιος τη βλέπει')} <select name="visibility">${Object.entries(POST_VISIBILITY).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`}
             <p class="error" id="err" role="alert"></p>
             <div class="row"><button class="button button--route" type="submit">${edit ? tr('Αποθήκευση') : tr('Δημοσίευση')}</button></div>
         </form>`;
-    back('home');
+    back(club ? 'discover' : 'home');
     const form = app.querySelector('#compose');
     const err = app.querySelector('#err');
     const count = app.querySelector('#count');
@@ -403,6 +408,10 @@ export async function viewCompose(arg = {}) {
         try {
             const body = { text: text || null };
             if (form.visibility) body.visibility = form.visibility.value;
+            if (club && !edit) {
+                body.club_id = club.id;
+                if (form.announcement?.checked) body.post_type = 'club_announcement';
+            }
             if (edit) {
                 await api('/posts/' + edit.id, { method: 'PATCH', body });
             } else {

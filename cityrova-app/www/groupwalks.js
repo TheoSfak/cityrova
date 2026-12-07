@@ -1,0 +1,770 @@
+// Group walks (Phase 9 step 6): the list, a walk's screen, creating and editing one, its people and invitations,
+// the walk's chat and its after-walk album. A shared link to a walk reaches the same screen through "link".
+// Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
+
+import { tr } from './i18n.js';
+import {
+    app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
+} from './app.js';
+import { reportSheet, myId } from './social.js';
+import { avatar, mediaReady } from './profile.js';
+
+export const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
+const WHO_SEES = {
+    public: tr('Όλοι'),
+    buddies: tr('Οι Walking Buddies μου'),
+    private: tr('Μόνο όσοι προσκαλέσω'),
+    club: tr('Τα μέλη ενός Walking Club'),
+};
+const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
+const back = (fallback = 'discover') => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
+const firstError = (x) => Object.values(x.fields || {})[0] || x.message;
+
+/** Where I stand with a walk, in a few words (null when I have nothing to do with it). */
+function myState(e) {
+    const p = e.my_participation;
+    if (e.status === 'cancelled') return tr('Ακυρώθηκε');
+    if (e.phase === 'ended') {
+        if (p?.role === 'organizer') return tr('Την οργάνωσες');
+        return p?.status === 'going' ? tr('Ήσουν εκεί') : null;
+    }
+    if (p?.role === 'organizer') return tr('Την οργανώνεις');
+    if (p?.status === 'going') return tr('Είσαι μέσα');
+    if (p?.status === 'pending') return tr('Περιμένει έγκριση');
+    if (p?.status === 'invited') return tr('Σε προσκάλεσαν');
+    return null;
+}
+
+/** One walk in a list: title, time, meeting point, pace, how many go, my state and unread chat. */
+export function eventCard(e) {
+    const state = myState(e);
+    const going = e.max_participants ? tr('{n} από {max}', { n: e.participant_count, max: e.max_participants })
+        : e.participant_count === 1 ? tr('1 συμμετέχει') : tr('{n} συμμετέχουν', { n: e.participant_count ?? 0 });
+    return `<li><button type="button" data-event="${e.id}">
+        <strong>${esc(e.title)}</strong>
+        <span class="muted small">${esc(when(e.starts_at))}${e.phase === 'live' ? ' · ' + tr('τώρα') : ''}</span>
+        <span class="muted small">📍 ${esc(e.meeting_point?.label ?? e.meeting_point_label ?? '')}${e.pace ? ' · ' + esc(PACE[e.pace] || '') : ''} · ${going}</span>
+        ${state || e.chat?.unread_count ? `<span class="small">${state ? `<span class="tag">${esc(state)}</span>` : ''}${e.chat?.unread_count ? ` 💬 ${tr('{n} νέα', { n: e.chat.unread_count })}` : ''}</span>` : ''}
+    </button></li>`;
+}
+
+export function bindEventCards(root) {
+    root.querySelectorAll('[data-event]').forEach((b) => b.addEventListener('click', () => show('event', Number(b.dataset.event))));
+}
+
+// ====================================================================== list
+
+const listState = { scope: 'upcoming', city: '' };
+
+/** Group walks: upcoming (all, or one city), mine (organised, joined, asked or invited), and past ones. */
+export async function viewEvents() {
+    app.innerHTML = `${backButton}
+        <h1>${tr('Ομαδικές βόλτες')}</h1>
+        <div class="row"><button class="button button--route" type="button" data-new>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
+        <div class="segments" role="tablist" style="margin-top:1rem">
+            ${[['upcoming', tr('Προσεχείς')], ['mine', tr('Οι δικές μου')], ['past', tr('Περασμένες')]].map(([k, t]) =>
+                `<button type="button" role="tab" data-scope="${k}" aria-selected="${k === listState.scope}">${t}</button>`).join('')}
+        </div>
+        ${listState.scope === 'upcoming' ? `<label style="margin-top:0.8rem">${tr('Πόλη')}
+            <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>` : ''}
+        <ul class="cards" id="list" style="margin-top:1rem"></ul>
+        <p class="error" id="err" role="alert"></p>
+        <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερες')}</button></div>`;
+    back();
+    app.querySelector('[data-new]').addEventListener('click', () => show('eventEdit', {}));
+    app.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+        listState.scope = b.dataset.scope;
+        viewEvents();
+    }));
+    const city = app.querySelector('#city');
+    if (city) {
+        await loadCityOptions(city);
+        city.value = listState.city;
+        city.addEventListener('change', () => { listState.city = city.value; viewEvents(); });
+    }
+    const list = app.querySelector('#list');
+    const more = app.querySelector('[data-more]');
+    let cursor = null;
+    const empty = {
+        upcoming: tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις. Φτιάξε εσύ μία!'),
+        mine: tr('Δεν έχεις κάποια ομαδική βόλτα μπροστά σου.'),
+        past: tr('Δεν έχεις πάει ακόμη σε ομαδική βόλτα.'),
+    }[listState.scope];
+    const page = async () => {
+        more.disabled = true;
+        try {
+            const q = `/walk-events?scope=${listState.scope}&limit=20${listState.scope === 'upcoming' && listState.city ? '&city_id=' + listState.city : ''}`;
+            const r = await api(q + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            if (!isCurrent('events')) return;
+            const fresh = document.createElement('ul');
+            fresh.innerHTML = r.data.map(eventCard).join('');
+            bindEventCards(fresh);
+            list.append(...fresh.children);
+            cursor = r.meta?.next_cursor || null;
+            more.parentElement.hidden = !cursor;
+            if (!list.children.length) list.outerHTML = `<p class="muted" style="margin-top:1rem">${empty}</p>`;
+        } catch (e) {
+            if (isCurrent('events')) app.querySelector('#err').textContent = e.message;
+        } finally {
+            more.disabled = false;
+        }
+    };
+    more.addEventListener('click', page);
+    page();
+}
+
+// ====================================================================== a walk
+
+let shown = 0; // which walk is being drawn, so a slow answer for an earlier one does not land on a later one
+
+/**
+ * A group walk: when and where, who organises it, how many go, my place in it and what I can do: join or ask,
+ * take an invitation, leave, chat, see who goes, the album, thank the organizer; the organizer edits, cancels,
+ * invites and answers requests. The exact meeting point (a map) is shown only to the people going.
+ * view: "event" in the app, "link" for a shared link; web: the link's web page.
+ */
+export async function viewEvent(id, view = 'event', web = null) {
+    const ticket = ++shown;
+    const alive = () => ticket === shown && isCurrent(view);
+    if (view === 'event') app.innerHTML = `${backButton}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    back();
+    let e;
+    try {
+        e = (await api('/walk-events/' + id)).data;
+    } catch (x) {
+        if (!alive()) return;
+        app.innerHTML = `${backButton}<p class="notice" style="margin-top:1rem">${esc(x.status === 404 ? tr('Δεν βρέθηκε, ή δεν είναι πια διαθέσιμο σε σένα.') : x.message)}</p>`;
+        back();
+        return;
+    }
+    if (!alive()) return;
+    web ??= e.web_url;
+    const me = e.my_participation;
+    const organizer = me?.role === 'organizer';
+    const going = me?.status === 'going';
+    const state = e.status === 'cancelled' ? tr('Η βόλτα ακυρώθηκε.')
+        : organizer ? null
+        : me?.status === 'going' ? (e.phase === 'ended' ? null : tr('Είσαι μέσα.')) : me?.status === 'pending' ? tr('Το αίτημά σου περιμένει την έγκριση του/της οργανωτή.')
+        : me?.status === 'invited' ? tr('Σε προσκάλεσαν σε αυτή τη βόλτα.') : null;
+    const phase = e.status === 'cancelled' ? null : e.phase === 'live' ? tr('Η βόλτα γίνεται τώρα.') : e.phase === 'ended' ? tr('Η βόλτα έχει γίνει.') : null;
+    const spots = e.max_participants ? tr('από {max} θέσεις', { max: e.max_participants }) : e.participant_count === 1 ? tr('συμμετέχει') : tr('συμμετέχουν');
+    const dist = e.expected_distance_meters ? `<div><strong>${(e.expected_distance_meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km</strong><span>${tr('απόσταση')}</span></div>` : '';
+    // The album opens when the walk starts; before that there is nothing to show.
+    const album = e.can?.album && (e.phase === 'live' || e.phase === 'ended');
+    const leaveText = me?.status === 'pending' ? tr('Ακύρωση αιτήματος') : me?.status === 'invited' ? tr('Δεν θα έρθω') : tr('Αποχώρηση');
+    app.innerHTML = `${backButton}
+        <h1>${esc(e.title)}</h1>
+        <p class="muted small" style="margin-top:0.3rem">${esc(when(e.starts_at))}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
+        <div class="stats">
+            <div><strong>${e.participant_count}</strong><span>${spots}</span></div>
+            <div><strong>~${e.expected_duration_minutes}′</strong><span>${tr('διάρκεια')}</span></div>
+            ${dist || `<div><strong>${esc(PACE[e.pace] || '')}</strong><span>${tr('ρυθμός')}</span></div>`}
+        </div>
+        <p class="small" style="margin-top:0.8rem">📍 <strong>${esc(e.meeting_point.label)}</strong></p>
+        ${e.meeting_point.lat !== null ? `<div class="lmap-wrap"><div id="lmap" class="lmap lmap--small"></div></div>`
+            : `<p class="muted small">${tr('Το ακριβές σημείο συνάντησης φαίνεται σε όσους συμμετέχουν.')}</p>`}
+        <p class="muted small" style="margin-top:0.8rem">${tr('Οργανώνει:')} <button type="button" class="linkish" data-organizer>${esc(name(e.organizer))}</button>
+            ${e.club ? ` · <button type="button" class="linkish" data-club>${esc(e.club.name)}</button>` : ''}
+            ${dist ? ' · ' + esc(PACE[e.pace] || '') : ''}${e.requires_approval ? ' · ' + tr('με έγκριση') : ''}</p>
+        ${organizer ? `<p class="muted small">${tr('Τη βλέπουν:')} ${esc(WHO_SEES[e.visibility] || '')}</p>` : ''}
+        ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
+        ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
+        ${phase ? `<p class="notice" style="margin-top:1rem">${phase}</p>` : ''}
+        ${e.is_full && !going && !organizer && e.phase === 'upcoming' ? `<p class="notice" style="margin-top:1rem">${tr('Η βόλτα γέμισε.')}</p>` : ''}
+        <div id="requests"></div>
+        <p class="error" id="err" role="alert"></p>
+        ${e.can?.join ? `<form id="join" style="margin-top:1rem">
+            ${e.safety_notice ? `<p class="muted small">${esc(e.safety_notice)}</p><label class="check" style="margin-top:0.5rem"><input type="checkbox" name="ack" required> ${tr('Το κατάλαβα')}</label>` : ''}
+            <button class="button button--route" type="submit">${me?.status === 'invited' ? tr('Θα έρθω') : e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
+        </form>` : ''}
+        <div class="row">
+            ${e.can?.chat ? `<button class="button" data-chat>💬 ${tr('Συζήτηση')}${e.chat?.unread_count ? ` (${e.chat.unread_count})` : ''}</button>` : ''}
+            ${going ? `<button class="button button--quiet" data-people>👥 ${organizer ? (e.can?.invite ? tr('Συμμετέχοντες και προσκλήσεις') : tr('Συμμετέχοντες')) : e.phase === 'ended' ? tr('Ποιοι ήρθαν') : tr('Ποιοι έρχονται')}</button>` : ''}
+            ${e.can?.thank ? `<button class="button" data-thank>🙏 ${tr('Ευχαριστώ τον/την οργανωτή')}</button>` : ''}
+        </div>
+        ${me?.thanked_organizer ? `<p class="muted small">${tr('Ευχαρίστησες τον/την οργανωτή.')}</p>` : ''}
+        ${organizer ? `<div class="row">
+            ${e.can?.edit ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία βόλτας')}</button>` : ''}
+            ${e.can?.cancel ? `<button class="button button--danger" data-cancel>${tr('Ακύρωση βόλτας')}</button>` : ''}
+        </div>` : ''}
+        ${album ? `<h2 class="section-title">${tr('Άλμπουμ της βόλτας')}</h2><div id="album"><p class="muted">${tr('Φόρτωση…')}</p></div>` : ''}
+        <div class="row row--tools">
+            ${e.can?.leave && (e.phase === 'upcoming' || e.phase === 'live') ? `<button class="button button--quiet" data-leave>${leaveText}</button>` : ''}
+            ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
+            ${organizer ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
+        </div>`;
+    back();
+    const err = app.querySelector('#err');
+    const redraw = () => { if (alive()) viewEvent(id, view, web); };
+    const act = (sel, fn) => app.querySelector(sel)?.addEventListener('click', async (ev) => {
+        ev.currentTarget.disabled = true;
+        const btn = ev.currentTarget;
+        try {
+            if ((await fn()) !== false) redraw(); else btn.disabled = false;
+        } catch (x) {
+            err.textContent = firstError(x);
+            btn.disabled = false;
+        }
+    });
+    app.querySelector('[data-organizer]').addEventListener('click', () => show('user', e.organizer.id));
+    app.querySelector('[data-club]')?.addEventListener('click', () => show('club', e.club.id));
+    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
+    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }));
+    app.querySelector('[data-chat]')?.addEventListener('click', () => show('eventChat', e.id));
+    app.querySelector('[data-people]')?.addEventListener('click', () => show('eventPeople', e.id));
+    app.querySelector('[data-edit]')?.addEventListener('click', () => show('eventEdit', { id: e.id }));
+    act('[data-thank]', () => api('/walk-events/' + e.id + '/thanks', { method: 'POST' }));
+    act('[data-leave]', async () => {
+        const ask = me?.status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;')
+            : me?.status === 'invited' ? tr('Να απορριφθεί η πρόσκληση;') : tr('Να αποχωρήσεις από τη βόλτα;');
+        if (!confirm(ask)) return false;
+        await api('/walk-events/' + e.id + '/participation', { method: 'DELETE' });
+    });
+    act('[data-cancel]', async () => {
+        if (!confirm(tr('Να ακυρωθεί η βόλτα; Όσοι συμμετέχουν θα ειδοποιηθούν. Δεν αναιρείται.'))) return false;
+        await api('/walk-events/' + e.id + '/cancel', { method: 'POST' });
+    });
+    app.querySelector('#join')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = ev.target.querySelector('button');
+        btn.disabled = true;
+        err.textContent = '';
+        try {
+            await api('/walk-events/' + e.id + '/join-requests', { method: 'POST', body: { safety_ack: !!ev.target.ack?.checked } });
+            redraw();
+        } catch (x) {
+            err.textContent = firstError(x);
+            btn.disabled = false;
+        }
+    });
+
+    if (organizer && e.phase === 'upcoming' && e.status !== 'cancelled') {
+        api('/walk-events/' + e.id + '/join-requests?limit=100').then((r) => {
+            if (!alive() || !r.data.length) return;
+            const n = r.data.length + (r.meta?.next_cursor ? '+' : '');
+            app.querySelector('#requests').innerHTML = `<button type="button" class="notice notice--button" data-go-people>
+                ${r.data.length === 1 && !r.meta?.next_cursor ? tr('1 αίτημα συμμετοχής') : tr('{n} αιτήματα συμμετοχής', { n })} ›</button>`;
+            app.querySelector('[data-go-people]').addEventListener('click', () => show('eventPeople', e.id));
+        }).catch(() => {});
+    }
+    if (album) loadAlbum(e, alive);
+    if (e.meeting_point.lat !== null) {
+        try {
+            const map = await leafletMap(app.querySelector('#lmap'));
+            if (!alive()) return;
+            map.setView([e.meeting_point.lat, e.meeting_point.lng], 16);
+            window.L.circleMarker([e.meeting_point.lat, e.meeting_point.lng], { radius: 9, className: 'meet-dot' }).addTo(map);
+        } catch { /* the map is a help, not the point */ }
+    }
+}
+
+/** The walk's shared album: everyone going sees it; while it is open they add photos; the uploader or organizer removes. */
+async function loadAlbum(e, alive) {
+    const box = app.querySelector('#album');
+    let items = [];
+    const draw = () => {
+        box.innerHTML = `${items.length ? `<div class="thumbs">${items.map((a) => `<span class="thumb">
+                ${a.media?.thumb_url ? `<img src="${esc(mediaUrl(a.media.thumb_url))}" alt="${esc(a.caption || tr('Φωτογραφία από {name}', { name: name(a.user) }))}" loading="lazy" data-full="${a.id}">`
+                    : `<span class="muted small">${tr('Επεξεργασία…')}</span>`}
+                ${a.can_delete ? `<button type="button" class="thumb__x" data-unphoto="${a.id}" aria-label="${tr('Αφαίρεση φωτογραφίας')}">×</button>` : ''}
+            </span>`).join('')}</div>` : `<p class="muted">${e.can.album_upload ? tr('Δεν έχει φωτογραφίες ακόμη. Πρόσθεσε τις δικές σου.') : tr('Δεν μπήκαν φωτογραφίες.')}</p>`}
+            ${e.can.album_upload ? `<label class="photo-pick" style="margin-top:0.8rem"><input type="file" accept="image/*" multiple data-add><span>📷 ${tr('Πρόσθεσε φωτογραφίες')}</span></label>
+                <p class="muted small">${tr('Τις βλέπουν μόνο όσοι ήρθαν στη βόλτα. Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας.')}</p>` : ''}
+            <p class="error" role="alert"></p>`;
+        const err = box.querySelector('.error');
+        box.querySelectorAll('[data-full]').forEach((img) => img.addEventListener('click', () => {
+            const a = items.find((x) => x.id === Number(img.dataset.full));
+            const url = a?.media?.url || a?.media?.thumb_url;
+            if (url) window.open(mediaUrl(url), '_blank');
+        }));
+        box.querySelectorAll('[data-unphoto]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm(tr('Να αφαιρεθεί η φωτογραφία από το άλμπουμ;'))) return;
+            b.disabled = true;
+            try {
+                await api('/walk-events/' + e.id + '/album/' + b.dataset.unphoto, { method: 'DELETE' });
+                items = items.filter((a) => a.id !== Number(b.dataset.unphoto));
+                draw();
+            } catch (x) {
+                err.textContent = firstError(x);
+                b.disabled = false;
+            }
+        }));
+        box.querySelector('[data-add]')?.addEventListener('change', async (ev) => {
+            const files = [...ev.target.files].slice(0, 10);
+            if (!files.length) return;
+            const label = box.querySelector('.photo-pick span');
+            ev.target.disabled = true;
+            try {
+                const ids = [];
+                for (const [i, f] of files.entries()) {
+                    label.textContent = tr('Ανέβασμα {i} από {n}…', { i: i + 1, n: files.length });
+                    const up = new FormData();
+                    up.append('purpose', 'event');
+                    up.append('file', f);
+                    ids.push((await api('/media', { method: 'POST', body: up })).data.id);
+                }
+                for (const mid of ids) await mediaReady(mid);
+                const added = (await api('/walk-events/' + e.id + '/album', { method: 'POST', body: { media_ids: ids } })).data;
+                if (!alive()) return;
+                items = [...added, ...items];
+                draw();
+            } catch (x) {
+                if (!alive()) return;
+                err.textContent = firstError(x);
+                label.textContent = '📷 ' + tr('Πρόσθεσε φωτογραφίες');
+                ev.target.disabled = false;
+            }
+        });
+    };
+    try {
+        let cursor = null;
+        do {
+            const r = await api('/walk-events/' + e.id + '/album?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            items.push(...r.data);
+            cursor = r.meta?.next_cursor || null;
+        } while (cursor && items.length < 200);
+        if (alive()) draw();
+    } catch (x) {
+        if (alive()) box.innerHTML = `<p class="error">${esc(x.message)}</p>`;
+    }
+}
+
+// ====================================================================== people and invitations
+
+/** Who goes; for the organizer also the requests (approve or decline), the invited, removing someone, and inviting. */
+export async function viewEventPeople(id) {
+    app.innerHTML = `${backButton}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    back();
+    let e;
+    try {
+        e = (await api('/walk-events/' + id)).data;
+    } catch (x) {
+        if (isCurrent('eventPeople')) app.insertAdjacentHTML('beforeend', `<p class="notice">${esc(x.message)}</p>`);
+        return;
+    }
+    if (!isCurrent('eventPeople')) return;
+    const organizer = e.my_participation?.role === 'organizer';
+    const manage = organizer && e.can?.invite; // requests and invitations only before the walk
+    app.innerHTML = `${backButton}
+        <h1>${organizer ? tr('Συμμετέχοντες') : e.phase === 'ended' ? tr('Ποιοι ήρθαν') : tr('Ποιοι έρχονται')}</h1>
+        <p class="muted small" style="margin-top:0.3rem">${esc(e.title)}</p>
+        <p class="error" id="err" role="alert"></p>
+        ${manage ? `<div class="row"><button class="button button--route" data-invite>＋ ${tr('Πρόσκληση')}</button></div><div id="picker"></div>` : ''}
+        ${manage ? `<h2 class="section-title">${tr('Αιτήματα')}</h2><div id="pending"></div>
+            <h2 class="section-title">${tr('Προσκεκλημένοι')}</h2><div id="invited"></div>` : ''}
+        <h2 class="section-title">${tr('Έρχονται')}</h2><div id="going"></div>`;
+    back();
+    const err = app.querySelector('#err');
+    const me = await myId();
+    const load = async (status, box, empty, actions) => {
+        try {
+            const rows = [];
+            let cursor = null;
+            do {
+                const r = await api(`/walk-events/${id}/participants?status=${status}&limit=100` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+                rows.push(...r.data);
+                cursor = r.meta?.next_cursor || null;
+            } while (cursor && rows.length < 300);
+            if (!isCurrent('eventPeople')) return;
+            box.innerHTML = rows.length ? `<ul class="people people--list">${rows.map((p) => `<li data-row="${p.user.id}">
+                <button type="button" class="person" data-user="${p.user.id}">${avatar(p.user, 'mini-avatar')}
+                    <span><strong>${esc(name(p.user))}</strong><span class="muted small">${p.role === 'organizer' ? tr('Οργανώνει') : '@' + esc(p.user.username || '')}</span></span></button>
+                ${p.user.id === me || p.role === 'organizer' ? '' : actions(p)}</li>`).join('')}</ul>` : `<p class="muted">${empty}</p>`;
+            box.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+            box.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', async () => {
+                const [what, uid] = b.dataset.do.split(':');
+                const who = rows.find((p) => p.user.id === Number(uid))?.user;
+                if (what === 'remove' && !confirm(tr('Να αφαιρεθεί ο/η {name} από τη βόλτα;', { name: name(who) }))) return;
+                b.disabled = true;
+                err.textContent = '';
+                try {
+                    if (what === 'remove') await api(`/walk-events/${id}/participants/${uid}`, { method: 'DELETE' });
+                    else await api(`/walk-events/${id}/join-requests/${uid}`, { method: 'POST', body: { decision: what } });
+                    viewEventPeople(id);
+                } catch (x) {
+                    err.textContent = firstError(x);
+                    b.disabled = false;
+                }
+            }));
+        } catch (x) {
+            if (isCurrent('eventPeople')) box.innerHTML = `<p class="error">${esc(x.message)}</p>`;
+        }
+    };
+    const remove = (p) => `<button type="button" class="button button--quiet" data-do="remove:${p.user.id}">${tr('Αφαίρεση')}</button>`;
+    if (manage) {
+        load('pending', app.querySelector('#pending'), tr('Κανένα αίτημα.'), (p) => `<span class="row row--tight">
+            <button type="button" class="button" data-do="approve:${p.user.id}">${tr('Έγκριση')}</button>
+            <button type="button" class="button button--quiet" data-do="decline:${p.user.id}">${tr('Απόρριψη')}</button></span>`);
+        load('invited', app.querySelector('#invited'), tr('Δεν έχεις προσκαλέσει κανέναν.'), remove);
+    }
+    load('going', app.querySelector('#going'), tr('Κανείς ακόμη.'), manage ? remove : () => '');
+    app.querySelector('[data-invite]')?.addEventListener('click', (ev) => {
+        ev.currentTarget.hidden = true;
+        invitePicker(e, me);
+    });
+}
+
+/** Ticks people I am connected with (I follow them or they follow me) and invites them; an invitation counts as approval. */
+async function invitePicker(e, me) {
+    const box = app.querySelector('#picker');
+    box.innerHTML = `<p class="muted small">${tr('Φόρτωση…')}</p>`;
+    const all = async (path) => {
+        const out = [];
+        let cursor = null;
+        do {
+            const r = await api(path + '?limit=100' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            out.push(...r.data);
+            cursor = r.meta?.next_cursor || null;
+        } while (cursor && out.length < 500);
+        return out;
+    };
+    let people;
+    try {
+        const [followers, following, taken] = await Promise.all([
+            all('/users/' + me + '/followers'), all('/users/' + me + '/following'),
+            Promise.all(['going', 'pending', 'invited'].map((s) => api(`/walk-events/${e.id}/participants?status=${s}&limit=100`).then((r) => r.data))),
+        ]);
+        const skip = new Set(taken.flat().map((p) => p.user.id));
+        const seen = new Map();
+        for (const x of [...following, ...followers]) {
+            const u = x.user || x;
+            if (u.id !== me && !skip.has(u.id) && !seen.has(u.id)) seen.set(u.id, u);
+        }
+        people = [...seen.values()].sort((a, b) => name(a).localeCompare(name(b)));
+    } catch (x) {
+        box.innerHTML = `<p class="error">${esc(x.message)}</p>`;
+        return;
+    }
+    if (!isCurrent('eventPeople')) return;
+    if (!people.length) {
+        box.innerHTML = `<p class="notice">${tr('Προσκαλείς όσους ακολουθείς ή σε ακολουθούν. Δεν υπάρχει κανείς ακόμη να προσκαλέσεις.')}</p>`;
+        return;
+    }
+    box.innerHTML = `<form id="inviteform" class="picker">
+        <p class="muted small">${tr('Όσους ακολουθείς ή σε ακολουθούν. Μια πρόσκληση μετρά ως έγκριση.')}</p>
+        ${people.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}"><span>${esc(name(u))}</span></label>`).join('')}
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--route" type="submit">${tr('Αποστολή προσκλήσεων')}</button></div>
+    </form>`;
+    const form = box.querySelector('form');
+    form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const ids = [...form.querySelectorAll('input[name=u]:checked')].map((i) => Number(i.value));
+        const err = form.querySelector('.error');
+        if (!ids.length) { err.textContent = tr('Διάλεξε τουλάχιστον ένα άτομο.'); return; }
+        if (ids.length > 50) { err.textContent = tr('Έως 50 άτομα κάθε φορά.'); return; }
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            const r = (await api(`/walk-events/${e.id}/invites`, { method: 'POST', body: { user_ids: ids } })).data;
+            if (!isCurrent('eventPeople')) return;
+            await viewEventPeople(e.id);
+            app.querySelector('#err').insertAdjacentHTML('afterend', `<p class="notice" role="status">${r.invited === 1 ? tr('Στάλθηκε 1 πρόσκληση.') : tr('Στάλθηκαν {n} προσκλήσεις.', { n: r.invited })}${r.skipped?.length ? ' ' + tr('{n} δεν μπορούσαν να προσκληθούν.', { n: r.skipped.length }) : ''}</p>`);
+        } catch (x) {
+            err.textContent = firstError(x);
+            btn.disabled = false;
+        }
+    });
+}
+
+// ====================================================================== chat
+
+/**
+ * The walk's chat, for the people going: polled every few seconds while open, photos, delete (own, or any as the
+ * organizer), report. It turns read-only 48 hours after the walk (at once when it is cancelled).
+ */
+export async function viewEventChat(id) {
+    app.innerHTML = `${backButton}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    back();
+    let e;
+    try {
+        e = (await api('/walk-events/' + id)).data;
+    } catch (x) {
+        if (isCurrent('eventChat')) app.insertAdjacentHTML('beforeend', `<p class="notice">${esc(x.message)}</p>`);
+        return;
+    }
+    if (!isCurrent('eventChat')) return;
+    app.innerHTML = `${backButton}
+        <h1>${esc(e.title)}</h1>
+        <p class="muted small" style="margin-top:0.3rem">${tr('Συζήτηση όσων έρχονται')} · ${esc(when(e.starts_at))}</p>
+        <button type="button" class="button button--quiet wide" data-older hidden>${tr('Παλαιότερα μηνύματα')}</button>
+        <ol class="thread thread--group" id="thread" aria-live="polite"></ol>
+        <form id="send" class="composer" novalidate>
+            <label class="composer__photo"><input type="file" name="file" accept="image/*"><span aria-label="${tr('Φωτογραφία')}">📷</span></label>
+            <textarea name="body" rows="1" maxlength="1000" placeholder="${tr('Μήνυμα…')}" aria-label="${tr('Μήνυμα')}"></textarea>
+            <button class="button button--route" type="submit">${tr('Αποστολή')}</button>
+        </form>
+        <p class="notice" id="closed" hidden>${tr('Η συζήτηση έκλεισε. Τα μηνύματα μένουν για να τα διαβάζεις.')}</p>
+        <p class="error" id="err" role="alert"></p>`;
+    back();
+    const list = app.querySelector('#thread');
+    const err = app.querySelector('#err');
+    const form = app.querySelector('#send');
+    const state = { lastId: null, firstId: null, timer: null };
+    const item = (m) => `<li class="msg ${m.is_mine ? 'msg--mine' : ''}" data-msg="${m.id}">
+        ${m.is_mine ? '' : `<button type="button" class="msg__who" data-user="${m.sender.id}">${esc(name(m.sender))}</button>`}
+        <div class="msg__bubble">${m.deleted ? `<em class="muted">${tr('Το μήνυμα διαγράφηκε')}</em>`
+            : `${m.media?.thumb_url ? `<img src="${esc(mediaUrl(m.media.thumb_url))}" alt="${tr('Φωτογραφία')}" loading="lazy">` : m.media ? `<span class="muted small">${tr('Επεξεργασία…')}</span>` : ''}${m.body ? `<p>${esc(m.body)}</p>` : ''}`}</div>
+        <span class="msg__meta">${esc(time(m.created_at))}
+            ${m.can_delete ? `<button type="button" class="link" data-del="${m.id}">${tr('Διαγραφή')}</button>` : ''}
+            ${!m.is_mine && !m.deleted ? `<button type="button" class="link" data-report="${m.id}">${tr('Αναφορά')}</button>` : ''}</span>
+    </li>`;
+    const bind = (root, rows) => {
+        root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+        root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm(tr('Να διαγραφεί το μήνυμα για όλους;'))) return;
+            try {
+                await api(`/walk-events/${id}/messages/${b.dataset.del}`, { method: 'DELETE' });
+                const li = b.closest('[data-msg]');
+                const m = rows.find((x) => x.id === Number(li.dataset.msg));
+                li.outerHTML = item({ ...m, deleted: true, can_delete: false, media: null, body: null });
+            } catch (x) { err.textContent = firstError(x); }
+        }));
+        root.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => {
+            const m = rows.find((x) => x.id === Number(b.dataset.report));
+            reportSheet('event_message', b.dataset.report, {
+                user: m?.sender,
+                onSent: () => b.replaceWith(document.createTextNode(tr('Στάλθηκε'))),
+                onBlocked: () => show('eventChat', id),
+            });
+        }));
+    };
+    const add = (rows, { prepend = false } = {}) => {
+        const fresh = rows.filter((m) => !list.querySelector(`[data-msg="${m.id}"]`));
+        if (!fresh.length) return;
+        const tmp = document.createElement('ol');
+        tmp.innerHTML = fresh.map(item).join('');
+        bind(tmp, fresh);
+        const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
+        if (prepend) list.prepend(...tmp.children); else list.append(...tmp.children);
+        if (!prepend && nearBottom) window.scrollTo(0, document.body.scrollHeight);
+    };
+    const open = (yes) => {
+        form.hidden = !yes;
+        app.querySelector('#closed').hidden = yes;
+    };
+    const poll = async () => {
+        try {
+            const r = await api(`/walk-events/${id}/messages` + (state.lastId ? '?after_id=' + state.lastId : ''));
+            if (!isCurrent('eventChat')) return;
+            if (state.lastId === null) {
+                state.firstId = r.data[0]?.id ?? null;
+                app.querySelector('[data-older]').hidden = !r.meta.has_more_before;
+                if (!r.data.length) list.innerHTML = `<li class="muted small" data-empty>${tr('Κανένα μήνυμα ακόμη. Πες ένα γεια ή ρώτα κάτι για τη βόλτα.')}</li>`;
+            }
+            if (r.data.length) list.querySelector('[data-empty]')?.remove();
+            add(r.data);
+            state.lastId = r.meta.last_id ?? state.lastId ?? 0;
+            open(!!r.meta.chat_open);
+            if (r.meta.chat_open) state.timer = setTimeout(poll, r.meta.has_more_after ? 300 : r.meta.poll_after_ms || 5000);
+        } catch (x) {
+            if (!isCurrent('eventChat')) return;
+            if (x.status === 403 || x.status === 404) { err.textContent = x.message; open(false); return; }
+            state.timer = setTimeout(poll, 15000);
+        }
+    };
+    onLeave(() => clearTimeout(state.timer));
+    await poll();
+    window.scrollTo(0, document.body.scrollHeight);
+
+    app.querySelector('[data-older]').addEventListener('click', async (ev) => {
+        if (!state.firstId) return;
+        const r = await api(`/walk-events/${id}/messages?before_id=${state.firstId}`);
+        add(r.data, { prepend: true });
+        state.firstId = r.data[0]?.id ?? state.firstId;
+        ev.target.hidden = !r.meta.has_more_before;
+    });
+    const file = form.elements.file;
+    file.addEventListener('change', () => { form.querySelector('.composer__photo span').textContent = file.files[0] ? '✓' : '📷'; });
+    form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        err.textContent = '';
+        const body = form.elements.body.value.trim();
+        if (!body && !file.files[0]) return;
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            const payload = { body: body || null };
+            if (file.files[0]) {
+                const up = new FormData();
+                up.append('purpose', 'chat');
+                up.append('file', file.files[0]);
+                payload.media_id = (await api('/media', { method: 'POST', body: up })).data.id;
+            }
+            const m = (await api(`/walk-events/${id}/messages`, { method: 'POST', body: payload })).data;
+            list.querySelector('[data-empty]')?.remove();
+            add([m]);
+            state.lastId = Math.max(state.lastId || 0, m.id);
+            form.reset();
+            form.querySelector('.composer__photo span').textContent = '📷';
+            window.scrollTo(0, document.body.scrollHeight);
+        } catch (x) {
+            err.textContent = firstError(x);
+            if (x.status === 409) open(false);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
+
+// ====================================================================== create and edit
+
+/** A datetime-local value ("2026-12-08T10:30") for a moment, in the phone's time zone. */
+function localInput(date) {
+    const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return d.toISOString().slice(0, 16);
+}
+
+/**
+ * New group walk, or editing one of mine before it starts. The meeting point is chosen by moving the map under a
+ * pin, has a short name, and must be a public place (the organizer confirms it). Who sees it and its city are
+ * fixed once it is made. arg: { id } to edit; { club } to start a walk for one of my clubs.
+ */
+export async function viewEventEdit(arg = {}) {
+    const editing = !!arg.id;
+    let e = null;
+    let clubs = [];
+    let myCity = null;
+    try {
+        if (editing) e = (await api('/walk-events/' + arg.id)).data;
+        else {
+            const me = await myId();
+            [clubs, myCity] = await Promise.all([
+                api('/clubs?mine=1&limit=50').then((r) => r.data.filter((c) => c.membership?.status === 'active')).catch(() => []),
+                api('/users/' + me).then((r) => r.data.city?.id ?? null).catch(() => null),
+            ]);
+        }
+    } catch (x) {
+        app.innerHTML = `${backButton}<p class="notice" style="margin-top:1rem">${esc(x.message)}</p>`;
+        back();
+        return;
+    }
+    if (!isCurrent('eventEdit')) return;
+    const start = e ? new Date(e.starts_at) : (() => { const d = new Date(Date.now() + 86400000); d.setHours(10, 0, 0, 0); return d; })();
+    const min = localInput(new Date(Date.now() + 20 * 60000));
+    const max = localInput(new Date(Date.now() + 89 * 86400000));
+    const clubFirst = arg.club && clubs.some((c) => c.id === arg.club);
+    app.innerHTML = `${backButton}
+        <h1>${editing ? tr('Επεξεργασία βόλτας') : tr('Νέα ομαδική βόλτα')}</h1>
+        <form id="ev" class="stack-form" novalidate>
+            <label>${tr('Τίτλος')} <input name="title" maxlength="100" required value="${esc(e?.title || '')}" placeholder="${tr('π.χ. Κυριακάτικη βόλτα στο λιμάνι')}"></label>
+            <label>${tr('Περιγραφή (προαιρετικά)')} <textarea name="description" maxlength="2000" rows="4" placeholder="${tr('Διαδρομή, τι να φέρουν, για ποιους είναι')}">${esc(e?.description || '')}</textarea></label>
+            <label>${tr('Πότε')} <input type="datetime-local" name="starts_at" required min="${min}" max="${max}" value="${localInput(start)}"></label>
+            <div class="row row--fields">
+                <label>${tr('Διάρκεια (λεπτά)')} <input type="number" name="expected_duration_minutes" min="15" max="600" step="5" required value="${e?.expected_duration_minutes ?? 90}"></label>
+                <label>${tr('Απόσταση σε km (προαιρετικά)')} <input type="number" name="distance_km" min="0.1" max="100" step="0.1" value="${e?.expected_distance_meters ? e.expected_distance_meters / 1000 : ''}"></label>
+            </div>
+            <label>${tr('Ρυθμός')} <select name="pace">${Object.entries(PACE).map(([k, t]) => `<option value="${k}" ${k === (e?.pace || 'moderate') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+            <label>${tr('Μέγιστος αριθμός ατόμων (προαιρετικά, μαζί με σένα)')} <input type="number" name="max_participants" min="2" max="200" value="${e?.max_participants ?? ''}"></label>
+            <label class="switch"><input type="checkbox" name="requires_approval" ${e?.requires_approval ? 'checked' : ''}> <span>${tr('Εγκρίνω εγώ όποιον ζητά να έρθει')}</span></label>
+            ${editing ? `<p class="muted small">${tr('Τη βλέπουν:')} ${esc(WHO_SEES[e.visibility] || '')}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>` : `
+            <label>${tr('Πόλη')} <select name="city_id" required></select></label>
+            <fieldset class="vibes"><legend>${tr('Ποιοι τη βλέπουν')}</legend>
+                ${Object.entries(WHO_SEES).filter(([k]) => k !== 'club' || clubs.length).map(([k, t]) =>
+                    `<label><input type="radio" name="visibility" value="${k}" ${k === (clubFirst ? 'club' : 'public') ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+            </fieldset>
+            ${clubs.length ? `<label id="club-pick" ${clubFirst ? '' : 'hidden'}>${tr('Walking Club')} <select name="club_id">${clubs.map((c) =>
+                `<option value="${c.id}" ${c.id === arg.club ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+            <label class="switch" id="share"><input type="checkbox" name="share_to_feed" checked> <span>${tr('Ανάρτηση πρόσκλησης στη ροή')}</span></label>`}
+            <h2 class="section-title">${tr('Σημείο συνάντησης')}</h2>
+            <p class="muted small">${tr('Μετακίνησε τον χάρτη ώστε η καρφίτσα να είναι στο σημείο. Το ακριβές σημείο το βλέπουν μόνο όσοι συμμετέχουν.')}</p>
+            <div class="lmap-wrap"><div id="lmap" class="lmap lmap--zone"></div><span class="zone-pin" aria-hidden="true"></span></div>
+            <div class="row"><button class="button button--quiet" type="button" data-here>${tr('📍 Η θέση μου')}</button></div>
+            <p class="small" id="here-out" role="status"></p>
+            <label>${tr('Όνομα σημείου')} <input name="meeting_point_label" maxlength="120" required value="${esc(e?.meeting_point.label || '')}" placeholder="${tr('π.χ. Λιοντάρια, πλατεία Βενιζέλου')}"></label>
+            ${editing ? '' : `<label class="check"><input type="checkbox" name="public_place_confirmed" required> <span>${tr('Είναι δημόσιος χώρος (πλατεία, πάρκο, είσοδος μουσείου), όχι σπίτι ή άλλο ιδιωτικό σημείο.')}</span></label>`}
+            <p class="error" id="err" role="alert"></p>
+            <div class="row"><button class="button button--route" type="submit">${editing ? tr('Αποθήκευση') : tr('Δημιουργία βόλτας')}</button></div>
+        </form>`;
+    back(editing ? 'events' : 'discover');
+    const form = app.querySelector('#ev');
+    const err = app.querySelector('#err');
+    if (!editing) {
+        await loadCityOptions(form.city_id);
+        if (myCity) form.city_id.value = String(myCity);
+        const sync = () => {
+            const vis = form.querySelector('input[name=visibility]:checked')?.value;
+            app.querySelector('#club-pick')?.toggleAttribute('hidden', vis !== 'club');
+            app.querySelector('#share').hidden = vis === 'private';
+        };
+        form.querySelectorAll('input[name=visibility]').forEach((r) => r.addEventListener('change', sync));
+        sync();
+    }
+    let map = null;
+    try {
+        map = await leafletMap(app.querySelector('#lmap'));
+        if (!isCurrent('eventEdit')) return;
+        if (e?.meeting_point.lat != null) map.setView([e.meeting_point.lat, e.meeting_point.lng], 16);
+        else map.setView([35.3387, 25.1442], 15);
+    } catch (x) {
+        err.textContent = x.message;
+    }
+    const out = app.querySelector('#here-out');
+    const locate = (quiet) => {
+        if (!navigator.geolocation || !map) return;
+        if (!quiet) out.textContent = tr('Βρίσκω τη θέση σου…');
+        navigator.geolocation.getCurrentPosition((pos) => {
+            if (!isCurrent('eventEdit')) return;
+            map.setView([pos.coords.latitude, pos.coords.longitude], 16);
+            out.textContent = '';
+        }, () => {
+            if (!quiet && isCurrent('eventEdit')) out.textContent = tr('Δεν βρέθηκε η θέση σου. Μετακίνησε τον χάρτη με το χέρι.');
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    };
+    app.querySelector('[data-here]').addEventListener('click', () => locate(false));
+    if (!editing) locate(true);
+
+    form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        err.textContent = '';
+        const f = new FormData(form);
+        const local = String(f.get('starts_at') || '');
+        const startsAt = local ? new Date(local) : null;
+        const km = String(f.get('distance_km') || '').trim();
+        const maxP = String(f.get('max_participants') || '').trim();
+        const body = {
+            title: String(f.get('title') || '').trim(),
+            description: String(f.get('description') || '').trim() || null,
+            starts_at: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt.toISOString() : '',
+            expected_duration_minutes: Number(f.get('expected_duration_minutes')),
+            expected_distance_meters: km ? Math.round(Number(km) * 1000) : null,
+            pace: f.get('pace'),
+            max_participants: maxP ? Number(maxP) : null,
+            requires_approval: !!f.get('requires_approval'),
+            meeting_point_label: String(f.get('meeting_point_label') || '').trim(),
+        };
+        if (map) {
+            const c = map.getCenter();
+            const moved = !e || Math.abs(c.lat - e.meeting_point.lat) > 1e-6 || Math.abs(c.lng - e.meeting_point.lng) > 1e-6;
+            if (moved) Object.assign(body, { meeting_lat: Number(c.lat.toFixed(6)), meeting_lng: Number(c.lng.toFixed(6)) });
+        }
+        if (!editing) {
+            const vis = f.get('visibility');
+            Object.assign(body, {
+                city_id: Number(f.get('city_id')),
+                visibility: vis,
+                club_id: vis === 'club' ? Number(f.get('club_id')) : null,
+                share_to_feed: vis !== 'private' && !!f.get('share_to_feed'),
+                public_place_confirmed: !!f.get('public_place_confirmed'),
+            });
+            if (!body.public_place_confirmed) {
+                fieldErrors(form, { public_place_confirmed: tr('Επιβεβαίωσε ότι το σημείο είναι δημόσιος χώρος.') });
+                return;
+            }
+        }
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            const saved = (await api(editing ? '/walk-events/' + e.id : '/walk-events', { method: editing ? 'PATCH' : 'POST', body })).data;
+            if (!isCurrent('eventEdit')) return;
+            goBack('discover');
+            if (!editing) show('event', saved.id);
+        } catch (x) {
+            const fields = { ...(x.fields || {}) };
+            if (fields.distance_km === undefined && fields.expected_distance_meters) fields.distance_km = fields.expected_distance_meters;
+            if (fields.meeting_lat || fields.meeting_lng) fields.meeting_point_label = fields.meeting_lat || fields.meeting_lng;
+            if (!fieldErrors(form, fields)) err.textContent = x.message;
+            btn.disabled = false;
+        }
+    });
+}

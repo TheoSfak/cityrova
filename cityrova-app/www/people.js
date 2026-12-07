@@ -30,10 +30,18 @@ async function changeFollow(who, state) {
 
 // ====================================================================== search
 
+/** Why someone is suggested, in a few words. */
+function reason(p) {
+    if (p.reason === 'walked_together') return tr('Περπατήσατε μαζί');
+    if (p.reason === 'mutual') return p.mutual_count === 1 ? tr('Τον/την ακολουθεί κάποιος που ακολουθείς') : tr('Τον/την ακολουθούν {n} που ακολουθείς', { n: p.mutual_count });
+    return p.follows_you ? tr('Σε ακολουθεί') : '';
+}
+
 function resultRow(p) {
+    const why = p.reason ? reason(p) : p.follows_you ? tr('Σε ακολουθεί') : '';
     return `<li data-row="${p.id}">
         <button type="button" class="person" data-user="${p.id}">${avatar(p, 'mini-avatar')}
-            <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${p.follows_you ? ' · ' + tr('Σε ακολουθεί') : ''}</span></span></button>
+            <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${why ? ' · ' + why : ''}</span></span></button>
         ${p.is_self ? '' : `<button type="button" class="button${p.following === 'none' ? '' : ' button--quiet'}" data-follow>${followLabel(p.following, p.profile_visibility === 'private')}</button>`}
     </li>`;
 }
@@ -43,6 +51,42 @@ function resultRow(p) {
  * Each result opens the profile; its button follows, asks to follow, unfollows or takes the request back.
  * Returns a function that stops a pending search (for when the screen closes).
  */
+/** A list's rows: the person opens their profile; the button follows, asks, unfollows or takes the request back. */
+function bindRows(out, rows) {
+    out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+    out.querySelectorAll('[data-follow]').forEach((b) => b.addEventListener('click', async () => {
+        const li = b.closest('[data-row]');
+        const p = rows.find((x) => x.id === Number(li.dataset.row));
+        b.disabled = true;
+        li.querySelector('.error')?.remove();
+        try {
+            p.following = await changeFollow(p, p.following);
+            b.textContent = followLabel(p.following, p.profile_visibility === 'private');
+            b.classList.toggle('button--quiet', p.following !== 'none');
+        } catch (e) {
+            li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);
+        } finally {
+            b.disabled = false;
+        }
+    }));
+}
+
+/**
+ * People you may know, for Discover: who follows you, who walked with you, and who people you follow follow.
+ * Fills `box` (a list); hides `section` when there is nobody to suggest.
+ */
+export async function peopleSuggestions(box, section) {
+    try {
+        const r = await api('/users/suggested?limit=5');
+        if (!box.isConnected) return;
+        section.hidden = !r.data.length;
+        box.innerHTML = r.data.map(resultRow).join('');
+        bindRows(box, r.data);
+    } catch {
+        if (box.isConnected) section.hidden = true;
+    }
+}
+
 let lastQuery = ''; // kept so that Back from a person's profile finds the results still there
 
 /** Searches people as they type. With `again`, the screen was reopened by Back and the last search comes back. */
@@ -55,22 +99,7 @@ export function bindPeopleSearch(input, out, again = false) {
             const r = await api('/users/search?q=' + encodeURIComponent(q.replace(/^@/, '')));
             if (!out.isConnected || asked !== input.value.trim()) return;
             out.innerHTML = r.data.length ? r.data.map(resultRow).join('') : `<li class="muted small">${tr('Δεν βρέθηκε κανείς.')}</li>`;
-            out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
-            out.querySelectorAll('[data-follow]').forEach((b) => b.addEventListener('click', async () => {
-                const li = b.closest('[data-row]');
-                const p = r.data.find((x) => x.id === Number(li.dataset.row));
-                b.disabled = true;
-                li.querySelector('.error')?.remove();
-                try {
-                    p.following = await changeFollow(p, p.following);
-                    b.textContent = followLabel(p.following, p.profile_visibility === 'private');
-                    b.classList.toggle('button--quiet', p.following !== 'none');
-                } catch (e) {
-                    li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);
-                } finally {
-                    b.disabled = false;
-                }
-            }));
+            bindRows(out, r.data);
         } catch (e) {
             if (out.isConnected) out.innerHTML = `<li class="error">${esc(e.message)}</li>`;
         }
