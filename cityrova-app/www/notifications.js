@@ -13,7 +13,7 @@ const REACTION = { like: '👍', kudos: '🙌', fire: '🔥', heart: '❤️' };
 const CHEER = { bravo: '👏', clap: '🙌', fire: '🔥', heart: '❤️' };
 const PING_ANSWER = { in: tr('«Μέσα!»'), maybe: tr('«Ίσως»') };
 
-const num = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+const num = (v) => (/^[1-9]\d{0,15}$/.test(String(v ?? '')) ? Number(v) : null);
 
 /**
  * What a notification says (HTML: the person's name in bold, a walk's or challenge's title quoted) and the screen it
@@ -164,8 +164,8 @@ export function setUpPush(plugin, { platform, signedIn }) {
  * (signed in, after launch). Its data are the server's strings: type, notification_id, actor_id and the ids.
  */
 export function openPush(data, signedIn) {
-    if (data.notification_id && signedIn()) {
-        api('/notifications/read', { method: 'POST', body: { ids: [Number(data.notification_id)] } }).catch(() => {});
+    if (num(data.notification_id) && signedIn()) {
+        api('/notifications/read', { method: 'POST', body: { ids: [num(data.notification_id)] } }).catch(() => {});
     }
     const target = describe(data.type, data, null)[2] || ['notifications'];
     if (ready && signedIn()) open(target);

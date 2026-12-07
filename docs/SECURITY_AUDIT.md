@@ -1,17 +1,17 @@
-# CITYROVA security audit (Phase 7, updated in Phase 8)
+# CITYROVA security audit (Phase 7, updated in Phases 8 and 9)
 
-Date: 2026-12-06. Scope: the `/api/v1` API, the `/admin` panel, public web pages, and the apps' handling of links and settings. Phase 8 added direct messages, live location sharing, challenges, English and the iOS app; their checks are marked (Phase 8).
+Date: 2026-12-06, updated 2026-12-07. Scope: the `/api/v1` API, the `/admin` panel, public web pages, and the apps' handling of links and settings. Phase 8 added direct messages, live location sharing, challenges, English and the iOS app; their checks are marked (Phase 8). Phase 9 brought the social screens into the Android app and added people suggestions, points and achievements; its checks are marked (Phase 9).
 
 The audit is mostly automated, so it re-runs with the test suite: `tests/Http/AccessAuditTest.php` and `tests/Unit/ReleaseUnitTest.php`. A manual review covers what the tests cannot reach.
 
 ## 1. Automated access audit (`AccessAuditTest`)
 
-The test reads every route from the router itself: 214 routes, 157 under `/api/v1` and 30 under `/admin`. Nothing is listed by hand, so a new route that isn't covered fails the build.
+The test reads every route from the router itself: 218 routes, 161 under `/api/v1` and 30 under `/admin`. Nothing is listed by hand, so a new route that isn't covered fails the build.
 
 | Check | What it proves |
 |---|---|
 | **Route guards** | Every API route except a short public list (health, cities, map config, and the sign-up, sign-in, refresh and password-reset endpoints) carries `ApiAuth`. Every `/admin` route except login/logout carries `AdminAuth` with a permission. Every route with an `{id}`, `{slug}`, `{username}` or `{token}` is either in the cross-user matrix or in an allowlist with a written reason (21 entries). |
-| **Cross-user matrix** (88 calls) | User A owns one of everything: walk, route, moment, privacy zone, posts, comment, private club with a pending request, ping, private walk event with chat, media, draft team route; (Phase 8) a conversation with X and its message, a live walk shared with X, a buddies challenge X is invited to. A stranger (B) and a user A has blocked (C) then try every read and write on A's objects. Every call must answer 403 or 404. An md5 fingerprint of A's rows in 26 tables must be unchanged afterwards. Positive checks confirm the owner's calls still work. |
+| **Cross-user matrix** (90 calls) | User A owns one of everything: walk, route, moment, privacy zone, posts, comment, private club with a pending request, ping, private walk event with chat, media, draft team route; (Phase 8) a conversation with X and its message, a live walk shared with X, a buddies challenge X is invited to; (Phase 9) points and an unlocked achievement from A's walk. A stranger (B) and a user A has blocked (C) then try every read and write on A's objects, including sharing A's achievement as a post. Every call must answer 403 or 404. An md5 fingerprint of A's rows in 29 tables (Phase 9 added the points ledger, achievements and privacy settings) must be unchanged afterwards. Positive checks confirm the owner's calls still work, and (Phase 9) that `/points` is each person's own, that A's achievements stay off A's profile until A shows them, that no profile carries points, and that people suggestions never offer a person to someone they blocked (with a control: B, reaching A the same way, is offered A). |
 | **Unauthenticated sweep** | Every protected API route answers 401 without a token. Each parameter placeholder is filled to match its route pattern. A forged `alg=none` token is refused. |
 | **Admin RBAC** | A moderator account gets 200 on exactly the admin pages its role grants and 403 on the rest, computed from all `AdminAuth` permissions in each route's stack. |
 
@@ -23,6 +23,8 @@ The test reads every route from the router itself: 214 routes, 157 under `/api/v
 | 2 | `DELETE /api/v1/posts/{id}/save` answers 200 for any post id. | None | By design: it deletes only the caller's own bookmark, answers the same for any id (no existence oracle), and must keep working for a post that has since been hidden. Allowlisted with this reason. |
 
 | 3 | (Phase 8) `DELETE /api/v1/live-locations/{id}` and `DELETE /api/v1/challenges/{id}/participation` answer the same for any id. | None | By design: each removes only the caller's own row (a share shown to them, their own participation). The test confirms a stranger's call leaves A's rows unchanged. Allowlisted with this reason. |
+| 4 | (Phase 9) The app's post composer put a club's name into the page **without escaping** ("Posting to the club {name}"). Club names accept any text, so a club named with HTML would have run script in the app of any member who opened the composer. | High (stored XSS in the app's WebView) | The name is escaped like every other server value. A sweep of every `${…}` in the app's templates found no other server text inserted raw: the rest are ids, counts, fixed codes, or values passed through `esc()`. |
+| 5 | (Phase 9) Push payload ids were parsed with `Number()`, so a malformed value could become `NaN` or a fraction in an API path. Only the server sends pushes, and a bad id would only give a 404. | Low (hardening) | A push id now counts only as a whole positive number; anything else is ignored. |
 
 No other call in the matrix succeeded across users.
 
@@ -89,6 +91,15 @@ No other call in the matrix succeeded across users.
 - Buddies challenges are visible only to invited people; club challenges only to active members.
 - Official challenges are created in `/admin` under the `challenges.manage` permission, with CSRF protection and an audit-log entry.
 
+**Phase 9: the social app**
+- **Sign-up in the app:** the same server checks as the API (18+ from the date of birth, consents recorded, email verification before sign-in). `/auth/username-available` is public by necessity and says only whether a username is taken (usernames are public anyway); it is limited to 60 checks a minute per IP.
+- **New writes are rate-limited:** posts (30 an hour, shared with Achievement posts), reactions (300 an hour), comments (60 in 10 minutes), follows (100 an hour), on top of the API-wide limit.
+- **Comments:** seen by whoever may see the post. The comment's author and the post's author can delete them; anyone else can report them.
+- **People suggestions** use only what the viewer already sees: who follows them, group walks they went on, and people followed by people they follow. Never anyone blocked either way, muted, inactive, or already followed.
+- **Points and achievements:** the points history is shown only to its owner, and no profile or public page carries points. Achievements show on a profile only when the person turns that on (off by default). Awards are written once per event (unique key) inside a lock on the person's row, with daily caps. Walks the server marks suspicious (faster than 3.5 m/s on average) earn nothing. Sharing an achievement looks it up only among the caller's own.
+- **Notifications:** each item opens only what the viewer may already open. Pushes carry names and walk titles, never places, coordinates or message text, and the Android channel is private on the lock screen.
+- **The app's HTML:** screens are built from template strings, and every server value goes through `esc()` (see finding 4).
+
 **English (Phase 8)**
 - The language comes from `?lang=`, a cookie, or `Accept-Language`, and only `el` or `en` is accepted.
 - `/admin` stays in Greek.
@@ -132,4 +143,5 @@ Missing FCM push is a warning. Run it on the server before every release.
 - Rate limits were tested for the documented endpoints only. A WAF or reverse-proxy limit is still advisable in production.
 - Real-device checks: see `GPS_DEVICE_MATRIX.md`.
 - (Phase 8) The iOS app has never been compiled or run; its review here is of the source only.
-- (Phase 8) Comments have no Report button, because no client shows comment text yet. Every other kind of content people see in the app can be reported there, and people can be blocked from profiles, posts and message threads.
+- (Phase 9) Nothing checks the app's templates for unescaped values automatically; finding 4 was caught by a manual sweep. An HTML-escaping lint, or moving screens to a template helper that escapes by default, would catch the next one.
+- (Phase 9) Google sign-in is written but has never run (no OAuth client ids yet), and push delivery to a real phone has not been verified (no Firebase project yet). Review both again once they run.

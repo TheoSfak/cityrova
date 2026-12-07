@@ -78,9 +78,7 @@ export const EN = {
     'Έτοιμο': 'Ready',
     'χρόνος': 'time',
     'ρυθμός /km': 'pace /km',
-    'σημεία': 'points',
     '＋ Στιγμή της βόλτας': '＋ Walk moment',
-    'Συνέχεια': 'Resume',
     'Τέλος': 'Finish',
     'Ακύρωση βόλτας': 'Cancel walk',
     'Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers': 'My Walking Buddies see that I am walking and can send cheers',
@@ -841,4 +839,7 @@ export const EN = {
     'πόντοι': 'points',
     'πόντος': 'point',
     'Κοινοποίηση σε ανάρτηση': 'Share in a post',
+    '⏸ Παύση': '⏸ Pause',
+    '▶ Συνέχεια': '▶ Resume',
+    'σημεία GPS': 'GPS fixes',
 };

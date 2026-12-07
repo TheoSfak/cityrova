@@ -75,7 +75,6 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/clubs/{id}/membership' => "the caller's own membership",
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
-    'POST /api/v1/achievements/{code}/post' => "a code from the fixed list, looked up only among the caller's own achievements (PointsTest, PointsApiTest)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
     'GET /account/export/{token}' => 'random 256-bit token, expiring (tested in SocialApiTest)',
@@ -234,6 +233,9 @@ function audit_matrix(array $o): array
         ['B', 'POST', '/api/v1/challenges/{id}/join', '/api/v1/challenges/' . $v('CH') . '/join', null],
         ['B', 'PATCH', '/api/v1/challenges/{id}/participation', '/api/v1/challenges/' . $v('CH') . '/participation', ['show_on_leaderboard' => false]],
         ['B', 'POST', '/api/v1/challenges/{id}/invites', '/api/v1/challenges/' . $v('CH') . '/invites', ['user_ids' => [(int) $v('B')]]],
+        // Phase 9: A's unlocked achievement cannot be shared by anyone else (each person's own list only).
+        ['B', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public', 'text' => 'hacked']],
+        ['C', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public']],
         // Share images exist only while there is a public page.
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/user/' . $v('PRIV') . '.png', null],
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/walk/' . $v('E') . '.png', null],
@@ -274,6 +276,10 @@ function audit_fingerprint(array $o): string
         $q('SELECT id, title, description, status, participant_count FROM challenges WHERE id = :c', ['c' => $o['CH']]),
         $q('SELECT user_id, status, show_on_leaderboard FROM challenge_participants WHERE challenge_id = :c ORDER BY user_id', ['c' => $o['CH']]),
         $q('SELECT follower_user_id, followed_user_id, status FROM user_follows WHERE followed_user_id = :a OR follower_user_id = :b ORDER BY 1, 2', ['a' => $o['A'], 'b' => $o['A']]),
+        // Phase 9: A's points, achievements and the setting that shows them.
+        $q('SELECT id, reason_code, points_delta, idempotency_key FROM points_ledger WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
+        $q('SELECT code, unlocked_at, post_id FROM user_achievements WHERE user_id = :a ORDER BY code', ['a' => $o['A']]),
+        $q('SELECT show_achievements, default_post_visibility FROM user_privacy_settings WHERE user_id = :a', ['a' => $o['A']]),
     ], JSON_UNESCAPED_UNICODE));
 }
 
@@ -356,6 +362,24 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     check_same(200, http('GET', "$base/api/v1/conversations/{$o['DM']}/messages", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
     check_same(200, http('GET', "$base/api/v1/walk-sessions/{$o['LS']}/live-location", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
     check_same(200, http('GET', "$base/api/v1/challenges/{$o['CH']}", null, ['Authorization' => 'Bearer ' . $tok['A']])['status']);
+    // Phase 9: points and achievements are each person's own. A earned some with the walk above;
+    // B's /points shows B's (none), and A's achievements are not on A's profile until A shows them.
+    check(Database::fetchValue('SELECT COUNT(*) FROM user_achievements WHERE user_id = :a', ['a' => $o['A']]) > 0, 'A has an achievement to protect');
+    $pa = http('GET', "$base/api/v1/points", null, ['Authorization' => 'Bearer ' . $tok['A']])['json']['data'];
+    $pb = http('GET', "$base/api/v1/points", null, ['Authorization' => 'Bearer ' . $tok['B']])['json']['data'];
+    check($pa['total'] > 0 && $pb['total'] === 0 && $pb['items'] === [], "B's points are B's own");
+    check_same(null, http('GET', "$base/api/v1/users/{$o['A']}", null, ['Authorization' => 'Bearer ' . $tok['B']])['json']['data']['achievements'], 'hidden by default');
+    check(!str_contains(http('GET', "$base/api/v1/users/{$o['A']}", null, ['Authorization' => 'Bearer ' . $tok['B']])['body'], '"points'), 'no points on a profile');
+    // Suggestions never offer a blocked person. B and C both follow X, who follows A: B is offered A, C is not.
+    GraphService::follow($o['B'], $o['X']);
+    GraphService::follow($o['C'], $o['X']);
+    Database::execute("UPDATE user_follows SET status = 'accepted', accepted_at = UTC_TIMESTAMP() WHERE followed_user_id = :x AND follower_user_id IN (:b, :c)", ['x' => $o['X'], 'b' => $o['B'], 'c' => $o['C']]);
+    $sugB = http('GET', "$base/api/v1/users/suggested", null, ['Authorization' => 'Bearer ' . $tok['B']]);
+    $sugC = http('GET', "$base/api/v1/users/suggested", null, ['Authorization' => 'Bearer ' . $tok['C']]);
+    check_same(200, $sugC['status']);
+    check(in_array($o['A'], array_column($sugB['json']['data'], 'id'), true), 'control: B is offered A through X');
+    check(!in_array($o['A'], array_column($sugC['json']['data'], 'id'), true), 'A is never suggested to the person A blocked');
+    Database::execute('DELETE FROM user_follows WHERE followed_user_id = :x AND follower_user_id IN (:b, :c)', ['x' => $o['X'], 'b' => $o['B'], 'c' => $o['C']]);
     // The allowlisted DELETEs answer for anyone but touch only the caller's own rows (fingerprint below).
     $mark = audit_fingerprint($o);
     http('DELETE', "$base/api/v1/live-locations/{$o['LS']}", null, ['Authorization' => 'Bearer ' . $tok['B']]);

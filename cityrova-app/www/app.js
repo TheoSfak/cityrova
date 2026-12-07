@@ -19,7 +19,7 @@ import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock } from './points.js';
 
-const VERSION = '0.8';
+const VERSION = '0.9';
 
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
@@ -64,7 +64,11 @@ const clock = (ms) => {
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
 };
 const minutes = (sec) => Math.max(1, Math.round(sec / 60)) + (' ' + tr('λεπ.'));
-const pace = (secPerKm) => secPerKm ? Math.floor(secPerKm / 60) + '′' + String(Math.round(secPerKm % 60)).padStart(2, '0') + '″' : '—';
+const pace = (secPerKm) => {
+    if (!secPerKm) return '—';
+    const s = Math.round(secPerKm); // round first, so 719.6 s is 12′00″, not 11′60″
+    return Math.floor(s / 60) + '′' + String(s % 60).padStart(2, '0') + '″';
+};
 const when = (iso) => new Date(iso).toLocaleString(intl, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const dateOnly = (iso) => new Date(iso).toLocaleDateString(intl, { day: 'numeric', month: 'long', year: 'numeric' });
 const time = (iso) => new Date(iso).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
@@ -856,7 +860,7 @@ function renderRecorder() {
                 <div class="dial__facts">
                     <div><strong data-clock>${clock(s.elapsedMs || 0)}</strong><span>${tr('χρόνος')}</span></div>
                     <div><strong>${pace(paceNow)}</strong><span>${tr('ρυθμός /km')}</span></div>
-                    <div><strong>${s.points || 0}</strong><span>${tr('σημεία')}</span></div>
+                    <div><strong>${s.points || 0}</strong><span>${tr('σημεία GPS')}</span></div>
                 </div>
                 <svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
                     <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? '#C2306F' : '#C9D5CF'}" stroke-width="5" stroke-linecap="round"/>
@@ -868,8 +872,8 @@ function renderRecorder() {
                 <button class="button button--quiet wide" data-share-live>${esc(liveShareLabel(s.serverId))}</button>
                 <div class="controls">
                     ${s.state === 'recording'
-                        ? `<button class="button button--quiet" data-act="pause">${tr('Παύση')}</button>`
-                        : `<button class="button" data-act="resume">${tr('Συνέχεια')}</button>`}
+                        ? `<button class="button button--quiet" data-act="pause">${tr('⏸ Παύση')}</button>`
+                        : `<button class="button" data-act="resume">${tr('▶ Συνέχεια')}</button>`}
                     <button class="button button--route" data-act="finish">${tr('Τέλος')}</button>
                     <button class="button button--danger wide" data-act="cancel">${tr('Ακύρωση βόλτας')}</button>
                 </div>

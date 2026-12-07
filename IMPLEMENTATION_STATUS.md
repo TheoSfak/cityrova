@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–9 done)_
+_Last updated: 2026-12-07 (Phase 9 done: the app is at version 0.9.0)_
 
 ## Environment
 
@@ -789,7 +789,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–9 of 10 done)
+## Phase 9: The full social app on Android ✅ server tested; Android debug and release builds verified on the emulator; Google sign-in and push delivery wait for the owner's accounts
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1378,3 +1378,62 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Recorded on the phone:** the walks were real GPS points processed by the server, but none was recorded with the app's recorder in this run. The recorder itself was verified in Phase 4.
 - **No share image:** an Achievement post has no Story Card or Open Graph image of its own.
 - iOS has none of this yet (on hold).
+
+### Step 10: Close the phase ✅
+
+**Access audit** (`tests/Http/AccessAuditTest.php`)
+- The audit now counts 218 routes (161 API, 30 admin). Phase 9 added `/users/suggested`, `/points`, `/achievements` and `/achievements/{code}/post`.
+- The share route moved from the allowlist into the cross-user matrix: B and the blocked C try to share A's "first walk" and get 404. The matrix now has 90 calls; 21 routes stay allowlisted.
+- The fingerprint now also covers A's points ledger, achievements and privacy settings: 29 tables, all unchanged after the matrix.
+- Positive checks:
+  - A's audit walk earns an achievement.
+  - `/points` shows each person only their own.
+  - A's achievements stay off A's profile while hidden, and no profile carries points.
+  - People suggestions never offer A to C, whom A blocked. A control proves the check can fail: B and C both follow X, who follows A; B is offered A, C is not.
+
+**Security review** (`docs/SECURITY_AUDIT.md`, now "updated in Phases 8 and 9")
+- **Fixed, high:** the post composer inserted a club's name into the page without escaping. A club named with HTML would have run script in a member's app. It is escaped now. A sweep of every `${…}` in the app's templates found no other raw server text.
+- **Hardened:** push payload ids count only as whole positive numbers.
+- **Rate limits reviewed:** posts and Achievement posts, reactions, comments, follows and the public username check all have limits.
+- The outdated follow-up "comments have no Report button" is gone (step 4 added it). A new follow-up: nothing lints the app's templates for unescaped values.
+
+**Play** (`docs/PLAY_RELEASE.md`)
+- Version 0.9.0: `versionCode 9`, `package.json` and the app's `VERSION`.
+- The Data safety table now spells out:
+  - comments: who sees them, who can delete them, and that anyone else can report them;
+  - ping messages: Walking Buddies only;
+  - the push token: when it is removed, and what a push carries.
+- In-app account deletion and the fuller Report and Block lists are written in.
+- The release build compiles and minifies with R8: 1.8 MB, unsigned. No release keystore was used.
+
+**Phase acceptance run** (emulator, debug build, English)
+- A brand-new account went through the done-when list with no website step, apart from opening the confirmation link in the email:
+  - **Sign up:** sign-up in the app, with the live "Available." username check. Then "Check your email", the link, and sign-in. The new account starts private.
+  - **Privacy zone:** a Home zone set from "My location" in the Safety Center.
+  - **People:** found Niki by username in Discover and followed her.
+  - **Posts:** a heart and a comment on her post, then a followers-only post of their own.
+  - **Group walks and clubs:** joined Niki's group walk after the safety notice; the exact meeting point appeared only then. Joined Kostas's club, then created a club walk from it.
+  - **Follow request and ping:** approved Niki's follow request from its notification, then sent a ping to Walking Buddies.
+  - **Notifications:** Niki's reaction, comment and "I'm in!" arrived as notifications. The comment one opened the post.
+  - **Walks:** two walks recorded with the app's own recorder.
+    - The first, fed at 29 km/h, was marked "Suspicious speed" and earned nothing.
+    - The second, at walking pace (510 m), earned 10 points, "First walk" and its notification. Its line was cut at the Home zone and at both ends.
+- **Greek:** the changed recorder labels checked with a temporary user.
+- All `[DEV]` data was removed afterwards (0 test users left), and the app follows the device language again.
+
+**Found and fixed during the run**
+- **Page wider than the phone:** the composer's hidden photo input took the full width (a general form rule overrode its 1 px). The page grew to 515 px on a 411 px phone, so it zoomed out and taps missed. File inputs are now left out of that rule, and the photo picker keeps its input inside. This fixes every screen with a photo picker.
+- **"Paused" on the pause button:** in English the button read "Paused", because the state and the action shared one Greek word. It is now "⏸ Pause" and "▶ Resume" (Greek "⏸ Παύση", "▶ Συνέχεια"); the state still says "Paused".
+- **GPS counter label:** the recorder's GPS counter was labelled "points", which now clashes with Phase 9's points. It reads "GPS fixes" (Greek "σημεία GPS").
+- **Pace rounding:** pace could read "11′60″". It now rounds first, so it reads "12′00″".
+
+**Checks**
+- `npm run check`: 810 texts, all translated; native check passes.
+- Full server suite: 176 passed, 0 failed. `AccessAuditTest` (4 tests) carries the new checks.
+
+**Not done / known gaps** (for the phase)
+- **Google sign-in** is written but has never run. It needs the owner's OAuth client ids.
+- **Push delivery** to a phone is not verified. It needs the owner's Firebase project. The in-app list and a simulated push tap were verified.
+- **Search** matches the start of a username or of a word in the name. "niki" finds "Νίκη" only when typed in Greek.
+- **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
+- **iOS** has none of Phase 9 (on hold).

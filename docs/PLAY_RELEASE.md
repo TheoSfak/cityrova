@@ -2,7 +2,7 @@
 
 This is the checklist for the first Play release.
 
-- **Already done in the code:** app identity `gr.cityrova.app`, version 0.8.0 (versionCode 8), release build with R8 and resource shrinking, HTTPS-only network config, App Links, Install Referrer, Play compliance pages.
+- **Already done in the code:** app identity `gr.cityrova.app`, version 0.9.0 (versionCode 9), release build with R8 and resource shrinking, HTTPS-only network config, App Links, Install Referrer, Play compliance pages.
 - **Needs your accounts and keys:** the Play Console, the signing key, the production server and the listing. Steps marked **(you)** can't be done from the code.
 
 ## 1. Signing (you)
@@ -73,17 +73,17 @@ gradlew.bat bundleRelease
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
-| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators |
+| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them. Ping messages (0.9): Walking Buddies only |
 | App interactions (follows, reactions, cheers, challenges, points, achievements) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on |
-| Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled |
+| Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled. Removed on sign-out on that phone, sign-out everywhere, a password change or reset, and account deletion. Pushes (0.9) carry names and walk titles, never locations or message text, and are private on the lock screen |
 
 - Encrypted in transit: **yes** (HTTPS only in release).
-- Users can request deletion: **yes**, in the app (link) and on the web.
+- Users can request deletion: **yes**, in the app (Profile → Safety Center, since 0.9) and on the web.
 - Data is not sold.
 - Sharing with other users that the person starts (a message, a live location share) is not "sharing" in Play's Data safety sense, which covers transfers to third parties.
 - **User-generated content.** Play's UGC policy asks for in-app reporting of content and blocking of users. The app has both:
-  - "Report" on other people's posts (in the "⋯" menu), profiles, clubs, group walks, routes, Walking Buddies challenges and direct messages, with a reason and optional details;
-  - "Block" on profiles, in the post menu and in a message thread, and Settings → Blocked people to undo it.
+  - "Report" on other people's posts (in the "⋯" menu), comments, profiles, clubs, group walks, «Πάμε μια βόλτα;» pings, routes, Walking Buddies challenges and direct messages, with a reason and optional details;
+  - "Block" on profiles, in the post menu and in a message thread, and Safety Center → Blocked people to undo it. "Mute" hides someone's posts and pings without telling them.
   - Moderators handle reports in `/admin/moderation`. The terms forbid harassment and hate speech.
 - Map tiles load from the configured tile server (OpenStreetMap by default), which sees the device's IP like any image request.
 
@@ -112,7 +112,7 @@ gradlew.bat bundleRelease
 
 ## 5. What has been verified here
 
-- Debug and release builds compile. The release build is minified with R8 (1.3 MB APK, unsigned).
+- Debug and release builds compile. The release build is minified with R8 (1.8 MB APK, unsigned, version 0.9.0).
 - A local test copy signed with the debug key:
   - boots with the plugins intact;
   - talks to `https://cityrova.gr/api/v1`;
@@ -129,7 +129,9 @@ gradlew.bat bundleRelease
 - Verified on the emulator (debug build): messages, live location (sharing and following), challenges (list, join, create, leaderboard), the English and Greek interfaces.
 - The iOS app has its own checklist: `IOS_RELEASE.md`.
 
-## 7. Phase 9 (in progress)
+## 7. Version 0.9 (Phase 9)
+
+`versionCode 9`, `versionName "0.9.0"`. The app now covers the social side that only the website and the API had: sign-up, profiles, posts, people, group walks, clubs, pings, notifications, points and achievements.
 
 - **Account in the app (step 1):** sign-up with the 18+ declaration and consents, a "check your email" screen with resend, "forgot password", and "sign out of all devices". Before this, accounts could only be created through the API.
   - Verified on the emulator (debug build, English and Greek): sign-up, username check, field errors, resend, sign-in refused until the email is verified, sign-in after the link, sign out of all devices (the server revoked the session), forgot password (email in the account's language), Back to sign-in, and the Terms link opening Chrome.
@@ -150,3 +152,5 @@ gradlew.bat bundleRelease
   - **Data safety:** no new data types. The points history and the achievements unlocked are app interactions, already listed; the table's row now names them. They are stored with the account and never shared. Points are shown only to their owner. Achievements show on the profile only when the person turns that on (off by default). Both are in the data export and erased with the account.
 - **Google sign-in:** written (Credential Manager and `POST /auth/google`, with a completion form for new accounts), but hidden and **never run**: it needs the client ids above.
 - **Data safety:** no new data. The sign-up asks for what the table above already lists (email, name, date of birth, optional city).
+- **Close of the phase (step 10):** a brand-new account went through the whole app on the emulator, with no website step except opening the confirmation email's link: sign-up, a Home privacy zone, search and follow, a post, a reaction and a comment, joining a group walk and a club, creating a club walk, approving a follow request, a ping, the notifications for all of these, and two recorded walks. The first was fed at 29 km/h and was marked "Suspicious speed" with no points; the second, at walking pace, earned points and "First walk", and its line was cut at the Home zone.
+  - The Data safety table above now spells out comments, ping messages and the push token. No new data types since 0.8.

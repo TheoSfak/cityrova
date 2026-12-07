@@ -350,7 +350,7 @@ export async function viewCompose(arg = {}) {
                <div class="thumbs thumbs--pick" id="picked"></div>
                <p class="muted small">${tr('Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας από κάθε φωτογραφία.')}</p>`}
             ${club && !edit && arg.club.staff ? `<label class="switch"><input type="checkbox" name="announcement"> <span>${tr('Ανακοίνωση του club')}</span></label>` : ''}
-            ${club ? `<p class="muted small">${tr('Ανάρτηση στο club {name}: τη βλέπουν τα μέλη του.', { name: club.name })}</p>`
+            ${club ? `<p class="muted small">${tr('Ανάρτηση στο club {name}: τη βλέπουν τα μέλη του.', { name: esc(club.name) })}</p>`
             : `<label>${tr('Ποιος τη βλέπει')} <select name="visibility">${Object.entries(POST_VISIBILITY).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`}
             <p class="error" id="err" role="alert"></p>
             <div class="row"><button class="button button--route" type="submit">${edit ? tr('Αποθήκευση') : tr('Δημοσίευση')}</button></div>
