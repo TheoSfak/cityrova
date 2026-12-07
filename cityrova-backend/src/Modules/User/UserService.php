@@ -7,6 +7,7 @@ namespace Cityrova\Modules\User;
 use Cityrova\Core\Database;
 use Cityrova\Core\Http\ValidationException;
 use Cityrova\Core\Validator;
+use Cityrova\Modules\Account\AccountDeletionService;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Media\MediaService;
@@ -167,6 +168,9 @@ final class UserService
             'google_linked' => $row['google_sub'] !== null,
             'created_at' => iso8601($row['created_at']),
             'deletion_scheduled_for' => $deletion ? iso8601($deletion['scheduled_for']) : null,
+            // What a deletion asked for now would mean, so the app can say it before the person confirms.
+            'deletion_grace_days' => AccountDeletionService::graceDays(),
+            'deletion_date_if_requested' => AccountDeletionService::dateIfRequestedNow(),
             'profile' => [
                 'username' => $row['username'],
                 'display_name' => $row['display_name'],

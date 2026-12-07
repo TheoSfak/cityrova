@@ -124,6 +124,26 @@ final class NotificationService
         return [$items, $next];
     }
 
+    /** Days a notification is kept: read ones go sooner than ones never opened. */
+    public const KEEP_READ_DAYS = 90;
+    public const KEEP_UNREAD_DAYS = 180;
+
+    /** Worker housekeeping: deletes old notifications, in batches so one sweep never holds the table long. */
+    public static function housekeeping(int $batch = 5000): int
+    {
+        $deleted = 0;
+        foreach ([
+            'read_at IS NOT NULL AND created_at < UTC_TIMESTAMP() - INTERVAL ' . self::KEEP_READ_DAYS . ' DAY',
+            'created_at < UTC_TIMESTAMP() - INTERVAL ' . self::KEEP_UNREAD_DAYS . ' DAY',
+        ] as $tooOld) {
+            do {
+                $n = Database::execute('DELETE FROM notifications WHERE ' . $tooOld . ' LIMIT ' . max(1, $batch));
+                $deleted += $n;
+            } while ($n >= $batch);
+        }
+        return $deleted;
+    }
+
     public static function unreadCount(int $userId): int
     {
         return (int) Database::fetchValue(

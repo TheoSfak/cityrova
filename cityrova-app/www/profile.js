@@ -504,7 +504,8 @@ async function deleteSheet() {
     el.className = 'sheet';
     el.innerHTML = `<form class="sheet__body" role="dialog" novalidate>
         <h2>${tr('Διαγραφή λογαριασμού')}</h2>
-        <p class="small">${tr('Θα αποσυνδεθείς από όλες τις συσκευές. Το προφίλ, οι βόλτες, οι αναρτήσεις και τα μηνύματά σου θα διαγραφούν οριστικά μετά την περίοδο χάριτος. Αν συνδεθείς ξανά πριν από τότε, μπορείς να την ακυρώσεις.')}</p>
+        <p class="small">${tr('Θα αποσυνδεθείς από όλες τις συσκευές. Το προφίλ, οι βόλτες, οι αναρτήσεις και τα μηνύματά σου θα διαγραφούν οριστικά σε {days} ημέρες, στις {date}. Αν συνδεθείς ξανά πριν από τότε, μπορείς να ακυρώσεις τη διαγραφή.', {
+            days: Number(me.deletion_grace_days) || 0, date: `<strong>${esc(dateOnly(me.deletion_date_if_requested + 'T12:00:00Z'))}</strong>` })}</p>
         ${me.has_password
             ? `<label>${tr('Ο κωδικός σου')} <input name="password" type="password" autocomplete="current-password" required></label>`
             : `<label>${tr('Γράψε DELETE για να επιβεβαιώσεις')} <input name="confirm" autocapitalize="characters" autocomplete="off" required></label>`}

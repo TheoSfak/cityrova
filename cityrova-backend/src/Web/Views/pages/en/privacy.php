@@ -58,6 +58,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
 <ul>
     <li>We keep your account data while the account is active.</li>
     <li>Raw GPS points are deleted periodically, once the route has been worked out.</li>
+    <li>Notifications in the app are deleted 90 days after they arrive once you have seen them, and after 180 days if you never did.</li>
     <li>Security records (such as sign-ins) are kept for a limited time.</li>
     <li>After account deletion your personal data is deleted or anonymised, and the city map is recalculated without it.</li>
 </ul>

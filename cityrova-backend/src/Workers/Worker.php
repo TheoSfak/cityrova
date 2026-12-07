@@ -101,6 +101,7 @@ final class Worker
         \Cityrova\Modules\Walk\LiveLocationService::housekeeping();
         \Cityrova\Modules\Challenge\ChallengeService::housekeeping();
         ExportService::purge();
+        \Cityrova\Modules\Notification\NotificationService::housekeeping();
         HeatmapService::schedule();
         \Cityrova\Modules\Share\OgImageService::sweep();
     }

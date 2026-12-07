@@ -64,7 +64,48 @@ function describe(type, data, actor) {
     }
 }
 
-const open = (target) => { if (target) show(target[0], target[1]); };
+/** What a notification's screen loads, to learn before opening it whether the thing is still there. */
+const PROBE = {
+    post: (id) => '/posts/' + id, ping: (id) => '/pings/' + id, walk: (id) => '/walk-sessions/' + id,
+    event: (id) => '/walk-events/' + id, eventChat: (id) => '/walk-events/' + id, eventPeople: (id) => '/walk-events/' + id,
+    club: (id) => '/clubs/' + id, clubMembers: (id) => '/clubs/' + id, challenge: (id) => '/challenges/' + id,
+    thread: (id) => '/conversations/' + id, user: (id) => '/users/' + id,
+};
+/** Said instead of a bare "not found" when it is gone or no longer for this person. */
+const GONE = {
+    post: () => tr('Αυτή η ανάρτηση δεν υπάρχει πια: διαγράφηκε ή δεν μπορείς πια να τη δεις.'),
+    ping: () => tr('Αυτή η πρόσκληση για βόλτα δεν υπάρχει πια.'),
+    walk: () => tr('Αυτή η βόλτα δεν υπάρχει πια: διαγράφηκε ή δεν μπορείς πια να τη δεις.'),
+    event: () => tr('Αυτή η ομαδική βόλτα δεν υπάρχει πια ή δεν μπορείς πια να τη δεις.'),
+    club: () => tr('Αυτό το club δεν υπάρχει πια ή δεν μπορείς πια να το δεις.'),
+    challenge: () => tr('Αυτή η πρόκληση δεν υπάρχει πια ή δεν μπορείς πια να τη δεις.'),
+    thread: () => tr('Αυτή η συζήτηση δεν υπάρχει πια.'),
+    user: () => tr('Αυτός ο λογαριασμός δεν υπάρχει πια ή δεν είναι διαθέσιμος.'),
+};
+GONE.eventChat = GONE.event;
+GONE.eventPeople = GONE.event;
+GONE.clubMembers = GONE.club;
+
+/**
+ * Opens a notification's screen. When what it is about is gone (403 or 404), onGone gets a sentence saying so
+ * instead; any other failure opens the screen anyway, which shows its own error.
+ */
+async function open(target, onGone) {
+    if (!target) return;
+    const [view, arg] = target;
+    if (PROBE[view]) {
+        try {
+            await api(PROBE[view](arg));
+        } catch (x) {
+            if (x.status === 403 || x.status === 404) { onGone(GONE[view]()); return; }
+        }
+    }
+    show(view, arg);
+}
+
+/** A push about something gone: the list opens with the sentence on top. */
+let goneNotice = null;
+const openFromPush = (target) => open(target, (text) => { goneNotice = text; show('notifications'); });
 
 // ------------------------------------------------------------------ the list and the badge
 
@@ -84,6 +125,7 @@ export async function loadNoteBadge() {
 export async function viewNotifications() {
     app.innerHTML = `${backButton}
         <h1>${tr('Ειδοποιήσεις')}</h1>
+        <p class="notice" id="gone" role="status" hidden></p>
         <div id="push-card"></div>
         <ul class="notes" id="notes"><li class="muted">${tr('Φόρτωση…')}</li></ul>
         <button type="button" class="button button--quiet wide" data-more hidden>${tr('Περισσότερες')}</button>
@@ -95,6 +137,12 @@ export async function viewNotifications() {
     let cursor = null;
     let first = true;
     pushCard(app.querySelector('#push-card'));
+    if (goneNotice) {
+        const g = app.querySelector('#gone');
+        g.textContent = goneNotice;
+        g.hidden = false;
+        goneNotice = null;
+    }
 
     const item = (n) => {
         const [icon, text, target] = describe(n.type, n.data || {}, n.actor);
@@ -111,7 +159,19 @@ export async function viewNotifications() {
             if (first) list.innerHTML = '';
             const rows = r.data.map(item);
             list.insertAdjacentHTML('beforeend', rows.map((x) => x.html).join(''));
-            r.data.forEach((n, i) => list.querySelector(`[data-note="${n.id}"]`)?.addEventListener('click', () => open(rows[i].target)));
+            r.data.forEach((n, i) => {
+                const b = list.querySelector(`[data-note="${n.id}"]`);
+                b?.addEventListener('click', async () => {
+                    if (b.disabled) return;
+                    b.disabled = true;
+                    await open(rows[i].target, (text) => {
+                        // It stays in the list, saying what happened; tapping it again does nothing.
+                        b.classList.add('note__open--gone');
+                        b.insertAdjacentHTML('afterend', `<p class="note__gone" role="status">${esc(text)}</p>`);
+                    });
+                    if (!b.classList.contains('note__open--gone')) b.disabled = false;
+                });
+            });
             if (first && !r.data.length) list.innerHTML = `<li class="notice">${tr('Δεν έχεις ειδοποιήσεις ακόμη. Εδώ θα βλέπεις ποιος σε ακολουθεί, σχόλια, προσκλήσεις και νέα από τις βόλτες σου.')}</li>`;
             // Seen: the dots stay for this visit, the count on the bell goes.
             if (first && r.meta?.unread) api('/notifications/read', { method: 'POST', body: {} }).catch(() => {});
@@ -168,7 +228,7 @@ export function openPush(data, signedIn) {
         api('/notifications/read', { method: 'POST', body: { ids: [num(data.notification_id)] } }).catch(() => {});
     }
     const target = describe(data.type, data, null)[2] || ['notifications'];
-    if (ready && signedIn()) open(target);
+    if (ready && signedIn()) openFromPush(target);
     else pendingTap = target;
 }
 
@@ -181,7 +241,7 @@ export async function startPush() {
     }
     const target = pendingTap;
     pendingTap = null;
-    if (target) { open(target); return true; }
+    if (target) { openFromPush(target); return true; }
     return false;
 }
 

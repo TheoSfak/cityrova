@@ -62,7 +62,8 @@ final class AccountDeletionController
     {
         return Response::html(View::render('pages/account-deletion-' . $view, $data + [
             'title' => __('site.nav_deletion'),
-            'graceDays' => (int) config('auth.deletion_grace_days', 14),
+            'graceDays' => AccountDeletionService::graceDays(),
+            'dateIfConfirmed' => gmdate('d/m/Y', strtotime(AccountDeletionService::dateIfRequestedNow() . ' UTC')),
         ]), $status);
     }
 }

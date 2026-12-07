@@ -30,6 +30,17 @@ use Cityrova\Modules\Walk\WalkSessionService;
  */
 final class AccountDeletionService
 {
+    public static function graceDays(): int
+    {
+        return max(0, (int) config('auth.deletion_grace_days', 14));
+    }
+
+    /** The date (UTC, Y-m-d) a deletion asked for now would happen on, to state before anyone confirms. */
+    public static function dateIfRequestedNow(): string
+    {
+        return gmdate('Y-m-d', time() + self::graceDays() * 86400);
+    }
+
     public static function scheduled(int $userId): ?array
     {
         return Database::fetch(
@@ -49,7 +60,7 @@ final class AccountDeletionService
         if ($existing) {
             return (string) $existing['scheduled_for'];
         }
-        $graceDays = max(0, (int) config('auth.deletion_grace_days', 14));
+        $graceDays = self::graceDays();
         $scheduledFor = utc_plus($graceDays * 86400);
 
         Database::transaction(static function () use ($userId, $source, $scheduledFor): void {

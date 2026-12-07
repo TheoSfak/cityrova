@@ -357,7 +357,7 @@ return [
     'web.deletion_scheduled_strong' => 'Deletion scheduled.',
     'web.deletion_scheduled' => 'Your account has been deactivated and will be permanently deleted on :date.',
     'web.deletion_change_mind' => 'If you change your mind, sign in to the app before that date and choose "Cancel deletion".',
-    'web.deletion_confirm_text' => 'Confirm that you want to delete your account. You will be signed out on every device, and your data will be permanently deleted after :days days.',
+    'web.deletion_confirm_text' => 'Confirm that you want to delete your account. You will be signed out on every device, and your data will be permanently deleted after :days days, on :date.',
     'web.deletion_confirm_button' => 'Delete my account',
     'og.minutes' => ':n min',
     'og.by' => 'by :name',

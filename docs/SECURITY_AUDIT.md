@@ -103,6 +103,7 @@ No other call in the matrix succeeded across users.
 **Phase 10: your own words, editable**
 - **Editing a comment** (`PATCH /comments/{id}`): only its author, and only while they can still see the post (a block from the post's author ends it). It has the same checks as a new comment (1–1,000 characters) and its own limit (60 edits in 10 minutes). Anyone else gets 404, as if the comment did not exist. An edit notifies no one; the comment shows "edited".
 - **Deleting a ping chat message** (`DELETE /pings/{id}/messages/{messageId}`): only its sender, while the chat can still be read. The text is wiped, not hidden. Others learn of it through `deleted_ids` when their chat next refreshes, and get only the id.
+- **Notifications are not kept forever** (Phase 10): housekeeping deletes them 90 days after they arrive once read, and after 180 days if never read. The privacy policy says so.
 - **Report evidence:** a report now keeps a copy of the reported text as it was (up to 2,000 characters), so editing or deleting it afterwards cannot hide it from moderators. The moderation page shows that copy next to the current text when they differ. The copy is the reported person's own words, so account deletion clears it, like the reporter's details.
 
 **English (Phase 8)**

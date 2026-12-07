@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–2 of 9 done)_
+_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–3 of 9 done)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–2 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–3 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1593,4 +1593,46 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **No edit history:** an edited comment shows only that it changed, not what it said before. Only a report keeps the earlier text, for moderators.
 - **Posts:** a report on a post now also keeps its text; post editing itself is unchanged.
 - **Placeholder in ping chats:** a deleted ping message disappears. Direct messages show «Το μήνυμα διαγράφηκε» in its place instead.
+- Nothing here was tried on a real phone.
+
+### Step 3: Notifications and account housekeeping ✅
+
+**Server**
+- **Old notifications are deleted:** `NotificationService::housekeeping()` runs with the worker's housekeeping.
+  - Read notifications go 90 days after they arrived; unread ones after 180 days (`KEEP_READ_DAYS`, `KEEP_UNREAD_DAYS`).
+  - It deletes in batches of 5,000 until nothing old is left, so a large backlog never holds the table for long.
+  - Migration `0015_notification_retention.sql` adds an index on `notifications.created_at` for it.
+  - The privacy policy (Greek and English, section 6) now says how long notifications are kept.
+- **The deletion date before confirming:**
+  - `GET /profile/me` now carries `deletion_grace_days` and `deletion_date_if_requested` (the UTC date a deletion asked for now would happen on). Both come from `AccountDeletionService::graceDays()` and `dateIfRequestedNow()`, the same values `schedule()` uses.
+  - The web confirmation page (`/account-deletion/confirm`) now says "…after 14 days, on 21/12/2026" before the button, not only after.
+- **Tests:**
+  - New `tests/Integration/HousekeepingNotesTest.php` (3 tests): which notifications go and which stay (read at 89 and 91 days, unread at 179 and 181), the unread count after, a backlog deleted in small batches within one sweep, and that the date stated is the date `schedule()` then sets.
+  - `AuthFlowTest` checks the web confirmation page states the date.
+  - `ReleaseUnitTest` lists `$tooOld` (fixed age conditions built from the two constants) as a reviewed SQL fragment.
+
+**App**
+- **Notifications about something gone:** tapping a notification first checks that what it is about can still be opened.
+  - When the answer is 403 or 404, the notification stays in the list, dimmed, with a sentence under it instead of opening a screen with a bare "not found". For example «Αυτή η ανάρτηση δεν υπάρχει πια: διαγράφηκε ή δεν μπορείς πια να τη δεις.» or «Αυτή η πρόσκληση για βόλτα δεν υπάρχει πια.»
+  - There is a sentence for posts, walk invitations, walks, group walks, clubs, challenges, conversations and people.
+  - Any other failure (no connection) opens the screen as before, which shows its own error.
+  - A tapped push about something gone opens the notification list with the same sentence on top.
+- **Account deletion:** the confirmation sheet now says «…θα διαγραφούν οριστικά σε 14 ημέρες, στις 21 Δεκεμβρίου 2026» (the date in bold) before the password is asked for.
+
+**Emulator** (debug build; a `[DEV]` user with three notifications from a `[DEV]` buddy: a follow, a comment on a post since deleted, a walk invitation since removed by moderation; removed afterwards)
+- **English:**
+  - The invitation and the comment notifications stayed in the list, dimmed, with "This walk invitation is no longer here." and "This post is no longer here: it was deleted, or you can no longer see it."
+  - The follow notification opened the buddy's profile as before.
+  - The delete sheet said "…permanently deleted in 14 days, on 21 December 2026"; it was cancelled.
+- **Greek:** the same two sentences in Greek, and the sheet said «…σε 14 ημέρες, στις 21 Δεκεμβρίου 2026».
+- **Afterwards:** no `[DEV]` users left; the language was set back to the phone's.
+
+**Checks**
+- `npm run check`: i18n ok, 820 texts.
+- Full server suite: 188 passed, 0 failed (185 before, plus the 3 new tests).
+
+**Not done / known gaps**
+- **One extra request per tap:** the check before opening asks the server once, so a notification opens a little later on a slow connection.
+- **Push taps not tried:** the push path uses the same check, but push needs the owner's Firebase project, so it was not tried.
+- **Retention is not configurable:** 90 and 180 days are constants, not settings.
 - Nothing here was tried on a real phone.

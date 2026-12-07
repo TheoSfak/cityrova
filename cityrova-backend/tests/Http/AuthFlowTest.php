@@ -255,6 +255,8 @@ T::test('web account deletion: CSRF required, email link, confirm, worker anonym
     check_same(303, $post['status']);
     $token = mailed_link($email, '/account-deletion/confirm');
     $confirmPage = http('GET', "$base/account-deletion/confirm?token=$token", null, [], null, $jar);
+    $when = gmdate('d/m/Y', time() + (int) config('auth.deletion_grace_days', 14) * 86400);
+    check(str_contains($confirmPage['body'], $when), 'the date is stated before confirming');
     preg_match('/name="_csrf" value="([^"]+)"/', $confirmPage['body'], $m2);
     $done = http('POST', "$base/account-deletion/confirm", null, [], ['token' => $token, '_csrf' => $m2[1]], $jar);
     check_same(200, $done['status']);
