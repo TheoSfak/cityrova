@@ -228,9 +228,10 @@ function renderAlbumTools(p, opts) {
 function commentItem(c, me) {
     return `<li data-comment="${c.id}">
         <div class="comment__head"><button type="button" class="linkish" data-author="${c.author.id}">${esc(name(c.author))}</button>
-            <span class="muted small">${esc(ago(c.created_at))}</span></div>
+            <span class="muted small">${esc(ago(c.created_at))}${c.edited_at ? ' · ' + tr('επεξεργάστηκε') : ''}</span></div>
         <p class="comment__body">${esc(c.body)}</p>
         <div class="comment__tools">
+            ${c.can_edit ? `<button type="button" class="linkish small" data-edit>${tr('Αλλαγή')}</button>` : ''}
             ${c.can_delete ? `<button type="button" class="linkish small" data-del>${tr('Διαγραφή')}</button>` : ''}
             ${c.author.id !== me ? `<button type="button" class="linkish small" data-report>${tr('Αναφορά')}</button>` : ''}
         </div>
@@ -265,6 +266,44 @@ async function loadComments(p, me, onCount) {
                 b.disabled = false;
                 err.textContent = x.message;
             }
+        }));
+        root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+            const li = b.closest('[data-comment]');
+            if (li.querySelector('form')) return;
+            const body = li.querySelector('.comment__body');
+            const tools = li.querySelector('.comment__tools');
+            const f = document.createElement('form');
+            f.className = 'comment-form comment-form--edit';
+            f.noValidate = true;
+            f.innerHTML = `<label class="visually-hidden" for="ce-${li.dataset.comment}">${tr('Αλλαγή σχολίου')}</label>
+                <textarea id="ce-${li.dataset.comment}" name="body" maxlength="1000" rows="2"></textarea>
+                <div class="comment-form__actions"><button type="submit" class="button button--route">${tr('Αποθήκευση')}</button>
+                <button type="button" class="linkish small" data-cancel>${tr('Άκυρο')}</button></div>`;
+            f.body.value = body.textContent;
+            body.hidden = true;
+            tools.hidden = true;
+            body.after(f);
+            f.body.focus();
+            const close = () => { f.remove(); body.hidden = false; tools.hidden = false; };
+            f.querySelector('[data-cancel]').addEventListener('click', close);
+            f.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const text = f.body.value.trim();
+                if (!text) { err.textContent = tr('Γράψε ένα σχόλιο'); return; }
+                const save = f.querySelector('[type=submit]');
+                save.disabled = true;
+                err.textContent = '';
+                try {
+                    const r = await api('/comments/' + li.dataset.comment, { method: 'PATCH', body: { body: text } });
+                    const holder = document.createElement('ul');
+                    holder.innerHTML = commentItem(r.data, me);
+                    bind(holder);
+                    li.replaceWith(...holder.children);
+                } catch (x) {
+                    save.disabled = false;
+                    err.textContent = Object.values(x.fields || {})[0] || x.message;
+                }
+            });
         }));
         root.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => {
             const li = b.closest('[data-comment]');

@@ -268,7 +268,8 @@ export async function viewPing(id) {
             ${m.is_mine ? '' : `<button type="button" class="msg__who" data-user="${m.sender.id}">${esc(name(m.sender))}</button>`}
             <div class="msg__bubble"><p>${esc(m.body)}</p></div>
             <span class="msg__meta">${esc(time(m.created_at))}
-                ${m.is_mine ? '' : `<button type="button" class="link" data-report-msg="${m.id}">${tr('Αναφορά')}</button>`}</span>
+                ${m.is_mine ? `<button type="button" class="link" data-del-msg="${m.id}">${tr('Διαγραφή')}</button>`
+                    : `<button type="button" class="link" data-report-msg="${m.id}">${tr('Αναφορά')}</button>`}</span>
         </li>`;
         const add = (rows) => {
             const fresh = rows.filter((m) => !list.querySelector(`[data-msg="${m.id}"]`));
@@ -277,6 +278,18 @@ export async function viewPing(id) {
             const tmp = document.createElement('ol');
             tmp.innerHTML = fresh.map(item).join('');
             tmp.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+            tmp.querySelectorAll('[data-del-msg]').forEach((b) => b.addEventListener('click', async () => {
+                if (!confirm(tr('Να διαγραφεί το μήνυμα για όλους;'))) return;
+                b.disabled = true;
+                err.textContent = '';
+                try {
+                    await api(`/pings/${id}/messages/${b.dataset.delMsg}`, { method: 'DELETE' });
+                    remove([Number(b.dataset.delMsg)]);
+                } catch (x) {
+                    b.disabled = false;
+                    err.textContent = firstError(x);
+                }
+            }));
             tmp.querySelectorAll('[data-report-msg]').forEach((b) => b.addEventListener('click', () => {
                 const m = fresh.find((x) => x.id === Number(b.dataset.reportMsg));
                 reportSheet('ping_message', b.dataset.reportMsg, {
@@ -288,6 +301,13 @@ export async function viewPing(id) {
             const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
             list.append(...tmp.children);
             if (nearBottom) window.scrollTo(0, document.body.scrollHeight);
+        };
+        // Messages their sender deleted leave every open screen.
+        const remove = (ids) => {
+            (ids || []).forEach((mid) => list.querySelector(`[data-msg="${Number(mid)}"]`)?.remove());
+            if (!list.querySelector('[data-msg]') && !list.querySelector('[data-empty]')) {
+                list.innerHTML = `<li class="muted small" data-empty>${tr('Κανένα μήνυμα ακόμη. Πείτε πού και πότε θα βρεθείτε.')}</li>`;
+            }
         };
         const open = (yes) => {
             form.hidden = !yes;
@@ -305,6 +325,7 @@ export async function viewPing(id) {
                         ? tr('Κανένα μήνυμα ακόμη. Πείτε πού και πότε θα βρεθείτε.') : tr('Δεν γράφτηκε κανένα μήνυμα.')}</li>`;
                 }
                 add(r.data);
+                if (r.meta?.deleted_ids?.length) remove(r.meta.deleted_ids);
                 lastId = r.meta?.last_id ?? lastId ?? 0;
                 open(!!r.meta?.chat_open);
                 if (r.meta?.chat_open) state.chatTimer = setTimeout(poll, r.meta.poll_after_ms || 5000);

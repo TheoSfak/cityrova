@@ -22,6 +22,17 @@ $removed = in_array($preview['state'], ['removed'], true);
 <section class="panel">
     <h2>Περιεχόμενο</h2>
     <blockquote class="quote"><?= nl2br(e((string) ($preview['text'] ?? 'Το περιεχόμενο δεν υπάρχει πια.'))) ?></blockquote>
+    <?php
+    // What reporters saw, when the text has changed since (edited or deleted after the report).
+    $then = array_values(array_unique(array_filter(
+        array_map(static fn ($r) => $r['content_snapshot'] ?? null, $reports),
+        static fn ($s) => $s !== null && $s !== '' && mb_substr($s, 0, 500) !== ($preview['text'] ?? null)
+    )));
+    ?>
+    <?php foreach ($then as $s): ?>
+        <p class="muted">Το κείμενο άλλαξε ή διαγράφηκε μετά την αναφορά. Όπως ήταν τότε:</p>
+        <blockquote class="quote"><?= nl2br(e(mb_substr((string) $s, 0, 500))) ?></blockquote>
+    <?php endforeach; ?>
     <?php if ($preview['owner']): ?>
         <p>Κάτοχος: <a href="<?= e(url('/admin/users/' . (int) $preview['owner']['id'])) ?>">@<?= e((string) $preview['owner']['username']) ?></a>
             <span class="badge badge--<?= e($preview['owner']['status']) ?>"><?= e($stateLabels[$preview['owner']['status']] ?? $preview['owner']['status']) ?></span></p>

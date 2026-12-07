@@ -113,6 +113,7 @@ return static function (Router $r): void {
             $r->delete('/posts/{id:\d+}/reaction', [PostController::class, 'unreact']);
             $r->get('/posts/{id:\d+}/comments', [PostController::class, 'comments']);
             $r->post('/posts/{id:\d+}/comments', [PostController::class, 'comment']);
+            $r->patch('/comments/{id:\d+}', [PostController::class, 'updateComment']);
             $r->delete('/comments/{id:\d+}', [PostController::class, 'deleteComment']);
             $r->post('/posts/{id:\d+}/save', [PostController::class, 'save']);
             $r->delete('/posts/{id:\d+}/save', [PostController::class, 'unsave']);
@@ -138,6 +139,7 @@ return static function (Router $r): void {
             $r->put('/pings/{id:\d+}/response', [PingController::class, 'respond']);
             $r->get('/pings/{id:\d+}/messages', [PingController::class, 'messages']);
             $r->post('/pings/{id:\d+}/messages', [PingController::class, 'postMessage']);
+            $r->delete('/pings/{id:\d+}/messages/{messageId:\d+}', [PingController::class, 'deleteMessage']);
 
             // Group walks, event chat (smart polling) and after-party album
             $r->get('/walk-events', [EventController::class, 'index']);

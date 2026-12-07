@@ -116,6 +116,7 @@ return [
     'pings.already_active' => 'You already have an active walk invite. Cancel it to send a new one.',
     'pings.closed' => 'This invite has ended.',
     'pings.not_found' => 'Invite not found.',
+    'pings.message_not_found' => 'Message not found.',
     'pings.own_ping' => 'This is your own invite.',
     'pings.respond_first' => 'Answer the invite first to join the chat.',
     'posts.club_visibility_fixed' => 'Club posts are always visible to club members.',

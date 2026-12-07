@@ -152,6 +152,7 @@ function audit_matrix(array $o): array
         ['C', 'DELETE', '/api/v1/posts/{id}/reaction', '/api/v1/posts/' . $v('Ppub') . '/reaction', null],
         ['B', 'GET', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('P') . '/comments', null],
         ['C', 'POST', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('Ppub') . '/comments', ['body' => 'x']],
+        ['B', 'PATCH', '/api/v1/comments/{id}', '/api/v1/comments/' . $v('K'), ['body' => 'hacked']],
         ['B', 'DELETE', '/api/v1/comments/{id}', '/api/v1/comments/' . $v('K'), null],
         ['B', 'POST', '/api/v1/posts/{id}/save', '/api/v1/posts/' . $v('P') . '/save', null],
         ['B', 'POST', '/api/v1/posts/{id}/album', '/api/v1/posts/' . $v('Ppub') . '/album', ['media_ids' => [(int) $v('MDB')]]],
@@ -169,6 +170,7 @@ function audit_matrix(array $o): array
         ['B', 'PUT', '/api/v1/pings/{id}/response', '/api/v1/pings/' . $v('G') . '/response', ['status' => 'in']],
         ['B', 'GET', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', null],
         ['B', 'POST', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', ['body' => 'x']],
+        ['B', 'DELETE', '/api/v1/pings/{id}/messages/{messageId}', '/api/v1/pings/' . $v('G') . '/messages/' . $v('GM'), null],
         // Private group walk.
         ['B', 'GET', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), null],
         ['B', 'PATCH', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), ['title' => 'hacked walk']],
@@ -257,7 +259,7 @@ function audit_fingerprint(array $o): string
         $q('SELECT club_id, user_id, role, status FROM walking_club_members WHERE club_id = :c ORDER BY user_id', ['c' => $o['CL']]),
         $q('SELECT * FROM walk_pings WHERE id = :g', ['g' => $o['G']]),
         $q('SELECT ping_id, user_id, status FROM walk_ping_responses WHERE ping_id = :g ORDER BY user_id', ['g' => $o['G']]),
-        $q('SELECT id, deleted_at FROM walk_ping_messages WHERE ping_id = :g ORDER BY id', ['g' => $o['G']]),
+        $q('SELECT id, body, deleted_at FROM walk_ping_messages WHERE ping_id = :g ORDER BY id', ['g' => $o['G']]),
         $q('SELECT id, title, status, visibility, participant_count, cancelled_at FROM walk_events WHERE id = :e', ['e' => $o['E']]),
         $q('SELECT event_id, user_id, status, role FROM walk_event_participants WHERE event_id = :e ORDER BY user_id', ['e' => $o['E']]),
         $q('SELECT id, deleted_at FROM walk_event_messages WHERE event_id = :e ORDER BY id', ['e' => $o['E']]),
@@ -312,6 +314,7 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     $o['CL'] = ClubService::create($o['A'], ['name' => 'E2E Ιδιωτικό ' . bin2hex(random_bytes(2)), 'city_id' => 1, 'visibility' => 'private'])['id'];
     ClubService::join($o['X'], $o['CL']); // pending request B could try to approve
     $o['G'] = PingService::create($o['A'], ['message' => 'Βόλτα στο λιμάνι;', 'area_label' => 'Λιμάνι'])['id'];
+    $o['GM'] = PingService::postMessage($o['A'], $o['G'], ['body' => 'Στις έξι στο λιμάνι'])['id'];
     $o['E'] = EventService::create($o['A'], [
         'title' => 'E2E Ιδιωτική βόλτα', 'city_id' => 1, 'visibility' => 'private', 'meeting_point_label' => 'Πλατεία Λιονταριών',
         'meeting_lat' => 35.3392, 'meeting_lng' => 25.1332, 'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400),

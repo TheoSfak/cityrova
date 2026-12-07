@@ -48,12 +48,15 @@ final class ReportService
         );
         if ($existing === null) {
             RateLimiter::enforce('report:' . $reporterId, 20, 3600);
+            // The text as it is now, so an edit or delete afterwards cannot hide it from moderators.
+            $snapshot = self::contentRow($data['target_type'], $data['target_id'])['text'] ?? null;
             $existing = Database::insert(
-                'INSERT INTO user_reports (reporter_user_id, target_type, target_id, target_user_id, reason, details, status, created_at)
-                 VALUES (:r, :t, :i, :tu, :reason, :d, \'open\', UTC_TIMESTAMP())',
+                'INSERT INTO user_reports (reporter_user_id, target_type, target_id, target_user_id, reason, details, content_snapshot, status, created_at)
+                 VALUES (:r, :t, :i, :tu, :reason, :d, :snap, \'open\', UTC_TIMESTAMP())',
                 [
                     'r' => $reporterId, 't' => $data['target_type'], 'i' => $data['target_id'], 'tu' => $targetUserId,
                     'reason' => $data['reason'], 'd' => $data['details'] ?? null,
+                    'snap' => $snapshot !== null ? mb_substr((string) $snapshot, 0, 2000) : null,
                 ]
             );
             self::autoFlag($data['target_type'], $data['target_id']);
@@ -149,7 +152,22 @@ final class ReportService
     /** Short text that lets a moderator judge the content without leaving the queue. */
     public static function preview(string $type, int $id): array
     {
-        $row = match ($type) {
+        $row = self::contentRow($type, $id);
+        $owner = $row && $row['user_id'] ? Database::fetch(
+            'SELECT u.id, u.status, p.username FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id',
+            ['id' => (int) $row['user_id']]
+        ) : null;
+        return [
+            'text' => $row ? mb_substr((string) $row['text'], 0, 500) : null,
+            'state' => $row['state'] ?? 'missing',
+            'owner' => $owner,
+        ];
+    }
+
+    /** The reported content's current text, state and owner. @return ?array{text: mixed, state: string, user_id: mixed} */
+    private static function contentRow(string $type, int $id): ?array
+    {
+        return match ($type) {
             'post' => Database::fetch('SELECT text_content AS text, moderation_status AS state, user_id FROM posts WHERE id = :id', ['id' => $id]),
             'comment' => Database::fetch('SELECT body AS text, moderation_status AS state, user_id FROM comments WHERE id = :id', ['id' => $id]),
             'club' => Database::fetch('SELECT CONCAT(name, \' – \', COALESCE(description, \'\')) AS text, status AS state, creator_user_id AS user_id FROM walking_clubs WHERE id = :id', ['id' => $id]),
@@ -162,16 +180,7 @@ final class ReportService
             'challenge' => Database::fetch("SELECT CONCAT(title, ' – ', COALESCE(description, '')) AS text, status AS state, creator_user_id AS user_id FROM challenges WHERE id = :id", ['id' => $id]),
             'user' => Database::fetch('SELECT CONCAT(p.display_name, \' (@\', p.username, \') \', COALESCE(p.bio, \'\')) AS text, u.status AS state, u.id AS user_id FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id', ['id' => $id]),
             default => null,
-        };
-        $owner = $row && $row['user_id'] ? Database::fetch(
-            'SELECT u.id, u.status, p.username FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id',
-            ['id' => (int) $row['user_id']]
-        ) : null;
-        return [
-            'text' => $row ? mb_substr((string) $row['text'], 0, 500) : null,
-            'state' => $row['state'] ?? 'missing',
-            'owner' => $owner,
-        ];
+        } ?: null;
     }
 
     /**

@@ -166,12 +166,38 @@ final class PingService
             'is_mine' => (int) $m['sender_user_id'] === $viewerId,
             'created_at' => iso8601($m['created_at']),
         ], $rows);
+        // Messages the viewer may already hold that their sender has since deleted.
+        $deleted = $afterId > 0 ? array_map('intval', array_column(Database::fetchAll(
+            'SELECT id FROM walk_ping_messages WHERE ping_id = :p AND id <= :a AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 200',
+            ['p' => $pingId, 'a' => $afterId]
+        ), 'id')) : [];
         $open = self::isOpen($ping);
         return [$items, [
             'chat_open' => $open,
             'last_id' => $items ? end($items)['id'] : null,
+            'deleted_ids' => $deleted,
             'poll_after_ms' => $open ? 5000 : null,
         ]];
+    }
+
+    /** The sender deletes their own message while the chat can still be read; the text is wiped. */
+    public static function deleteMessage(int $viewerId, int $pingId, int $messageId): void
+    {
+        $ping = self::requireChatAccess($viewerId, $pingId);
+        if (strtotime($ping['expires_at'] . ' UTC') + self::CHAT_READ_GRACE < time()) {
+            throw HttpException::notFound(__('pings.not_found'));
+        }
+        $message = Database::fetch(
+            'SELECT sender_user_id FROM walk_ping_messages WHERE id = :id AND ping_id = :p AND deleted_at IS NULL',
+            ['id' => $messageId, 'p' => $pingId]
+        );
+        if (!$message || (int) $message['sender_user_id'] !== $viewerId) {
+            throw HttpException::notFound(__('pings.message_not_found'));
+        }
+        Database::execute(
+            "UPDATE walk_ping_messages SET body = '', deleted_at = UTC_TIMESTAMP() WHERE id = :id",
+            ['id' => $messageId]
+        );
     }
 
     public static function postMessage(int $viewerId, int $pingId, array $input): array

@@ -428,6 +428,8 @@ input[type="date"] { width: 100%; }
 .comment__tools .linkish { color: var(--ink-soft); font-weight: 500; }
 .comment-form { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: end; margin-top: 0.9rem; }
 .comment-form textarea { width: 100%; box-sizing: border-box; }
+.comment-form--edit { margin-top: 0.4rem; }
+.comment-form__actions { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
 .album-add { margin-top: 0.9rem; background: var(--paper); border-radius: 16px; padding: 0.8rem 1rem; display: grid; gap: 0.5rem; justify-items: start; }
 .album-add p { margin: 0; }
 .album-add label.button { cursor: pointer; }

@@ -263,5 +263,7 @@ final class AccountDeletionService
         Database::execute('DELETE FROM notification_devices WHERE user_id = :u', $u);
         ExportService::purge($userId);
         Database::execute('UPDATE user_reports SET reporter_user_id = NULL, details = NULL WHERE reporter_user_id = :u', $u);
+        // The person's own words kept as report evidence go with them too.
+        Database::execute('UPDATE user_reports SET content_snapshot = NULL WHERE target_user_id = :u', $u);
     }
 }

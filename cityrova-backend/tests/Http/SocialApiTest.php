@@ -142,6 +142,13 @@ T::test('API posts, follows, feed, reactions, comments, profiles', function () u
     $comments = http('GET', "$base/api/v1/posts/{$s['post']}/comments", null, $auth('ana'));
     check_same('Υπέροχη θέα!', $comments['json']['data'][0]['body']);
     check($comments['json']['data'][0]['can_delete'], 'post owner may delete');
+    check_same(false, $comments['json']['data'][0]['can_edit'], 'but not edit');
+    $cid = $comments['json']['data'][0]['id'];
+    check_same(404, http('PATCH', "$base/api/v1/comments/$cid", ['body' => 'Άλλο'], $auth('ana'))['status'], 'only the author edits');
+    $edit = http('PATCH', "$base/api/v1/comments/$cid", ['body' => 'Υπέροχη θέα, ξανά!'], $auth('bob'));
+    check_same(200, $edit['status']);
+    check_same('Υπέροχη θέα, ξανά!', $edit['json']['data']['body']);
+    check($edit['json']['data']['edited_at'] !== null, 'marked edited');
 
     $notes = http('GET', "$base/api/v1/notifications", null, $auth('ana'));
     check(count($notes['json']['data']) >= 3, 'follower + reaction + comment notifications');
@@ -182,6 +189,11 @@ T::test('API clubs and walk pings', function () use ($base, $auth, &$s) {
     check_same('Έρχομαι!', $chat['data'][0]['body']);
     check_same(true, $chat['meta']['chat_open'], 'the chat says it is open');
     check_same($chat['data'][0]['id'], $chat['meta']['last_id']);
+    $mid = $chat['data'][0]['id'];
+    check_same(404, http('DELETE', "$base/api/v1/pings/$pingId/messages/$mid", null, $auth('ana'))['status'], 'only the sender deletes');
+    check_same(200, http('DELETE', "$base/api/v1/pings/$pingId/messages/$mid", null, $auth('bob'))['status']);
+    $after = http('GET', "$base/api/v1/pings/$pingId/messages?after_id=$mid", null, $auth('ana'))['json'];
+    check_same([$mid], $after['meta']['deleted_ids'], 'an open chat learns of the delete');
     check_same(200, http('DELETE', "$base/api/v1/pings/$pingId", null, $auth('ana'))['status']);
     check_same(false, http('GET', "$base/api/v1/pings/$pingId/messages", null, $auth('bob'))['json']['meta']['chat_open'], 'and closed after cancel');
 });
@@ -228,6 +240,15 @@ T::test('report → admin moderation queue → content removed', function () use
     check_same(403, http('POST', "$base/admin/moderation/post/{$s['followersPost']}", null, [], ['action' => 'remove_content'], $jar)['status'], 'CSRF required');
     check_same(303, http('POST', "$base/admin/moderation/post/{$s['followersPost']}", null, [], ['action' => 'remove_content', 'note' => 'e2e', '_csrf' => $m[1]], $jar)['status']);
     check_same(404, http('GET', "$base/api/v1/posts/{$s['followersPost']}", null, $auth('bob'))['status'], 'removed post is gone');
+
+    // A reported comment edited afterwards: the moderator sees it as reported and as it is now.
+    $cid = http('POST', "$base/api/v1/posts/{$s['post']}/comments", ['body' => 'Αρχικό κείμενο αναφοράς'], $auth('bob'))['json']['data']['id'];
+    check_same(202, http('POST', "$base/api/v1/reports", ['target_type' => 'comment', 'target_id' => $cid, 'reason' => 'harassment'], $auth('ana'))['status']);
+    http('PATCH', "$base/api/v1/comments/$cid", ['body' => 'Αθώο κείμενο'], $auth('bob'));
+    $item = http('GET', "$base/admin/moderation/comment/$cid", null, [], null, $jar);
+    check(str_contains($item['body'], 'Αθώο κείμενο'), 'the text now');
+    check(str_contains($item['body'], 'Αρχικό κείμενο αναφοράς'), 'the text as reported');
+    check(str_contains($item['body'], 'Όπως ήταν τότε'), 'marked as changed');
     @unlink($jar);
 });
 

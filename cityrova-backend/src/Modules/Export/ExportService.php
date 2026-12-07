@@ -192,7 +192,7 @@ final class ExportService
             'points' => \Cityrova\Modules\Points\PointsService::export($userId),
             'achievements' => \Cityrova\Modules\Points\AchievementService::export($userId),
             'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),
-            'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
+            'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at, edited_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'reactions' => Database::fetchAll('SELECT post_id, reaction_type, created_at FROM post_reactions WHERE user_id = :u ORDER BY id', $u),
             'saved_posts' => Database::fetchAll('SELECT post_id, created_at FROM saved_posts WHERE user_id = :u', $u),
             'following' => $username('SELECT p.username FROM user_follows f JOIN user_profiles p ON p.user_id = f.followed_user_id WHERE f.follower_user_id = :u AND f.status = \'accepted\'', $u),

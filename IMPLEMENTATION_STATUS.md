@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 10 in progress: step 1 of 9 done)_
+_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–2 of 9 done)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: step 1 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–2 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1529,4 +1529,68 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Not ranked by closeness:** results are matched, not ranked by how close the people are (followed by people you follow, same city…). People you may know stay on Discover.
 - **Spellings without Greek letters:** a Latin name is found only by its own spelling. "Nikos" written in Latin letters is found by "nikos" and by "Νίκος" (its standard spelling), not by "nikh" or other Greeklish forms.
 - **Raw SQL renames are not indexed:** a name changed by SQL outside `UserService` (development scripts only) is not searchable until `PeopleSearch::rebuildAll()` runs.
+- Nothing here was tried on a real phone.
+
+### Step 2: Your own words, editable ✅
+
+**Server**
+- **Migration `0014_edits_and_report_evidence.sql`:**
+  - `comments.edited_at`;
+  - `user_reports.content_snapshot`, a copy of the reported text (up to 2,000 characters).
+- **Editing a comment:** `PATCH /comments/{id}` (`PostService::editComment`).
+  - Only the author can edit, and only while they can still see the post. A deleted or removed comment cannot be edited. Anyone else, the post's author included, gets 404.
+  - Same checks as a new comment (1–1,000 characters). Limited to 60 edits in 10 minutes.
+  - Saving the same text changes nothing. A real change sets `edited_at`. It notifies no one.
+  - Comments now carry `edited_at` and `can_edit`. The post's author keeps `can_delete`.
+- **Deleting a ping chat message:** `DELETE /pings/{id}/messages/{messageId}` (`PingService::deleteMessage`).
+  - Only the sender can delete, while the chat can still be read (until a day after the invitation ends). Anyone else gets 404, or 403 for a buddy who has not answered the invitation.
+  - The text is wiped and the message leaves the chat for everyone.
+  - `GET /pings/{id}/messages?after_id=` now also returns `deleted_ids`: messages up to `after_id` that their sender has deleted, so an open chat can remove them.
+- **Report evidence:** before this, moderators saw only the current text, so editing or deleting reported words afterwards hid them.
+  - `ReportService::create` now keeps a copy of the reported text.
+  - The moderation page shows it, under «Το κείμενο άλλαξε ή διαγράφηκε μετά την αναφορά. Όπως ήταν τότε:», when it differs from the current text.
+  - Account deletion clears the copies of the person's words.
+- **Also changed:**
+  - the data export includes `edited_at` for comments;
+  - a new language entry, `pings.message_not_found`, in Greek and English.
+- **Tests:**
+  - New `tests/Integration/OwnWordsTest.php` (3 tests):
+    - only the author edits; the post's author cannot edit but still deletes;
+    - "edited", the same text, empty and too long, no notification;
+    - no editing after a block or a delete;
+    - the report copy survives an edit and is cleared with the account;
+    - only the sender deletes a ping message; it is gone for everyone and in a report's copy; `deleted_ids`; nothing after the read window.
+  - `SocialApiTest` checks both routes over HTTP. It also checks the moderation page shows a reported comment both as reported and as it is now.
+  - `AccessAuditTest`: the cross-user matrix gains both routes (92 calls), and the ping chat fingerprint now includes the message text.
+
+**App**
+- **Comments:** your own comment has «Αλλαγή» / "Edit".
+  - It opens the text in place with «Αποθήκευση» and «Άκυρο».
+  - Saving redraws the comment with «επεξεργάστηκε» / "edited" next to its time.
+  - An empty text shows «Γράψε ένα σχόλιο».
+  - («Επεξεργασία» already means "Processing" in the app, for photos, so the button uses «Αλλαγή».)
+- **Ping chat:** your own messages have «Διαγραφή».
+  - It asks «Να διαγραφεί το μήνυμα για όλους;» and removes the message.
+  - A message another person deletes disappears from an open chat at its next refresh (every 5 seconds).
+
+**Emulator** (debug build; a `[DEV]` user and buddy with a post, comments and a ping chat, removed afterwards)
+- **English:**
+  - Edit opened the comment with the keyboard; the added text was saved; "edited" showed. Cancel restored the comment.
+  - In the ping chat, Delete showed only on my message and Report on the buddy's.
+  - A message the buddy wrote and then deleted (through the server) left my open chat within one refresh.
+  - My own delete asked "Delete the message for everyone?" and removed it, and the server wiped the text.
+- **Greek:**
+  - The same comment edit showed «Αλλαγή», «Αποθήκευση», «Άκυρο» and «επεξεργάστηκε». Saving an empty text showed «Γράψε ένα σχόλιο».
+  - A message sent in Greek was deleted after «Να διαγραφεί το μήνυμα για όλους;».
+  - After the app was reopened, the messages deleted earlier stayed gone.
+- **Afterwards:** no `[DEV]` users left; the language was set back to the phone's.
+
+**Checks**
+- `npm run check`: i18n ok, 812 texts.
+- Full server suite: 185 passed, 0 failed (182 before, plus the 3 new tests).
+
+**Not done / known gaps**
+- **No edit history:** an edited comment shows only that it changed, not what it said before. Only a report keeps the earlier text, for moderators.
+- **Posts:** a report on a post now also keeps its text; post editing itself is unchanged.
+- **Placeholder in ping chats:** a deleted ping message disappears. Direct messages show «Το μήνυμα διαγράφηκε» in its place instead.
 - Nothing here was tried on a real phone.

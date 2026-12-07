@@ -235,6 +235,32 @@ final class PostService
         return [self::commentsToApi($rows, $viewerId, $post), $next];
     }
 
+    /**
+     * Only the author may edit a comment, while they can still see the post. Editing sends no
+     * notification; the comment shows "edited". A report keeps the text as it was (ReportService).
+     */
+    public static function editComment(int $userId, int $commentId, array $input): array
+    {
+        $comment = Database::fetch(
+            "SELECT * FROM comments WHERE id = :id AND deleted_at IS NULL AND moderation_status <> 'removed'",
+            ['id' => $commentId]
+        );
+        if (!$comment || (int) $comment['user_id'] !== $userId) {
+            throw HttpException::notFound(__('posts.comment_not_found'));
+        }
+        $post = self::requireVisible($userId, (int) $comment['post_id']);
+        $data = Validator::validate($input, ['body' => 'required|string|min:1|max:1000']);
+        if ($data['body'] !== $comment['body']) {
+            RateLimiter::enforce('comment-edit:' . $userId, 60, 600);
+            Database::execute(
+                'UPDATE comments SET body = :b, edited_at = UTC_TIMESTAMP() WHERE id = :id',
+                ['b' => $data['body'], 'id' => $commentId]
+            );
+        }
+        $row = Database::fetch('SELECT * FROM comments WHERE id = :id', ['id' => $commentId]);
+        return self::commentsToApi([$row], $userId, $post)[0];
+    }
+
     /** The comment author or the post owner may delete a comment. */
     public static function deleteComment(int $userId, int $commentId): void
     {
@@ -267,6 +293,8 @@ final class PostService
             'author' => $authors[(int) $c['user_id']] ?? UserCards::unknown((int) $c['user_id']),
             'body' => $c['body'],
             'created_at' => iso8601($c['created_at']),
+            'edited_at' => iso8601($c['edited_at'] ?? null),
+            'can_edit' => $viewerId === (int) $c['user_id'],
             'can_delete' => $viewerId === (int) $c['user_id'] || $viewerId === (int) $post['user_id'],
         ], $rows);
     }

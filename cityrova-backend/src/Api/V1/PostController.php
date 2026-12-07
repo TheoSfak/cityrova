@@ -71,6 +71,11 @@ final class PostController
         return Response::ok(PostService::comment($r->userId(), (int) $r->param('id'), $r->body), 201);
     }
 
+    public function updateComment(Request $r): Response
+    {
+        return Response::ok(PostService::editComment($r->userId(), (int) $r->param('id'), $r->body));
+    }
+
     public function deleteComment(Request $r): Response
     {
         PostService::deleteComment($r->userId(), (int) $r->param('id'));

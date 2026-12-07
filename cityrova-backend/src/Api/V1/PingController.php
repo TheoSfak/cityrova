@@ -46,4 +46,10 @@ final class PingController
     {
         return Response::ok(PingService::postMessage($r->userId(), (int) $r->param('id'), $r->body), 201);
     }
+
+    public function deleteMessage(Request $r): Response
+    {
+        PingService::deleteMessage($r->userId(), (int) $r->param('id'), (int) $r->param('messageId'));
+        return Response::ok(['deleted' => true]);
+    }
 }
