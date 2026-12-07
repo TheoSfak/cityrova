@@ -480,3 +480,15 @@ button.board__who { background: none; border: 0; padding: 0; font: inherit; colo
 .ping__message { font-size: 1.2rem; line-height: 1.45; margin: 0.9rem 0 0.3rem; overflow-wrap: anywhere; }
 #head [aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
 .ping [aria-pressed="true"]::before, #head [aria-pressed="true"]::before { content: "✓ " / ""; }
+
+/* Notifications (step 8) */
+.brand { position: relative; padding-right: 3rem; }
+.bell { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font: inherit; font-size: 1.35rem; line-height: 1; background: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; cursor: pointer; }
+.bell .badge { position: absolute; top: -0.35rem; right: -0.45rem; }
+.notes { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.note__open { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: 14px; padding: 0.7rem 0.9rem; cursor: pointer; box-sizing: border-box; }
+div.note__open { cursor: default; }
+.note--unread .note__open { box-shadow: inset 4px 0 0 var(--bougainvillea); }
+.note__icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--land); font-size: 1.1rem; }
+.note__text { display: grid; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.note__text small { color: var(--ink-soft); font-size: 0.82rem; }

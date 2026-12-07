@@ -34,6 +34,8 @@ public class LinksPlugin: CAPPlugin, CAPBridgedPlugin {
             "apiBase": Bundle.main.object(forInfoDictionaryKey: "CityrovaApiBase") as? String ?? "",
             "linkHost": Bundle.main.object(forInfoDictionaryKey: "CityrovaLinkHost") as? String ?? "",
             "googleSignIn": false,
+            // Push is Android only in Phase 9 (it needs an APNs key and a Firebase iOS app).
+            "push": false,
         ])
     }
 

@@ -16,6 +16,7 @@ import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
 import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
+import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 
 const VERSION = '0.8';
 
@@ -28,6 +29,7 @@ const Share = native ? window.capacitorExports.registerPlugin('Share') : null;
 const Files = native ? window.capacitorExports.registerPlugin('Filesystem') : null;
 const AppPlugin = native ? window.capacitorExports.registerPlugin('App') : null;
 const Links = native ? window.capacitorExports.registerPlugin('Links') : null;
+const PushPlugin = native ? window.capacitorExports.registerPlugin('PushNotifications') : null;
 
 // The API server and App Link host this build was made for (gradle: cityrovaApiBase, cityrovaLinkHost;
 // Xcode: CITYROVA_API_BASE, CITYROVA_LINK_HOST),
@@ -161,7 +163,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
-    messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
+    messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
 /**
@@ -225,7 +227,7 @@ function render(view, arg, tab) {
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
-        ping: viewPing, pingNew: viewPingNew,
+        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications,
     })[view](arg);
     window.scrollTo(0, 0);
 }
@@ -335,7 +337,9 @@ async function signedIn(tokens) {
 }
 
 /** The first screen once signed in: a link waiting to open, else Feed. */
-function openStart() {
+/** After signing in or at launch: a tapped push first, then a shared link, else the Feed. */
+async function openStart() {
+    if (await startPush()) return;
     if (!openPendingLink()) show('home');
 }
 
@@ -599,7 +603,8 @@ function viewForgot(arg = {}) {
 
 function viewHome() {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span>
+            <button type="button" class="bell" data-go="notifications" aria-label="${tr('Ειδοποιήσεις')}"><span aria-hidden="true">🔔</span><b class="badge" id="note-badge" hidden></b></button></div>
         <nav class="chips home-chips" aria-label="${tr('Συντομεύσεις')}">
             <button type="button" data-go="compose">✏️ ${tr('Νέα ανάρτηση')}</button>
             <button type="button" data-go="pingNew">🚶 ${tr('Πάμε μια βόλτα;')}</button>
@@ -620,6 +625,7 @@ function viewHome() {
             if (current !== 'home') return;
             renderLive(r.data);
             if (shared) renderFollowing(shared.data);
+            loadNoteBadge();
             timer = setTimeout(pollLive, r.meta?.poll_after_ms || 30000);
         } catch { if (current === 'home') timer = setTimeout(pollLive, 60000); }
     };
@@ -1998,7 +2004,8 @@ function viewSettings() {
     });
     app.querySelector('[data-signout]').addEventListener('click', async () => {
         if (store.tokens?.refresh_token) {
-            api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token }, retry: false }).catch(() => {});
+            const push = pushToken();
+            api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token, ...(push ? { push_token: push } : {}) }, retry: false }).catch(() => {});
         }
         signOut();
     });
@@ -2052,6 +2059,8 @@ if (Recorder) {
         firstRun ? within(Links.installReferrer(), 8000) : null,
     ]);
     if (config?.apiBase) Object.assign(build, { apiBase: config.apiBase, linkHost: config.linkHost, googleSignIn: config.googleSignIn === true });
+    // Push only in builds made with the owner's Firebase file; listening now keeps a tap that started the app.
+    if (config?.push === true) setUpPush(PushPlugin, { platform, signedIn: () => !!store.tokens });
     if (launch?.url) queueLink(launch.url);
     if (firstRun) {
         localStorage.setItem(REFERRER_CHECKED, '1');

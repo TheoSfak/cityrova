@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–7 done)_
+_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–8 done)_
 
 ## Environment
 
@@ -222,7 +222,8 @@ Migration `0006_group_walks`: `walk_events`, `walk_event_participants`, `walk_ev
 - Messages are sent with Android priority HIGH, channel `social`, and a collapse key/tag per walk or ping.
 - Tokens FCM reports as unregistered are removed.
 - **Drivers** (`PUSH_DRIVER`): `fcm`, `log` (development: `storage/push/push.log` with masked tokens), `none`. Set `FCM_PROJECT_ID` and `FCM_CREDENTIALS` for `fcm`.
-- **What gets pushed:** follows, comments and replies, club requests, pings (new, answered, cancelled) and every walk event. Reactions stay in-app only. Each stored notification is pushed once (`pushed_at`), and not at all if it was already read.
+- **What gets pushed:** follows, comments and replies, club requests, pings (new, answered, cancelled) and every walk event. Each push carries the notification's id, its type, the ids it is about and, when there is one, the person's id (`actor_id`), so a tap opens the right screen (Phase 9 step 8).
+- **Signing out stops pushes** (Phase 9 step 8): `POST /auth/logout` takes the phone's `push_token` and removes it; signing out everywhere (and anything else that revokes all sessions: password change or reset, suspension, account deletion) removes every push token of the account. Reactions stay in-app only. Each stored notification is pushed once (`pushed_at`), and not at all if it was already read.
 - **Lock-screen text:** the actor's name and the walk title only. No coordinates, meeting points or message text.
 
 **API `/api/v1`**
@@ -788,7 +789,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–7 of 10 done)
+## Phase 9: The full social app on Android (in progress: steps 1–8 of 10 done)
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1225,4 +1226,62 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Notifications** for pings are stored and pushed, but there is no notifications screen yet (step 8), and tapping a push does not open the ping yet. After a ping ends it leaves the Feed, so for now its chat (readable for a day) can only be reached from a screen already open.
 - **The chat** has no Delete for your own messages: the server has no route for it.
 - **The area** is free text: the app asks for an area, not an address, but cannot check it.
+- Nothing here was tried on a real phone.
+
+### Step 8: Notifications ✅ (push delivery to a phone not verified: needs the owner's Firebase project)
+
+**Done**
+- **The bell:** 🔔 at the top of the Feed with the unread count (99+ above 99). It refreshes with the Feed's live-walks check, every 30 seconds while the Feed is open. Screen readers hear "Notifications, unread: N".
+- **The notifications screen:** newest first, 30 at a time with "More":
+  - the person's picture (or an icon when there is nobody, such as a walk reminder), what happened with their name in bold, and how long ago;
+  - unread ones have a coloured edge. Opening the screen marks them all read, so the bell's count goes, and the edges stay for that visit.
+  - **Each opens what it is about:**
+    - a follower or an accepted request opens the person; a follow request opens Follow requests;
+    - a reaction, comment or reply opens the post;
+    - a club request opens the club's members, with the requests; being accepted opens the club;
+    - a ping, an answer to yours or a cancelled ping opens the ping;
+    - a walk request opens the walk's participants; walk invitations, approvals, reminders, changes, cancellations, thanks and the after-walk album open the walk;
+    - a co-walk tag or shared location opens the Feed (where they are answered); a confirmed co-walk or a cheer opens your walk;
+    - challenge invitations and completions open the challenge.
+  - With none yet, it says what will show up there.
+- **Push (Android):**
+  - the official `@capacitor/push-notifications` plugin (9.0.2);
+  - on only in builds made with the owner's Firebase file (`cityrova-app/android/app/google-services.json`, kept out of git). Gradle then sets `cityrova_push`, and `Links.config()` reports `push: true`. Without the file the app never asks Firebase for a token: the debug build used here has push off and does not crash;
+  - its own "Social" channel, private on the lock screen: names and walk titles show only once the phone is unlocked;
+  - the notifications screen offers "Turn on notifications" (Android 13's permission question), says how to turn them on when Android says no, and says the lock screen hides what they say and no locations are sent;
+  - with permission, the phone's token is sent to `POST /devices/push-token` after signing in and at every launch;
+  - **tapping a push** marks that notification read and opens what it is about, the same as the list. Direct messages open the conversation and walk chat messages the walk chat. A tap that starts the app is kept until sign-in is done. Any other type opens the notifications screen.
+  - **signing out** from Settings sends the phone's token with the sign-out, and the server stops pushing to that phone.
+- **Server:**
+  - every push now carries `actor_id`;
+  - `POST /auth/logout` removes the given `push_token`;
+  - revoking all sessions (sign out everywhere, password change or reset, suspension, account deletion) removes all the account's push tokens, so a signed-out phone shows nothing.
+- **iOS:** `Links.config()` reports `push: false`. Push on iOS needs an APNs key and a Firebase iOS app (iOS is on hold).
+
+**Tested**
+- `php tests/run.php`: **166 tests: 166 passed, 0 failed**. New checks:
+  - `AuthFlowTest`: a new test, where signing out with the phone's token removes that phone's push token and keeps the other phone's; and in the sign-out-everywhere test, the push token is gone;
+  - `GroupWalksTest`: the push names who it is about (`actor_id`).
+- `npm run check`: 750 texts, all translated; native check passes.
+- **Emulator** (debug build without Firebase). `[DEV]` data from a scratch script, removed afterwards. The test account received 10 real notifications from the services: two followers, a reaction and a comment on its post, a club request, a walk join request, a walk reminder, a buddy's ping, an answer to its own ping, and a follow request.
+- **Greek:**
+  - the bell showed 10;
+  - the list showed all 10 with names, the walk's title and the reminder icon; opening it marked all read in the database;
+  - each of the 10 opened the right screen: Follow requests, both pings, the walk, its participants with the request, the club's members with the request, the post (twice) and both profiles. Back returned to the list each time;
+  - a new follower made on the server showed on the bell within 30 seconds, with the spoken label.
+- **Push taps**, run through the same handler the plugin calls (there is no Firebase here): a buddy's ping, a new follower (which was marked read), a walk chat message, and an unknown type, which opens the notifications screen.
+- **English:** the list (all texts) and the bell's label.
+- **Signing out:** a test push token registered for the account was removed from the server by a real tap on Sign out in Settings.
+- No crash with the push plugin installed and push off (logcat checked).
+- **Found and fixed during the run:** the bell's spoken label read "1 νέες" in Greek. It now says "Ειδοποιήσεις, χωρίς ανάγνωση: 1".
+
+**Not done / known gaps**
+- **Push delivery to a phone was not verified.** It needs the owner's Firebase project:
+  - `google-services.json` in `cityrova-app/android/app/`;
+  - `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID` and `FCM_CREDENTIALS` on the server.
+  - Then the permission question, token registration, a real push in the tray, a tap from a closed app, and the lock-screen privacy all need a run on a phone.
+- **Without Firebase:** the in-app list and the bell work. The server's `log` driver writes pushes to `storage/push/push.log`.
+- **A password change in the app** removes this phone's push token too (all sessions are revoked). The app registers it again at the next launch.
+- **Old notifications:** they are never deleted. One about something that is gone (a deleted post, a removed walk) opens that screen's "not found" message.
+- **Direct messages and walk chat messages** are pushed but never stored, so they do not appear in the list. Each screen already shows what is unread.
 - Nothing here was tried on a real phone.

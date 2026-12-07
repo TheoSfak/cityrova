@@ -11,6 +11,7 @@ use Cityrova\Core\Validator;
 use Cityrova\Modules\Admin\AuditLog;
 use Cityrova\Modules\Auth\AuthService;
 use Cityrova\Modules\Auth\TokenService;
+use Cityrova\Modules\Notification\NotificationService;
 use Cityrova\Modules\User\UserService;
 
 final class AuthController
@@ -49,8 +50,12 @@ final class AuthController
 
     public function logout(Request $request): Response
     {
-        $data = Validator::validate($request->body, ['refresh_token' => 'required|string|max:200']);
+        $data = Validator::validate($request->body, ['refresh_token' => 'required|string|max:200', 'push_token' => 'nullable|string|max:255']);
         TokenService::revokeByToken($data['refresh_token'], $request->userId());
+        // This phone stops getting pushes for this account.
+        if (!empty($data['push_token'])) {
+            NotificationService::removeDevice($request->userId(), $data['push_token']);
+        }
         AuditLog::record($request->userId(), 'auth.logout', 'user', $request->userId(), [], $request->ip());
         return Response::ok(['message' => __('auth.logged_out')]);
     }

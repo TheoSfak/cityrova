@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Build settings and deferred deep linking for the web layer.
- *   config() → { debug, apiBase, linkHost, googleSignIn }: the API server and App Link host this build was made
+ *   config() → { debug, apiBase, linkHost, googleSignIn, push }: the API server and App Link host this build was made
  *   for, and whether it was built with a Google client id (gradle -PcityrovaGoogleClientId=…).
  *   googleSignIn() → { idToken }: Google's "Sign in with Google" sheet (Credential Manager); the web layer sends
  *   the id token to POST /auth/google. Rejects with code CANCELLED, UNAVAILABLE or FAILED.
@@ -47,6 +47,7 @@ class LinksPlugin : Plugin() {
             put("apiBase", context.getString(R.string.cityrova_api_base))
             put("linkHost", context.getString(R.string.cityrova_link_host))
             put("googleSignIn", context.getString(R.string.cityrova_google_client_id).isNotBlank())
+            put("push", context.resources.getBoolean(R.bool.cityrova_push))
         })
     }
 

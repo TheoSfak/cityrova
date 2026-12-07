@@ -189,9 +189,27 @@ T::test('logout-all invalidates existing access tokens immediately', function ()
     $login = http('POST', "$base/api/v1/auth/login", ['email' => $email, 'password' => $password]);
     $access = $login['json']['data']['tokens']['access_token'];
     $auth = ['Authorization' => 'Bearer ' . $access];
+    $token = 'e2e-push-' . bin2hex(random_bytes(12));
+    check_same(200, http('POST', "$base/api/v1/devices/push-token", ['token' => $token, 'platform' => 'android'], $auth)['status']);
     check_same(200, http('POST', "$base/api/v1/auth/logout-all", [], $auth)['status']);
+    check_same(null, Database::fetchValue('SELECT 1 FROM notification_devices WHERE push_token = :t', ['t' => $token]), 'signing out everywhere stops pushes');
     check_same(401, http('GET', "$base/api/v1/profile/me", null, $auth)['status']);
     check_same(401, http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $login['json']['data']['tokens']['refresh_token']])['status']);
+});
+
+T::test('logout with the phone push token stops pushes to that phone only', function () use ($base, $email, $password) {
+    $first = http('POST', "$base/api/v1/auth/login", ['email' => $email, 'password' => $password])['json']['data']['tokens'];
+    $second = http('POST', "$base/api/v1/auth/login", ['email' => $email, 'password' => $password])['json']['data']['tokens'];
+    $phone = 'e2e-push-a-' . bin2hex(random_bytes(12));
+    $other = 'e2e-push-b-' . bin2hex(random_bytes(12));
+    http('POST', "$base/api/v1/devices/push-token", ['token' => $phone, 'platform' => 'android'], ['Authorization' => 'Bearer ' . $first['access_token']]);
+    http('POST', "$base/api/v1/devices/push-token", ['token' => $other, 'platform' => 'android'], ['Authorization' => 'Bearer ' . $second['access_token']]);
+    $out = http('POST', "$base/api/v1/auth/logout", ['refresh_token' => $first['refresh_token'], 'push_token' => $phone], ['Authorization' => 'Bearer ' . $first['access_token']]);
+    check_same(200, $out['status']);
+    $left = array_column(Database::fetchAll('SELECT push_token FROM notification_devices WHERE push_token IN (:a, :b)', ['a' => $phone, 'b' => $other]), 'push_token');
+    check_same([$other], $left, 'the other phone keeps its pushes');
+    check_same(401, http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $first['refresh_token']])['status']);
+    http('POST', "$base/api/v1/auth/logout-all", [], ['Authorization' => 'Bearer ' . $second['access_token']]);
 });
 
 T::test('forgot/reset password via API', function () use ($base, $email, &$password) {

@@ -401,6 +401,7 @@ T::test('push: notifications are pushed once, with actor and walk title only', f
     check_same(1, count($lines));
     check_same('E2E Gna έρχεται στη βόλτα «E2E Βόλτα στο Λιμάνι».', $lines[0]['notification']['body']);
     check_same((string) $ev['id'], $lines[0]['data']['event_id']);
+    check_same((string) $a, $lines[0]['data']['actor_id'], 'the push says who it is about');
     check(!isset($lines[0]['data']['meeting_lat']) && !str_contains(json_encode($lines[0]), '35.339'), 'no coordinates');
     check(Database::fetchValue('SELECT pushed_at FROM notifications WHERE id = :id', ['id' => $id]) !== null, 'marked pushed');
     clearstatcache();

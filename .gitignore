@@ -33,3 +33,7 @@ cityrova-app/android/keystore.properties
 *.jks
 *.keystore
 !cityrova-backend/storage/og/.gitkeep
+
+# Phase 9: the owner's Firebase files for push (kept out of the public repository)
+cityrova-app/android/app/google-services.json
+cityrova-app/ios/App/App/GoogleService-Info.plist

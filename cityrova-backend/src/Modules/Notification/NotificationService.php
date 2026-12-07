@@ -78,6 +78,10 @@ final class NotificationService
                 'title' => (string) ($payload['title'] ?? ''),
             ]));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
+            // Who it is about, so a tap on a follow can open that profile.
+            if ($n['actor_user_id'] !== null) {
+                $data['actor_id'] = (string) $n['actor_user_id'];
+            }
             foreach ($payload as $key => $value) {
                 if (is_scalar($value) && $key !== 'title') {
                     $data[$key] = (string) $value;

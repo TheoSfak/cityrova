@@ -19,6 +19,9 @@ def apiBase = (project.findProperty('cityrovaApiBase') ?: "https://${linkHost}/a
 def debugApiBase = (project.findProperty('cityrovaDebugApiBase') ?: 'http://10.0.2.2/cityrova/api/v1').toString()
 // Google sign-in: the OAuth *web* client id the server also lists in GOOGLE_CLIENT_IDS. Empty = no Google button.
 def googleClientId = (project.findProperty('cityrovaGoogleClientId') ?: '').toString()
+// Push: on only when the owner's Firebase file (app/google-services.json, never committed) is there. Without it
+// the app never asks Firebase for a token, which would fail.
+def hasFirebase = file('google-services.json').exists()
 
 android {
     namespace = "gr.cityrova.app"
@@ -35,6 +38,7 @@ android {
         resValue "string", "cityrova_link_host", linkHost
         resValue "string", "cityrova_api_base", apiBase
         resValue "string", "cityrova_google_client_id", googleClientId
+        resValue "bool", "cityrova_push", hasFirebase.toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

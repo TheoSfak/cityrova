@@ -129,9 +129,14 @@ final class TokenService
         );
     }
 
-    /** Logs out every device: revokes all refresh tokens and invalidates all access tokens. */
+    /**
+     * Logs out every device: revokes all refresh tokens and invalidates all access tokens. Their push tokens go
+     * too, so a phone that is no longer signed in shows no names or walk titles on its lock screen; the app
+     * registers again when someone signs in on it.
+     */
     public static function revokeAll(int $userId, string $reason = 'logout_all'): void
     {
+        Database::execute('DELETE FROM notification_devices WHERE user_id = :u', ['u' => $userId]);
         Database::execute(
             'UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP(), revoked_reason = :r
              WHERE user_id = :u AND revoked_at IS NULL',
