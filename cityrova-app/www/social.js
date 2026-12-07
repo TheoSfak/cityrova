@@ -578,6 +578,8 @@ const REPORT_TITLES = {
     route: tr('Αναφορά διαδρομής'),
     challenge: tr('Αναφορά πρόκλησης'),
     dm_message: tr('Αναφορά μηνύματος'),
+    ping: tr('Αναφορά πρόσκλησης'),
+    ping_message: tr('Αναφορά μηνύματος'),
 };
 
 let myIdPromise = null;

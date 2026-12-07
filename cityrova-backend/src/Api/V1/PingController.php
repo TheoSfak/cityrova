@@ -38,7 +38,8 @@ final class PingController
 
     public function messages(Request $r): Response
     {
-        return Response::ok(PingService::messages($r->userId(), (int) $r->param('id'), (int) $r->input('after_id', 0)));
+        [$items, $meta] = PingService::messagesWithMeta($r->userId(), (int) $r->param('id'), (int) $r->input('after_id', 0));
+        return Response::ok($items, 200, $meta);
     }
 
     public function postMessage(Request $r): Response

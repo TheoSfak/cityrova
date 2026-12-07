@@ -204,7 +204,7 @@ export async function viewUser(id, view = 'user', web = null) {
         openConversation(u.id).catch((e) => { err.textContent = e.message; ev.target.disabled = false; });
     });
     app.querySelector('[data-mute]').addEventListener('click', async (ev) => {
-        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
+        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις και οι προσκλήσεις για βόλτα του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
         ev.target.disabled = true;
         try {
             await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });

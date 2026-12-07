@@ -311,7 +311,7 @@ export async function viewSafety() {
         <div id="zones"><p class="muted small">${tr('Φόρτωση…')}</p></div>
 
         <h2 class="section-title">${tr('Σε σίγαση')}</h2>
-        <p class="muted small">${tr('Οι αναρτήσεις τους δεν εμφανίζονται στη ροή σου. Δεν ειδοποιούνται και σε βλέπουν κανονικά.')}</p>
+        <p class="muted small">${tr('Οι αναρτήσεις και οι προσκλήσεις τους για βόλτα δεν εμφανίζονται στη ροή σου. Δεν ειδοποιούνται και σε βλέπουν κανονικά.')}</p>
         <div id="muted" style="margin-top:0.6rem"><p class="muted small">${tr('Φόρτωση…')}</p></div>
 
         <h2 class="section-title">${tr('Αποκλεισμένα άτομα')}</h2>

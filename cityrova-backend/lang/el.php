@@ -268,6 +268,7 @@ return [
     'push.follow_request' => ':name θέλει να σε ακολουθήσει.',
     'push.new_follower' => ':name σε ακολουθεί.',
     'push.ping_response' => ':name απάντησε στην πρόσκλησή σου για βόλτα.',
+    'push.ping_cancelled' => ':name ακύρωσε την πρόσκληση για βόλτα.',
     'push.post_comment' => ':name σχολίασε την ανάρτησή σου.',
     'push.walk_ping' => ':name: Πάμε μια βόλτα;',
     'push.cowalk_tag' => ':name σε πρόσθεσε σε μια κοινή βόλτα. Περπατήσατε μαζί;',

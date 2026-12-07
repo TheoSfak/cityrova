@@ -15,6 +15,7 @@ import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILIT
 import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
 import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
+import { loadPings, viewPing, viewPingNew } from './pings.js';
 
 const VERSION = '0.8';
 
@@ -160,7 +161,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
-    messages: 'home', thread: 'home', follow: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
+    messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
 /**
@@ -224,6 +225,7 @@ function render(view, arg, tab) {
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
+        ping: viewPing, pingNew: viewPingNew,
     })[view](arg);
     window.scrollTo(0, 0);
 }
@@ -600,8 +602,10 @@ function viewHome() {
         <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
         <nav class="chips home-chips" aria-label="${tr('Συντομεύσεις')}">
             <button type="button" data-go="compose">✏️ ${tr('Νέα ανάρτηση')}</button>
+            <button type="button" data-go="pingNew">🚶 ${tr('Πάμε μια βόλτα;')}</button>
             <button type="button" data-go="messages">💬 ${tr('Μηνύματα')} <b class="badge" id="dm-badge" hidden></b></button>
         </nav>
+        <section id="pings" class="pings"></section>
         <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
         <section id="live" class="live" aria-label="${tr('Περπατούν τώρα')}"></section>
         <section id="tags" aria-label="${tr('Προσκλήσεις συνοδοιπόρου')}"></section>
@@ -621,6 +625,7 @@ function viewHome() {
     };
     pollLive();
     loadBadge();
+    loadPings(app.querySelector('#pings'));
     loadTags();
     loadFeed();
     cleanup = () => clearTimeout(timer);
@@ -1916,6 +1921,8 @@ function viewSettings() {
         </form>` : ''}
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="contribute" disabled>
             <span>${tr('Συμμετοχή στον χάρτη της πόλης. Οι βόλτες σου μετρούν ανώνυμα, μόνο σε περιοχές με τουλάχιστον 5 περιπατητές και χωρίς την αρχή ή το τέλος τους.')}</span></label>
+        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
+            <span>${tr('Ειδοποίηση όταν ένας Walking Buddy ρωτά «Πάμε μια βόλτα;»')}</span></label>
         <label style="margin-top:1.5rem">${tr('Ποιοι μου στέλνουν μηνύματα')}
             <select id="dm-from" disabled>
                 <option value="buddies">${tr('Μόνο οι Walking Buddies μου')}</option>
@@ -1939,6 +1946,7 @@ function viewSettings() {
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     const contribute = app.querySelector('#contribute');
     const dmFrom = app.querySelector('#dm-from');
+    const pingsOn = app.querySelector('#pings-on');
     const lang = app.querySelector('#lang');
     lang.value = languageChoice();
     app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
@@ -1948,7 +1956,20 @@ function viewSettings() {
         contribute.disabled = false;
         dmFrom.value = r.data.privacy?.allow_messages_from || 'buddies';
         dmFrom.disabled = false;
+        pingsOn.checked = r.data.privacy?.allow_walk_pings !== false;
+        pingsOn.disabled = false;
     }).catch(() => {});
+    pingsOn.addEventListener('change', async () => {
+        pingsOn.disabled = true;
+        try {
+            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { allow_walk_pings: pingsOn.checked } });
+            pingsOn.checked = r.data.privacy?.allow_walk_pings !== false;
+        } catch {
+            pingsOn.checked = !pingsOn.checked;
+        } finally {
+            pingsOn.disabled = false;
+        }
+    });
     dmFrom.addEventListener('change', async () => {
         dmFrom.disabled = true;
         try {

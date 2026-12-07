@@ -369,9 +369,38 @@ T::test('walk pings: buddies only, one active, responses, chat access', function
     check_same(1, count($msgs));
     check_same([], PingService::messages($host, $ping['id'], $msgs[0]['id']), 'after_id polling');
 
+    [, $meta] = PingService::messagesWithMeta($buddy, $ping['id'], 0);
+    check_same(true, $meta['chat_open'], 'chat open while the ping is active');
+    check_same($msgs[0]['id'], $meta['last_id']);
+
     PingService::cancel($host, $ping['id']);
     check_throws(fn () => PingService::postMessage($buddy, $ping['id'], ['body' => 'hello?']), HttpException::class, 'closed chat');
     check_same(1, count(PingService::messages($buddy, $ping['id'], 0)), 'still readable after close');
+    [, $meta] = PingService::messagesWithMeta($buddy, $ping['id'], 0);
+    check_same(false, $meta['chat_open'], 'chat closed after cancel');
+    $told = array_map('intval', array_column(Database::fetchAll(
+        "SELECT user_id FROM notifications WHERE event_type = 'ping_cancelled' AND actor_user_id = :h", ['h' => $host]), 'user_id'));
+    check_same([$buddy], $told, 'responders hear the ping was cancelled');
+    check(!in_array($ping['id'], array_column(PingService::list($buddy), 'id'), true), 'a cancelled ping leaves the list');
+});
+
+T::test('walk pings: pings from a muted buddy stay out of the list and the notifications', function () {
+    $host = make_user('mutedhost');
+    $muter = make_user('muter');
+    $other = make_user('notmuter');
+    foreach ([$muter, $other] as $u) {
+        GraphService::follow($u, $host);
+        GraphService::follow($host, $u);
+    }
+    GraphService::mute($muter, $host);
+    $ping = PingService::create($host, ['message' => 'Βόλτα στο λιμάνι;', 'area_label' => 'Λιμάνι']);
+    $notified = array_map('intval', array_column(Database::fetchAll(
+        "SELECT user_id FROM notifications WHERE event_type = 'walk_ping' AND actor_user_id = :h", ['h' => $host]), 'user_id'));
+    check_same([$other], $notified, 'the buddy who muted is not notified');
+    check(!in_array($ping['id'], array_column(PingService::list($muter), 'id'), true), 'nor sees it in the list');
+    check(in_array($ping['id'], array_column(PingService::list($other), 'id'), true), 'the other buddy does');
+    GraphService::unmute($muter, $host);
+    check(in_array($ping['id'], array_column(PingService::list($muter), 'id'), true), 'unmuting brings it back');
 });
 
 T::test('reports: dedupe, auto-flag at three reporters, moderation removes content', function () use ($visibleIds) {

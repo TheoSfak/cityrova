@@ -178,8 +178,12 @@ T::test('API clubs and walk pings', function () use ($base, $auth, &$s) {
     check_same(404, http('GET', "$base/api/v1/pings/$pingId", null, $auth('kim'))['status'], 'non-buddy cannot see');
     check_same('in', http('PUT', "$base/api/v1/pings/$pingId/response", ['status' => 'in'], $auth('bob'))['json']['data']['my_response']);
     check_same(201, http('POST', "$base/api/v1/pings/$pingId/messages", ['body' => 'Έρχομαι!'], $auth('bob'))['status']);
-    check_same('Έρχομαι!', http('GET', "$base/api/v1/pings/$pingId/messages?after_id=0", null, $auth('ana'))['json']['data'][0]['body']);
+    $chat = http('GET', "$base/api/v1/pings/$pingId/messages?after_id=0", null, $auth('ana'))['json'];
+    check_same('Έρχομαι!', $chat['data'][0]['body']);
+    check_same(true, $chat['meta']['chat_open'], 'the chat says it is open');
+    check_same($chat['data'][0]['id'], $chat['meta']['last_id']);
     check_same(200, http('DELETE', "$base/api/v1/pings/$pingId", null, $auth('ana'))['status']);
+    check_same(false, http('GET', "$base/api/v1/pings/$pingId/messages", null, $auth('bob'))['json']['meta']['chat_open'], 'and closed after cancel');
 });
 
 T::test('public profile and club pages: SSR, Open Graph, Play referrer, privacy', function () use ($base, &$s) {

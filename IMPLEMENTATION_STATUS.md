@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–6 done)_
+_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–7 done)_
 
 ## Environment
 
@@ -112,6 +112,7 @@ Migration `0005_social_core`: `media_files`, `user_follows`, `user_blocks`, `use
   - `GET|POST /pings/{id}/messages?after_id=` (mini chat)
   - Only Walking Buddies see a ping, and those who allow pings get a notification. A ping has an area label, never coordinates. One active ping per user; it lasts 30–240 min (120 by default).
   - Only the creator sees who responded. The chat is open to the creator and responders until the ping expires, and readable for 24 h after that.
+  - Pings from people you muted stay out of your list and send you no notification (Phase 9 step 7). Cancelling a ping tells everyone who answered (`ping_cancelled`), and the chat says whether it is still open (`meta.chat_open`, `last_id`, `poll_after_ms`).
 - **Reports and notifications:**
   - `POST /reports`: users, posts, comments, clubs, pings and ping messages. One open report per reporter and target. A post or comment reported by 3 different people is flagged automatically.
   - `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read`
@@ -221,7 +222,7 @@ Migration `0006_group_walks`: `walk_events`, `walk_event_participants`, `walk_ev
 - Messages are sent with Android priority HIGH, channel `social`, and a collapse key/tag per walk or ping.
 - Tokens FCM reports as unregistered are removed.
 - **Drivers** (`PUSH_DRIVER`): `fcm`, `log` (development: `storage/push/push.log` with masked tokens), `none`. Set `FCM_PROJECT_ID` and `FCM_CREDENTIALS` for `fcm`.
-- **What gets pushed:** follows, comments and replies, club requests, pings and every walk event. Reactions stay in-app only. Each stored notification is pushed once (`pushed_at`), and not at all if it was already read.
+- **What gets pushed:** follows, comments and replies, club requests, pings (new, answered, cancelled) and every walk event. Reactions stay in-app only. Each stored notification is pushed once (`pushed_at`), and not at all if it was already read.
 - **Lock-screen text:** the actor's name and the walk title only. No coordinates, meeting points or message text.
 
 **API `/api/v1`**
@@ -787,7 +788,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–6 of 10 done)
+## Phase 9: The full social app on Android (in progress: steps 1–7 of 10 done)
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1167,4 +1168,61 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - leaving a club as its last member;
   - the club name search and the Mine filter.
 - **Invitations:** a person whose invitation is withdrawn keeps the invitation notification. What it opens then was not tried.
+- Nothing here was tried on a real phone.
+
+### Step 7: «Πάμε μια βόλτα;» pings ✅
+
+**Done**
+- **The Feed:**
+  - a "🚶 Πάμε μια βόλτα;" shortcut next to New post;
+  - an "Up for a walk?" section above the live walks, with your own open ping first, then your Walking Buddies' pings. It hides itself when there are none.
+  - Each card shows who, the message, the area and city, until when, and how many said "Μέσα!" or "Ίσως".
+  - On a buddy's ping you answer in place: "Μέσα!" or "Ίσως", the chosen one marked with ✓. Tapping it again takes the answer back. "Chat" appears once you have answered.
+- **New ping:**
+  - what you say (2–200 characters) and an optional area, with "an area, not an address" under it;
+  - the city (your own by default) and how long it stays open: 1, 2 (default), 3 or 4 hours;
+  - it says who sees it: only Walking Buddies, people you follow who follow you back.
+  - If you already have an open ping, the screen says so and links to it. The server allows one at a time.
+- **A ping's screen:**
+  - the author (opens the profile), the message, area, city and until when (or Ended, Cancelled);
+  - **for its author:** who answered, with "Μέσα!" or "Ίσως" (only the author sees this), and **Cancel invitation** (asks first; everyone who answered is told);
+  - **for a buddy:** the answer buttons, what you said, and Report invitation;
+  - **the chat**, for the author and those who answered: polling every 5 seconds while open, each message with the sender's name (opens the profile) and Report. Without an answer it says to tap "Μέσα!" or "Ίσως" first. Once the ping ends or is cancelled, the chat stops taking messages and stays readable for a day.
+  - New answers and the end of the ping show up while the screen is open (every 20 seconds).
+- **Settings:** "Tell me when a Walking Buddy asks “Up for a walk?”" (`allow_walk_pings`). With it off, pings still show on the Feed but send no notification.
+- **Muting** someone now also hides their pings. The mute question and the Muted list say so.
+- **Server:**
+  - pings from people you muted stay out of `GET /pings`, and their new pings do not notify you;
+  - cancelling a ping notifies everyone who answered (`ping_cancelled`, pushed; Greek and English text);
+  - `GET /pings/{id}/messages` returns `meta.chat_open`, `last_id` and `poll_after_ms`.
+
+**Tested**
+- `php tests/run.php`: **165 tests: 165 passed, 0 failed**. New checks:
+  - in `SocialCoreTest`, a new test for muting: the muted buddy's ping is not in the list and sends no notification; the other buddy gets both; unmuting brings it back;
+  - the existing ping test now also checks the chat state before and after a cancel, the cancel notification for the person who answered, and that a cancelled ping leaves the list;
+  - in `SocialApiTest`, the chat's `meta` over HTTP, open and then closed after a cancel.
+- `npm run check`: 709 texts, all translated; native check passes.
+- **Emulator** (debug build). `[DEV]` data from a scratch script, removed afterwards: an account, two Walking Buddies with open pings and a one-way follower.
+- **English:**
+  - **the Feed:** both buddies' pings; "I’m in!" on one (database: the answer, and the author's notification);
+  - **answers:** changing to "Maybe", then taking it back, which closes the chat and shows the notice;
+  - **chat:** a buddy's message arriving by polling within 7 seconds; sending one with the keyboard (database: stored);
+  - **a new ping:** refused empty, with the error clearing on typing; sent with an area and 1 hour (database: 60 minutes, the area, the city; notifications to the two buddies only, not to the one-way follower). Opening the form again said a ping is already open, and linked to it;
+  - **as author:** two answers ("Μέσα!" and "Ίσως") and a message appearing while the screen was open; cancelling with a real tap on the confirmation (database: cancelled; both who answered notified); the chat closed at once;
+  - **a ping running out** while open: it turned to "Ended" with the chat closed;
+  - **Report invitation** (database: the report);
+  - **Settings:** turning the switch off (database), a buddy's new ping then sending no notification while still showing on the Feed, and turning it back on;
+  - **muting** a buddy from their profile, which took their ping off the Feed.
+- **Greek:** the Feed with a ping, a ping's screen and the new-ping form.
+- **Found and fixed during the run:**
+  - the chosen answer was marked only by an outline. It now has a ✓;
+  - the answer line said "Going." It now says "You said “I’m in!”" or "You said “Maybe”";
+  - an old error stayed on the new-ping form after typing;
+  - after cancelling, the chat could take up to 5 seconds to stop taking messages;
+  - the mute question said only posts are hidden.
+
+**Not done / known gaps**
+- **Notifications** for pings are stored and pushed, but there is no notifications screen yet (step 8), and tapping a push does not open the ping yet. After a ping ends it leaves the Feed, so for now its chat (readable for a day) can only be reached from a screen already open.
+- **The chat** has no Delete for your own messages: the server has no route for it.
+- **The area** is free text: the app asks for an area, not an address, but cannot check it.
 - Nothing here was tried on a real phone.

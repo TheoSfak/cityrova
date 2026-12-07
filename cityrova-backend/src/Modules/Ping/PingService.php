@@ -55,8 +55,9 @@ final class PingService
              JOIN user_follows back ON back.follower_user_id = f.followed_user_id AND back.followed_user_id = f.follower_user_id AND back.status = 'accepted'
              JOIN user_privacy_settings s ON s.user_id = f.follower_user_id AND s.allow_walk_pings = 1
              JOIN users u ON u.id = f.follower_user_id AND u.status = 'active'
-             WHERE f.followed_user_id = :u2 AND f.status = 'accepted'",
-            ['u1' => $userId, 'u2' => $userId, 'payload' => json_encode(['ping_id' => $pingId], JSON_UNESCAPED_UNICODE)]
+             WHERE f.followed_user_id = :u2 AND f.status = 'accepted'
+               AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = f.follower_user_id AND m.muted_user_id = :u3)",
+            ['u1' => $userId, 'u2' => $userId, 'u3' => $userId, 'payload' => json_encode(['ping_id' => $pingId], JSON_UNESCAPED_UNICODE)]
         );
         PushService::queueNotifications(array_column(Database::fetchAll(
             "SELECT id FROM notifications WHERE event_type = 'walk_ping' AND actor_user_id = :u AND payload_json = :p",
@@ -73,7 +74,7 @@ final class PingService
         );
     }
 
-    /** Active pings from my buddies (who still have me as a buddy) plus my own. */
+    /** Active pings from my buddies (who still have me as a buddy, and whom I have not muted) plus my own. */
     public static function list(int $viewerId): array
     {
         $rows = Database::fetchAll(
@@ -81,9 +82,10 @@ final class PingService
              WHERE p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
                AND (p.user_id = :v1 OR (
                     EXISTS (SELECT 1 FROM user_follows a WHERE a.follower_user_id = :v2 AND a.followed_user_id = p.user_id AND a.status = 'accepted')
-                AND EXISTS (SELECT 1 FROM user_follows b WHERE b.follower_user_id = p.user_id AND b.followed_user_id = :v3 AND b.status = 'accepted')))
+                AND EXISTS (SELECT 1 FROM user_follows b WHERE b.follower_user_id = p.user_id AND b.followed_user_id = :v3 AND b.status = 'accepted')
+                AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :v5 AND m.muted_user_id = p.user_id)))
              ORDER BY (p.user_id = :v4) DESC, p.id DESC LIMIT 50",
-            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId]
+            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId, 'v5' => $viewerId]
         );
         return self::hydrate($rows, $viewerId);
     }
@@ -131,9 +133,22 @@ final class PingService
         if ($updated === 0) {
             throw HttpException::notFound(__('pings.not_found'));
         }
+        // Whoever said they are coming hears that it is off.
+        foreach (Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]) as $r) {
+            NotificationService::notify((int) $r['user_id'], 'ping_cancelled', $userId, ['ping_id' => $pingId]);
+        }
     }
 
     public static function messages(int $viewerId, int $pingId, int $afterId): array
+    {
+        return self::messagesWithMeta($viewerId, $pingId, $afterId)[0];
+    }
+
+    /**
+     * Messages after afterId, and whether the chat still takes messages (chat_open) with when to ask again.
+     * @return array{0:list<array>,1:array}
+     */
+    public static function messagesWithMeta(int $viewerId, int $pingId, int $afterId): array
     {
         $ping = self::requireChatAccess($viewerId, $pingId);
         if (strtotime($ping['expires_at'] . ' UTC') + self::CHAT_READ_GRACE < time()) {
@@ -144,13 +159,19 @@ final class PingService
             ['p' => $pingId, 'a' => max(0, $afterId)]
         );
         $cards = UserCards::load(array_map(static fn ($r) => (int) $r['sender_user_id'], $rows));
-        return array_map(static fn (array $m): array => [
+        $items = array_map(static fn (array $m): array => [
             'id' => (int) $m['id'],
             'sender' => $cards[(int) $m['sender_user_id']] ?? UserCards::unknown((int) $m['sender_user_id']),
             'body' => $m['body'],
             'is_mine' => (int) $m['sender_user_id'] === $viewerId,
             'created_at' => iso8601($m['created_at']),
         ], $rows);
+        $open = self::isOpen($ping);
+        return [$items, [
+            'chat_open' => $open,
+            'last_id' => $items ? end($items)['id'] : null,
+            'poll_after_ms' => $open ? 5000 : null,
+        ]];
     }
 
     public static function postMessage(int $viewerId, int $pingId, array $input): array
