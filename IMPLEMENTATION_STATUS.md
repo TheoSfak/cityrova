@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 9 done: the app is at version 0.9.0)_
+_Last updated: 2026-12-07 (Phase 10 in progress: step 1 of 9 done)_
 
 ## Environment
 
@@ -1434,6 +1434,99 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 **Not done / known gaps** (for the phase)
 - **Google sign-in** is written but has never run. It needs the owner's OAuth client ids.
 - **Push delivery** to a phone is not verified. It needs the owner's Firebase project. The in-app list and a simulated push tap were verified.
-- **Search** matches the start of a username or of a word in the name. "niki" finds "Νίκη" only when typed in Greek.
+- **Search** matches the start of a username or of a word in the name. "niki" finds "Νίκη" only when typed in Greek. (Fixed in Phase 10 step 1.)
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
+
+## Phase 10: Open gaps, then launch preparation (in progress: step 1 of 9 done)
+
+**Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
+
+**Plan.** Each step ends with `npm run check`, the server tests and an emulator run in Greek and English. Server changes come with migrations and tests first.
+
+*Part A: open gaps*
+
+1. **People search the way people type.**
+   - "niki" and "nikh" find "Νίκη"; "Νικη" finds "Νίκη" (accents and case ignored); a search also matches a word inside a username (after `_`, `.` or a digit).
+   - A normalised search key per profile, kept up to date on every profile change and backfilled by a migration. Latin spellings come from a Greeklish transliteration table.
+   - Blocking, privacy and the 2-character minimum stay as they are.
+2. **Your own words, editable.**
+   - Editing your own comment (a server route, an "edited" mark, the app's comment menu). Only the author can edit; the post's author can still delete.
+   - Deleting your own message in a ping chat (a server route and the app), as the walk chat and direct messages already allow.
+3. **Notifications and account housekeeping.**
+   - Housekeeping deletes read notifications after 90 days and unread ones after 180.
+   - A notification about something that is gone (a withdrawn invitation, a deleted post, a removed walk) opens a clear message instead of a bare "not found".
+   - Account deletion states the grace period and the exact date before the person confirms, not only after.
+4. **App polish and an escaping check.**
+   - Icons in the tab bar, with the text labels kept.
+   - `npm run check` fails when an app template inserts a server text field without `esc()` (the kind of bug found in Phase 9 step 10).
+
+*Part B: launch preparation*
+
+5. **Production server kit.**
+   - `deploy/`: web server config (Apache and nginx), PHP-FPM settings, the worker and housekeeping as systemd services or cron, log rotation.
+   - Backups: a nightly database and storage backup script, and a tested restore into a scratch database.
+   - A step-by-step server guide from an empty VPS to `preflight` passing.
+6. **Owner switch-on guide.**
+   - The exact steps, and what goes where, for the upload key and Play App Signing, the Firebase project (push), and the Google OAuth clients (sign-in).
+   - `preflight` reports which of them are configured and which are missing.
+7. **Store listing.**
+   - Greek and English texts within Play's limits.
+   - Phone screenshots from a `[DEV]` set on the emulator, a 1024×500 feature graphic and a 512×512 icon.
+8. **One real-phone test sheet.**
+   - The device matrix (`GPS_DEVICE_MATRIX.md`) and every "not tried on a real phone" item from Phases 7–9 in one run sheet, with pass and fail columns.
+9. **Close the phase:** update the access audit for any new routes, the security audit, the Play notes and this file.
+
+**Owner steps for this phase:** none to start. Steps 6 and 8 end in instructions for the owner: creating the accounts, then running the sheet on a phone.
+
+**Done when:**
+- the gaps above are closed and verified on the emulator in Greek and English;
+- someone with the owner's accounts can go from an empty server to an internal-testing upload by following the docs alone, with every step that needs no account already done.
+
+### Step 1: People search the way people type ✅
+
+**Server**
+- **New table:** migration `0012_people_search.sql` adds `user_search_terms`, one row per search word of a profile. Its key `(term, user_id)` serves the search, and the rows go with the profile (foreign key).
+- **The search words:** `PeopleSearch` (`src/Modules/Social/PeopleSearch.php`) builds them.
+  - It takes every word of the display name, and the username both whole and split at `_`, `.` and digits.
+  - Each word is lower-cased, with accents removed and final ς as σ.
+  - A Greek word also gets its Latin spellings, the standard one and the common Greeklish ones (η as i or h, ω as o or w, θ as th or 8, χ as ch, x or h, μπ as mp or b, ου as ou or u…). They are capped at 32 per word.
+- **Kept current:** `UserService::create` and `updateProfile` rebuild a profile's words whenever the name or username changes, and leave them alone otherwise.
+- **PHP migrations:** the Migrator now also runs `.php` migrations, in the same name order as the SQL files. Each one returns a callable. `0013_people_search_backfill.php` fills the table for every existing profile. `PeopleSearch::rebuildAll()` does the same after a change to the spellings.
+- **The search** (`GraphService::search`, `GET /users/search`):
+  - Each word of the query must start one of the person's words, so "nik" finds Νίκη and Νίκος, and "νικος παπ" finds Νίκος Παπαδάκης.
+  - A Greek query also looks for its standard Latin spelling: "Γιάννης" finds "Giannis".
+  - A leading "@" is ignored, and `_` and `.` stay inside a query word, so a whole username matches itself.
+  - Order: the exact username first, then people with a word that is exactly the first query word (Μαρία before Μαριάννα), then by username.
+  - Unchanged: blocks either way, active accounts only, at least 2 characters.
+- **Tests:**
+  - new `tests/Integration/PeopleSearchTest.php` (6 tests): spellings, accents and capitals, words inside usernames, Latin from Greek, the order, renames, blocks, the words removed with the profile, and `rebuildAll`;
+  - `SocialCoreTest` now renames people through `UserService`, so it also covers the update;
+  - `ReleaseUnitTest` lists `$match` and `$exactIn` as reviewed SQL fragments.
+
+**App:** no change was needed: the search field already sends what is typed, without a leading "@".
+
+**Emulator** (debug build; `[DEV]` people made through `UserService`, removed afterwards)
+- **English, typed on the keyboard:**
+  - "niki" and "nikh" found Νίκη Σταυράκη;
+  - "giannis" found Giannis Kritikos;
+  - "babin" and "xrist" found Χρήστος Μπαμπινιώτης;
+  - "8eod" found Ελένη Θεοδώρου.
+- **Greek queries** (set in the field with the same input event as typing; adb cannot type Greek):
+  - "nik" found Νίκη and Νίκος;
+  - "Γιάννης" found Giannis Kritikos;
+  - "ΝΙΚΗ" found Νίκη;
+  - "νικος παπ" found Νίκος Παπαδάκης;
+  - "θεοδ" found Ελένη Θεοδώρου.
+- **Greek interface:** "nik" listed both with "Ακολούθησε"; "kwst" showed "Δεν βρέθηκε κανείς." (nobody of that name existed).
+- **Afterwards:** no test users and no search words without a profile.
+
+**Checks**
+- `npm run check`: unchanged (810 texts).
+- Full server suite: 182 passed, 0 failed (176 before, plus the 6 new search tests).
+
+**Not done / known gaps**
+- **Not ranked by closeness:** results are matched, not ranked by how close the people are (followed by people you follow, same city…). People you may know stay on Discover.
+- **Spellings without Greek letters:** a Latin name is found only by its own spelling. "Nikos" written in Latin letters is found by "nikos" and by "Νίκος" (its standard spelling), not by "nikh" or other Greeklish forms.
+- **Raw SQL renames are not indexed:** a name changed by SQL outside `UserService` (development scripts only) is not searchable until `PeopleSearch::rebuildAll()` runs.
+- Nothing here was tried on a real phone.

@@ -22,6 +22,7 @@ use Cityrova\Modules\Ping\PingService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
+use Cityrova\Modules\User\UserService;
 use Cityrova\Support\Cursor;
 
 require_once dirname(__DIR__) . '/Support/fixtures.php';
@@ -145,7 +146,7 @@ T::test('search results say how the viewer stands with each person', function ()
     $priv = make_user('srpriv', 'private');
     $fan = make_user('srfan', 'public');
     foreach ([$pub => 'Αλκυόνη', $priv => 'Αλκμήνη', $fan => 'Αλκης'] as $id => $n) {
-        Database::execute('UPDATE user_profiles SET display_name = :n WHERE user_id = :u', ['n' => "E2E {$n} {$run}", 'u' => $id]);
+        UserService::updateProfile($id, ['display_name' => "E2E {$n} {$run}"]); // also rebuilds the search words
     }
     GraphService::follow($me, $pub);
     GraphService::follow($me, $priv); // a request: the profile is private

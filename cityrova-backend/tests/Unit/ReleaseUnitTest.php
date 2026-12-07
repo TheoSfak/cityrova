@@ -50,7 +50,8 @@ T::test('preflight: each development setting fails its own check', function () u
 
 T::test('SQL: only reviewed fragments are spliced into query text', function () {
     $reviewed = [
-        'in', 'cin', 'gin', 'oin', 'tin',                   // Database::in() placeholder lists
+        'in', 'cin', 'gin', 'oin', 'tin', 'exactIn',        // Database::in() placeholder lists
+        'match',                                             // PeopleSearch::matchSql: fixed SQL with :named params
         'where', 'whereSql', 'extraWhere', 'sessionWhere', 'vis', 'box', 'sets', 'liveSql', 'notBlocked', // fixed SQL with :named params
         'table',                                             // from a match / constant map
         'order',                                             // a fixed ORDER BY chosen by a match

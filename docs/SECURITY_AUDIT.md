@@ -34,7 +34,7 @@ No other call in the matrix succeeded across users.
 - All queries use PDO prepared statements.
 - `ReleaseUnitTest` scans `src/` for every value spliced into SQL text and fails on any name not reviewed below. Each reviewed one is either:
   - a placeholder list built by `Database::in()`;
-  - a fixed SQL fragment with named parameters (`$where`, `$vis`, `$box`, `$sets`);
+  - a fixed SQL fragment with named parameters (`$where`, `$vis`, `$box`, `$sets`, and (Phase 10) `$match` from `PeopleSearch::matchSql`, whose search words travel only as parameters);
   - a table name chosen by a `match` or a constant map.
 - No request value reaches SQL text. Page sizes are cast to `int` through `Cursor::limit`.
 

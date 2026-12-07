@@ -7,8 +7,10 @@ namespace Cityrova\Core;
 use PDO;
 
 /**
- * Applies numbered SQL files from migrations/ in order and records them in schema_migrations.
- * Files may contain several statements separated by a line that is exactly ";" or by ";\n".
+ * Applies numbered files from migrations/ in order and records them in schema_migrations.
+ * An .sql file may contain several statements separated by a line that is exactly ";" or by ";\n".
+ * A .php file returns a callable for work SQL cannot do (such as filling a table from PHP code);
+ * it runs once, in the same name order as the SQL files.
  */
 final class Migrator
 {
@@ -39,8 +41,8 @@ final class Migrator
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
 
         $applied = array_column(Database::fetchAll('SELECT filename FROM schema_migrations'), 'filename');
-        $files = glob($this->dir . '/*.sql') ?: [];
-        sort($files, SORT_STRING);
+        $files = array_merge(glob($this->dir . '/*.sql') ?: [], glob($this->dir . '/*.php') ?: []);
+        usort($files, static fn (string $a, string $b): int => strcmp(basename($a), basename($b)));
 
         $ran = [];
         foreach ($files as $file) {
@@ -49,8 +51,16 @@ final class Migrator
                 continue;
             }
             $output && $output("Migrating {$name}");
-            foreach (self::splitStatements((string) file_get_contents($file)) as $statement) {
-                $pdo->exec($statement);
+            if (str_ends_with($name, '.php')) {
+                $step = require $file;
+                if (!is_callable($step)) {
+                    throw new \RuntimeException("Migration {$name} must return a callable");
+                }
+                $step();
+            } else {
+                foreach (self::splitStatements((string) file_get_contents($file)) as $statement) {
+                    $pdo->exec($statement);
+                }
             }
             Database::execute('INSERT INTO schema_migrations (filename, applied_at) VALUES (:f, UTC_TIMESTAMP())', ['f' => $name]);
             $ran[] = $name;

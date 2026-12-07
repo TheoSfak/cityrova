@@ -105,6 +105,7 @@ final class UserService
                 'INSERT INTO user_privacy_settings (user_id, updated_at) VALUES (:id, UTC_TIMESTAMP())',
                 ['id' => $userId]
             );
+            \Cityrova\Modules\Social\PeopleSearch::refresh($userId);
             return $userId;
         });
     }
@@ -241,6 +242,9 @@ final class UserService
             'UPDATE user_profiles SET ' . implode(', ', $sets) . ', updated_at = UTC_TIMESTAMP() WHERE user_id = :id',
             $params
         );
+        if (isset($data['username']) || isset($data['display_name'])) {
+            \Cityrova\Modules\Social\PeopleSearch::refresh($userId);
+        }
         if (($data['profile_visibility'] ?? null) === 'public') {
             GraphService::acceptAllPending($userId);
         }

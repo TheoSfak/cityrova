@@ -278,20 +278,29 @@ final class GraphService
         );
     }
 
-    /** Prefix search on username / display name. Blocked users in either direction are excluded. */
+    /**
+     * People search: each word of the query must start a word of the person's name or username, with
+     * accents and case ignored and Greek names also found by their Latin spellings (PeopleSearch).
+     * Order: the exact username, then people with a word that is exactly the first query word, then
+     * by username. Blocked users in either direction are excluded.
+     */
     public static function search(int $viewerId, string $query, mixed $limit): array
     {
-        $query = trim($query);
-        if (mb_strlen($query) < 2) {
+        $query = ltrim(trim($query), '@');
+        $words = PeopleSearch::queryWords($query);
+        if (mb_strlen($query) < 2 || !$words) {
             return [];
         }
-        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($query)) . '%';
+        [$match, $params] = PeopleSearch::matchSql($words);
+        [$exactIn, $exactParams] = Database::in($words[0], 'sx');
         $rows = Database::fetchAll(
             "SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id AND u.status = 'active'
-             WHERE (p.username LIKE :q OR p.display_name LIKE :q2 OR p.display_name LIKE :q3)"
+             WHERE {$match}"
             . self::notBlockedSql('p.user_id', $viewerId) .
-            ' ORDER BY (p.username = :exact) DESC, p.username LIMIT ' . Cursor::limit($limit, 20, 30),
-            ['q' => $like, 'q2' => $like, 'q3' => '% ' . $like, 'exact' => mb_strtolower($query)] + self::notBlockedParams($viewerId)
+            " ORDER BY (p.username = :exact) DESC,
+                EXISTS (SELECT 1 FROM user_search_terms x WHERE x.user_id = p.user_id AND x.term IN ({$exactIn})) DESC,
+                p.username LIMIT " . Cursor::limit($limit, 20, 30),
+            $params + $exactParams + ['exact' => PeopleSearch::normalise($query)] + self::notBlockedParams($viewerId)
         );
         return self::withStanding($viewerId, array_map(static fn ($r) => (int) $r['user_id'], $rows));
     }
