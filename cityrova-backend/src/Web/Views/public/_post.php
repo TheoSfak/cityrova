@@ -15,6 +15,7 @@ $initial = mb_strtoupper(mb_substr((string) $author['display_name'], 0, 1));
                 <span><?= $post['club'] ? e($post['club']['name']) . ' · ' : '' ?><time datetime="<?= e($post['created_at']) ?>"><?= e(\Cityrova\Support\Dates::friendly($post['created_at'])) ?></time></span></p>
         </header>
         <?php if ($post['type'] === 'club_announcement'): ?><p class="post-card__flag"><?= e(__('public.announcement')) ?></p><?php endif; ?>
+        <?php if ($post['type'] === 'achievement' && !empty($post['achievement'])): ?><p class="post-card__flag">🏅 <?= e(__('public.achievement', ['name' => __('achievement.' . $post['achievement'])])) ?></p><?php endif; ?>
         <?php if ($post['text'] !== null): ?><p class="post-card__text"><?= nl2br(e($post['text'])) ?></p><?php endif; ?>
         <?php if ($post['type'] === 'walk_invitation' && !empty($post['walk_event'])): $walk = $post['walk_event']; ?>
             <p class="post-card__flag"><?= e(__('public.walk_invitation')) ?></p>

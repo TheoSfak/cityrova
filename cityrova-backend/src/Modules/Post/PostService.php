@@ -414,6 +414,7 @@ final class PostService
                 'media' => $media[$id] ?? [],
                 'walk_event' => $p['walk_event_id'] !== null ? ($walks[(int) $p['walk_event_id']] ?? null) : null,
                 'walk' => $recorded[$id] ?? null,
+                'achievement' => $p['achievement_code'] ?? null,
                 'visibility' => $p['visibility'],
                 'reaction_count' => (int) $p['reaction_count'],
                 'reactions' => (object) ($reactions[$id] ?? []),

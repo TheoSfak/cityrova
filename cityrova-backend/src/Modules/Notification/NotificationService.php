@@ -23,7 +23,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
-        'live_location_shared', 'challenge_invite', 'challenge_completed',
+        'live_location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
     ];
 
     public const PUSH_TYPES = [
@@ -32,7 +32,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
-        'live_location_shared', 'challenge_invite', 'challenge_completed',
+        'live_location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void
@@ -75,7 +75,8 @@ final class NotificationService
             $actor = $n['actor_user_id'] !== null ? ($actors[(int) $n['actor_user_id']] ?? null) : null;
             $body = Lang::using((string) $n['locale'], static fn (): string => __('push.' . $n['event_type'], [
                 'name' => $actor['display_name'] ?? 'CITYROVA',
-                'title' => (string) ($payload['title'] ?? ''),
+                // An achievement's name in the recipient's language.
+                'title' => (string) ($payload['title'] ?? (isset($payload['achievement']) ? __('achievement.' . $payload['achievement']) : '')),
             ]));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
             // Who it is about, so a tap on a follow can open that profile.

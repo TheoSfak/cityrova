@@ -68,6 +68,8 @@ final class ProfileViewService
                 'posts' => $canSee ? (int) $counts['posts'] : null,
             ],
             'can_view_content' => $canSee,
+            // Unlocked achievements: always to the owner, to others only when the owner shows them.
+            'achievements' => \Cityrova\Modules\Points\AchievementService::forProfile($viewerId, $userId, $canSee),
             'relationship' => $viewerId ? GraphService::relationship($viewerId, $userId) : null,
             // Whether the app shows "Message": the profile owner's own rule (buddies / people they follow / nobody).
             'can_message' => $viewerId && $viewerId !== $userId && \Cityrova\Modules\Message\DirectMessageService::canMessage($viewerId, $userId),

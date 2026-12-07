@@ -174,6 +174,8 @@ final class AccountDeletionService
         \Cityrova\Modules\Message\DirectMessageService::purgeUser($userId);
         Database::execute('DELETE FROM live_location_shares WHERE owner_user_id = :u1 OR viewer_user_id = :u2', ['u1' => $userId, 'u2' => $userId]);
         \Cityrova\Modules\Challenge\ChallengeService::purgeUser($userId);
+        // Points ledger and achievements: the only deletion the append-only ledger allows.
+        \Cityrova\Modules\Points\PointsService::purgeUser($userId);
         // Personal heatmap cells; the derived city heatmap is rebuilt without them (spec §8).
         $hadCells = (bool) Database::fetchValue('SELECT 1 FROM user_heatmap_visits WHERE user_id = :u LIMIT 1', $u);
         // Walks: raw GPS points (partitioned table, no FK), sessions, routes, privacy zones.

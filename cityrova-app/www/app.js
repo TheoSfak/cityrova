@@ -17,6 +17,7 @@ import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, e
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
+import { viewAchievements, achievementSummary, achievementBlock } from './points.js';
 
 const VERSION = '0.8';
 
@@ -162,7 +163,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
  */
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
-    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile',
+    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile',
     messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
@@ -227,7 +228,7 @@ function render(view, arg, tab) {
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
-        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications,
+        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements,
     })[view](arg);
     window.scrollTo(0, 0);
 }
@@ -736,6 +737,7 @@ function postCard(p, opts = {}) {
         <button type="button" class="post__more" data-more aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>
         <header><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· <button type="button" class="post__club" data-club-of>${esc(p.club.name)}</button></span>` : ''}${p.type === 'club_announcement' ? ` <span class="tag">📣 ${tr('Ανακοίνωση')}</span>` : ''}
             <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></header>
+        ${p.type === 'achievement' && p.achievement ? achievementBlock(p.achievement) : ''}
         ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${esc(p.text)}</p>` : ''}
         ${p.walk_event ? `<button type="button" class="post__event" data-event-of>
             <strong>🚶 ${esc(p.walk_event.title)}</strong>
@@ -1784,6 +1786,7 @@ async function viewProfile() {
         <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
         ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
         <nav class="menu" aria-label="${tr('Προφίλ')}">
+            <button type="button" data-go="achievements"><span>🏅 ${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="walks"><span>🚶 ${tr('Όλες οι βόλτες μου')}</span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="saved"><span>🔖 ${tr('Αποθηκευμένα')}</span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="messages"><span>💬 ${tr('Μηνύματα')}</span><span aria-hidden="true">›</span></button>
@@ -1799,6 +1802,7 @@ async function viewProfile() {
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
+    achievementSummary(app.querySelector('#ach-sum'));
 
     api('/me/follow-requests?limit=100').then((r) => {
         if (current !== 'profile' || !r.data.length) return;

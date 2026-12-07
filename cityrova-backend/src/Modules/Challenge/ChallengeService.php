@@ -321,6 +321,7 @@ final class ChallengeService
             );
             if ($met && $before['completed_at'] === null) {
                 NotificationService::notify((int) $userId, 'challenge_completed', null, ['challenge_id' => $challengeId, 'title' => $c['title']]);
+                \Cityrova\Modules\Points\PointsService::challengeCompleted($challengeId, (int) $userId);
             }
         }
     }

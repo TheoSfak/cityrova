@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–8 done)_
+_Last updated: 2026-12-07 (Phase 9 in progress: steps 1–9 done)_
 
 ## Environment
 
@@ -789,7 +789,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Live location latency depends on the walker's phone uploading (every 20 s while recording), so a viewer's dot can be up to about 40 s old.
 - **How messages are delivered:** by polling, not a socket. This is fine at the current scale.
 
-## Phase 9: The full social app on Android (in progress: steps 1–8 of 10 done)
+## Phase 9: The full social app on Android (in progress: steps 1–9 of 10 done)
 
 **Why:** Phases 2 and 3 built the social core on the server and the website, and left the app screens "for the app build". Phases 4–8 built the walking side of the app, but most of those social screens never came. An audit of every API path the app calls (2026-12-06) found the gaps below. iOS is on hold and the Play submission comes later, by the owner's decision.
 
@@ -1285,3 +1285,96 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Old notifications:** they are never deleted. One about something that is gone (a deleted post, a removed walk) opens that screen's "not found" message.
 - **Direct messages and walk chat messages** are pushed but never stored, so they do not appear in the list. Each screen already shows what is unread.
 - Nothing here was tried on a real phone.
+
+### Step 9: Points and achievements ✅ (spec §4.8)
+
+**Done**
+- **Migration `0011_points_achievements.sql`:**
+  - `points_ledger` with the spec's columns (§6.6) plus `local_day`, the Athens day the daily cap applies to. `idempotency_key` is unique: each event is written once.
+  - `user_achievements` (person, code, when, the Achievement post if shared).
+  - `user_privacy_settings.show_achievements`, off by default.
+  - `posts.achievement_code` for Achievement posts (the post type already existed).
+- **Points (`PointsService`): supportive, never a competition.** Points are earned by walking, not by posting or reacting. Only their owner sees them: there is no leaderboard and no endpoint for someone else's points.
+
+  | Event | Points | Daily cap |
+  |---|---|---|
+  | A validated walk | 10, plus 2 per full km, at most 40 a walk | 80 |
+  | A walk with a Walking Buddy who confirmed the tag (the walker and each buddy, once per walk) | 10 | 20 |
+  | A group walk the person was going to and recorded a validated walk during (30 minutes either side) | 20 | 40 |
+  | The organiser, once per group walk, when someone else earned the line above | 15 | 30 |
+  | A completed challenge | 25 | 50 |
+
+  - **Append-only:** the code only inserts. A capped event is still written, with 0 points, so it counts for achievements and is never paid later. Points earned are kept when a walk is deleted later. Rows are removed only with the account (GDPR erasure).
+  - **Concurrency:** each award locks the person's row, so two awards at once cannot both fit under a cap.
+  - **Where points come from:** the GPS worker after processing a walk; a buddy confirming a co-walk tag (counted once the walk is processed and valid); a group walk ending (walks processed later count too); a challenge being reached (reaching it again after a deleted walk pays nothing more).
+  - Too short, suspicious or unprocessed walks, and suspended or deleted accounts, earn nothing.
+- **Achievements (`AchievementService`): 11, each unlocked once and never taken back:**
+  - first walk, 10 walks, 50 walks, 10 km, 50 km, 100 km, 7 days in a row (Athens days);
+  - first walk with company, first group walk, first walk organised, first challenge.
+  - Walk-based ones count completed, validated walks. The rest count ledger events, capped ones included.
+  - A new one sends an `achievement_unlocked` notification. It is pushed with the achievement's name in the reader's language.
+  - Walks recorded before this version unlock achievements when the person opens the screen, without a notice. They earn no points (points start with this version).
+- **API:**
+  - `GET /points`: total, today, and history newest first (cursor);
+  - `GET /achievements`: every achievement with progress, unlock date, the live Achievement post, and the profile setting;
+  - `POST /achievements/{code}/post`: an Achievement post with optional text and the usual visibility (default: the person's default). Once while the post exists (409 `ALREADY_SHARED`); after it is deleted it can be shared again. A locked or unknown code is 404;
+  - `PATCH /profile/me/privacy` takes `show_achievements`;
+  - profiles (`GET /users/{id}`) carry `achievements`: always to the owner; to others only when the owner shows them and the viewer may see the profile's content (a private profile: approved followers);
+  - posts carry `achievement`.
+- **Website:** a public Achievement post on a public profile page says "New achievement: …".
+- **Export and deletion:** the export has `points` and `achievements`. Account deletion erases both.
+- **App:**
+  - **Profile → "🏅 Achievements and points"**, with "7 of 11 · 135 points" under it.
+  - **The screen:**
+    - the total and today's points, "Only you see your points", and "How you earn points" with the table above;
+    - the 11 achievements: unlocked ones with their date and "Share in a post" or "See the post"; locked ones greyed, with a progress bar ("12.60 of 50.00 km", "6 of 7 days");
+    - the "Show them on my profile" switch;
+    - the points history with "More". A row opens the walk, group walk or challenge it was for; a capped one says "+0, daily limit reached".
+  - **Sharing:** a sheet with a few words (optional) and who sees it, then the new post opens.
+  - **Feed and posts:** an Achievement post shows the badge and its name.
+  - **Someone else's profile:** "Achievements" with their badges, when they show them.
+  - **Notifications:** "New achievement: 10 kilometres!" with its icon. A tap, or a tap on its push, opens the screen.
+
+**Tested**
+- `php tests/run.php`: **176 tests: 176 passed, 0 failed**. New:
+  - `PointsTest` (8 tests, against the database):
+    - walk points: the formula, once per walk (processing again or re-masking does not pay twice), the cap written as 0, nothing for too short, suspicious or unprocessed walks, and history paging;
+    - co-walks: the walker once per walk and each buddy, whether the tag is confirmed before or after processing; the cap;
+    - group walks: only people going who walked during it; not someone who left, nor a walk on another day; the organiser bonus once; a walk processed after the end;
+    - challenges: paid once, also when reached again after a deleted walk;
+    - achievements: unlock once with a notice, the English push "New achievement: "First walk"!", catalogue order, progress, kept after every walk is deleted, earlier walks counted on opening without a notice;
+    - profiles: hidden by default; shown with the setting; a private profile only to approved followers; never points;
+    - Achievement posts: once, 409, 404 for locked, unknown or someone else's, visibility, again after deletion;
+    - export, account deletion, and nothing for a suspended account.
+  - `PointsApiTest` (2 tests, over HTTP): the three routes, sign-in required, no route for someone else's points, the setting, the profile field, the notification, a code with SQL in it (404), and the public profile page.
+  - `AccessAuditTest`: `POST /achievements/{code}/post` is allowlisted, as it looks up only the caller's own achievements.
+- `npm run check`: 809 texts, all translated; native check passes.
+- **Emulator** (debug build). `[DEV]` data from a scratch script, removed afterwards: walks recorded with real GPS points through the server's processing, a co-walk confirmed by a buddy, a group walk the buddy organised, a completed challenge, and the buddy's shared Achievement post.
+- **English:**
+  - the buddy's Achievement post in the Feed;
+  - the notifications: 5 "New achievement" lines, each opening the screen;
+  - the screen: 135 points, 5 of 11, the progress bars;
+  - the switch saved on the server;
+  - sharing "10 kilometres" with text: the post opened, and the screen then offered "See the post";
+  - history rows opened the group walk, the challenge and the walk;
+  - the Profile line "5 of 11 · 135 points";
+  - the buddy's profile showed their 3 achievements; the stranger's showed none (they keep them hidden).
+- **Greek:**
+  - three more walks made on the server: the bell went to 2 within 30 seconds; "Νέο επίτευγμα: 10 βόλτες!" and "… 7 μέρες στη σειρά!";
+  - the screen at 7 of 11, with the three capped walks as "+0, όριο ημέρας" and "17,72 από 50,00 km";
+  - a simulated push tap opened the screen;
+  - deleting the shared post brought back "Κοινοποίηση σε ανάρτηση";
+  - turning the switch off saved on the server;
+  - the buddy's badges.
+- **Found and fixed during the run:**
+  - the share link said "Sharing" (an existing text that means the noun); it is now "Share in a post";
+  - "First walk you organised" read wrongly on someone else's profile; it is now "First walk organised" (Greek "Πρώτη διοργάνωση βόλτας"), in the app and in pushes;
+  - the switch sat too close to the heading.
+- **Found and fixed in review:** a public Achievement post without text would have shown as an empty card on the website's profile page. It now names the achievement.
+
+**Not done / known gaps**
+- **Points start with this version.** Walks recorded before it earn no points, though they count for achievements.
+- **The numbers are a first proposal:** points, caps and goals live in `PointsService::RULES` and `AchievementService::CATALOG`. Changing a goal does not lock anything already unlocked.
+- **Recorded on the phone:** the walks were real GPS points processed by the server, but none was recorded with the app's recorder in this run. The recorder itself was verified in Phase 4.
+- **No share image:** an Achievement post has no Story Card or Open Graph image of its own.
+- iOS has none of this yet (on hold).

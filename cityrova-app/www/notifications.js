@@ -6,6 +6,7 @@
 import { tr } from './i18n.js';
 import { app, api, esc, name, show, goBack, isCurrent, ago } from './app.js';
 import { avatar } from './profile.js';
+import { ACHIEVEMENTS } from './points.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const REACTION = { like: '👍', kudos: '🙌', fire: '🔥', heart: '❤️' };
@@ -54,6 +55,10 @@ function describe(type, data, actor) {
         case 'live_location_shared': return ['📍', tr('{name} σου δείχνει πού περπατά τώρα.', p), ['home']];
         case 'challenge_invite': return ['🏁', tr('{name} σε προσκαλεί στην πρόκληση «{title}».', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'challenge_completed': return ['🏁', tr('Ολοκλήρωσες την πρόκληση «{title}»!', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
+        case 'achievement_unlocked': {
+            const a = ACHIEVEMENTS[data.achievement];
+            return [a ? a[0] : '🏅', a ? tr('Νέο επίτευγμα: {title}!', { title: `<strong>${esc(a[1])}</strong>` }) : tr('Νέο επίτευγμα!'), ['achievements']];
+        }
         case 'dm_message': return ['💬', tr('Νέο μήνυμα.', p), num(data.conversation_id) && ['thread', num(data.conversation_id)]];
         default: return ['🔔', tr('Νέα ειδοποίηση.', p), null];
     }

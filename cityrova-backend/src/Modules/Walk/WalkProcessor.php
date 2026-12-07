@@ -44,6 +44,8 @@ final class WalkProcessor
         self::persist($session, self::compute($session));
         // Buddies who confirmed while the walk was still recording get their co-walk post now.
         WalkPostService::sync($sessionId);
+        // Points and achievements for the walk, its confirmed buddies and group walks it was part of.
+        \Cityrova\Modules\Points\PointsService::walkProcessed($sessionId);
     }
 
     /** Worker entry point for 'walk.remask': privacy zones changed, rebuild the shareable paths. */

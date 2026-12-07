@@ -15,6 +15,7 @@ use Cityrova\Api\V1\MessageController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
 use Cityrova\Api\V1\PingController;
+use Cityrova\Api\V1\PointsController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
@@ -228,6 +229,11 @@ return static function (Router $r): void {
             $r->patch('/challenges/{id:\d+}/participation', [ChallengeController::class, 'updateParticipation']);
             $r->delete('/challenges/{id:\d+}/participation', [ChallengeController::class, 'leave']);
             $r->post('/challenges/{id:\d+}/invites', [ChallengeController::class, 'invite']);
+
+            // Points and achievements (Phase 9): the owner's own only
+            $r->get('/points', [PointsController::class, 'points']);
+            $r->get('/achievements', [PointsController::class, 'achievements']);
+            $r->post('/achievements/{code:[a-z0-9_]+}/post', [PointsController::class, 'share']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);

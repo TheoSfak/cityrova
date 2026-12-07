@@ -74,7 +74,7 @@ gradlew.bat bundleRelease
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
 | Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators |
-| App interactions (follows, reactions, cheers, challenges) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them |
+| App interactions (follows, reactions, cheers, challenges, points, achievements) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on |
 | Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled |
 
 - Encrypted in transit: **yes** (HTTPS only in release).
@@ -146,5 +146,7 @@ gradlew.bat bundleRelease
   - **Data safety:** no new data types. A ping holds a message and an optional area name the person types, never coordinates, and only Walking Buddies see it. Ping messages are user content, already listed, and can be reported.
 - **Notifications (step 8):** a notifications screen with an unread count on the Feed, each opening what it is about, and push through Firebase Cloud Messaging. Push is built in only when `cityrova-app/android/app/google-services.json` is present (kept out of git), with `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID` and `FCM_CREDENTIALS` on the server. Android 13 asks for permission from the notifications screen. The list was verified on the emulator in English and Greek; delivery to a phone was not.
   - **Data safety:** the push token is already listed (device or other IDs, only when push is enabled). It is removed when the person signs out on that phone, signs out everywhere, changes or resets their password, or deletes the account. Pushes carry names and walk titles, never locations, and the channel is private on the lock screen.
+- **Points and achievements (step 9):** points for walks, walks with buddies, group walks and completed challenges, with daily caps, and 11 achievements that can be shared as posts. Verified on the emulator in English and Greek.
+  - **Data safety:** no new data types. The points history and the achievements unlocked are app interactions, already listed; the table's row now names them. They are stored with the account and never shared. Points are shown only to their owner. Achievements show on the profile only when the person turns that on (off by default). Both are in the data export and erased with the account.
 - **Google sign-in:** written (Credential Manager and `POST /auth/google`, with a completion form for new accounts), but hidden and **never run**: it needs the client ids above.
 - **Data safety:** no new data. The sign-up asks for what the table above already lists (email, name, date of birth, optional city).

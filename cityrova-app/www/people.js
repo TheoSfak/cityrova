@@ -2,6 +2,7 @@
 // Profiles open as the "user" screen from anywhere in the app; shared links reach the same screen through "link".
 
 import { tr } from './i18n.js';
+import { achievementBadges } from './points.js';
 import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawPostMaps } from './app.js';
 import { reportSheet, blockUser, openConversation, myId } from './social.js';
 import { avatar } from './profile.js';
@@ -176,6 +177,7 @@ export async function viewUser(id, view = 'user', web = null) {
             <button class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
         </div>
         ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}
+        ${u.achievements?.length ? `<h2 class="section-title">${tr('Επιτεύγματα')}</h2>${achievementBadges(u.achievements)}` : ''}
         <h2 class="section-title" id="user-posts-title">${tr('Αναρτήσεις')}</h2>
         ${can ? `<div id="user-posts" class="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
             <div class="row" hidden><button class="button button--quiet" type="button" data-more-posts>${tr('Περισσότερες')}</button></div>`

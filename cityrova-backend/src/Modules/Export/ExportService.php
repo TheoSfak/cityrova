@@ -189,6 +189,8 @@ final class ExportService
             'posts' => $posts,
             'direct_messages' => \Cityrova\Modules\Message\DirectMessageService::export($userId),
             'challenges' => \Cityrova\Modules\Challenge\ChallengeService::export($userId),
+            'points' => \Cityrova\Modules\Points\PointsService::export($userId),
+            'achievements' => \Cityrova\Modules\Points\AchievementService::export($userId),
             'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),
             'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'reactions' => Database::fetchAll('SELECT post_id, reaction_type, created_at FROM post_reactions WHERE user_id = :u ORDER BY id', $u),

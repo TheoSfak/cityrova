@@ -75,6 +75,7 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/clubs/{id}/membership' => "the caller's own membership",
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
+    'POST /api/v1/achievements/{code}/post' => "a code from the fixed list, looked up only among the caller's own achievements (PointsTest, PointsApiTest)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
     'GET /account/export/{token}' => 'random 256-bit token, expiring (tested in SocialApiTest)',

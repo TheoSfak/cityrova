@@ -120,6 +120,9 @@ final class CompanionService
                 NotificationService::notify((int) $row['owner_id'], 'cowalk_accepted', $userId, ['session_id' => $sessionId]);
             }
             WalkPostService::sync($sessionId);
+            if ($status === 'accepted') {
+                \Cityrova\Modules\Points\PointsService::coWalkAccepted($sessionId, $userId);
+            }
         }
         return ['status' => $status, 'post_id' => WalkPostService::postIdFor($sessionId)];
     }

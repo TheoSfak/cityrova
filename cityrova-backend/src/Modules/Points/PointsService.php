@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cityrova\Modules\Points;
+
+use Cityrova\Core\Database;
+use Cityrova\Support\Cursor;
+
+/**
+ * Points (spec §4.8): supportive gamification, never a competition. Points are shown only to
+ * their owner and are earned by walking, not by posting or reacting.
+ *
+ * The ledger is append-only: this class only inserts. Every event is written once (a unique
+ * idempotency key per person and event), with the points actually credited after that kind's
+ * daily cap (Athens calendar day). A capped event is still written, with 0 points, so it counts
+ * for achievements and cannot be credited later. Points already earned are kept when a walk is
+ * deleted later; nothing is ever taken back.
+ *
+ *  - walk_completed:  a validated walk, 10 + 2 per full km, at most 40 a walk; 80 a day.
+ *  - co_walk:         a validated walk with a buddy who confirmed the tag: the walker and each buddy, once per walk; 10, 20 a day.
+ *  - group_walk:      a group walk the person was going to and recorded a validated walk during; 20, 40 a day.
+ *  - group_walk_host: the organizer, once per walk, when at least one other person earned group_walk; 15, 30 a day.
+ *  - challenge_completed: a challenge reached; 25, 50 a day.
+ */
+final class PointsService
+{
+    public const TZ = 'Europe/Athens';
+
+    /** reason => [points, daily cap]. walk_completed's points depend on the distance. */
+    public const RULES = [
+        'walk_completed' => [null, 80],
+        'co_walk' => [10, 20],
+        'group_walk' => [20, 40],
+        'group_walk_host' => [15, 30],
+        'challenge_completed' => [25, 50],
+    ];
+
+    /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */
+    public const GROUP_WALK_SLACK_MINUTES = 30;
+
+    public static function walkPoints(int $metres): int
+    {
+        return min(40, 10 + 2 * intdiv(max(0, $metres), 1000));
+    }
+
+    /**
+     * Writes one ledger row for an event, once. Returns the points credited (0 when capped), or
+     * null when this event was already written. Serialized per person, so caps hold under concurrency.
+     */
+    public static function award(int $userId, string $reason, string $sourceType, ?int $sourceId, string $eventKey, ?int $points = null): ?int
+    {
+        [$base, $cap] = self::RULES[$reason] ?? throw new \InvalidArgumentException("Unknown reason {$reason}");
+        $points ??= (int) $base;
+        $key = $reason . ':' . $userId . ':' . $eventKey;
+        $day = (new \DateTimeImmutable('now', new \DateTimeZone(self::TZ)))->format('Y-m-d');
+        return Database::transaction(static function () use ($userId, $reason, $sourceType, $sourceId, $key, $points, $cap, $day): ?int {
+            // Lock the person's row: two awards at once cannot both see room under the cap.
+            if (Database::fetchValue("SELECT id FROM users WHERE id = :u AND status = 'active' FOR UPDATE", ['u' => $userId]) === null) {
+                return null;
+            }
+            if (Database::fetchValue('SELECT 1 FROM points_ledger WHERE idempotency_key = :k', ['k' => $key]) !== null) {
+                return null;
+            }
+            $today = (int) Database::fetchValue(
+                'SELECT COALESCE(SUM(points_delta), 0) FROM points_ledger WHERE user_id = :u AND reason_code = :r AND local_day = :d',
+                ['u' => $userId, 'r' => $reason, 'd' => $day]
+            );
+            $credited = max(0, min($points, $cap - $today));
+            Database::insert(
+                'INSERT INTO points_ledger (user_id, source_type, source_id, points_delta, reason_code, idempotency_key, local_day, created_at)
+                 VALUES (:u, :st, :si, :p, :r, :k, :d, UTC_TIMESTAMP())',
+                ['u' => $userId, 'st' => $sourceType, 'si' => $sourceId, 'p' => $credited, 'r' => $reason, 'k' => $key, 'd' => $day]
+            );
+            return $credited;
+        });
+    }
+
+    // ------------------------------------------------------------------ hooks
+
+    /** After the GPS worker finished a walk: the walk, its confirmed buddies, and group walks it was part of. */
+    public static function walkProcessed(int $sessionId): void
+    {
+        $s = self::validWalk($sessionId);
+        if ($s === null) {
+            return;
+        }
+        $ownerId = (int) $s['user_id'];
+        self::award($ownerId, 'walk_completed', 'walk_session', $sessionId, (string) $sessionId, self::walkPoints((int) $s['distance_meters']));
+        $touched = [$ownerId];
+        foreach (Database::fetchAll(
+            "SELECT companion_user_id FROM walk_session_companions WHERE session_id = :s AND status = 'accepted'",
+            ['s' => $sessionId]
+        ) as $c) {
+            $touched = array_merge($touched, self::coWalk($s, (int) $c['companion_user_id']));
+        }
+        foreach (Database::fetchAll(
+            "SELECT e.id FROM walk_event_participants p JOIN walk_events e ON e.id = p.event_id
+             WHERE p.user_id = :u AND p.status = 'going' AND e.status = 'completed'
+               AND e.starts_at <= :f + INTERVAL :m1 MINUTE AND e.ends_at >= :st - INTERVAL :m2 MINUTE",
+            ['u' => $ownerId, 'f' => $s['finished_at'], 'st' => $s['started_at'], 'm1' => self::GROUP_WALK_SLACK_MINUTES, 'm2' => self::GROUP_WALK_SLACK_MINUTES]
+        ) as $e) {
+            $touched = array_merge($touched, self::groupWalk((int) $e['id'], $ownerId));
+        }
+        AchievementService::checkMany($touched);
+    }
+
+    /** A buddy confirmed a co-walk tag. Counts once the walk is processed and valid. */
+    public static function coWalkAccepted(int $sessionId, int $companionId): void
+    {
+        $s = self::validWalk($sessionId);
+        if ($s !== null) {
+            AchievementService::checkMany(self::coWalk($s, $companionId));
+        }
+    }
+
+    /** A group walk ended: everyone going who recorded a valid walk during it (walks processed later count through walkProcessed). */
+    public static function groupWalkCompleted(int $eventId): void
+    {
+        $e = Database::fetch("SELECT * FROM walk_events WHERE id = :id AND status = 'completed'", ['id' => $eventId]);
+        if (!$e) {
+            return;
+        }
+        $touched = [];
+        foreach (Database::fetchAll(
+            "SELECT DISTINCT p.user_id FROM walk_event_participants p
+             JOIN walking_sessions s ON s.user_id = p.user_id AND s.status = 'completed' AND s.validation_status = 'valid'
+             WHERE p.event_id = :e AND p.status = 'going'
+               AND s.started_at <= :ends + INTERVAL :m1 MINUTE AND s.finished_at >= :starts - INTERVAL :m2 MINUTE",
+            ['e' => $eventId, 'ends' => $e['ends_at'], 'starts' => $e['starts_at'], 'm1' => self::GROUP_WALK_SLACK_MINUTES, 'm2' => self::GROUP_WALK_SLACK_MINUTES]
+        ) as $p) {
+            $touched = array_merge($touched, self::groupWalk($eventId, (int) $p['user_id']));
+        }
+        AchievementService::checkMany($touched);
+    }
+
+    public static function challengeCompleted(int $challengeId, int $userId): void
+    {
+        self::award($userId, 'challenge_completed', 'challenge', $challengeId, (string) $challengeId);
+        AchievementService::check($userId);
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    /** GET /points: the owner's total, today's points and history, newest first. */
+    public static function summary(int $userId, mixed $cursor, mixed $limit): array
+    {
+        $limit = Cursor::limit($limit, 30, 100);
+        $rows = Database::fetchAll(
+            'SELECT id, reason_code, source_type, source_id, points_delta, created_at FROM points_ledger
+             WHERE user_id = :u AND id < :c ORDER BY id DESC LIMIT ' . ($limit + 1),
+            ['u' => $userId, 'c' => Cursor::decode($cursor)]
+        );
+        [$rows, $next] = Cursor::page($rows, $limit);
+        $day = (new \DateTimeImmutable('now', new \DateTimeZone(self::TZ)))->format('Y-m-d');
+        return [
+            'total' => self::total($userId),
+            'today' => (int) Database::fetchValue(
+                'SELECT COALESCE(SUM(points_delta), 0) FROM points_ledger WHERE user_id = :u AND local_day = :d',
+                ['u' => $userId, 'd' => $day]
+            ),
+            'items' => array_map(static fn (array $r): array => [
+                'id' => (int) $r['id'],
+                'reason' => $r['reason_code'],
+                'points' => (int) $r['points_delta'],
+                'source_type' => $r['source_type'],
+                'source_id' => $r['source_id'] !== null ? (int) $r['source_id'] : null,
+                'created_at' => iso8601($r['created_at']),
+            ], $rows),
+            'next_cursor' => $next,
+        ];
+    }
+
+    public static function total(int $userId): int
+    {
+        return (int) Database::fetchValue('SELECT COALESCE(SUM(points_delta), 0) FROM points_ledger WHERE user_id = :u', ['u' => $userId]);
+    }
+
+    /** How many times each reason was earned (capped ones included): achievements use these. */
+    public static function counts(int $userId): array
+    {
+        $out = [];
+        foreach (Database::fetchAll('SELECT reason_code, COUNT(*) AS n FROM points_ledger WHERE user_id = :u GROUP BY reason_code', ['u' => $userId]) as $r) {
+            $out[$r['reason_code']] = (int) $r['n'];
+        }
+        return $out;
+    }
+
+    public static function export(int $userId): array
+    {
+        return array_map(static fn (array $r): array => [
+            'reason' => $r['reason_code'],
+            'points' => (int) $r['points_delta'],
+            'source_type' => $r['source_type'],
+            'source_id' => $r['source_id'] !== null ? (int) $r['source_id'] : null,
+            'created_at' => iso8601($r['created_at']),
+        ], Database::fetchAll('SELECT * FROM points_ledger WHERE user_id = :u ORDER BY id', ['u' => $userId]));
+    }
+
+    /** Account deletion (GDPR erasure): the one time ledger rows are removed. */
+    public static function purgeUser(int $userId): void
+    {
+        Database::execute('DELETE FROM points_ledger WHERE user_id = :u', ['u' => $userId]);
+        Database::execute('DELETE FROM user_achievements WHERE user_id = :u', ['u' => $userId]);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static function validWalk(int $sessionId): ?array
+    {
+        return Database::fetch(
+            "SELECT id, user_id, distance_meters, started_at, finished_at FROM walking_sessions
+             WHERE id = :id AND status = 'completed' AND validation_status = 'valid'",
+            ['id' => $sessionId]
+        );
+    }
+
+    /** @return list<int> the people credited */
+    private static function coWalk(array $session, int $companionId): array
+    {
+        $sessionId = (int) $session['id'];
+        $ownerId = (int) $session['user_id'];
+        $done = [];
+        foreach ([$ownerId, $companionId] as $userId) {
+            // Once per walk for each person, however many buddies were tagged.
+            if (self::award($userId, 'co_walk', 'walk_session', $sessionId, (string) $sessionId) !== null) {
+                $done[] = $userId;
+            }
+        }
+        return $done;
+    }
+
+    /** @return list<int> */
+    private static function groupWalk(int $eventId, int $userId): array
+    {
+        $done = [];
+        if (self::award($userId, 'group_walk', 'walk_event', $eventId, (string) $eventId) !== null) {
+            $done[] = $userId;
+        }
+        $organizerId = (int) Database::fetchValue('SELECT organizer_user_id FROM walk_events WHERE id = :id', ['id' => $eventId]);
+        if ($organizerId && $organizerId !== $userId
+            && self::award($organizerId, 'group_walk_host', 'walk_event', $eventId, (string) $eventId) !== null) {
+            $done[] = $organizerId;
+        }
+        return $done;
+    }
+}

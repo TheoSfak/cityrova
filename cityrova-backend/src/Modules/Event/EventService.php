@@ -762,6 +762,7 @@ final class EventService
             foreach (self::memberIds((int) $event['id'], ['going'], (int) $event['organizer_user_id']) as $userId) {
                 NotificationService::notify($userId, 'event_completed', null, self::payload($event));
             }
+            \Cityrova\Modules\Points\PointsService::groupWalkCompleted((int) $event['id']);
         }
     }
 
