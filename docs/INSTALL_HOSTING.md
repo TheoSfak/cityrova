@@ -1,99 +1,105 @@
-# Installing CITYROVA on hosting with a panel (no terminal)
+# Installing CITYROVA on Hostinger (or any panel hosting with Git)
 
-For hosting managed through a panel such as cPanel or Plesk, where you upload files and have no SSH. With a
-VPS and SSH, follow [SERVER_GUIDE.md](SERVER_GUIDE.md) instead: it also sets up the worker service, backups
-and the web server.
+How it works: Hostinger copies this GitHub repository into the site's folder and pulls every new push by
+itself. You then open `https://cityrova.gr/install` once, type the database name, user and password and your
+admin account, and the installer does the rest. After that, each push reaches the site within seconds. Its
+database changes are applied on the first visit after it arrives.
 
-**What was tested.** The installer was run in a browser against local Apache 2.4 and MariaDB. The tests
-covered:
-- a fresh install;
-- a wrong setup code, an expired form, a wrong database login and mismatched admin passwords;
-- a failure part-way, followed by Continue;
-- the lock after ten wrong codes;
-- signing in as the new admin.
+With a VPS and SSH, follow [SERVER_GUIDE.md](SERVER_GUIDE.md) instead.
 
-It has not run on a real hosting account yet. Note anything that differs and fix this page.
+**What was tested.** The repository was copied the way a Git deployment does into a local Apache folder,
+then installed in the browser. That covered:
+- every page leading to the installer;
+- `.git`, `.env`, the code, the docs and the app folder being refused;
+- wrong logins and the 15-minute pause after 20 of them;
+- the finished site, and signing in as the admin;
+- a new migration applied on the next visit;
+- a broken migration logged without taking the site down.
 
-## What you need
+It has not run on Hostinger itself yet. Note anything that differs and fix this page.
 
-- PHP 8.2 or newer with the extensions `pdo_mysql`, `openssl`, `curl`, `gd`, `fileinfo` and `mbstring`.
-  Panels set these under "Select PHP version" or "PHP settings". The installer checks them.
-- MariaDB or MySQL.
-- SSL for the domain. The free AutoSSL or Let's Encrypt option in the panel is enough. The installer works
-  only over https.
-- A mailbox to send from, such as `no-reply@cityrova.gr`, with its SMTP details (panel → Email).
+## Once, in Hostinger's hPanel
 
-## 1. The database
+1. **SSL.** Websites → your site → Security → SSL: make sure the free certificate is on. The installer works
+   only over https.
+2. **PHP.** Advanced → PHP Configuration: PHP 8.2 or newer. The extensions CITYROVA needs (`pdo_mysql`,
+   `openssl`, `curl`, `gd`, `fileinfo`, `mbstring`) are on by default; the installer checks them.
+3. **The database.** Databases → Management: make a new MySQL database with a user and a long password.
+   Write down the three names exactly as shown. They start with your account number, like
+   `u123456789_cityrova`.
+4. **Empty the site folder.** Files → File Manager → `public_html`: delete what Hostinger put there (such as
+   `default.php`). Git can only deploy into an empty folder.
+5. **Connect the repository.** Advanced → Git:
+   - Repository: `https://github.com/TheoSfak/cityrova.git`
+   - Branch: `main`
+   - Directory: leave empty (that is `public_html` itself)
 
-In the panel, open "MySQL Databases":
-1. Make an empty database.
-2. Make a user with a long password.
-3. Give that user **all privileges** on that database.
+   Press **Create**, then **Deploy**. The repository is public, so no key is needed.
+6. **Deploy on every push.** On the same Git page, open **Auto Deployment** and copy the webhook URL. On
+   GitHub, open the repository → Settings → Webhooks → Add webhook:
+   - Payload URL: the URL from Hostinger
+   - Content type: `application/json`
+   - Which events: just the push event
 
-Note the full names: on shared hosting they often start with your account name, like `account_cityrova`.
+## Then the installer
 
-## 2. Upload the code
+Open `https://cityrova.gr`. Every page leads to `https://cityrova.gr/install` (`/install.php` works too).
 
-Upload the contents of `cityrova-backend` (everything, including the hidden `.htaccess` and
-`.env.example`) to the folder the domain serves, often `public_html`. Do not upload a `.env` or the files in
-`storage/`.
+- **Database:** the three names from step 3. The database server is always Hostinger's own (`localhost`), so
+  there is no field for it.
+- **First admin:** your name, email and a password, twice.
+- **More settings:** optional. Everything here can be changed later in `cityrova-backend/.env`:
+  - the site address;
+  - the mailbox for sending mail. Hostinger's is `smtp.hostinger.com`, port 465, SSL, with a mailbox you make
+    under Emails;
+  - the contact emails and the legal name and address;
+  - the map tiles.
 
-- **The best layout:** the panel lets you point the domain's document root at the `public` folder inside the
-  upload. Then nothing else is reachable from the web.
-- **If the panel cannot change the document root:** the upload's own `.htaccess` sends every request into
-  `public/`. It also refuses `.env`, `storage/`, `src/` and the other code folders. On nginx-only hosting that
-  file is ignored, so ask the host to point the document root at `public/`.
+Press **Install CITYROVA**. In under a minute it does the following, then switches itself off for good:
+- writes `cityrova-backend/.env` with production settings and a new secret key;
+- creates every table and the list of cities;
+- creates your admin account.
 
-The `storage` folder and everything in it must be writable by PHP: 755 for folders is usually enough, 775 on
-some hosts.
+**Why there is no setup code.** Finishing the install needs a working login on Hostinger's own MySQL, and only
+you made one. Someone who opens `/install` before you cannot point the site at a database of their own. After
+20 wrong logins the page also refuses for 15 minutes. Still, run the installer right after the first deploy.
 
-## 3. Run the installer
+If it stops part-way, the page says why, and the settings are kept. Fix the cause, then press **Continue the
+install**. To start over with other settings, delete `cityrova-backend/.env` and
+`cityrova-backend/storage/install.pending` in the File Manager.
 
-Open `https://cityrova.gr`. Every page sends you to `https://cityrova.gr/install`.
-
-1. **Setup code.** The page wrote a code to `storage/install-code.txt`. Open that file in the File Manager
-   and type the code in.
-   - This proves the site is yours: a stranger who finds the page first cannot read your files.
-   - After ten wrong codes the file gets a new code.
-2. **Settings.** One form asks for:
-   - the site address;
-   - the database server (usually `localhost`), name, user and password;
-   - the SMTP details;
-   - the support and privacy emails, and the legal name and address (they appear on the legal pages);
-   - the map tiles URL (optional);
-   - the first admin.
-3. **Install CITYROVA.** It does the following, in under a minute:
-   - writes `.env` with the production settings and a new secret key;
-   - creates every table and the list of cities;
-   - creates the admin.
-
-   Then it writes `storage/installed.lock` and switches itself off: `/install` no longer exists.
-
-If it stops part-way, the page says why, and the settings are kept. Fix the cause in the panel, or in `.env`
-with the File Manager, then press **Continue the install**. Steps that finished are not repeated. To start
-over with other settings: delete `.env` and `storage/install.pending`, then reload.
-
-## 4. After the install
+## After the install
 
 - **The worker.** It sends the mail and push notifications and processes walks and photos. Without it the site
   looks fine and quietly does none of this.
-  - In the panel's **Cron Jobs**, add one that runs every minute. The last page of the installer shows the
-    exact command; it looks like:
-    `php /home/account/public_html/bin/worker.php --once`
-  - Some panels need the full path of PHP, such as `/usr/local/bin/php`, instead of `php`.
-- **Backups.** Switch on the panel's daily backups of the database and of the `storage` folder. Keep a copy of
-  `.env` in a password manager: the backups of some panels leave it out.
-- **The accounts.** Add these to `.env` with the File Manager when you have them. The installer's last page
-  lists each one that is still missing. [OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) says where each comes
-  from:
-  - `ANDROID_SHA256_FINGERPRINTS`: the Play key fingerprints, needed to launch;
+  - Go to Advanced → Cron Jobs → type **PHP** → every minute.
+  - The command is the path the installer's last page shows, like
+    `/home/u123456789/domains/cityrova.gr/public_html/cityrova-backend/bin/worker.php --once`.
+- **Backups.** Hostinger keeps daily backups on its business plans. Also keep a copy of
+  `cityrova-backend/.env` in a password manager.
+- **The accounts.** Add these to `cityrova-backend/.env` with the File Manager when you have them. The
+  installer's last page lists each one that is still missing, and [OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md)
+  says where each comes from:
+  - `ANDROID_SHA256_FINGERPRINTS`: needed to launch;
   - `GOOGLE_CLIENT_IDS`;
   - the Firebase push settings.
 - **Check:** `https://cityrova.gr/api/v1/health` answers `"status":"ok"`, and `https://cityrova.gr/admin`
-  signs in with the admin you made.
+  signs in.
 
-## Updating later
+## How updates work
 
-Upload the new code over the old, keeping `.env` and `storage/`. Then apply the new migrations. Without a
-terminal, add a one-off Cron Job that runs `php /path/to/bin/migrate.php`, let it run once, then remove it.
-Back up the database first.
+Every push to `main` on GitHub:
+1. **The code.** Hostinger pulls the new code within seconds.
+2. **The database.** The first visit after that applies any new migrations, once, under a lock.
+   - If one fails, the error goes to `cityrova-backend/storage/logs/` and the site keeps running.
+   - It is tried again every five minutes, so a fixed migration in the next push applies by itself.
+3. **What stays.** `.env` and everything in `storage/` (photos, logs, the install lock) are not in git, so a
+   deployment never touches them.
+
+Hostinger's backups are the way back if a change goes wrong.
+
+## Where the files are
+
+Only `cityrova-backend/public/` is served. The repository's own `.htaccess` sends every request there, and
+refuses `.git`, `.env` and every other dot-file. Everything else in the repository (the code, `storage/`, the
+Android app, the docs) is never sent to a visitor.

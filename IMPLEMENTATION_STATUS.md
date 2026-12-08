@@ -2540,3 +2540,53 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 
 **Not tested here**
 - A real hosting account (cPanel or Plesk), nginx-only hosting, and the worker as a Cron Job on a host.
+
+## After Phase 10: Hostinger, with Git deployment and an installer without a code
+
+**What changed**
+- **The browser installer no longer asks for a setup code.**
+  - The database server is always the hosting's own (`localhost`) and is not a form field; a `db_host` sent anyway is ignored. Finishing the install needs a working MySQL login on that server, so the database password made in the panel is the key. Someone who finds `/install` first cannot point the site at a database of their own.
+  - After 20 failed database logins it refuses for 15 minutes.
+  - The rest of the protection is unchanged: https only, CSRF, it exists only until installed, and its headers.
+- **The form is shorter.** It asks for:
+  - the database name, user and password;
+  - the first admin.
+
+  The site address, mail (Hostinger's SMTP as the hint), contact, legal and map settings sit under "More settings". `/install.php` works as well as `/install`.
+- **Whole-repository deployment.** A new `.htaccess` at the repository root makes this safe. Hostinger's Git deployment copies the whole repository into `public_html`, and the file:
+  - serves only `cityrova-backend/public/`;
+  - refuses `.git`, `.env` and every other dot-file (except `.well-known`).
+
+  The installer finds the site's base path either way.
+- **Automatic migrations (`src/Install/AutoMigrate.php`).** On an installed site, each request compares the migration file names with `storage/cache/migrations.state`.
+  - When new files have arrived with a deployment, one request applies them under a file lock.
+  - A failure is logged, the site keeps running, and it is retried at most every five minutes.
+  - On servers that run `update.sh` it finds nothing to do. The dev copy, which has no install lock, never runs it.
+- `.gitignore` covers the installer's working files, so a deployment never removes them.
+- `docs/INSTALL_HOSTING.md` is rewritten for Hostinger: SSL, PHP, the database, emptying `public_html`, the Git page, the GitHub webhook for auto-deployment, the installer, the worker as a PHP Cron Job, and how updates work. The server guide points to it.
+
+**Checks**
+- **Routing before the install.** Every file git delivers (549) plus a stand-in `.git` was copied into a local Apache folder, as a Git deployment would:
+  - every page redirected to `/install`;
+  - `/install` and `/install.php` opened;
+  - `.git/config` and `.env.example` answered 403;
+  - assets were served.
+- **The form:**
+  - it shows only the three database fields and the admin;
+  - a wrong login with `db_host=evil.example` added still tried `localhost`;
+  - after 20 failures even the right password was refused with the 15-minute message;
+  - with the pause over, the install finished in about 2 seconds, with `DB_HOST=localhost`, the base path and Hostinger's SMTP port and encryption in `.env`.
+- **After the install:**
+  - `/`, `/explore`, the health check and `/.well-known/assetlinks.json` answered 200;
+  - `/install` and `/install.php` answered 404;
+  - `.git`, `.env`, `storage/installed.lock` and `src/` answered 403, and the app folder and the docs answered 404;
+  - the new admin signed in.
+- **Automatic migrations:**
+  - a new migration dropped in was applied on the next visit and logged;
+  - a broken one was logged, the page still answered 200, and it was not retried within 5 minutes;
+  - with the broken file removed, the next visit settled.
+- **The form at 375 px,** with "More settings" open: no sideways scrolling.
+- Full server suite: 191 passed, 0 failed. `npm run check` passes. The dev site's `/install` is 404 and its pages work. The test copies and databases were removed.
+
+**Not tested here**
+- Hostinger itself: its Git page, the webhook, LiteSpeed's handling of the two `.htaccess` files, and the Cron Job. That happens on the first real deployment.

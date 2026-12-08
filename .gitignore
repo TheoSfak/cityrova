@@ -40,5 +40,7 @@ cityrova-app/ios/App/App/GoogleService-Info.plist
 # OpenSSL random seed, written when the tests generate RSA keys
 .rnd
 
-# bin/install.php: written once the server is installed
+# The installers: the lock once installed, and the browser installer's own files while it runs
 cityrova-backend/storage/installed.lock
+cityrova-backend/storage/install.pending
+cityrova-backend/storage/install-attempts

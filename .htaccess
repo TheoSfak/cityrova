@@ -1,0 +1,17 @@
+# CITYROVA, when the whole repository is the site's folder: a Git deployment into public_html (Hostinger).
+# Only cityrova-backend/public/ is served. Everything else in the repository (the code, .git, .env, storage,
+# the Android app, the docs) is never sent: dot-files are refused, and every other path is looked up inside
+# public/, where it does not exist and the app answers 404.
+# A server whose document root points straight at cityrova-backend/public never reads this file.
+
+Options -Indexes
+RewriteEngine On
+
+# Never .git, .env or any other dot-file or dot-folder (.well-known is the app's: App Links)
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
+# Already rewritten into public/ (or asked for directly): public/.htaccess takes it from here
+RewriteRule ^cityrova-backend/public/ - [L]
+
+# Everything else is served from cityrova-backend/public/
+RewriteRule ^(.*)$ cityrova-backend/public/$1 [L]

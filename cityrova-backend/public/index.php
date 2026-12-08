@@ -6,9 +6,14 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-// Not installed yet (no .env), or an install that stopped part-way: the browser installer answers instead.
-if (!Cityrova\Install\Installer::isInstalled() && Cityrova\Install\WebInstaller::intercept()) {
-    exit;
+if (!Cityrova\Install\Installer::isInstalled()) {
+    // Not installed yet (no .env), or an install that stopped part-way: the browser installer answers instead.
+    if (Cityrova\Install\WebInstaller::intercept()) {
+        exit;
+    }
+} else {
+    // New code from a Git deployment may bring new migrations: the first request applies them.
+    Cityrova\Install\AutoMigrate::check();
 }
 
 (new Cityrova\Core\App())->handle()->send();
