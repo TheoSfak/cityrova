@@ -78,8 +78,7 @@ export async function viewEvents() {
     }));
     const city = app.querySelector('#city');
     if (city) {
-        await loadCityOptions(city);
-        city.value = listState.city;
+        await loadCityOptions(city, listState.city || null);
         city.addEventListener('change', () => { listState.city = city.value; viewEvents(); });
     }
     const list = app.querySelector('#list');
@@ -631,7 +630,7 @@ export async function viewEventEdit(arg = {}) {
             const me = await myId();
             [clubs, myCity] = await Promise.all([
                 api('/clubs?mine=1&limit=50').then((r) => r.data.filter((c) => c.membership?.status === 'active')).catch(() => []),
-                api('/users/' + me).then((r) => r.data.city?.id ?? null).catch(() => null),
+                api('/users/' + me).then((r) => r.data.city ?? null).catch(() => null),
             ]);
         }
     } catch (x) {
@@ -680,8 +679,7 @@ export async function viewEventEdit(arg = {}) {
     const form = app.querySelector('#ev');
     const err = app.querySelector('#err');
     if (!editing) {
-        await loadCityOptions(form.city_id);
-        if (myCity) form.city_id.value = String(myCity);
+        await loadCityOptions(form.city_id, myCity);
         const sync = () => {
             const vis = form.querySelector('input[name=visibility]:checked')?.value;
             app.querySelector('#club-pick')?.toggleAttribute('hidden', vis !== 'club');

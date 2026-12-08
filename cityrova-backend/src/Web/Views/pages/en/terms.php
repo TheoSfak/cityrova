@@ -42,4 +42,4 @@ $support = config('app.support_email');
 <p>We provide the service "as is". As far as the law allows, we are not liable for harm from taking part in walks or from meetings between users. Nothing in these terms limits your rights as a consumer.</p>
 
 <h2>9. Governing law</h2>
-<p>These terms are governed by Greek law. For questions write to <a href="mailto:<?= e($support) ?>"><?= e($support) ?></a>.</p>
+<p>These terms are governed by Greek law. If you live in another country, you keep every protection the law of your country gives you as a consumer, and you can also go to its courts. For questions write to <a href="mailto:<?= e($support) ?>"><?= e($support) ?></a>.</p>

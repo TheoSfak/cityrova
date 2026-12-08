@@ -86,9 +86,8 @@ export async function viewClubs() {
     more.addEventListener('click', () => page(false));
     const city = app.querySelector('#city');
     if (city) {
-        await loadCityOptions(city);
+        await loadCityOptions(city, listState.city || null);
         if (!isCurrent('clubs')) return;
-        city.value = listState.city;
         city.addEventListener('change', () => { listState.city = city.value; page(true); });
         let timer = null;
         const q = app.querySelector('#q');
@@ -357,7 +356,7 @@ export async function viewClubEdit(arg = {}) {
     let myCity = null;
     try {
         if (editing) c = (await api('/clubs/' + arg.id)).data;
-        else myCity = await api('/users/' + (await myId())).then((r) => r.data.city?.id ?? null).catch(() => null);
+        else myCity = await api('/users/' + (await myId())).then((r) => r.data.city ?? null).catch(() => null);
     } catch (x) {
         app.innerHTML = `${backButton}<p class="notice" style="margin-top:1rem">${esc(x.message)}</p>`;
         back();
@@ -383,8 +382,7 @@ export async function viewClubEdit(arg = {}) {
     const form = app.querySelector('#club');
     const err = app.querySelector('#err');
     if (!editing) {
-        await loadCityOptions(form.city_id);
-        if (myCity) form.city_id.value = String(myCity);
+        await loadCityOptions(form.city_id, myCity);
     }
     let preview = null;
     form.photo.addEventListener('change', () => {

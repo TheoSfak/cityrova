@@ -50,7 +50,9 @@ return static function (Router $r): void {
     // ---------------------------------------------------------------- REST API /api/v1 (JSON)
     $r->group('/api/v1', [new Cors(), new ThrottleRequests('api', 300, 60)], static function (Router $r): void {
         $r->get('/health', [MetaController::class, 'health']);
+        $r->get('/countries', [MetaController::class, 'countries']);
         $r->get('/cities', [MetaController::class, 'cities']);
+        $r->get('/cities/{id:\d+}', [MetaController::class, 'city']);
         $r->get('/map/config', [MapController::class, 'config']);
 
         $r->post('/auth/register', [AuthController::class, 'register']);
@@ -255,6 +257,10 @@ return static function (Router $r): void {
     $r->get('/privacy', [PageController::class, 'privacy']);
     $r->get('/terms', [PageController::class, 'terms']);
     $r->get('/safety', [PageController::class, 'safety']);
+    $r->get('/how-it-works', [PageController::class, 'how']);
+    $r->get('/organisers', [PageController::class, 'organisers']);
+    $r->get('/help', [PageController::class, 'help']);
+    $r->get('/about', [PageController::class, 'about']);
     $r->get('/robots.txt', [PageController::class, 'robots']);
     $r->get('/.well-known/assetlinks.json', [WellKnownController::class, 'assetLinks']);
     $r->get('/.well-known/apple-app-site-association', [WellKnownController::class, 'appleAppSiteAssociation']);
@@ -266,6 +272,7 @@ return static function (Router $r): void {
     $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);
     $r->get('/explore', [ExploreController::class, 'index']);
+    $r->get('/explore/country/{code:[a-z]{2}}', [ExploreController::class, 'country']);
     $r->get('/explore/{slug:[a-z0-9-]{2,80}}', [ExploreController::class, 'city']);
     $r->get('/sitemap.xml', [ExploreController::class, 'sitemap']);
     $r->get('/og/{type:route|walk|club|user|city}/{id:\d+}.png', [OgImageController::class, 'show']);

@@ -12,7 +12,7 @@ $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
             <span class="profile__avatar profile__avatar--letter" aria-hidden="true"><?= e($initial) ?></span>
         <?php endif; ?>
         <h1 class="profile__name"><?= e($profile['display_name']) ?></h1>
-        <p class="profile__handle">@<?= e($profile['username']) ?><?= $profile['city'] ? ' · ' . e($profile['city']['name']) : '' ?></p>
+        <p class="profile__handle">@<?= e($profile['username']) ?><?= $profile['city'] ? ' · ' . e(city_name($profile['city'])) : '' ?></p>
         <?php if ($profile['bio']): ?><p class="profile__bio"><?= nl2br(e($profile['bio'])) ?></p><?php endif; ?>
         <dl class="profile__counts">
             <div><dt><?= e(__('public.followers')) ?></dt><dd><?= (int) $profile['counts']['followers'] ?></dd></div>

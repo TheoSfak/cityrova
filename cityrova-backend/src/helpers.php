@@ -23,6 +23,12 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** A city's (or country's) name in the request's language; '' for none. */
+function city_name(?array $city): string
+{
+    return $city ? \Cityrova\Modules\City\CityService::label($city) : '';
+}
+
 /** Site-relative URL that respects the deployment base path (e.g. /cityrova on XAMPP). */
 function url(string $path = '/', array $query = []): string
 {

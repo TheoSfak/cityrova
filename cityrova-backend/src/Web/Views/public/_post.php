@@ -20,9 +20,9 @@ $initial = mb_strtoupper(mb_substr((string) $author['display_name'], 0, 1));
         <?php if ($post['type'] === 'walk_invitation' && !empty($post['walk_event'])): $walk = $post['walk_event']; ?>
             <p class="post-card__flag"><?= e(__('public.walk_invitation')) ?></p>
             <a class="post-card__walk" href="<?= e($walk['web_url']) ?>">
-                <b><?= e(\Cityrova\Support\Dates::local($walk['starts_at'])->format('j')) ?></b>
+                <b><?= e(\Cityrova\Support\Dates::local($walk['starts_at'], $walk['timezone'] ?? null)->format('j')) ?></b>
                 <span><strong><?= e($walk['title']) ?></strong>
-                    <small><?= e(\Cityrova\Support\Dates::full($walk['starts_at'])) ?> · <?= e($walk['meeting_point_label']) ?></small></span>
+                    <small><?= e(\Cityrova\Support\Dates::full($walk['starts_at'], $walk['timezone'] ?? null)) ?> · <?= e($walk['meeting_point_label']) ?></small></span>
             </a>
         <?php endif; ?>
         <?php $photos = array_values(array_filter($post['media'], static fn ($m) => $m['status'] === 'ready')); ?>

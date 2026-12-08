@@ -39,9 +39,7 @@ $states = ['active' => 'Ενεργή', 'cancelled' => 'Ακυρώθηκε', 'rem
         <label>Πόλη <span class="muted">προαιρετικά: μετρούν μόνο βόλτες σε αυτή την πόλη</span>
             <select name="city_id">
                 <option value="">Όλες οι πόλεις</option>
-                <?php foreach ($cities as $c): ?>
-                    <option value="<?= (int) $c['id'] ?>"<?= (string) $v('city_id') === (string) $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?></option>
-                <?php endforeach; ?>
+                <?= \Cityrova\Core\View::render('admin/_city-options', ['cities' => $cities, 'selected' => (string) $v('city_id')], null) ?>
             </select><?= $err('city_id') ?>
         </label>
         <div class="actions"><button class="btn" type="submit">Δημιουργία</button></div>

@@ -2054,3 +2054,40 @@ The owner asked for a playful, colourful home page for a young audience, with re
 
 **Not done**
 - Not looked at on a real phone or in Chrome for Android. Checked only in Edge and the app's browser pane with a phone-sized window.
+
+## After Phase 10: all of Europe, country then city, and a richer site menu ✅ (checked in the browser and on the Android emulator; not yet on a real phone)
+
+The owner decided that CITYROVA is for all of Europe, not only Greece: the user picks a country, then a city. The owner also asked for a richer top menu and more pages.
+
+**Owner's decisions:** the countries of the EU and the EEA, Switzerland and the UK (32 countries); the city list from GeoNames; Greek and English only for now; four new pages: How it works, Help, About + Contact, For organisers.
+
+**Countries and cities**
+- `migrations/0016_countries.sql`: a `countries` table (code, Greek and English name, active flag). `cities` gets `geoname_id`, `population`, a country index and a foreign key to `countries`.
+- `migrations/0017_seed_europe_cities.sql`: 1,151 cities in 32 countries, made by `bin/geonames-cities.php` from GeoNames `cities15000.txt` (CC BY 4.0, credited on the Cities pages). It keeps places of 50,000+ people (15,000+ in Greece and Cyprus) and every capital; it drops city districts and London boroughs, and merges places within 8 km of a bigger city. The 10 launch cities keep their ids and slugs. About 500 cities have no Greek name in GeoNames, so the Greek app shows their Latin name.
+- **API:** `GET /countries`, `GET /cities?country=XX` (largest first; a bad code → 422), and `GET /cities/{id}` (one active city, so a picker can open on the right country). All three are public reference data, listed in the access audit.
+
+**Time zones:** the hard-coded Europe/Athens is gone where it matters. Points days and streaks use the walker's city time zone; challenges use their city's; group walk times on the site and in share images use the walk's city. `CityService::zone()` falls back to Europe/Athens only when there is no city.
+
+**At 1,151 cities:** the heatmap rebuild and status only look at cities with walks; finding a walk's city uses a bounding box first; the sitemap lists only cities with featured routes or a published map; the admin city lists are grouped by country.
+
+**The app** (`cityrova-app/www`): one shared country → city picker (`loadCityOptions(select, selected)` in `app.js`) for sign-up (email and Google), Edit profile, new group walk, new club, "Up for a walk?" and the group walk and club list filters. It opens on the chosen city's country, else the user's own city's, else the phone's region (else Greece for a Greek phone, else "Choose a country"). The map has its own Country and City lists; a new country opens on its largest city.
+
+**The website**
+- **Cities** (`/explore`) shows the featured cities, then every country; `/explore/country/{code}` lists that country's cities. A missing city → write to support. GeoNames is credited.
+- **Language:** a visitor whose browser asks for neither Greek nor English now gets English (it was Greek). `x-default` points to the English page.
+- **Menu:** How it works · Cities · For organisers · Safety · Help · About, an EN/ΕΛ switch and the download button. The current page is marked. Under 1,080 px a "Menu" button folds the links away (Escape closes it); without JavaScript the links simply wrap.
+- **Footer:** three columns (The app, Support, CITYROVA) and "All over Europe".
+- **New pages** (Greek and English, checked against the code's real rules): `/how-it-works`, `/organisers` (group walk limits: 15 minutes to 90 days ahead, 2–200 places, four visibilities, approvals; club roles), `/help` (16 questions), `/about` (with contact). They are in the sitemap. The home page questions gained "Which countries is it in?".
+- **Legal pages:** privacy now names the user's own EU/EEA data protection authority, the UK ICO and the Swiss FDPIC; the terms keep the consumer protection of the user's own country. The privacy version was not changed.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed (a new test covers countries, a country's cities, one city, the country pages and the four new pages, with no Greek text on their English versions).
+- `npm run check` passes.
+- Browser: the new pages, the menu at desktop width and the folded menu at a narrow width.
+- Android emulator (debug build): sign-up opens on "Choose a country" for an en-US phone, Germany lists 174 cities with Berlin first; Edit profile opens on Greece / Heraklion and saves Portugal / Lisbon; then new group walk, new club, the club filter and "Up for a walk?" all open on Portugal / Lisbon; the map switches to Germany / Berlin. The [DEV] test data was removed afterwards (0 test users left).
+- The XAMPP copy is deployed.
+
+**Not done**
+- "Find my city" from the phone's location was not built.
+- Admin challenge times are still typed in Greek time.
+- Not looked at on a real phone.

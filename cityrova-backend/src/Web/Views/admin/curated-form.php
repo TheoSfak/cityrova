@@ -31,9 +31,7 @@ $action = $route ? url('/admin/curated/' . (int) $route['route_id']) : url('/adm
             <label>Περιγραφή <textarea name="description" rows="5" maxlength="2000"><?= e((string) $v('description')) ?></textarea><?= $err('description') ?></label>
             <label>Πόλη
                 <select name="city_id" required>
-                    <?php foreach ($cities as $c): ?>
-                        <option value="<?= (int) $c['id'] ?>"<?= (int) $v('city_id', 1) === (int) $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?></option>
-                    <?php endforeach; ?>
+                    <?= \Cityrova\Core\View::render('admin/_city-options', ['cities' => $cities, 'selected' => (string) $v('city_id', 1)], null) ?>
                 </select><?= $err('city_id') ?>
             </label>
             <label>Αρχείο GPX <?= $route ? '<span class="muted">(μόνο για αντικατάσταση της γραμμής)</span>' : '' ?>

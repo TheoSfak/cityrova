@@ -59,7 +59,7 @@ final class PublicProfileController
         }
         return Response::html(View::render('public/club', [
             'title' => $club['name'],
-            'description' => $club['description'] ?: __('public.club_description', ['name' => $club['name'], 'city' => $club['city']['name'] ?? '']),
+            'description' => $club['description'] ?: __('public.club_description', ['name' => $club['name'], 'city' => city_name($club['city'] ?? null)]),
             'canonical' => $club['web_url'],
             'ogImage' => OgImageService::url(OgImageService::clubSpec($club, $row['avatar_media_id'] !== null ? (int) $row['avatar_media_id'] : null)),
             'showAppBanner' => true,
@@ -79,7 +79,7 @@ final class PublicProfileController
         $event = EventService::hydrate([$row], 0, true)[0];
         return Response::html(View::render('public/walk', [
             'title' => $event['title'],
-            'description' => __('public.walk_description', ['title' => $event['title'], 'date' => Dates::full($event['starts_at'])]),
+            'description' => __('public.walk_description', ['title' => $event['title'], 'date' => Dates::full($event['starts_at'], $event['city']['timezone'] ?? null)]),
             'canonical' => $event['web_url'],
             'ogImage' => OgImageService::url(OgImageService::walkSpec($row)),
             'showAppBanner' => true,
@@ -100,7 +100,7 @@ final class PublicProfileController
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $name = $route['author']['display_name'] ?? '';
-        $title = $route['title'] ?: __('public.route_default_title', ['city' => $route['city']['name'] ?? 'CITYROVA']);
+        $title = $route['title'] ?: __('public.route_default_title', ['city' => (city_name($route['city'] ?? null) ?: 'CITYROVA')]);
         return Response::html(View::render('public/route', [
             'title' => $title,
             'description' => $route['description'] ?: __('public.route_description', ['name' => $name, 'km' => $km]),
@@ -121,7 +121,7 @@ final class PublicProfileController
             throw HttpException::notFound();
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
-        $city = $route['city']['name'] ?? 'CITYROVA';
+        $city = (city_name($route['city'] ?? null) ?: 'CITYROVA');
         return Response::html(View::render('public/curated-route', [
             'title' => $route['title'],
             'description' => $route['description']

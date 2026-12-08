@@ -346,7 +346,7 @@ final class HeatmapService
     /** Worker entry point for 'heatmap.city': one city, or every active city. */
     public static function rebuild(?int $cityId = null): void
     {
-        $ids = $cityId !== null ? [$cityId] : array_map('intval', array_column(Database::fetchAll('SELECT id FROM cities WHERE is_active = 1'), 'id'));
+        $ids = $cityId !== null ? [$cityId] : self::citiesWithData();
         foreach ($ids as $id) {
             self::rebuildCity($id);
         }
@@ -367,7 +367,8 @@ final class HeatmapService
     /** Housekeeping: queue the daily rebuild once per local day, after the rebuild hour. */
     public static function schedule(): void
     {
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Athens'));
+        // One schedule for the whole server, in the home market's time; each city's periods use its own zone.
+        $now = new \DateTimeImmutable('now', CityService::zone(null));
         if ((int) $now->format('G') < (int) config('maps.heatmap_rebuild_hour', 3)) {
             return;
         }
@@ -387,7 +388,7 @@ final class HeatmapService
                     (SELECT COUNT(*) FROM city_heatmap_aggregates a WHERE a.city_id = c.id AND a.period_type = 'all') AS cells,
                     (SELECT COUNT(*) FROM city_heatmap_aggregates a WHERE a.city_id = c.id AND a.period_type = 'all' AND a.is_publishable = 1) AS publishable,
                     (SELECT MAX(computed_at) FROM city_heatmap_aggregates a WHERE a.city_id = c.id) AS computed_at
-             FROM cities c WHERE c.is_active = 1 ORDER BY c.name"
+             FROM cities c WHERE c.is_active = 1 AND c.id IN (" . (implode(',', self::citiesWithData()) ?: '0') . ") ORDER BY c.name"
         );
         return [
             'cities' => $rows,
@@ -402,12 +403,22 @@ final class HeatmapService
 
     public static function timezoneFor(?int $cityId): \DateTimeZone
     {
-        $name = $cityId !== null ? Database::fetchValue('SELECT timezone FROM cities WHERE id = :id', ['id' => $cityId]) : null;
-        try {
-            return new \DateTimeZone(is_string($name) && $name !== '' ? $name : 'Europe/Athens');
-        } catch (\Exception) {
-            return new \DateTimeZone('Europe/Athens');
-        }
+        return CityService::zoneOfCity($cityId);
+    }
+
+    /**
+     * Active cities with walks or with aggregates left from before: about 1,150 cities exist, and
+     * rebuilding one nobody walked in finds nothing. One with old aggregates is rebuilt so they can go.
+     *
+     * @return list<int>
+     */
+    private static function citiesWithData(): array
+    {
+        return array_map('intval', array_column(Database::fetchAll(
+            'SELECT c.id FROM cities c WHERE c.is_active = 1 AND (
+                 EXISTS (SELECT 1 FROM walking_sessions s WHERE s.city_id = c.id)
+                 OR EXISTS (SELECT 1 FROM city_heatmap_aggregates a WHERE a.city_id = c.id))'
+        ), 'id'));
     }
 
     private static function utc(string $localDate, \DateTimeZone $tz): string

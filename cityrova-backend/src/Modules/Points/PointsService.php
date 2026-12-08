@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Modules\Points;
 
 use Cityrova\Core\Database;
+use Cityrova\Modules\City\CityService;
 use Cityrova\Support\Cursor;
 
 /**
@@ -25,8 +26,6 @@ use Cityrova\Support\Cursor;
  */
 final class PointsService
 {
-    public const TZ = 'Europe/Athens';
-
     /** reason => [points, daily cap]. walk_completed's points depend on the distance. */
     public const RULES = [
         'walk_completed' => [null, 80],
@@ -53,7 +52,7 @@ final class PointsService
         [$base, $cap] = self::RULES[$reason] ?? throw new \InvalidArgumentException("Unknown reason {$reason}");
         $points ??= (int) $base;
         $key = $reason . ':' . $userId . ':' . $eventKey;
-        $day = (new \DateTimeImmutable('now', new \DateTimeZone(self::TZ)))->format('Y-m-d');
+        $day = (new \DateTimeImmutable('now', CityService::zoneOfUser($userId)))->format('Y-m-d'); // the person's own day
         return Database::transaction(static function () use ($userId, $reason, $sourceType, $sourceId, $key, $points, $cap, $day): ?int {
             // Lock the person's row: two awards at once cannot both see room under the cap.
             if (Database::fetchValue("SELECT id FROM users WHERE id = :u AND status = 'active' FOR UPDATE", ['u' => $userId]) === null) {
@@ -152,7 +151,7 @@ final class PointsService
             ['u' => $userId, 'c' => Cursor::decode($cursor)]
         );
         [$rows, $next] = Cursor::page($rows, $limit);
-        $day = (new \DateTimeImmutable('now', new \DateTimeZone(self::TZ)))->format('Y-m-d');
+        $day = (new \DateTimeImmutable('now', CityService::zoneOfUser($userId)))->format('Y-m-d'); // the person's own day
         return [
             'total' => self::total($userId),
             'today' => (int) Database::fetchValue(

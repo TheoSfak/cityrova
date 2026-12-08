@@ -334,7 +334,15 @@ final class WalkProcessor
         if ($pieces) {
             [$lat, $lng] = $pieces[0][0];
             $best = null;
-            foreach (Database::fetchAll("SELECT id, center_lat, center_lng FROM cities WHERE is_active = 1 AND center_lat IS NOT NULL") as $c) {
+            // A box a little wider than the radius first: about 1,150 cities exist across Europe.
+            $dLat = self::CITY_RADIUS_M / 111_000 * 1.1;
+            $dLng = $dLat / max(0.2, cos(deg2rad($lat)));
+            $near = Database::fetchAll(
+                'SELECT id, center_lat, center_lng FROM cities
+                 WHERE is_active = 1 AND center_lat BETWEEN :la1 AND :la2 AND center_lng BETWEEN :ln1 AND :ln2',
+                ['la1' => $lat - $dLat, 'la2' => $lat + $dLat, 'ln1' => $lng - $dLng, 'ln2' => $lng + $dLng]
+            );
+            foreach ($near as $c) {
                 $d = Geo::distance($lat, $lng, (float) $c['center_lat'], (float) $c['center_lng']);
                 if ($d <= self::CITY_RADIUS_M && ($best === null || $d < $best[1])) {
                     $best = [(int) $c['id'], $d];

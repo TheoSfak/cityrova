@@ -543,13 +543,19 @@ final class EventService
         [$vis, $params] = EventVisibility::where($viewerId);
         [$in, $inParams] = Database::in($eventIds, 'es');
         $out = [];
-        foreach (Database::fetchAll("SELECT e.* FROM walk_events e WHERE e.id IN ({$in}) AND {$vis}", $inParams + $params) as $e) {
+        $rows = Database::fetchAll(
+            "SELECT e.*, c.timezone AS city_timezone FROM walk_events e LEFT JOIN cities c ON c.id = e.city_id
+             WHERE e.id IN ({$in}) AND {$vis}",
+            $inParams + $params
+        );
+        foreach ($rows as $e) {
             $out[(int) $e['id']] = [
                 'id' => (int) $e['id'],
                 'slug' => $e['slug'],
                 'title' => $e['title'],
                 'starts_at' => iso8601($e['starts_at']),
                 'meeting_point_label' => $e['meeting_point_label'],
+                'timezone' => $e['city_timezone'], // the walk happens in its city's time
                 'pace' => $e['pace'],
                 'phase' => self::phase($e),
                 'participant_count' => (int) $e['participant_count'],

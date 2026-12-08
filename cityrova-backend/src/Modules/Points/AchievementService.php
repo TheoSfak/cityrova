@@ -9,6 +9,7 @@ use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\Challenge\ChallengeService;
+use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Notification\NotificationService;
 use Cityrova\Modules\Post\PostService;
 
@@ -171,7 +172,7 @@ final class AchievementService
         return $out;
     }
 
-    /** walks, distance, streak_days (Athens days) from validated walks; the rest from the ledger. */
+    /** walks, distance, streak_days (days in the person's city) from validated walks; the rest from the ledger. */
     private static function stats(int $userId): array
     {
         $walks = Database::fetchAll(
@@ -182,7 +183,7 @@ final class AchievementService
         return [
             'walks' => count($walks),
             'distance' => ChallengeService::measure('distance', $walks),
-            'streak_days' => ChallengeService::measure('streak_days', $walks),
+            'streak_days' => ChallengeService::measure('streak_days', $walks, CityService::zoneOfUser($userId)),
         ] + PointsService::counts($userId);
     }
 }

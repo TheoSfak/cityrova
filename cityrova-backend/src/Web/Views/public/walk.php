@@ -5,7 +5,8 @@ use Cityrova\Support\Dates;
 
 $organizer = $event['organizer'];
 $initial = mb_strtoupper(mb_substr((string) $organizer['display_name'], 0, 1));
-$local = Dates::local($event['starts_at']);
+$zone = $event['city']['timezone'] ?? null; // the walk's own city time
+$local = Dates::local($event['starts_at'], $zone);
 $phaseNote = match ($event['phase']) {
     'cancelled' => __('public.walk_cancelled'),
     'ended' => __('public.walk_ended'),
@@ -21,12 +22,12 @@ $max = $event['max_participants'];
 <section class="profile walk">
     <div class="profile__card">
         <p class="walk-stamp<?= $event['phase'] === 'cancelled' ? ' walk-stamp--off' : '' ?>">
-            <span><?= e(Dates::dayName($event['starts_at'])) ?></span>
+            <span><?= e(Dates::dayName($event['starts_at'], $zone)) ?></span>
             <strong><?= e($local->format('j')) ?></strong>
-            <span><?= e(Dates::monthName($event['starts_at'])) ?> · <?= e($local->format('H:i')) ?></span>
+            <span><?= e(Dates::monthName($event['starts_at'], $zone)) ?> · <?= e($local->format('H:i')) ?></span>
         </p>
         <h1 class="profile__name"><?= e($event['title']) ?></h1>
-        <p class="profile__handle"><?= e(__('public.walk_invitation')) ?><?= $event['city'] ? ' · ' . e($event['city']['name']) : '' ?><?= $event['club'] ? ' · ' . e($event['club']['name']) : '' ?></p>
+        <p class="profile__handle"><?= e(__('public.walk_invitation')) ?><?= $event['city'] ? ' · ' . e(\Cityrova\Modules\City\CityService::label($event['city'])) : '' ?><?= $event['club'] ? ' · ' . e($event['club']['name']) : '' ?></p>
         <p class="walk__organizer">
             <?php if ($organizer['avatar_url']): ?>
                 <img class="avatar avatar--img" src="<?= e($organizer['avatar_url']) ?>" alt="" width="36" height="36">
@@ -54,7 +55,7 @@ $max = $event['max_participants'];
             </li>
             <li>
                 <span><?= e(__('public.walk_when')) ?></span>
-                <strong><time datetime="<?= e($event['starts_at']) ?>"><?= e(Dates::full($event['starts_at'])) ?></time></strong>
+                <strong><time datetime="<?= e($event['starts_at']) ?>"><?= e(Dates::full($event['starts_at'], $zone)) ?></time></strong>
             </li>
             <li>
                 <span><?= e(__('public.walk_duration')) ?></span>

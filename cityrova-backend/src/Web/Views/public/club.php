@@ -12,7 +12,7 @@ $initials = mb_strtoupper(mb_substr((string) $club['name'], 0, 2));
             <span class="profile__avatar profile__avatar--club profile__avatar--letter" aria-hidden="true"><?= e($initials) ?></span>
         <?php endif; ?>
         <h1 class="profile__name"><?= e($club['name']) ?></h1>
-        <p class="profile__handle"><?= e(__('public.walking_club')) ?><?= $club['city'] ? ' · ' . e($club['city']['name']) : '' ?></p>
+        <p class="profile__handle"><?= e(__('public.walking_club')) ?><?= $club['city'] ? ' · ' . e(city_name($club['city'])) : '' ?></p>
         <?php if ($club['description']): ?><p class="profile__bio"><?= nl2br(e($club['description'])) ?></p><?php endif; ?>
         <dl class="profile__counts">
             <div><dt><?= e(__('public.members')) ?></dt><dd><?= (int) $club['member_count'] ?></dd></div>

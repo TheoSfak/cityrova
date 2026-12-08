@@ -165,6 +165,8 @@ export const EN = {
     'Η πόλη': 'The city',
     'Επιλεγμένες': 'Curated',
     'Πόλη': 'City',
+    'Χώρα': 'Country',
+    'Διάλεξε χώρα': 'Choose a country',
     'βόλτες': 'walks',
     'περιοχές': 'areas',
     'Δεν υπάρχουν βόλτες σε αυτή την περίοδο. Οι περιοχές σου εμφανίζονται εδώ όταν ολοκληρώσεις μια βόλτα.': 'No walks in this period. Your areas appear here once you complete a walk.',

@@ -15,3 +15,25 @@
         });
     }
 })();
+
+// Phone menu: on narrow screens the links fold behind a "Menu" button.
+(function () {
+    var header = document.querySelector('[data-site-header]');
+    var toggle = header && header.querySelector('[data-menu-toggle]');
+    if (!toggle) return;
+    toggle.hidden = false;
+    header.classList.add('js-menu');
+    function set(open) {
+        header.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    toggle.addEventListener('click', function () {
+        set(toggle.getAttribute('aria-expanded') !== 'true');
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && header.classList.contains('is-open')) {
+            set(false);
+            toggle.focus();
+        }
+    });
+})();

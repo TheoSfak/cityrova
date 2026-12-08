@@ -442,12 +442,76 @@ function missingConsents(f) {
     return out;
 }
 
-function loadCityOptions(select) {
-    return api('/cities', { auth: false }).then((r) => {
-        const named = r.data.map((c) => ({ id: c.id, name: locale === 'en' && c.name_en ? c.name_en : c.name }))
-            .sort((a, b) => a.name.localeCompare(b.name, intl));
-        select.insertAdjacentHTML('beforeend', named.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
-    }).catch(() => {});
+// Countries and their cities, fetched once per app start (each country's list only when it is picked).
+let countryList = null;
+const countryCities = new Map();
+const keepOnSuccess = (promise, drop) => promise.catch((e) => { drop(); throw e; });
+function loadCountries() {
+    countryList ??= keepOnSuccess(api('/countries', { auth: false }).then((r) => r.data
+        .map((c) => ({ code: c.code, name: locale === 'en' ? c.name_en : c.name }))
+        .sort((a, b) => a.name.localeCompare(b.name, intl))), () => { countryList = null; });
+    return countryList;
+}
+function loadCitiesIn(code) {
+    if (!countryCities.has(code)) {
+        countryCities.set(code, keepOnSuccess(api('/cities?country=' + encodeURIComponent(code), { auth: false })
+            .then((r) => r.data), () => countryCities.delete(code)));
+    }
+    return countryCities.get(code);
+}
+
+/** The country to open a picker on: the chosen city's, else the user's own city's, else the phone's region. */
+async function pickerCountry(selected, list) {
+    const known = (code) => (list.some((c) => c.code === code) ? code : null);
+    if (selected?.country_code) return known(selected.country_code);
+    const id = Number(selected?.id ?? selected) || null;
+    let code = id ? await api('/cities/' + id, { auth: false }).then((r) => r.data.country_code).catch(() => null) : null;
+    if (!code && store.tokens) {
+        code = await myId().then((me) => (me ? api('/users/' + me).then((r) => r.data.city?.country_code) : null)).catch(() => null);
+    }
+    const region = (navigator.language || '').split('-')[1]?.toUpperCase();
+    return known(code) || known(region) || (locale === 'el' ? known('GR') : null);
+}
+
+/**
+ * Country first, then city. Puts a "Country" list before the city list's label and fills the city list
+ * with that country's cities, largest first. `selected` is a city id or city to show as chosen.
+ * The city list keeps its own empty option ("Later", "All cities") when it has one.
+ */
+async function loadCityOptions(select, selected = null) {
+    const holder = select.closest('label') || select;
+    let country = select.countrySelect;
+    if (!country) {
+        const label = document.createElement('label');
+        label.className = holder.className;
+        label.style.cssText = holder.style.cssText;
+        label.innerHTML = `${tr('Χώρα')} <select data-country></select>`;
+        holder.before(label);
+        country = label.querySelector('select');
+        select.countrySelect = country;
+        select.emptyOption = select.querySelector('option[value=""]')?.outerHTML ?? '';
+        country.addEventListener('change', async () => {
+            await fillCities(select, country.value).catch(() => {});
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+    try {
+        const list = await loadCountries();
+        const code = await pickerCountry(selected, list);
+        country.innerHTML = (code ? '' : `<option value="">${tr('Διάλεξε χώρα')}</option>`)
+            + list.map((c) => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('');
+        country.value = code ?? '';
+        await fillCities(select, country.value);
+        const id = selected?.id ?? selected;
+        if (id && select.querySelector(`option[value="${Number(id)}"]`)) select.value = String(Number(id));
+    } catch {
+        // Offline: the lists stay as they are and the form says what is missing when it is sent.
+    }
+}
+
+async function fillCities(select, code) {
+    const cities = code ? await loadCitiesIn(code) : [];
+    select.innerHTML = select.emptyOption + cities.map((c) => `<option value="${c.id}">${esc(cityName(c))}</option>`).join('');
 }
 
 /** Asks for a new verification email, then shows the "check your email" screen. */
@@ -1509,12 +1573,25 @@ async function homeCity() {
     return cities.some((c) => c.slug === slug) ? slug : cities[0]?.slug ?? null;
 }
 
-function cityPicker(onChange) {
+/** Country, then city, for the map: a new country opens on its largest city. */
+async function cityPicker(onChange) {
     const tools = app.querySelector('#map-tools');
     if (!cities?.length) return;
-    tools.innerHTML = `<label class="city-pick">${tr('Πόλη')} <select>${cities.map((c) =>
-        `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(cityName(c))}</option>`).join('')}</select></label>`;
-    tools.querySelector('select').addEventListener('change', (e) => { mapState.city = e.target.value; onChange(); });
+    const code = cities.find((c) => c.slug === mapState.city)?.country_code;
+    const [countries, inCountry] = await Promise.all([loadCountries(), code ? loadCitiesIn(code) : []]).catch(() => [[], []]);
+    if (current !== 'map' || mapState.seg === 'me' || !countries.length) return;
+    tools.innerHTML = `
+        <label class="city-pick">${tr('Χώρα')} <select data-country>${countries.map((c) =>
+            `<option value="${esc(c.code)}"${c.code === code ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="city-pick">${tr('Πόλη')} <select data-city>${inCountry.map((c) =>
+            `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(cityName(c))}</option>`).join('')}</select></label>`;
+    tools.querySelector('[data-country]').addEventListener('change', async (e) => {
+        const first = (await loadCitiesIn(e.target.value).catch(() => []))[0];
+        if (!first) return;
+        mapState.city = first.slug;
+        onChange();
+    });
+    tools.querySelector('[data-city]').addEventListener('change', (e) => { mapState.city = e.target.value; onChange(); });
 }
 
 async function mapPersonal() {

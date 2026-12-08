@@ -193,7 +193,7 @@ export async function viewEditProfile() {
     const form = app.querySelector('#edit');
     const err = app.querySelector('#err');
     form.age_visibility.value = p.age_visibility || 'hidden';
-    loadCityOptions(form.city_id).then(() => { form.city_id.value = p.city?.id ? String(p.city.id) : ''; });
+    loadCityOptions(form.city_id, p.city ?? null);
 
     // Photo: previewed at once, uploaded on save.
     const file = form.photo;

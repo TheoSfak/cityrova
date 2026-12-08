@@ -132,6 +132,38 @@ T::test('public City Explorer, sitemap and the curated /r/ page', function () us
     check(str_contains($r['body'], e($title)) && str_contains($r['body'], 'Από την Κουλέ ως τον Μόλο.'), 'title and description');
 });
 
+T::test('Europe: countries, a country\'s cities, one city, country pages and the new site pages', function () use ($base) {
+    $countries = http('GET', "$base/api/v1/countries");
+    check_same(200, $countries['status']);
+    $codes = array_column($countries['json']['data'], 'code');
+    check(count($codes) >= 30 && in_array('GR', $codes, true) && in_array('GB', $codes, true) && in_array('CH', $codes, true), 'EU, UK and CH');
+    check_same(['code', 'name', 'name_en', 'cities'], array_keys($countries['json']['data'][0]));
+
+    $de = http('GET', "$base/api/v1/cities?country=de");
+    check_same(200, $de['status']);
+    check(count($de['json']['data']) > 50 && $de['json']['data'][0]['name_en'] === 'Berlin', 'German cities, largest first');
+    check_same(['DE'], array_values(array_unique(array_column($de['json']['data'], 'country_code'))));
+    check_same(422, http('GET', "$base/api/v1/cities?country=deu")['status']);
+
+    $one = http('GET', "$base/api/v1/cities/{$de['json']['data'][0]['id']}");
+    check_same([200, 'DE', 'Europe/Berlin'], [$one['status'], $one['json']['data']['country_code'], $one['json']['data']['timezone']]);
+    check_same(404, http('GET', "$base/api/v1/cities/999999999")['status']);
+
+    $page = http('GET', "$base/explore/country/pt?lang=en", null, ['Accept' => 'text/html']);
+    check_same(200, $page['status']);
+    check(str_contains($page['body'], 'Lisbon'), 'Portuguese cities listed');
+    check_same(404, http('GET', "$base/explore/country/zz", null, ['Accept' => 'text/html'])['status']);
+
+    foreach (['/how-it-works', '/organisers', '/help', '/about'] as $path) {
+        $el = http('GET', "$base$path?lang=el", null, ['Accept' => 'text/html']);
+        $en = http('GET', "$base$path?lang=en", null, ['Accept' => 'text/html']);
+        check_same([200, 200], [$el['status'], $en['status']], $path);
+        check(str_contains($en['body'], 'aria-current="page"'), "$path marked in the menu");
+        $text = str_replace('Ελληνικά', '', strip_tags(preg_replace('#<(script|style)\b.*?</\1>#s', '', $en['body'])));
+        check(!preg_match('/\p{Greek}{3,}/u', $text), "$path has no Greek text in English");
+    }
+});
+
 T::test('map API: public tile config, heatmaps and curated routes behind auth, validation', function () use ($base, $auth, $title, &$x) {
     $cfg = http('GET', "$base/api/v1/map/config");
     check_same(200, $cfg['status']);

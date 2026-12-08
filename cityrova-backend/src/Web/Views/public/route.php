@@ -17,7 +17,7 @@ $pace = $route['average_pace_sec_per_km'];
 ?>
 <section class="profile route-page">
     <div class="profile__card">
-        <p class="route-page__kicker"><?= !empty($route['curated']) ? e(__('public.curated_kicker')) . ' · ' : '' ?><?= e(Dates::full($route['started_at'])) ?><?= $route['city'] ? ' · ' . e($route['city']['name']) : '' ?></p>
+        <p class="route-page__kicker"><?= !empty($route['curated']) ? e(__('public.curated_kicker')) . ' · ' : '' ?><?= e(Dates::full($route['started_at'], $route['city']['timezone'] ?? null)) ?><?= $route['city'] ? ' · ' . e(\Cityrova\Modules\City\CityService::label($route['city'])) : '' ?></p>
         <h1 class="profile__name"><?= e($routeTitle) ?></h1>
         <p class="walk__organizer">
             <?php if (!empty($author['avatar_url'])): ?>

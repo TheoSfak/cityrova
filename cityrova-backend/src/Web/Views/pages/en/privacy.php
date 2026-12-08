@@ -64,7 +64,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
 </ul>
 
 <h2>7. Your rights</h2>
-<p>You have the right of access, rectification, erasure, restriction, portability and objection. You can exercise most of them yourself in the app (Settings). For the rest write to <a href="mailto:<?= e($privacyEmail) ?>"><?= e($privacyEmail) ?></a>. You can also complain to the Hellenic Data Protection Authority (www.dpa.gr).</p>
+<p>You have the right of access, rectification, erasure, restriction, portability and objection. You can exercise most of them yourself in the app (Settings). For the rest write to <a href="mailto:<?= e($privacyEmail) ?>"><?= e($privacyEmail) ?></a>. You can also complain to the Hellenic Data Protection Authority (www.dpa.gr), or to the data protection authority of the country where you live or work, in any EU or EEA country (Iceland, Liechtenstein, Norway). In the United Kingdom that is the Information Commissioner’s Office (ico.org.uk), and in Switzerland the Federal Data Protection and Information Commissioner (FDPIC, edoeb.admin.ch).</p>
 
 <h2>8. Deleting your account</h2>
 <p>Delete your account in the app or on the <a href="<?= e(url('/account-deletion')) ?>">Delete account</a> page, even if you no longer have the app. The account is deactivated at once and permanently deleted after <?= $grace ?> days. Until then you can cancel the deletion by signing in again.</p>

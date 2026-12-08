@@ -562,6 +562,10 @@ T::test('english: Accept-Language, using(), emails and share images per language
     check_same('en', Lang::fromHeader('fr, en'));
     check_same(null, Lang::fromHeader('de-DE,fr;q=0.8'));
     check_same(null, Lang::fromHeader(''));
+    check_same('en', Lang::forHeader('de-DE,fr;q=0.8'), 'neither Greek nor English asked: English');
+    check_same('el', Lang::forHeader('de-DE,el;q=0.5'));
+    check_same('el', Lang::forHeader(null), 'nothing asked: the default');
+    check_same('el', Lang::forHeader(''));
     check_same('en', Lang::fromHeader('el;q=0.5, en;q=0.5, en-US'), 'a tie goes to the earlier');
 
     $before = Lang::locale();

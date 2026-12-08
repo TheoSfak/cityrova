@@ -22,19 +22,60 @@ use Cityrova\Support\PlayStore;
  */
 final class ExploreController
 {
+    /** /explore: the cities that already have something to see, then every country. */
     public function index(Request $request): Response
     {
-        $cities = Database::fetchAll(
-            "SELECT c.*, (SELECT COUNT(*) FROM curated_routes cr JOIN walking_routes r ON r.id = cr.route_id
-                          WHERE r.city_id = c.id AND cr.status = 'published' AND r.visibility = 'public') AS curated
-             FROM cities c WHERE c.is_active = 1 ORDER BY curated DESC, c.name"
-        );
+        $countries = CityService::countries();
+        usort($countries, static fn (array $a, array $b): int => strcoll(city_name($a), city_name($b)) ?: strcmp(city_name($a), city_name($b)));
         return Response::html(View::render('public/explore-index', [
             'title' => __('explore.index_title'),
             'description' => __('explore.index_description'),
             'canonical' => absolute_url('/explore'),
-            'cities' => $cities,
+            'featured' => self::featured(null),
+            'countries' => $countries,
         ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+    }
+
+    /** /explore/country/{code}: one country's cities, largest first. */
+    public function country(Request $request): Response
+    {
+        $country = CityService::country((string) $request->param('code'));
+        if (!$country) {
+            throw HttpException::notFound();
+        }
+        $name = city_name($country);
+        return Response::html(View::render('public/explore-country', [
+            'title' => __('explore.country_title', ['country' => $name]),
+            'description' => __('explore.country_description', ['country' => $name]),
+            'canonical' => absolute_url('/explore/country/' . strtolower($country['code'])),
+            'country' => $country,
+            'featured' => self::featured($country['code']),
+            'cities' => CityService::inCountry($country['code']),
+        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+    }
+
+    /**
+     * Cities with published curated routes or a publishable city map, optionally in one country:
+     * about 1,150 cities exist, and these are the ones with something to show.
+     */
+    private static function featured(?string $countryCode): array
+    {
+        $params = [];
+        $where = '';
+        if ($countryCode !== null) {
+            $where = ' AND c.country_code = :cc';
+            $params['cc'] = $countryCode;
+        }
+        return Database::fetchAll(
+            "SELECT * FROM (
+                 SELECT c.id, c.slug, c.name, c.name_en, c.country_code,
+                        (SELECT COUNT(*) FROM curated_routes cr JOIN walking_routes r ON r.id = cr.route_id
+                          WHERE r.city_id = c.id AND cr.status = 'published' AND r.visibility = 'public') AS curated,
+                        EXISTS (SELECT 1 FROM city_heatmap_aggregates a WHERE a.city_id = c.id AND a.is_publishable = 1) AS heat
+                 FROM cities c WHERE c.is_active = 1{$where}
+             ) x WHERE x.curated > 0 OR x.heat = 1 ORDER BY x.curated DESC, x.name",
+            $params
+        );
     }
 
     public function city(Request $request): Response
@@ -67,8 +108,8 @@ final class ExploreController
             'labels' => ['open' => __('explore.open_route')],
         ];
         return Response::html(View::render('public/explore', [
-            'title' => __('explore.city_title', ['city' => $city['name']]),
-            'description' => __('explore.city_description', ['city' => $city['name']]),
+            'title' => __('explore.city_title', ['city' => city_name($city)]),
+            'description' => __('explore.city_description', ['city' => city_name($city)]),
             'canonical' => absolute_url('/explore/' . $city['slug']),
             'ogImage' => OgImageService::url(OgImageService::citySpec($city, $heatmap['cells'], $routes)),
             'showAppBanner' => true,
@@ -85,8 +126,12 @@ final class ExploreController
     /** /sitemap.xml: the public pages worth indexing. */
     public function sitemap(Request $request): Response
     {
-        $urls = [absolute_url('/'), absolute_url('/explore'), absolute_url('/privacy'), absolute_url('/terms'), absolute_url('/safety')];
-        foreach (CityService::active() as $c) {
+        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/explore', '/help', '/about', '/safety', '/privacy', '/terms']);
+        foreach (CityService::countries() as $country) {
+            $urls[] = absolute_url('/explore/country/' . strtolower($country['code']));
+        }
+        // Only cities with something on their page: an empty city page is not worth indexing.
+        foreach (self::featured(null) as $c) {
             $urls[] = absolute_url('/explore/' . $c['slug']);
             foreach (CuratedRouteService::forCity((int) $c['id']) as $r) {
                 $urls[] = $r['web_url'];

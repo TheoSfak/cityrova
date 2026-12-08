@@ -212,6 +212,10 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
             <p>Adults only, 18 and over.</p>
         </details>
         <details>
+            <summary>Which countries is it in?</summary>
+            <p>All over Europe: the EU, Iceland, Liechtenstein, Norway, Switzerland and the UK, in more than 1,100 cities. You pick your country and then your city.</p>
+        </details>
+        <details>
             <summary>Which languages is it in?</summary>
             <p>English and Greek. The app starts in your phone’s language, and you can switch whenever you like.</p>
         </details>

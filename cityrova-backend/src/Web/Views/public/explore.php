@@ -9,7 +9,7 @@ $json = json_encode($mapData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON
 <section class="explore">
     <header class="explore__head">
         <p class="explore__crumb"><a href="<?= e(url('/explore')) ?>"><?= e(__('explore.cities')) ?></a></p>
-        <h1 class="explore__title"><?= e($city['name']) ?></h1>
+        <h1 class="explore__title"><?= e(city_name($city)) ?></h1>
         <p class="explore__lede"><?= e(__('explore.city_lede')) ?></p>
         <a class="play-button" href="<?= e($playUrl) ?>">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="#fff"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>
@@ -18,7 +18,7 @@ $json = json_encode($mapData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON
     </header>
 
     <figure class="explore-map">
-        <div class="explore-map__canvas" id="explore-map" role="region" aria-label="<?= e(__('explore.map_label', ['city' => $city['name']])) ?>">
+        <div class="explore-map__canvas" id="explore-map" role="region" aria-label="<?= e(__('explore.map_label', ['city' => city_name($city)])) ?>">
             <p class="explore-map__nojs"><?= e(__('explore.map_nojs')) ?></p>
         </div>
         <figcaption class="explore-legend">

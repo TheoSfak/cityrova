@@ -49,11 +49,11 @@ final class OgImageService
         $km = self::number($route['distance_meters'] / 1000);
         $minutes = $route['estimated_minutes'] ?? ($route['curated']['estimated_minutes'] ?? null)
             ?? (isset($route['duration_seconds']) ? (int) round($route['duration_seconds'] / 60) : null);
-        $facts = array_filter([$km . ' km', $minutes ? __('og.minutes', ['n' => $minutes]) : null, $route['city']['name'] ?? null]);
+        $facts = array_filter([$km . ' km', $minutes ? __('og.minutes', ['n' => $minutes]) : null, (city_name($route['city'] ?? null) ?: null)]);
         $by = isset($route['author']['display_name']) ? __('og.by', ['name' => $route['author']['display_name']]) : null;
         return [
             'type' => 'route', 'id' => (int) $route['id'], 'locale' => Lang::locale(),
-            'title' => (string) ($route['title'] ?: (isset($route['city']['name']) ? __('og.walk_in', ['city' => $route['city']['name']]) : __('og.walk'))),
+            'title' => (string) ($route['title'] ?: (!empty($route['city']) ? __('og.walk_in', ['city' => city_name($route['city'])]) : __('og.walk'))),
             'lines' => array_values(array_filter([implode(' · ', $facts), $by])),
             'pieces' => array_values($route['polyline_shareable'] ?? $route['polyline'] ?? []),
         ];
@@ -63,8 +63,10 @@ final class OgImageService
     public static function walkSpec(array $e): array
     {
         $iso = iso8601($e['starts_at']);
-        $local = Dates::local($iso);
-        $city = $e['city_id'] !== null && ($c = CityService::find((int) $e['city_id'])) ? $c['name'] : null;
+        $c = $e['city_id'] !== null ? CityService::find((int) $e['city_id']) : null;
+        $zone = $c['timezone'] ?? null; // the walk's own city time
+        $local = Dates::local($iso, $zone);
+        $city = $c ? city_name($c) : null;
         $going = (int) $e['participant_count'];
         return [
             'type' => 'walk', 'id' => (int) $e['id'], 'locale' => Lang::locale(), 'title' => (string) $e['title'],
@@ -72,7 +74,7 @@ final class OgImageService
                 implode(' · ', array_filter([(string) $e['meeting_point_label'], $city])),
                 $e['status'] === 'cancelled' ? __('og.cancelled') : ($going > 0 ? __($going === 1 ? 'og.going_one' : 'og.going_many', ['n' => $going]) : null),
             ])),
-            'date' => ['dow' => Dates::dayName($iso), 'day' => $local->format('j'), 'month' => Dates::monthName($iso), 'time' => $local->format('H:i')],
+            'date' => ['dow' => Dates::dayName($iso, $zone), 'day' => $local->format('j'), 'month' => Dates::monthName($iso, $zone), 'time' => $local->format('H:i')],
         ];
     }
 
@@ -81,7 +83,7 @@ final class OgImageService
         $members = (int) $club['member_count'];
         return [
             'type' => 'club', 'id' => (int) $club['id'], 'locale' => Lang::locale(), 'title' => (string) $club['name'],
-            'lines' => array_values(array_filter(['Walking Club' . (isset($club['city']['name']) ? ' · ' . $club['city']['name'] : ''), __($members === 1 ? 'og.member_one' : 'og.members', ['n' => $members])])),
+            'lines' => array_values(array_filter(['Walking Club' . (!empty($club['city']) ? ' · ' . city_name($club['city']) : ''), __($members === 1 ? 'og.member_one' : 'og.members', ['n' => $members])])),
             'avatar' => self::mediaKey($avatarMediaId), 'initials' => self::initials((string) $club['name']),
         ];
     }
@@ -90,7 +92,7 @@ final class OgImageService
     {
         return [
             'type' => 'user', 'id' => (int) $profile['id'], 'locale' => Lang::locale(), 'title' => (string) ($profile['display_name'] ?: '@' . $profile['username']),
-            'lines' => array_values(array_filter(['@' . $profile['username'], $profile['city']['name'] ?? null])),
+            'lines' => array_values(array_filter(['@' . $profile['username'], (city_name($profile['city'] ?? null) ?: null)])),
             'avatar' => self::mediaKey($avatarMediaId), 'initials' => self::initials((string) ($profile['display_name'] ?: $profile['username'])),
         ];
     }
@@ -99,7 +101,7 @@ final class OgImageService
     {
         $n = count($routes);
         return [
-            'type' => 'city', 'id' => (int) $city['id'], 'locale' => Lang::locale(), 'title' => (string) $city['name'],
+            'type' => 'city', 'id' => (int) $city['id'], 'locale' => Lang::locale(), 'title' => (string) city_name($city),
             'lines' => [$n ? __($n === 1 ? 'og.curated_one' : 'og.curated_many', ['n' => $n]) : __('og.map'), __('og.city_tagline')],
             'cells' => array_map(static fn (array $c): array => [$c['level'], $c['boundary']], array_slice($cells, 0, 800)),
             'routes' => array_merge(...array_map(static fn (array $r): array => $r['polyline'], $routes ?: [['polyline' => []]])),
@@ -136,7 +138,7 @@ final class OgImageService
                     return null;
                 }
                 $city = $p['city_id'] !== null ? CityService::find((int) $p['city_id']) : null;
-                return self::userSpec($p + ['city' => $city ? ['name' => $city['name']] : null], $p['avatar_media_id'] !== null ? (int) $p['avatar_media_id'] : null);
+                return self::userSpec($p + ['city' => $city ? ['name' => city_name($city)] : null], $p['avatar_media_id'] !== null ? (int) $p['avatar_media_id'] : null);
             case 'city':
                 $city = CityService::find($id);
                 if (!$city || (int) $city['is_active'] !== 1) {

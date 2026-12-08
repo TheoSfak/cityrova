@@ -85,7 +85,7 @@ final class Lang
             return $default;
         }
         if ($request->isApi()) {
-            return self::fromHeader($request->header('accept-language')) ?? $default;
+            return self::forHeader($request->header('accept-language'), $default);
         }
         $asked = $request->query['lang'] ?? null;
         if (self::isSupported($asked)) {
@@ -95,7 +95,20 @@ final class Lang
         if (self::isSupported($cookie)) {
             return $cookie;
         }
-        return self::fromHeader($request->header('accept-language')) ?? $default;
+        return self::forHeader($request->header('accept-language'), $default);
+    }
+
+    /**
+     * The language for an Accept-Language header: Greek or English as asked; English for anyone whose
+     * browser or phone asks for neither (a German or French visitor reads English better than Greek);
+     * the default (Greek) only when nothing is asked, as for most crawlers.
+     */
+    public static function forHeader(?string $header, string $default = 'el'): string
+    {
+        if ($header === null || trim($header) === '') {
+            return $default;
+        }
+        return self::fromHeader($header) ?? 'en';
     }
 
     public const COOKIE = 'crv_lang';

@@ -47,7 +47,6 @@ final class ChallengeService
     public const MAX_INVITES = 30;
     private const MAX_OPEN_CREATED = 10;
     private const BOARD_SIZE = 50;
-    private const TZ = 'Europe/Athens';
 
     // ------------------------------------------------------------------ listing and detail
 
@@ -306,7 +305,9 @@ final class ChallengeService
                    AND started_at >= :a AND started_at < :b{$where}",
                 $params
             );
-            $value = self::measure((string) $c['metric'], $walks);
+            // Days are the challenge city's days, or the person's own for a challenge open to every city.
+            $zone = $c['city_id'] !== null ? CityService::zoneOfCity((int) $c['city_id']) : CityService::zoneOfUser((int) $userId);
+            $value = self::measure((string) $c['metric'], $walks, $zone);
             $met = $value >= (int) $c['goal_value'];
             $before = self::participant($challengeId, (int) $userId);
             if (!$before || $before['status'] !== 'joined') {
@@ -327,7 +328,8 @@ final class ChallengeService
     }
 
     /** @param list<array{started_at:string,distance_meters:int|string,active_duration_seconds:int|string}> $walks */
-    public static function measure(string $metric, array $walks): int
+    /** Days (active_days, streak_days) are calendar days in $zone; the home market's when none is given. */
+    public static function measure(string $metric, array $walks, ?\DateTimeZone $zone = null): int
     {
         switch ($metric) {
             case 'distance':
@@ -337,7 +339,7 @@ final class ChallengeService
             case 'active_minutes':
                 return intdiv((int) array_sum(array_map(static fn ($w) => (int) $w['active_duration_seconds'], $walks)), 60);
         }
-        $tz = new \DateTimeZone(self::TZ);
+        $tz = $zone ?? CityService::zone(null);
         $days = [];
         foreach ($walks as $w) {
             $day = (new \DateTimeImmutable($w['started_at'] . ' UTC'))->setTimezone($tz)->format('Y-m-d');

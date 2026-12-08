@@ -11,7 +11,7 @@ $time = $minutes >= 60 ? intdiv($minutes, 60) . ':' . str_pad((string) ($minutes
 ?>
 <section class="profile route-page">
     <div class="profile__card">
-        <p class="route-page__kicker"><?= e(__('public.curated_kicker')) ?><?= $route['city'] ? ' · <a href="' . e(url('/explore/' . $route['city']['slug'])) . '">' . e($route['city']['name']) . '</a>' : '' ?></p>
+        <p class="route-page__kicker"><?= e(__('public.curated_kicker')) ?><?= $route['city'] ? ' · <a href="' . e(url('/explore/' . $route['city']['slug'])) . '">' . e(city_name($route['city'])) . '</a>' : '' ?></p>
         <h1 class="profile__name"><?= e($route['title']) ?></h1>
         <p class="walk__organizer"><span><?= e(__('explore.by_team')) ?></span></p>
         <?php if ($route['description']): ?>

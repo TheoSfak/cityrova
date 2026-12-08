@@ -9,7 +9,7 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Core\Lang;
 use Cityrova\Core\View;
 
-/** Google Play compliance pages: privacy policy, terms, safety center. */
+/** Static pages: privacy policy, terms, safety center, and the how-it-works, organisers, help and about pages. */
 final class PageController
 {
     public function privacy(Request $request): Response
@@ -27,12 +27,44 @@ final class PageController
         return $this->legal('safety', __('site.nav_safety'), null);
     }
 
+    public function how(Request $request): Response
+    {
+        return $this->info('how-it-works', __('site.nav_how'), __('site.desc_how'));
+    }
+
+    public function organisers(Request $request): Response
+    {
+        return $this->info('organisers', __('site.nav_organisers'), __('site.desc_organisers'));
+    }
+
+    public function help(Request $request): Response
+    {
+        return $this->info('help', __('site.nav_help'), __('site.desc_help'));
+    }
+
+    public function about(Request $request): Response
+    {
+        return $this->info('about', __('site.nav_about'), __('site.desc_about'));
+    }
+
     public function robots(Request $request): Response
     {
         $lines = config('app.env') === 'production'
             ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
             : ['User-agent: *', 'Disallow: /'];
         return Response::text(implode("\n", $lines) . "\n");
+    }
+
+    /** The "about CITYROVA" pages: how it works, organisers, help, about. */
+    private function info(string $page, string $title, string $description): Response
+    {
+        return Response::html(View::render('pages/info', [
+            'title' => $title,
+            'description' => $description,
+            'page' => $page,
+            'body' => View::partial('pages/' . Lang::locale() . '/' . $page),
+            'canonical' => absolute_url('/' . $page),
+        ]));
     }
 
     private function legal(string $page, string $title, ?string $version): Response
