@@ -64,6 +64,7 @@
 .section-head .lede { margin: 0; }
 .section-head--center { margin-inline: auto; text-align: center; }
 .section-head--center .lede { margin-inline: auto; }
+.section-head__sticker { rotate: -3deg; font-size: var(--step--1); }
 
 /* ------------------------------------------------------------------ the route: a real sequence of stops */
 

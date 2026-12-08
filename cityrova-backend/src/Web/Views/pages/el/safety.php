@@ -35,10 +35,11 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="people-title">
+<section class="panel panel--blush" aria-labelledby="people-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="people-title">Ποιος σε βλέπει και ποιος σου μιλά.</h2>
+            <p class="sticker sticker--lemon section-head__sticker" aria-hidden="true">🔒 Ιδιωτικό από την αρχή</p>
         </div>
         <ul class="tiles">
             <li class="tile"><span class="tile__icon" aria-hidden="true">🙈</span><h3>Ιδιωτικό προφίλ</h3><p>Το προφίλ σου είναι ιδιωτικό από προεπιλογή. Εγκρίνεις εσύ ποιος σε ακολουθεί.</p></li>
@@ -70,7 +71,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="data-title">
+<section class="panel panel--mint" aria-labelledby="data-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="data-title">Τα δεδομένα σου.</h2>
@@ -80,6 +81,7 @@ $support = config('app.support_email');
             <li class="tile"><span class="tile__icon" aria-hidden="true">🗑️</span><h3>Διαγραφή λογαριασμού</h3><p>Από την εφαρμογή ή από τη σελίδα <a href="<?= e(url('/account-deletion')) ?>">Διαγραφή λογαριασμού</a>.</p></li>
         </ul>
         <div class="mail-card mail-card--after">
+            <p class="sticker sticker--pink mail-card__sticker" aria-hidden="true">🛟 Είμαστε εδώ</p>
             <span class="mail-card__icon" aria-hidden="true">✉️</span>
             <div>
                 <h2>Επικοινωνία</h2>

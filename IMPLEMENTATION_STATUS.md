@@ -2366,3 +2366,23 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Checks**
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - Help and About at 1440 px in English. Both at 375 px in Greek, with no sideways scrolling (scrollWidth 375), including the stacked mail card.
+
+## After Phase 10: playful Safety and Organisers pages
+
+**What changed**
+- The last white panels on both pages now have colour.
+  - Safety:
+    - "Who sees you and who talks to you" moves to blush, with a tilted "🔒 Private by default" sticker under the heading;
+    - "Your data" moves to mint.
+    - The panel order is now ink, mint, blush, lemon, mint, then sky for "Where to next?". No two panels of the same colour sit next to each other.
+  - Organisers:
+    - "Who it is for" moves to sky, with a "🫶 Groups big and small" sticker;
+    - the closing safety and featured-routes tiles move to blush.
+- The Safety contact card gets the same tilted envelope tile as Help and About, and a "🛟 We are here" / "🛟 Είμαστε εδώ" sticker on its edge.
+- The new heading stickers use a small shared class, `.section-head__sticker`. They are `aria-hidden` because they repeat what the tiles say.
+- English and Greek pages changed alike. The text, links and photos are unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Both pages at 1440 px in English. Both at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
+- The headless 1440 px capture showed some Organisers photos and phone screens as dark boxes, because lazy images were not loaded in a very tall capture. In the browser all 9 images on the page load (naturalWidth > 0).

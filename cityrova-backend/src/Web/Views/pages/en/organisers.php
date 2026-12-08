@@ -23,10 +23,11 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="who-title">
+<section class="panel panel--sky" aria-labelledby="who-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="who-title">Who it is for.</h2>
+            <p class="sticker sticker--pink section-head__sticker" aria-hidden="true">🫶 Groups big and small</p>
         </div>
         <ul class="tiles">
             <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('32846940', 'Four women walk their dogs along a park path.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🫶</span><h3>Friends and neighbours</h3><p>People who want to bring friends and neighbours together for regular walks.</p></li>
@@ -98,7 +99,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-label="Safety, featured routes and challenges">
+<section class="panel panel--blush" aria-label="Safety, featured routes and challenges">
     <div class="panel__inner">
         <ul class="tiles tiles--two">
             <li class="tile"><span class="tile__icon" aria-hidden="true">🛡️</span><h3>Safety for everyone</h3><p>Before their first group walk with strangers, people get simple safety advice. Anyone can report a walk, a club or a message, and the moderation team reviews every report. Read the <a href="<?= e(url('/safety')) ?>">Safety Center</a>.</p></li>

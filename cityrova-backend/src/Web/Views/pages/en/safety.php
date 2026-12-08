@@ -35,10 +35,11 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="people-title">
+<section class="panel panel--blush" aria-labelledby="people-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="people-title">Who sees you and who talks to you.</h2>
+            <p class="sticker sticker--lemon section-head__sticker" aria-hidden="true">🔒 Private by default</p>
         </div>
         <ul class="tiles">
             <li class="tile"><span class="tile__icon" aria-hidden="true">🙈</span><h3>Private profile</h3><p>Your profile is private by default. You approve who follows you.</p></li>
@@ -70,7 +71,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="data-title">
+<section class="panel panel--mint" aria-labelledby="data-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="data-title">Your data.</h2>
@@ -80,6 +81,7 @@ $support = config('app.support_email');
             <li class="tile"><span class="tile__icon" aria-hidden="true">🗑️</span><h3>Account deletion</h3><p>In the app or on the <a href="<?= e(url('/account-deletion')) ?>">Delete account</a> page.</p></li>
         </ul>
         <div class="mail-card mail-card--after">
+            <p class="sticker sticker--pink mail-card__sticker" aria-hidden="true">🛟 We are here</p>
             <span class="mail-card__icon" aria-hidden="true">✉️</span>
             <div>
                 <h2>Contact</h2>

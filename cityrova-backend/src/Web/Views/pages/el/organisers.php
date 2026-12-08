@@ -23,10 +23,11 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="who-title">
+<section class="panel panel--sky" aria-labelledby="who-title">
     <div class="panel__inner">
         <div class="section-head">
             <h2 id="who-title">Για ποιους είναι.</h2>
+            <p class="sticker sticker--pink section-head__sticker" aria-hidden="true">🫶 Ομάδες μικρές και μεγάλες</p>
         </div>
         <ul class="tiles">
             <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('32846940', 'Τέσσερις γυναίκες βγάζουν βόλτα τα σκυλιά τους σε ένα πάρκο.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🫶</span><h3>Φίλοι και γείτονες</h3><p>Για όσους θέλουν να μαζεύουν φίλους και γείτονες για τακτικές βόλτες.</p></li>
@@ -98,7 +99,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-label="Ασφάλεια, επιλεγμένες διαδρομές και προκλήσεις">
+<section class="panel panel--blush" aria-label="Ασφάλεια, επιλεγμένες διαδρομές και προκλήσεις">
     <div class="panel__inner">
         <ul class="tiles tiles--two">
             <li class="tile"><span class="tile__icon" aria-hidden="true">🛡️</span><h3>Ασφάλεια για όλους</h3><p>Πριν από την πρώτη τους ομαδική βόλτα με αγνώστους, όλοι παίρνουν απλές συμβουλές ασφάλειας. Ο καθένας μπορεί να αναφέρει μια βόλτα, ένα club ή ένα μήνυμα, και η ομάδα ελέγχου εξετάζει κάθε αναφορά. Δες το <a href="<?= e(url('/safety')) ?>">Κέντρο Ασφάλειας</a>.</p></li>
