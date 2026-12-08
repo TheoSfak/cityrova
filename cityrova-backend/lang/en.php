@@ -96,6 +96,7 @@ return [
     'site.desc_about' => 'Who we are, why we made CITYROVA and how to reach us.',
     'site.desc_safety' => 'The CITYROVA Safety Center: privacy zones, hidden route ends, blocking and reporting, and advice for meeting new people.',
     'site.legal_nav' => 'Legal and safety',
+    'site.legal_on_page' => 'On this page',
     'site.version' => 'Version :version',
     'site.qr_title' => 'QR code to download from Google Play',
     'site.dl_title' => 'Your next walk is looking for company.',

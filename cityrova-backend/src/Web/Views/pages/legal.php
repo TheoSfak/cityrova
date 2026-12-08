@@ -13,7 +13,14 @@ if (preg_match('~<p class="lede">(.*?)</p>\s*~s', $body, $m)) {
     $lede = $m[1];
     $body = str_replace($m[0], '', $body);
 }
-$look = ['privacy' => ['mint', '🔒', 'var(--sea)'], 'terms' => ['lemon', '📜', 'var(--bougainvillea-bright)']][$page] ?? ['sky', '📄', 'var(--sea)'];
+// hero colour, emoji, sheet shadow, and the colour of the panel the sheet sits on
+$look = ['privacy' => ['mint', '🔒', 'var(--sea)', 'sky'], 'terms' => ['lemon', '📜', 'var(--bougainvillea-bright)', 'blush']][$page] ?? ['sky', '📄', 'var(--sea)', 'mint'];
+// Numbered sections ("<h2>3. Title</h2>") get an anchor and a number badge, and are listed in the side index.
+$sections = [];
+$body = preg_replace_callback('~<h2>(\d+)\.\s*(.*?)</h2>~s', static function (array $m) use (&$sections): string {
+    $sections[] = [$m[1], trim(strip_tags($m[2]))];
+    return '<h2 id="s' . $m[1] . '"><span class="sheet__num">' . $m[1] . '<span class="visually-hidden">.</span></span> ' . $m[2] . '</h2>';
+}, $body);
 // A walking photo for the header (people seen from behind); the emoji tile sits on its corner.
 $shot = ['privacy' => '5838858', 'terms' => '17837422'][$page] ?? null;
 if ($shot !== null) {
@@ -51,13 +58,27 @@ $links = [
     </div>
 </section>
 <?php endif; ?>
+<div class="panel panel--<?= $look[3] ?> sheet-panel">
 <div class="sheet-wrap">
+    <div class="sheet-side">
     <nav class="sheet-nav" aria-label="<?= e(__('site.legal_nav')) ?>">
         <?php foreach ($links as $slug => $label): ?>
             <a href="<?= e(url('/' . $slug)) ?>"<?= $slug === $page ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
+    <?php if ($sections): ?>
+        <nav class="sheet-toc" aria-labelledby="sheet-toc-title">
+            <p class="sheet-toc__title" id="sheet-toc-title"><span aria-hidden="true">📍</span> <?= e(__('site.legal_on_page')) ?></p>
+            <ol>
+                <?php foreach ($sections as [$n, $label]): ?>
+                    <li><a href="#s<?= e($n) ?>"><span class="sheet__num" aria-hidden="true"><?= e($n) ?></span> <span class="sheet-toc__label"><?= e($label) ?></span></a></li>
+                <?php endforeach; ?>
+            </ol>
+        </nav>
+    <?php endif; ?>
+    </div>
     <article class="sheet prose" style="--accent: <?= $look[2] ?>">
         <?= $body ?>
     </article>
+</div>
 </div>

@@ -2402,3 +2402,24 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - The page at 1440 px in English and at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
 - The headless capture again showed the lazy phone screens as dark boxes. In the browser they load.
+
+## After Phase 10: playful Privacy and Terms pages
+
+**What changed**
+- The legal text itself is unchanged and stays a plain white sheet. The playfulness is in the frame around it:
+  - The sheet and its side column now sit on their own colour panel: sky for Privacy (under the mint header), blush for Terms (under the lemon one). The panel keeps overflow visible so the side column can stay in view.
+  - `pages/legal.php` finds the numbered section headings (`<h2>3. Title</h2>`) and gives each one:
+    - an anchor (`#s3`);
+    - a round number badge in turn lemon, blush, mint and sky. The full stop stays for screen readers in a `.visually-hidden` span.
+  - New "📍 On this page" index (`site.legal_on_page`) under the page links, listing every section with its badge:
+    - wide screens: the whole side column stays in view below the sticky top bar (`top: 7.5rem`) and scrolls itself if it is taller than the window;
+    - phones: the index becomes a row of number badges. Each link keeps the section name for screen readers.
+  - Headings scroll into place below the top bar (`scroll-margin-top`).
+  - The "In short" callout gets an ink shadow and a slight tilt.
+- New shared helper class `.visually-hidden` in `pages.css`.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Privacy in English and Terms in Greek at 1440 px. Privacy in Greek at 375 px, with no sideways scrolling (scrollWidth 375).
+- Tapping section 5 in the phone index brings its heading to just below the top bar. Its link reads "5 Ποιος βλέπει τι".
+- Terms has 9 section anchors and Privacy has 10.
