@@ -2293,3 +2293,33 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed, including the web account-deletion, verify-email and password-reset tests. `npm run check` passes.
 - All five pages at 1440 px, with the expired-link states for the reset, email-check and deletion-confirm pages. Delete account in Greek and Forgot password in English at 375 px, with no sideways scrolling.
 - The email-check page with a bad token answers 400, as it did before.
+
+## After Phase 10: playful shared pages (profile, club, walk, route)
+
+**What changed**
+- The four pages people share from the app each sit on their own colour panel:
+  - a profile (`/@username`): lemon;
+  - a club (`/clubs/{slug}`): mint;
+  - a group walk (`/walks/{slug}`): blush;
+  - a route (`/r/{slug}`), and the team's curated route at the same address: sky.
+- The card turns white with an ink outline and a coloured shadow, so it stands off the panel. On wide screens the card and the feed are centred.
+- Two tilted fact stickers sit on each card: one on the top corner, one hanging off the bottom edge. They come from the page's real data:
+  - profile: 📍 the city (when set), 👟 "Walked on CITYROVA";
+  - club: 👥 the member count, 🔓 "Open club" or 🔒 "Members only";
+  - walk: 🚶 "Group walk", plus 🔴 "Happening now" while live, or 🎟️ the spots left when the walk is upcoming and not full;
+  - route: 🗺️ the km and ⏱️ the time. The curated route shows the km and ⛰️ the difficulty.
+- The stickers repeat facts the page already states in text, so they are `aria-hidden` (partial `public/_stickers.php`).
+- The feed headings become white pill stickers.
+- An empty feed shows a dashed card with a tilted emoji tile (partial `public/_empty.php`): 👟 no posts yet, 💬 a club with no posts, 🔒 a closed club.
+- The walk's stops and places, and the route's numbers, become white outlined cards and tiles on the panel.
+- Each page now ends with the pink download panel and QR code. Its Google Play link carries the page's own install referrer: the controller passes `playUrl` and `qrSvg` through a new `PublicProfileController::app()`.
+- On phones the card stays the stickers' anchor (`position: relative` instead of sticky).
+- New strings in English and Greek: `public.sticker_*`. Visibility rules, data and the app buttons are unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- With [DEV] seed data:
+  - all four pages at 1440 px in English, and the walk page in Greek;
+  - all four pages at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
+- There is no team curated route in the local database, so its template was rendered once from the CLI with a throwaway array. It showed the stickers, panel and download block without errors.
+- The seed data was removed afterwards: `emu_store.php clean` reports 0 test users. The test route that had been published is gone.

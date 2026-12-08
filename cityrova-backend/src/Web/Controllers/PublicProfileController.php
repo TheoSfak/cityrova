@@ -17,6 +17,7 @@ use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Support\Dates;
 use Cityrova\Support\PlayStore;
+use Cityrova\Support\QrCode;
 
 /**
  * Shareable web pages for public profiles and walking clubs. Visitors are anonymous here, so the
@@ -42,8 +43,7 @@ final class PublicProfileController
             'showAppBanner' => true,
             'profile' => $profile,
             'posts' => $posts,
-            'playUrl' => PlayStore::url('user', $profile['id']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + self::app('user', $profile['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     public function club(Request $request): Response
@@ -65,8 +65,7 @@ final class PublicProfileController
             'showAppBanner' => true,
             'club' => $club,
             'posts' => $posts,
-            'playUrl' => PlayStore::url('club', $club['id']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + self::app('club', $club['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** Only public walks get a page; the meeting point shows its name, never coordinates. */
@@ -84,8 +83,7 @@ final class PublicProfileController
             'ogImage' => OgImageService::url(OgImageService::walkSpec($row)),
             'showAppBanner' => true,
             'event' => $event,
-            'playUrl' => PlayStore::url('walk', $event['id']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
+        ] + self::app('walk', $event['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
     }
 
     /**
@@ -109,8 +107,7 @@ final class PublicProfileController
             'showAppBanner' => true,
             'route' => $route,
             'routeTitle' => $title,
-            'playUrl' => PlayStore::url('route', $route['id']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + self::app('route', $route['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** A curated route drawn by the CITYROVA team (no walk, no author): the whole path is public. */
@@ -131,7 +128,13 @@ final class PublicProfileController
             'ogImage' => OgImageService::url(OgImageService::routeSpec($route)),
             'showAppBanner' => true,
             'route' => $route,
-            'playUrl' => PlayStore::url('route', $route['id']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + self::app('route', $route['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /** The app link (with an install referrer for this page) and its QR code for the closing download panel. */
+    private static function app(string $kind, int|string $id): array
+    {
+        $playUrl = PlayStore::url($kind, $id);
+        return ['playUrl' => $playUrl, 'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title'))];
     }
 }

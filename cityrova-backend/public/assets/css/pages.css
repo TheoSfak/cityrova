@@ -582,16 +582,16 @@
 
 .fun .profile { grid-template-columns: minmax(17rem, 24rem) minmax(0, 34rem); }
 .fun .profile__card {
-    background: var(--tint, var(--pop));
+    background: #fff;
     border: var(--outline);
     border-radius: 32px;
     padding: clamp(1.5rem, 3vw, 2.2rem);
     box-shadow: 10px 10px 0 var(--accent, var(--bougainvillea-bright));
     top: 1.5rem;
 }
-.fun .profile--club .profile__card { --tint: var(--mint); --accent: var(--sea); }
-.fun .walk .profile__card { --tint: var(--blush); --accent: var(--bougainvillea-bright); }
-.fun .route-page .profile__card { --tint: var(--sky); --accent: var(--sea); }
+.fun .profile--club .profile__card { --accent: var(--sea); }
+.fun .walk .profile__card { --accent: var(--bougainvillea-bright); }
+.fun .route-page .profile__card { --accent: var(--sea); }
 .fun .profile__name { font-size: clamp(2rem, 1.4rem + 2.2vw, 2.9rem); font-weight: 900; letter-spacing: -0.035em; line-height: 1; }
 .fun .profile__handle, .fun .route-page__kicker, .fun .walk__organizer { color: var(--ink); }
 .fun .profile__avatar { border: var(--outline); box-shadow: 5px 5px 0 var(--ink); }
@@ -623,5 +623,54 @@
 
 @media (max-width: 800px) {
     .fun .profile { grid-template-columns: 1fr; }
+}
+/* Each page sits on its own colour panel (profile lemon, club mint, walk blush, route sky) and the white card pops off it.
+   The panel keeps overflow visible so the card can stay sticky while the feed scrolls. */
+.shared-panel { padding: clamp(2.5rem, 5vw, 4.5rem) 0 clamp(3rem, 6vw, 5rem); overflow: visible; }
+.shared-panel .profile { width: auto; padding: 0; justify-content: center; }
+
+/* two tilted fact stickers: one on the card's top corner, one hanging off its bottom edge, both in the card's padding */
+.card-stickers { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; z-index: 2; }
+.card-stickers li { position: absolute; font-size: var(--step--1); }
+.card-stickers li:nth-child(1) { top: -1.15rem; right: -.9rem; rotate: 5deg; }
+.card-stickers li:nth-child(2) { bottom: -1.2rem; right: 1.4rem; rotate: -4deg; }
+
+.shared-panel .profile__feed > h2, .shared-panel .route-page h2 {
+    display: inline-block; padding: .35rem 1.15rem; margin-bottom: 1.5rem;
+    background: #fff; border: var(--outline); border-radius: 999px; box-shadow: 4px 4px 0 var(--ink);
+    font-size: clamp(1.25rem, 1rem + 1vw, 1.7rem); rotate: -2deg;
+}
+
+.fun .profile__empty {
+    display: flex; align-items: center; gap: 1.1rem; max-width: 30rem;
+    padding: 1.3rem 1.4rem; background: #fff; color: var(--ink);
+    border: 3px dashed var(--ink); border-radius: 24px;
+}
+.profile__empty p { margin: 0; font-weight: 600; line-height: 1.45; }
+.profile__empty-tile {
+    flex: none; display: grid; place-items: center; width: 3.4rem; height: 3.4rem;
+    background: var(--sky); border: var(--outline); border-radius: 16px; box-shadow: 4px 4px 0 var(--ink);
+    font-size: 1.7rem; rotate: -6deg;
+}
+.profile--club .profile__empty-tile { background: var(--pop); }
+
+/* the walk's stops and its places become white cards on the blush panel */
+.shared-panel .walk-route { background: #fff; border: var(--outline); border-radius: 24px; padding: 1.4rem 1.5rem; box-shadow: 6px 6px 0 var(--sea); }
+.shared-panel .walk-route span, .shared-panel .walk-route small { color: var(--ink); }
+.shared-panel .walk-spots { background: #fff; }
+.shared-panel .walk-spots p span, .shared-panel .walk-spots .walk-spots__note { color: var(--ink); }
+.shared-panel .walk__description { color: var(--ink); }
+
+/* the route's numbers become small stat tiles */
+.shared-panel .route-stats { gap: 1rem; }
+.shared-panel .route-stats div { background: #fff; border: var(--outline); border-radius: 20px; padding: .8rem 1.1rem; box-shadow: 4px 4px 0 var(--pop); }
+.shared-panel .route-stats div:nth-child(2) { box-shadow: 4px 4px 0 var(--bougainvillea-bright); }
+.shared-panel .route-stats div:nth-child(3) { box-shadow: 4px 4px 0 var(--mint); }
+.shared-panel .route-stats dt { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 800px) {
+    .shared-panel .profile { gap: 2.75rem; }
+    .fun .profile__card { position: relative; top: auto; }
+    .card-stickers li:nth-child(1) { right: -.35rem; }
 }
 .sheet { min-width: 0; }

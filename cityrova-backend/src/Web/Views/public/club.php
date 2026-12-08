@@ -3,9 +3,13 @@
 /** @var array $posts */
 /** @var string $playUrl */
 $initials = mb_strtoupper(mb_substr((string) $club['name'], 0, 2));
+$stickers = array_values(array_filter([["👥", (int) $club["member_count"] === 1 ? __("public.sticker_member_one") : __("public.sticker_members", ["n" => (int) $club["member_count"]]), "pink"], [$club["visibility"] === "public" ? "🔓" : "🔒", __($club["visibility"] === "public" ? "public.sticker_open" : "public.sticker_closed"), "lemon"]]));
 ?>
+<div class="panel panel--mint shared-panel">
+<div class="panel__inner">
 <section class="profile profile--club">
     <div class="profile__card">
+        <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
         <?php if ($club['avatar_url']): ?>
             <img class="profile__avatar profile__avatar--club" src="<?= e($club['avatar_url']) ?>" alt="" width="112" height="112">
         <?php else: ?>
@@ -26,9 +30,9 @@ $initials = mb_strtoupper(mb_substr((string) $club['name'], 0, 2));
     <div class="profile__feed">
         <h2><?= e(__('public.club_posts')) ?></h2>
         <?php if ($club['visibility'] !== 'public'): ?>
-            <p class="profile__empty"><?= e(__('public.club_private_note')) ?></p>
+            <?= \Cityrova\Core\View::partial('public/_empty', ['emoji' => '🔒', 'text' => __('public.club_private_note')]) ?>
         <?php elseif (!$posts): ?>
-            <p class="profile__empty"><?= e(__('public.club_no_posts')) ?></p>
+            <?= \Cityrova\Core\View::partial('public/_empty', ['emoji' => '💬', 'text' => __('public.club_no_posts')]) ?>
         <?php else: ?>
             <ul class="feed">
                 <?php foreach ($posts as $post): ?><?= \Cityrova\Core\View::partial('public/_post', ['post' => $post]) ?><?php endforeach; ?>
@@ -36,3 +40,6 @@ $initials = mb_strtoupper(mb_substr((string) $club['name'], 0, 2));
         <?php endif; ?>
     </div>
 </section>
+</div>
+</div>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

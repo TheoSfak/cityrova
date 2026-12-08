@@ -18,9 +18,13 @@ if ($event['expected_distance_meters']) {
     $facts[] = __('public.km', ['n' => number_format($event['expected_distance_meters'] / 1000, 1, ',', '.')]);
 }
 $max = $event['max_participants'];
+$stickers = array_values(array_filter([["🚶", __("public.sticker_walk"), "lemon"], $event["phase"] === "live" ? ["🔴", __("public.sticker_live"), "pink"] : ($event["phase"] === "upcoming" && $max !== null && !$event["is_full"] ? ["🎟️", (int) $event["spots_left"] === 1 ? __("public.sticker_spot_one") : __("public.sticker_spots", ["n" => (int) $event["spots_left"]]), "mint"] : null)]));
 ?>
+<div class="panel panel--blush shared-panel">
+<div class="panel__inner">
 <section class="profile walk">
     <div class="profile__card">
+        <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
         <p class="walk-stamp<?= $event['phase'] === 'cancelled' ? ' walk-stamp--off' : '' ?>">
             <span><?= e(Dates::dayName($event['starts_at'], $zone)) ?></span>
             <strong><?= e($local->format('j')) ?></strong>
@@ -79,3 +83,6 @@ $max = $event['max_participants'];
         </div>
     </div>
 </section>
+</div>
+</div>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

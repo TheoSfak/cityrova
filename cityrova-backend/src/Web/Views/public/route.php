@@ -14,9 +14,13 @@ $svg = RouteSvg::project($pieces, 640, 440, 36, array_map(static fn ($m) => $m['
 $minutes = (int) round($route['duration_seconds'] / 60);
 $time = $minutes >= 60 ? intdiv($minutes, 60) . ':' . str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT) : (string) $minutes;
 $pace = $route['average_pace_sec_per_km'];
+$stickers = array_values(array_filter([["🗺️", __("public.km", ["n" => number_format($route["distance_meters"] / 1000, 1, ",", ".")]), "lemon"], ["⏱️", $time . " " . ($minutes >= 60 ? "h" : "min"), "pink"]]));
 ?>
+<div class="panel panel--sky shared-panel">
+<div class="panel__inner">
 <section class="profile route-page">
     <div class="profile__card">
+        <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
         <p class="route-page__kicker"><?= !empty($route['curated']) ? e(__('public.curated_kicker')) . ' · ' : '' ?><?= e(Dates::full($route['started_at'], $route['city']['timezone'] ?? null)) ?><?= $route['city'] ? ' · ' . e(\Cityrova\Modules\City\CityService::label($route['city'])) : '' ?></p>
         <h1 class="profile__name"><?= e($routeTitle) ?></h1>
         <p class="walk__organizer">
@@ -94,3 +98,6 @@ $pace = $route['average_pace_sec_per_km'];
         <?php endif; ?>
     </div>
 </section>
+</div>
+</div>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

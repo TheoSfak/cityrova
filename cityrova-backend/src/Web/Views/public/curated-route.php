@@ -8,9 +8,13 @@ $pieces = array_map([Geo::class, 'decode'], $route['polyline']);
 $svg = RouteSvg::project($pieces, 640, 440, 36);
 $minutes = (int) ($route['estimated_minutes'] ?? 0);
 $time = $minutes >= 60 ? intdiv($minutes, 60) . ':' . str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT) : (string) $minutes;
+$stickers = [['🗺️', __('public.km', ['n' => number_format($route['distance_meters'] / 1000, 1, ',', '.')]), 'lemon'], ['⛰️', __('difficulty.' . $route['difficulty']), 'mint']];
 ?>
+<div class="panel panel--sky shared-panel">
+<div class="panel__inner">
 <section class="profile route-page">
     <div class="profile__card">
+        <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
         <p class="route-page__kicker"><?= e(__('public.curated_kicker')) ?><?= $route['city'] ? ' · <a href="' . e(url('/explore/' . $route['city']['slug'])) . '">' . e(city_name($route['city'])) . '</a>' : '' ?></p>
         <h1 class="profile__name"><?= e($route['title']) ?></h1>
         <p class="walk__organizer"><span><?= e(__('explore.by_team')) ?></span></p>
@@ -55,3 +59,6 @@ $time = $minutes >= 60 ? intdiv($minutes, 60) . ':' . str_pad((string) ($minutes
         <?php endif; ?>
     </div>
 </section>
+</div>
+</div>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

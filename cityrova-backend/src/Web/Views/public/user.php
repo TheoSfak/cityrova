@@ -3,9 +3,13 @@
 /** @var array $posts */
 /** @var string $playUrl */
 $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
+$stickers = array_values(array_filter([$profile["city"] ? ["📍", city_name($profile["city"]), "pink"] : null, ["👟", __("public.sticker_walked"), "sky"]]));
 ?>
+<div class="panel panel--lemon shared-panel">
+<div class="panel__inner">
 <section class="profile profile--user">
     <div class="profile__card">
+        <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
         <?php if ($profile['avatar_url']): ?>
             <img class="profile__avatar" src="<?= e($profile['avatar_url']) ?>" alt="" width="112" height="112">
         <?php else: ?>
@@ -27,7 +31,7 @@ $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
     <div class="profile__feed">
         <h2><?= e(__('public.recent_posts')) ?></h2>
         <?php if (!$posts): ?>
-            <p class="profile__empty"><?= e(__('public.no_public_posts', ['name' => $profile['display_name']])) ?></p>
+            <?= \Cityrova\Core\View::partial('public/_empty', ['emoji' => '👟', 'text' => __('public.no_public_posts', ['name' => $profile['display_name']])]) ?>
         <?php else: ?>
             <ul class="feed">
                 <?php foreach ($posts as $post): ?><?= \Cityrova\Core\View::partial('public/_post', ['post' => $post]) ?><?php endforeach; ?>
@@ -35,3 +39,6 @@ $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
         <?php endif; ?>
     </div>
 </section>
+</div>
+</div>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>
