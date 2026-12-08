@@ -5,6 +5,8 @@
 /** @var int $graceDays */
 /** @var string $dateIfConfirmed */
 ?>
+<section class="panel panel--blush form-panel">
+    <div class="panel__inner split form-split">
 <div class="form-page">
     <h1><?= e(__('web.deletion_title')) ?></h1>
 
@@ -27,3 +29,6 @@
         </form>
     <?php endif; ?>
 </div>
+        <?= \Cityrova\Core\View::partial('site/_form_stage', ['emoji' => '🗑️', 'steps' => [__('web.steps_deletion_1'), __('web.steps_deletion_2'), __('web.steps_deletion_3', ['days' => (int) $graceDays])], 'here' => $scheduledFor !== null ? 3 : ($valid ? 2 : 1)]) ?>
+    </div>
+</section>

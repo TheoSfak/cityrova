@@ -5,6 +5,8 @@
 /** @var array $errors */
 $min = (int) config('auth.password_min', 10);
 ?>
+<section class="panel panel--mint form-panel">
+    <div class="panel__inner split form-split">
 <div class="form-page">
     <h1><?= e(__('web.reset_title')) ?></h1>
     <?php if ($done): ?>
@@ -35,3 +37,6 @@ $min = (int) config('auth.password_min', 10);
         </form>
     <?php endif; ?>
 </div>
+        <?= \Cityrova\Core\View::partial('site/_form_stage', ['emoji' => '🔐', 'steps' => [__('web.steps_forgot_1'), __('web.steps_forgot_2'), __('web.steps_forgot_3')], 'here' => $done || $valid ? 3 : 1]) ?>
+    </div>
+</section>

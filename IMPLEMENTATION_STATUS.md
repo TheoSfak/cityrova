@@ -2272,3 +2272,24 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - Looked at on About at 1440 px in English and at 375 px in Greek, with no sideways scrolling.
 - A first version drew the dashed route across the footer. It ran through the links and the copyright line, so it was replaced by the route-style divider.
+
+## After Phase 10: playful form pages
+
+**What changed**
+- The five form pages each sit on their own colour panel:
+  - Forgot password: lemon, 🔑;
+  - New password: mint, 🔐;
+  - Email check: sky, 💌 (or 🔗 when the link is not valid);
+  - Delete account and its confirm page: blush, 🗑️.
+- The white form card sits on the left with an ink shadow. The body is no longer pink behind it.
+- On the right, the new partial `site/_form_stage.php` draws a big tilted emoji tile. Under it is "How it goes" (`web.steps_title`): the real steps of the task in an ordered list, with the current step marked (`aria-current="step"`) and a "📍 You are here" sticker:
+  - password reset: write your email, open the link (1 hour), choose a new password;
+  - deletion: write your email, open the link (24 hours) and confirm, deactivated at once and deleted after the grace days.
+  - The marker follows the page's state. After sending, it moves to step 2. When a link is no longer valid, it goes back to step 1.
+- On phones the card comes first. The emoji tile sits on the card's corner and the steps follow below.
+- New strings in English and Greek: `web.steps_*`, `web.step_here`. The forms themselves (fields, CSRF, actions) are unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed, including the web account-deletion, verify-email and password-reset tests. `npm run check` passes.
+- All five pages at 1440 px, with the expired-link states for the reset, email-check and deletion-confirm pages. Delete account in Greek and Forgot password in English at 375 px, with no sideways scrolling.
+- The email-check page with a bad token answers 400, as it did before.

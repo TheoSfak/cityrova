@@ -3,6 +3,8 @@
 /** @var array $errors */
 /** @var array $old */
 ?>
+<section class="panel panel--lemon form-panel">
+    <div class="panel__inner split form-split">
 <div class="form-page">
     <h1><?= e(__('web.forgot_title')) ?></h1>
     <p><?= e(__('web.forgot_intro')) ?></p>
@@ -23,3 +25,6 @@
         <button class="button" type="submit"><?= e(__('web.send_link')) ?></button>
     </form>
 </div>
+        <?= \Cityrova\Core\View::partial('site/_form_stage', ['emoji' => '🔑', 'steps' => [__('web.steps_forgot_1'), __('web.steps_forgot_2'), __('web.steps_forgot_3')], 'here' => $sent ? 2 : 1]) ?>
+    </div>
+</section>

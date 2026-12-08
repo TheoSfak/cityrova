@@ -4,6 +4,8 @@
 /** @var array $old */
 /** @var int $graceDays */
 ?>
+<section class="panel panel--blush form-panel">
+    <div class="panel__inner split form-split">
 <div class="form-page">
     <h1><?= e(__('web.deletion_title')) ?></h1>
     <p><?= e(__('web.deletion_intro')) ?></p>
@@ -33,3 +35,6 @@
         <button class="button" type="submit"><?= e(__('web.deletion_send')) ?></button>
     </form>
 </div>
+        <?= \Cityrova\Core\View::partial('site/_form_stage', ['emoji' => '🗑️', 'steps' => [__('web.steps_deletion_1'), __('web.steps_deletion_2'), __('web.steps_deletion_3', ['days' => (int) $graceDays])], 'here' => $sent ? 2 : 1]) ?>
+    </div>
+</section>
