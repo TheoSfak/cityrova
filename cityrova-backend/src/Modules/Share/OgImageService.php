@@ -31,7 +31,7 @@ final class OgImageService
     public const TYPES = ['route', 'walk', 'club', 'user', 'city'];
     public const WIDTH = 1200;
     public const HEIGHT = 630;
-    private const VERSION = 1; // bump to redraw every image after a design change
+    private const VERSION = 3; // bump to redraw every image after a design change
     private const S = 2;       // drawn at 2× and scaled down: GD has no anti-aliasing for thick lines
 
     private const CHALK = [0xEE, 0xF2, 0xEF];
@@ -40,6 +40,8 @@ final class OgImageService
     private const INK_SOFT = [0x46, 0x60, 0x6F];
     private const ROUTE = [0xC2, 0x30, 0x6F];
     private const LEMON = [0xF2, 0xC2, 0x30];
+    private const ROUTE_BRIGHT = [0xE0, 0x45, 0x7E];
+    private const SEA = [0x1C, 0x7C, 0x8C];
     private const HEAT = [1 => [0xF4, 0xD3, 0xE1], [0xEA, 0xA0, 0xC0], [0xDD, 0x5F, 0x92], [0xC2, 0x30, 0x6F], [0x85, 0x18, 0x4A]];
 
     // ------------------------------------------------------------------ specs (public data only)
@@ -334,12 +336,30 @@ final class OgImageService
         $x = 72 * $s;
         $ink = self::color($im, self::INK);
         $soft = self::color($im, self::INK_SOFT);
+        // The wordmark: CIT, the mark as its Y, ROVA. Under it, the two lanes in short.
         $cursor = $x;
+        $capTop = imagettfbbox(26 * $s, 0, $bold, 'T');
+        $cap = $capTop[1] - $capTop[7];
         foreach (mb_str_split('CITYROVA') as $ch) {
+            if ($ch === 'Y') {
+                $cursor = self::drawMark($im, $cursor, 112 * $s, $cap) + 7 * $s;
+                continue;
+            }
             $box = imagettftext($im, 26 * $s, 0, $cursor, 112 * $s, $ink, $bold, $ch);
             $cursor = $box[2] + 7 * $s;
         }
-        imagefilledrectangle($im, $x, 132 * $s, $x + 56 * $s, 138 * $s, self::color($im, self::ROUTE));
+        // Under it, the tagline spread to the wordmark's width: the full logo.
+        $words = ['Walk.', 'Discover.', 'Connect.'];
+        $widths = array_map(static function (string $word) use ($s, $bold): int {
+            $b = imagettfbbox(11 * $s, 0, $bold, $word);
+            return $b[2] - $b[0];
+        }, $words);
+        $gap = (($cursor - 7 * $s - $x) - array_sum($widths)) / 2;
+        $wx = $x;
+        foreach ($words as $i => $word) {
+            imagettftext($im, 11 * $s, 0, (int) round($wx), 140 * $s, $soft, $bold, $word);
+            $wx += $widths[$i] + $gap;
+        }
 
         $maxWidth = 540 * $s;
         $size = 56;
@@ -361,7 +381,9 @@ final class OgImageService
             $y += 44 * $s;
         }
         $host = (string) parse_url((string) config('app.url'), PHP_URL_HOST);
-        imagettftext($im, 22 * $s, 0, $x, 560 * $s, $soft, $regular, 'Walk. Discover. Connect.' . ($host && $host !== 'localhost' ? '  ' . $host : ''));
+        if ($host && $host !== 'localhost') {
+            imagettftext($im, 22 * $s, 0, $x, 560 * $s, $soft, $regular, $host);
+        }
 
         $out = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
         imagecopyresampled($out, $im, 0, 0, 0, 0, self::WIDTH, self::HEIGHT, $w, $h);
@@ -544,6 +566,38 @@ final class OgImageService
             (int) round($ox + ($pt[1] - $minLng) * $k * $scale),
             (int) round($oy + ($maxLat - $pt[0]) * $scale),
         ];
+    }
+
+    /**
+     * The CITYROVA mark (public/assets/img/brand/mark-on-light.svg) standing on $baseline, $height tall,
+     * from $left. Returns its right edge.
+     */
+    private static function drawMark(\GdImage $im, int $left, int $baseline, int $height): int
+    {
+        $k = $height / 75; // the mark's box is 64 × 75 on its 100 grid, from (18, 12)
+        $at = static fn (float $x, float $y): array => [(int) round($left + ($x - 18) * $k), (int) round($baseline - $height + ($y - 12) * $k)];
+        $lane = static function (float $from, float $to) use ($at): array {
+            $pts = [];
+            // M from,18 C from,37 to,39 to,53 V82: a cubic, then straight down.
+            for ($i = 0; $i <= 16; $i++) {
+                $t = $i / 16;
+                $u = 1 - $t;
+                $x = $u ** 3 * $from + 3 * $u * $u * $t * $from + 3 * $u * $t * $t * $to + $t ** 3 * $to;
+                $y = $u ** 3 * 18 + 3 * $u * $u * $t * 37 + 3 * $u * $t * $t * 39 + $t ** 3 * 53;
+                $pts[] = $at($x, $y);
+            }
+            $pts[] = $at($to, 82);
+            return $pts;
+        };
+        $width = max(2, (int) round(11 * $k));
+        self::polyline($im, $lane(24, 44), self::color($im, self::ROUTE_BRIGHT), $width);
+        self::polyline($im, $lane(76, 56), self::color($im, self::SEA), $width);
+        $home = (int) round(12 * $k);
+        foreach ([24, 76] as $hx) {
+            [$cx, $cy] = $at($hx, 18);
+            imagefilledellipse($im, $cx, $cy, $home, $home, self::color($im, self::INK));
+        }
+        return (int) round($left + 64 * $k);
     }
 
     /** A thick polyline with round joins and caps. */

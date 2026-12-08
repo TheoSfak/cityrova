@@ -102,8 +102,22 @@ p { margin: 0 0 1em; }
     text-decoration: none;
     color: var(--ink);
 }
-.wordmark__mark { width: 28px; height: 28px; color: var(--bougainvillea); }
-.wordmark__dot { fill: var(--lemon); }
+.wordmark { font-size: 1.6rem; }
+
+/* The wordmark: CIT + the mark as its Y + ROVA. The mark stands on the baseline, as tall as a capital. */
+.brand-word { display: inline-flex; align-items: baseline; font-weight: 800; letter-spacing: .08em; line-height: 1; white-space: nowrap; }
+.brand-word__y { width: .62em; height: .73em; margin: 0 .1em 0 .02em; flex: none; }
+/* The full logo: the tagline sits under the wordmark and spreads to its width. */
+.brand-lockup { display: inline-grid; justify-items: stretch; row-gap: .28em; line-height: 1; }
+.brand-lockup__tag {
+    display: flex;
+    justify-content: space-between;
+    font-size: .44em;
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: var(--ink-soft);
+    padding-right: .2em; /* the wordmark's last letter-spacing */
+}
 
 .site-nav { display: flex; align-items: center; gap: .5rem 1rem; font-size: var(--step--1); font-weight: 600; flex-wrap: wrap; justify-content: flex-end; }
 .site-nav a { text-decoration: none; }
@@ -389,7 +403,7 @@ p { margin: 0 0 1em; }
     color: var(--ink-soft);
 }
 .site-footer__brand p { margin: 0 0 .5rem; max-width: 30ch; }
-.site-footer__name { font-weight: 800; letter-spacing: .08em; color: var(--ink); font-size: 1.1rem; }
+.site-footer__name { font-weight: 800; letter-spacing: .08em; color: var(--ink); font-size: 1.7rem; }
 .site-footer__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 .site-footer__cols h2 { font-size: var(--step--1); color: var(--ink); margin: 0 0 .75rem; }
 .site-footer__cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }

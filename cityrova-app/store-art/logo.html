@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- The full CITYROVA logo, 1600×560 on a see-through background: the wordmark (its Y is the mark) and the
+     tagline under it. logo.html?tone=light (for light backgrounds) or ?tone=dark. Rendered by scripts/store-art.mjs
+     into cityrova-backend/public/assets/img/brand/logo-on-light.png and logo-on-dark.png. -->
+<html><head><meta charset="utf-8">
+<style>
+    @font-face { font-family: "Commissioner"; src: url("../../cityrova-backend/public/assets/fonts/commissioner-latin.woff2") format("woff2"); font-weight: 400 900; }
+    html, body { margin: 0; width: 1600px; height: 560px; background: transparent; }
+    body { display: grid; place-items: center; font-family: "Commissioner", sans-serif; color: #14324A; }
+    .logo { display: inline-grid; row-gap: 34px; }
+    .word { font-size: 240px; font-weight: 800; letter-spacing: .08em; line-height: 1; margin: 0; display: flex; align-items: baseline; }
+    .word svg { width: .62em; height: .73em; margin: 0 .1em 0 .02em; flex: none; }
+    .tag { display: flex; justify-content: space-between; font-size: 72px; font-weight: 600; letter-spacing: .06em; line-height: 1; margin: 0; padding-right: .7em; color: #46606F; }
+    body.dark { color: #EEF2EF; }
+    body.dark .tag { color: #C6E1E1; }
+</style></head>
+<body>
+<div class="logo">
+    <p class="word">CIT<svg viewBox="18 12 64 75" aria-hidden="true"><path d="M24 18C24 37 44 39 44 53V82" fill="none" stroke="#E0457E" stroke-width="11" stroke-linecap="round"/><path id="lane2" d="M76 18C76 37 56 39 56 53V82" fill="none" stroke="#1C7C8C" stroke-width="11" stroke-linecap="round"/><circle class="home" cx="24" cy="18" r="6" fill="#14324A"/><circle class="home" cx="76" cy="18" r="6" fill="#14324A"/></svg>ROVA</p>
+    <p class="tag"><span>Walk.</span><span>Discover.</span><span>Connect.</span></p>
+</div>
+<script>
+    if (new URLSearchParams(location.search).get('tone') === 'dark') {
+        document.body.classList.add('dark');
+        document.getElementById('lane2').setAttribute('stroke', '#F2C230');
+        document.querySelectorAll('.home').forEach((c) => c.setAttribute('fill', '#EEF2EF'));
+    }
+</script>
+</body></html>

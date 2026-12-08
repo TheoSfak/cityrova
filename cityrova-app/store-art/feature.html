@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- The Play Store feature graphic, 1024×500. feature.html?lang=el or ?lang=en. Rendered by scripts/store-art.mjs.
-     The route fades in where it starts: the app hides the start and end of every shared walk. -->
+     The CITYROVA mark drawn large on the right; the wordmark uses it as its Y. -->
 <html lang="el">
 <head>
 <meta charset="utf-8">
@@ -9,17 +9,17 @@
     svg { position: absolute; inset: 0; }
     .words { position: absolute; left: 72px; top: 150px; width: 470px; color: #FFFFFF;
              font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, "Noto Sans", sans-serif; }
-    .mark { font-size: 76px; font-weight: 700; letter-spacing: 0.01em; line-height: 1; margin: 0; }
-    .line { font-size: 30px; font-weight: 400; line-height: 1.3; margin: 22px 0 0; color: #DCE5E0; }
+    @font-face { font-family: "Commissioner"; src: url("../../cityrova-backend/public/assets/fonts/commissioner-latin.woff2") format("woff2"); font-weight: 400 900; }
+    .mark { font-family: "Commissioner", "Segoe UI", sans-serif; font-size: 68px; font-weight: 800; letter-spacing: 0.06em; line-height: 1; margin: 0; display: flex; align-items: baseline; }
+    .mark__y { position: static; width: .62em; height: .73em; margin: 0 .08em 0 .02em; flex: none; }
+    .logo { display: inline-grid; row-gap: 10px; }
+    .tag { display: flex; justify-content: space-between; font-family: "Commissioner", sans-serif; font-size: 21px; font-weight: 600; letter-spacing: .06em; line-height: 1; margin: 0; padding-right: .3em; color: #C6E1E1; }
+    .line { font-size: 30px; font-weight: 400; line-height: 1.3; margin: 34px 0 0; color: #DCE5E0; }
 </style>
 </head>
 <body>
 <svg width="1024" height="500" viewBox="0 0 1024 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
-        <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="470" y1="430" x2="640" y2="330">
-            <stop offset="0" stop-color="#E0457E" stop-opacity="0"/>
-            <stop offset="1" stop-color="#E0457E" stop-opacity="1"/>
-        </linearGradient>
         <linearGradient id="streets-fade" gradientUnits="userSpaceOnUse" x1="330" y1="0" x2="620" y2="0">
             <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
             <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
@@ -32,15 +32,17 @@
         <path d="M-10 120 L1034 40"/><path d="M-10 255 L1034 190"/><path d="M-10 375 L1034 330"/><path d="M-10 480 L1034 455"/>
         <path d="M640 230 L1034 500" stroke-opacity="0.05"/>
     </g>
-    <!-- The walk. -->
-    <path d="M470 430 C560 400 600 330 650 300 S760 290 800 250 S860 140 880 120"
-          fill="none" stroke="url(#fade)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M650 300 C700 270 760 290 800 250 S860 140 880 120"
-          fill="none" stroke="#E0457E" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="880" cy="120" r="30" fill="#F2C230"/>
+    <!-- The mark, drawn large: two paths leave two homes, meet, and go on side by side. -->
+    <path d="M630 96 C630 236 762 246 762 316 V530" fill="none" stroke="#E0457E" stroke-width="24" stroke-linecap="round"/>
+    <path d="M918 84 C918 232 788 246 788 316 V530" fill="none" stroke="#F2C230" stroke-width="24" stroke-linecap="round"/>
+    <circle cx="630" cy="96" r="16" fill="#EEF2EF"/>
+    <circle cx="918" cy="84" r="16" fill="#EEF2EF"/>
 </svg>
 <div class="words">
-    <p class="mark">CITYROVA</p>
+    <div class="logo">
+    <p class="mark" aria-label="CITYROVA">CIT<svg class="mark__y" viewBox="18 12 64 75" aria-hidden="true"><path d="M24 18C24 37 44 39 44 53V82" fill="none" stroke="#E0457E" stroke-width="11" stroke-linecap="round"/><path d="M76 18C76 37 56 39 56 53V82" fill="none" stroke="#F2C230" stroke-width="11" stroke-linecap="round"/><circle cx="24" cy="18" r="6" fill="#EEF2EF"/><circle cx="76" cy="18" r="6" fill="#EEF2EF"/></svg>ROVA</p>
+        <p class="tag"><span>Walk.</span><span>Discover.</span><span>Connect.</span></p>
+    </div>
     <p class="line" id="line">Η πόλη σου, με τα πόδια<br>και με παρέα.</p>
 </div>
 <script>

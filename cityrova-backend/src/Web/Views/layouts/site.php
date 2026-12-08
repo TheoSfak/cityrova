@@ -43,7 +43,7 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
 <body class="<?= e($bodyClass) ?>">
 <?php if ($showAppBanner): ?>
     <aside class="app-banner" data-app-banner hidden>
-        <svg class="app-banner__icon" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#14324A"/><path d="M9 29c5-2 4-9 10-11s8 3 12-6" fill="none" stroke="#E0457E" stroke-width="3.5" stroke-linecap="round"/><circle cx="31" cy="12" r="3.5" fill="#F2C230"/></svg>
+        <?= brand_mark('icon', 'app-banner__icon') ?>
         <p class="app-banner__text"><strong>CITYROVA</strong><span><?= e(__('site.banner_text')) ?></span></p>
         <?php /* On a shared page the banner carries the page's referrer too (deferred deep link). */ ?>
         <a class="app-banner__cta" href="<?= e($playUrl ?? \Cityrova\Support\PlayStore::url()) ?>"><?= e(__('site.banner_cta')) ?></a>
@@ -52,8 +52,7 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
 <?php endif; ?>
 <header class="site-header" data-site-header>
     <a class="wordmark" href="<?= e(url('/')) ?>" aria-label="CITYROVA">
-        <svg viewBox="0 0 28 28" aria-hidden="true" class="wordmark__mark"><path d="M4 22c4-1.5 3-7.5 8-9s6.5 2.5 10-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="22.5" cy="7.5" r="3" class="wordmark__dot"/></svg>
-        <span>CITYROVA</span>
+        <?= brand_lockup() ?>
     </a>
     <?php /* Shown by site.js on narrow screens; without JavaScript the links simply wrap. */ ?>
     <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle hidden>
@@ -80,8 +79,7 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
 <footer class="site-footer">
     <div class="site-footer__inner">
         <div class="site-footer__brand">
-            <p class="site-footer__name">CITYROVA</p>
-            <p><?= e(__('site.footer_line')) ?></p>
+            <p class="site-footer__name" role="img" aria-label="CITYROVA. Walk. Discover. Connect."><?= brand_lockup() ?></p>
             <p><?= e(__('site.footer_europe')) ?></p>
         </div>
         <nav class="site-footer__cols" aria-label="<?= e(__('site.footer_nav')) ?>">

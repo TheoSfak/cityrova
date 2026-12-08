@@ -5,7 +5,7 @@
 import { tr } from './i18n.js';
 import {
     app, api, esc, name, cityName, show, goBack, onLeave, isCurrent, mediaUrl, leafletMap,
-    siteUrl, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly,
+    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly,
 } from './app.js';
 import { renderBlocked } from './social.js';
 
@@ -536,7 +536,7 @@ async function deleteSheet() {
 /** After signing in to an account that is waiting to be deleted: cancel, or sign out again. */
 export function viewPendingDeletion(arg = {}) {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         <h1 style="margin-top:2.5rem">${tr('Ο λογαριασμός σου διαγράφεται')}</h1>
         <p style="margin-top:1rem">${tr('Ζήτησες τη διαγραφή του λογαριασμού σου. Θα διαγραφεί οριστικά στις {date}.', { date: dateOnly(arg.date) })}</p>
         <p class="muted">${tr('Αν άλλαξες γνώμη, ακύρωσε τη διαγραφή· ο λογαριασμός σου θα είναι ξανά όπως ήταν.')}</p>

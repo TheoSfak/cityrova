@@ -109,3 +109,32 @@ function token_hash(string $token): string
 {
     return hash('sha256', $token);
 }
+
+/**
+ * The CITYROVA mark, inline: two paths leave two homes, meet, and go on side by side: the Y of CITY.
+ * 'light' for light backgrounds (pink and sea lanes, navy homes), 'dark' for dark ones (pink and lemon,
+ * chalk homes), 'icon' for the app icon on its navy tile. The same drawing as public/assets/img/brand/.
+ */
+function brand_mark(string $tone = 'light', string $class = ''): string
+{
+    [$second, $home] = $tone === 'light' ? ['#1C7C8C', '#14324A'] : ['#F2C230', '#EEF2EF'];
+    $box = $tone === 'icon' ? '0 0 100 100' : '18 12 64 75';
+    $tile = $tone === 'icon' ? '<rect width="100" height="100" rx="22" fill="#14324A"/>' : '';
+    return '<svg viewBox="' . $box . '"' . ($class !== '' ? ' class="' . e($class) . '"' : '') . ' aria-hidden="true" focusable="false">' . $tile
+        . '<path d="M24 18C24 37 44 39 44 53V82" fill="none" stroke="#E0457E" stroke-width="11" stroke-linecap="round"/>'
+        . '<path d="M76 18C76 37 56 39 56 53V82" fill="none" stroke="' . $second . '" stroke-width="11" stroke-linecap="round"/>'
+        . '<circle cx="24" cy="18" r="6" fill="' . $home . '"/><circle cx="76" cy="18" r="6" fill="' . $home . '"/></svg>';
+}
+
+/** The CITYROVA wordmark with the mark as its Y. Screen readers hear "CITYROVA" from the link around it. */
+function brand_wordmark(string $tone = 'light'): string
+{
+    return '<span class="brand-word" aria-hidden="true">CIT' . brand_mark($tone, 'brand-word__y') . 'ROVA</span>';
+}
+
+/** The full logo: the wordmark, and under it "Walk. Discover. Connect." spread to the wordmark's width. */
+function brand_lockup(string $tone = 'light'): string
+{
+    return '<span class="brand-lockup" aria-hidden="true">' . brand_wordmark($tone)
+        . '<span class="brand-lockup__tag"><span>Walk.</span> <span>Discover.</span> <span>Connect.</span></span></span>';
+}

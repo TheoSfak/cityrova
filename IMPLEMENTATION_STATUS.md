@@ -2091,3 +2091,27 @@ The owner decided that CITYROVA is for all of Europe, not only Greece: the user 
 - "Find my city" from the phone's location was not built.
 - Admin challenge times are still typed in Greek time.
 - Not looked at on a real phone.
+
+## After Phase 10: the new logo, "Two paths, one walk" ✅ (checked in the browser, in the share images and on the Android emulator; not yet on a real phone)
+
+The owner asked for a catchier, cleverer logo and a new app icon. Out of six drawn concepts, the owner chose "Two paths, one walk", then asked for the full logo to carry "Walk. Discover. Connect." under the name.
+
+**The mark:** two paths (pink and lemon on dark backgrounds, pink and sea on light ones) leave two homes, meet, and go on side by side. It is the Y of CITYROVA, and Y is also "yes", the app's "I'm in!". A small gap keeps the two lanes two people. While building it, the drawn concept turned out to read as an upside-down Y at small sizes, so the homes are now at the top and the shared path runs down.
+
+**Master files** (`cityrova-backend/public/assets/img/brand/`): `icon.svg` (on its navy tile; also the favicon), `mark-on-light.svg`, `mark-on-dark.svg`, `mark-mono.svg`, and the full logo as `logo-on-light.png` and `logo-on-dark.png` (1600 × 560, see-through, drawn from `cityrova-app/store-art/logo.html` by `npm run store-art`).
+
+**Where it is now**
+- **Website:** the header and footer show the full logo (`brand_lockup()` in `src/helpers.php`; `brand_mark()` and `brand_wordmark()` too); the tagline spreads to the wordmark's width and stays at 11 px or more on a phone. The Android banner and the favicon use the new icon.
+- **Share images:** the wordmark with the new Y and the tagline under it (`OgImageService::drawMark()`, drawn with GD). `VERSION` went to 3, so every cached share image is drawn again; the two default images were redrawn.
+- **Android:** the adaptive icon (navy background, the mark inside the 66 dp safe circle), the one-colour themed icon, and the splash screen. The app's own screens show the full logo above their content.
+- **Google Play:** the 512 px icon and both feature graphics (the mark drawn large, the full logo, the line).
+- `scripts/store-art.mjs` now renders with a see-through background where a page draws nothing.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Browser: header and footer at desktop width and at 375 px (no sideways scrolling).
+- Emulator (debug build): the splash screen and the sign-in screen show the new mark and logo. The launcher's app drawer could not be opened by remote swipe, so the home-screen icon itself was not seen there.
+
+**Not done**
+- The Play listing screenshots still show the old wordmark inside the app; take new ones before uploading (`docs/PLAY_RELEASE.md`).
+- Not looked at on a real phone.

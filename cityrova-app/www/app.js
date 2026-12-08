@@ -266,6 +266,12 @@ const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 /** A page of the website (terms, privacy), in the app's language. */
 const siteUrl = (path) => store.api.replace(/\/api\/v1\/?$/, '') + path + (locale === 'en' ? '?lang=en' : '');
 
+/** The CITYROVA wordmark: CIT, the mark as its Y (two paths that meet and go on side by side), ROVA. */
+const WORDMARK = '<strong role="img" aria-label="CITYROVA">CIT<svg class="brand__y" viewBox="18 12 64 75" aria-hidden="true">'
+    + '<path d="M24 18C24 37 44 39 44 53V82" fill="none" stroke="#E0457E" stroke-width="11" stroke-linecap="round"/>'
+    + '<path d="M76 18C76 37 56 39 56 53V82" fill="none" stroke="#1C7C8C" stroke-width="11" stroke-linecap="round"/>'
+    + '<circle cx="24" cy="18" r="6" fill="#14324A"/><circle cx="76" cy="18" r="6" fill="#14324A"/></svg>ROVA</strong>';
+
 /** The latest date of birth of someone who is 18 today, as YYYY-MM-DD. */
 function adultBefore() {
     const d = new Date();
@@ -292,7 +298,7 @@ function fieldErrors(form, fields) {
 
 function viewLogin(arg = {}) {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         ${arg.notice ? `<p class="notice" style="margin-top:1.5rem">${esc(arg.notice)}</p>` : ''}
         <h1 style="margin-top:2.5rem">${tr('Σύνδεση')}</h1>
         <form id="login" novalidate>
@@ -384,7 +390,7 @@ async function googleSignIn(btn, err) {
 /** A new account through Google: the same 18+ declaration, date of birth and consents as the email sign-up. */
 function viewGoogleFinish(arg = {}) {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         <h1 style="margin-top:2rem">${tr('Λίγα ακόμα')}</h1>
         <p class="muted" style="margin-top:0.5rem">${tr('Φτιάχνουμε λογαριασμό με το Google σου. Το CITYROVA είναι για ενήλικες, 18 ετών και πάνω.')}</p>
         <form id="google-finish" novalidate>
@@ -528,7 +534,7 @@ async function resendVerification(email, btn, err) {
 
 function viewRegister(arg = {}) {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         <h1 style="margin-top:2rem">${tr('Δημιουργία λογαριασμού')}</h1>
         <p class="muted small" style="margin-top:0.5rem">${tr('Το CITYROVA είναι για ενήλικες, 18 ετών και πάνω.')}</p>
         <form id="register" novalidate>
@@ -622,7 +628,7 @@ function viewRegister(arg = {}) {
 function viewCheckEmail(arg = {}) {
     const email = arg.email || '';
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         <div class="auth-mail" aria-hidden="true">✉️</div>
         <h1>${tr('Έλεγξε το email σου')}</h1>
         <p style="margin-top:0.8rem">${tr('Αν το {email} δεν έχει ήδη λογαριασμό, σου στείλαμε σύνδεσμο επιβεβαίωσης. Άνοιξέ τον και μετά συνδέσου εδώ.', { email: `<strong>${esc(email)}</strong>` })}</p>
@@ -640,7 +646,7 @@ function viewCheckEmail(arg = {}) {
 
 function viewForgot(arg = {}) {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span></div>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
         <h1 style="margin-top:2rem">${tr('Νέος κωδικός')}</h1>
         <p class="muted" style="margin-top:0.5rem">${tr('Γράψε το email του λογαριασμού σου. Θα σου στείλουμε σύνδεσμο για να ορίσεις νέο κωδικό.')}</p>
         <form id="forgot" novalidate>
@@ -672,7 +678,7 @@ function viewForgot(arg = {}) {
 
 function viewHome() {
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>Walk. Discover. Connect.</span>
+        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span>
             <button type="button" class="bell" data-go="notifications" aria-label="${tr('Ειδοποιήσεις')}"><span aria-hidden="true">🔔</span><b class="badge" id="note-badge" hidden></b></button></div>
         <nav class="chips home-chips" aria-label="${tr('Συντομεύσεις')}">
             <button type="button" data-go="compose">✏️ ${tr('Νέα ανάρτηση')}</button>
@@ -916,7 +922,7 @@ function renderRecorder() {
     const active = s.state === 'recording' || s.state === 'paused';
     const paceNow = s.distanceMeters > 50 ? (s.elapsedMs / 1000) / (s.distanceMeters / 1000) : null;
     app.innerHTML = `
-        <div class="brand"><strong>CITYROVA</strong><span>${active ? '' : tr('Έτοιμος για βόλτα;')}</span></div>
+        <div class="brand">${WORDMARK}<span class="brand__note">${active ? '' : tr('Έτοιμος για βόλτα;')}</span></div>
         <section class="recorder">
             <div class="dial ${s.state === 'paused' ? 'dial--paused' : ''}">
                 <p class="state state--${esc(s.state)}"><i></i>${s.state === 'recording' ? tr('Καταγραφή') : s.state === 'paused' ? tr('Παύση') : tr('Έτοιμο')}</p>
@@ -2111,7 +2117,7 @@ function viewSettings() {
 
 export {
     app, api, esc, name, cityName, show, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
-    siteUrl, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps,
+    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps,
 };
 
 // ------------------------------------------------------------------ boot

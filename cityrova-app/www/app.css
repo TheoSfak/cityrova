@@ -77,9 +77,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 .notice { background: var(--paper); border-left: 4px solid var(--lemon); padding: 0.8rem 1rem; border-radius: 0 12px 12px 0; margin-top: 1rem; }
 
 /* ---------- brand */
-.brand { display: flex; align-items: baseline; gap: 0.6rem; }
-.brand strong { font-size: 1.05rem; letter-spacing: 0.16em; }
-.brand span { color: var(--ink-soft); font-size: 0.9rem; }
+/* The full logo: the wordmark (its Y is the mark), and under it the tagline spread to the wordmark's width. */
+.brand { display: grid; justify-content: start; row-gap: 0.3rem; }
+.brand strong { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1; display: inline-flex; align-items: baseline; }
+.brand__y { width: .62em; height: .73em; margin: 0 .12em 0 .02em; flex: none; }
+.brand span { color: var(--ink-soft); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; text-align: justify; text-align-last: justify; padding-right: 0.13rem; white-space: nowrap; }
+.brand span:not(.brand__note) { width: 0; min-width: 100%; } /* the wordmark alone sets the width */
+.brand span.brand__note { font-size: 0.9rem; font-weight: 400; letter-spacing: 0; text-align: left; text-align-last: auto; white-space: normal; }
 
 /* ---------- recorder: the live distance is the one loud element */
 .recorder { display: grid; gap: 1.5rem; margin-top: 1.25rem; }

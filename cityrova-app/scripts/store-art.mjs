@@ -1,13 +1,14 @@
 // Draws the Google Play store art from the pages in store-art/ with a headless Edge or Chrome:
 //   fastlane/metadata/android/<locale>/images/icon.png              512×512, 32-bit PNG (Play asks for alpha)
 //   fastlane/metadata/android/<locale>/images/featureGraphic.png    1024×500, 24-bit PNG (Play refuses alpha)
+//   ../cityrova-backend/public/assets/img/brand/logo-on-{light,dark}.png   1600×560, the full logo, with alpha
 // The phone screenshots are taken on the emulator, not here (docs/PLAY_RELEASE.md says how); this only drops the
 // alpha channel the emulator gives them, since Play refuses it.
 // Run: npm run store-art      (BROWSER=path\to\chrome.exe picks the browser)
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -37,6 +38,7 @@ function render(page, width, height) {
     rmSync(out, { force: true });
     const r = spawnSync(browser, [
         '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--no-first-run',
+        '--default-background-color=00000000', // see-through where a page draws nothing (the logo files)
         `--user-data-dir=${join(work, 'profile')}`, `--window-size=${width},${height}`, `--screenshot=${out}`, page,
     ], { stdio: 'ignore', timeout: 60000 });
     if (!existsSync(out)) throw new Error(`the browser drew nothing for ${page} (exit ${r.status})`);
@@ -137,12 +139,17 @@ function write(file, image, alpha, want) {
     if (image.width !== want[0] || image.height !== want[1]) throw new Error(`${file}: drawn ${image.width}×${image.height}, not ${want.join('×')}`);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, encode(image, alpha));
-    console.log(`  ${file.slice(root.length + 1).replaceAll('\\', '/')}  ${want.join('×')}${alpha ? ', with alpha' : ''}`);
+    console.log(`  ${relative(root, file).replaceAll('\\', '/')}  ${want.join('×')}${alpha ? ', with alpha' : ''}`);
 }
 
 try {
     const art = (name) => pathToFileURL(join(root, 'store-art', name)).href;
     const icon = decode(render(art('icon.html'), 512, 512));
+    // The full logo for use anywhere else (print, social posts, press), on a see-through background.
+    const brand = join(root, '..', 'cityrova-backend', 'public', 'assets', 'img', 'brand');
+    for (const tone of ['light', 'dark']) {
+        write(join(brand, `logo-on-${tone}.png`), decode(render(art('logo.html') + '?tone=' + tone, 1600, 560)), true, [1600, 560]);
+    }
     for (const [locale, lang] of Object.entries(LOCALES)) {
         const images = join(root, 'fastlane', 'metadata', 'android', locale, 'images');
         write(join(images, 'icon.png'), icon, true, [512, 512]);
