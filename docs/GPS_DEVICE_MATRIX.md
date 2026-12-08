@@ -2,7 +2,7 @@
 
 The walk recorder is native: a foreground service of type `location` with FusedLocationProvider, an SQLite buffer and batched sync (see `IMPLEMENTATION_STATUS.md`, Phase 4).
 
-This file is the test plan for real phones and the record of what has been run. Only the emulator row has results so far. **No real device has been tested yet.**
+This file is the test plan for real phones and the record of what has been run. The cases below are also section C of [PHONE_TEST_SHEET.md](PHONE_TEST_SHEET.md), the run sheet that covers everything else to try on a phone. Only the emulator row has results so far. **No real device has been tested yet.**
 
 ## Devices to cover before the Play production track
 

@@ -166,7 +166,7 @@ Use the same Google Cloud project as Firebase: a Firebase project is one. Open c
 - `npm run release-check` ends with "Ready to build the release bundle".
 - `preflight` ends with "Ready for production".
   - Its only `missing` lines are optional: Apple Universal Links until the iOS app ships, plus anything you chose not to switch on.
-- Go through [PLAY_RELEASE.md](PLAY_RELEASE.md) section 4 (Play Console: app content, Data safety, store listing), then the one-phone test sheet (Phase 10, step 8).
+- Go through [PLAY_RELEASE.md](PLAY_RELEASE.md) section 4 (Play Console: app content, Data safety, store listing), then the one-phone test sheet, [PHONE_TEST_SHEET.md](PHONE_TEST_SHEET.md).
 - The Data safety answers already include the push token. If you leave push off, they still hold: the token is listed as collected only when push is on.
 
 **What the reports cannot see:**

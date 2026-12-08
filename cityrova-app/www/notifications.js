@@ -256,7 +256,7 @@ async function pushCard(box) {
         box.innerHTML = `<div class="notice">
             <p>${tr('Θες να μαθαίνεις αμέσως για προσκλήσεις, σχόλια και βόλτες, ακόμη κι όταν η εφαρμογή είναι κλειστή;')}</p>
             <p class="muted small">${tr('Στην κλειδωμένη οθόνη δεν φαίνεται το περιεχόμενο. Δεν στέλνουμε ποτέ τοποθεσίες.')}</p>
-            <button type="button" class="button button--route" data-push style="margin-top:0.6rem">${tr('Ενεργοποίηση ειδοποιήσεων')}</button></div>`;
+            <button type="button" class="button button--route" data-push style="margin-top:0.6rem">${tr('Άνοιξε τις ειδοποιήσεις')}</button></div>`;
         box.querySelector('[data-push]').addEventListener('click', async () => {
             const r = await Push.requestPermissions().catch(() => null);
             if (r?.receive === 'granted') {

@@ -159,7 +159,7 @@ Missing FCM push or Google sign-in is a warning. Run it on the server before eve
 - No external penetration test, and no dependency CVE feed for PHP. The backend has no Composer runtime dependencies.
 - `npm audit` flags packages inside `@capacitor/cli`, which is a build-time tool and not shipped in the APK.
 - Rate limits were tested for the documented endpoints only. A WAF or reverse-proxy limit is still advisable in production.
-- Real-device checks: see `GPS_DEVICE_MATRIX.md`.
+- Real-device checks: `PHONE_TEST_SHEET.md` (lock-screen privacy of pushes, privacy zones, links), with the recorder cases in `GPS_DEVICE_MATRIX.md`.
 - (Phase 8) The iOS app has never been compiled or run; its review here is of the source only.
 - (Phase 9) Nothing checks the app's templates for unescaped values automatically; finding 4 was caught by a manual sweep. An HTML-escaping lint, or moving screens to a template helper that escapes by default, would catch the next one.
 - (Phase 10) The nginx, PHP-FPM and systemd files and the server guide's commands have not run on Ubuntu yet; the first install is their test.

@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–7 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–8 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1887,3 +1887,49 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **The launcher icon is not seen in a launcher.** App info shows it, but a launcher home screen or app drawer does not (the emulator's gestures do not open the drawer).
 - **Not tried on a real phone:** the themed (monochrome) icon and the notification icon. Both go on the step 8 sheet.
 - **The Google sign-in claim on the home page** stays until switch-on.
+
+### Step 8: One real-phone test sheet ✅ (the sheet is written; running it is the owner's step, on a phone)
+
+**`docs/PHONE_TEST_SHEET.md`**: everything still to try on a real Android phone, in one pass.
+- **What it gathers:**
+  - the twelve recorder cases of `GPS_DEVICE_MATRIX.md`;
+  - every "not tried on a real phone" item from Phases 4–10;
+  - the phone checks at the end of each part of `OWNER_SWITCH_ON.md`.
+- **Layout:** a header for the phone, Android version, build and server, then 56 rows: 53 tests, and three notes on what to do when something fails or at the end. Each row says what to do and what should happen, with Pass, Fail and Notes columns. The sections are:
+  - **A, install and first launch:** the launcher icon, the themed icon, the splash, the language, the sign-up and reset emails opened on the phone;
+  - **B, Google sign-in:** a new account, signing in again, an existing email account, deleting a Google-only account, and what error 10 means;
+  - **C, the recorder:** G1–G11 in order, plus the maker's battery settings;
+  - **D, walk extras:** Moments with the camera, the Story Card share sheet, cheers, co-walks, sharing where you walk;
+  - **E, push:** the permission, the status-bar icon, lock-screen privacy, a tap from a closed app, a tap on something deleted, a ping, an invitation and a cheer, a password reset removing the token, and where to look when nothing arrives;
+  - **F, photos and social screens:** the profile photo picker, camera posts, chat photos and deleting a message, club pictures, the meeting point, report and block, editing a comment, Greeklish search;
+  - **M, maps:** the tile seams and mobile data;
+  - **H, stability and account:** the WebView crash seen on the emulator, the largest font size, the data export, signing out everywhere, deleting the account;
+  - **L, links:** App Link verification, each link type, and the install referrer.
+- **What each row needs:** the sheet says which sections need the Play install (Google sign-in, App Links and the referrer check the signature), and which need the owner's accounts switched on. It also says what the second account is for.
+- **After the run:** how the results go into the matrix's Results table (C1–C12 and L1–L3 are G1–G12).
+- **Several phones:** the matrix still asks for a phone from each maker group before the production track. Each one needs section C; the rest needs only one phone.
+- **Linked from:** `PLAY_RELEASE.md` (release tracks), `OWNER_SWITCH_ON.md` (after all four), `GPS_DEVICE_MATRIX.md` and `SECURITY_AUDIT.md`.
+
+**Each row checked against the app.** Writing the expected results from the code, not from memory, corrected several first drafts:
+- data export and account deletion are in the Safety Center, not Settings;
+- the app shows no version number;
+- a Google sign-in with an existing account's email links to that account;
+- a Story Card is shared through Android's share sheet, not saved by the app;
+- co-walking needs Walking Buddies.
+
+**Found and fixed: the push button said "Unmute" in English.**
+- **The bug:** the notifications screen's «Ενεργοποίηση ειδοποιήσεων» (turn on notifications) used the same Greek text as unmuting a conversation, so English showed "Unmute".
+- **The fix:** the push card now has its own text, «Άνοιξε τις ειδοποιήσεις» / "Turn on notifications". The conversation keeps "Unmute".
+- **Checked:** the translation check passes, and both English texts resolve. The card itself appears only in a build with Firebase, so it was not seen on the emulator.
+
+**Found, not changed (for the owner to decide):**
+- **No change-password screen in the app.** The API has one (`POST /profile/me/password`), and the website has only "forgot password". A signed-in person changes the password by resetting it.
+- **Lock-screen privacy depends on the phone's own setting.** Push notifications use a channel marked private, which hides their text on a secure lock screen. But when the person chose "show sensitive content", Android shows it. The app's sentence «Στην κλειδωμένη οθόνη δεν φαίνεται το περιεχόμενο» may then be too strong. Row E3 records what the phone does.
+
+**Tested**
+- `npm run check` ok; full server suite 190 passed, 0 failed.
+- **No emulator run:** the sheet is for a phone. The only app change is one text, shown only with Firebase.
+
+**Not done / known gaps**
+- **Nothing on the sheet has been run:** that needs a phone, and for most sections the owner's accounts.
+- **iPhone:** not on this sheet. `IOS_RELEASE.md` has its own cases for when the iOS app is built.

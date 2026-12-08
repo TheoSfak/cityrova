@@ -791,6 +791,7 @@ export const EN = {
     'Θες να μαθαίνεις αμέσως για προσκλήσεις, σχόλια και βόλτες, ακόμη κι όταν η εφαρμογή είναι κλειστή;': 'Want to hear about invitations, comments and walks straight away, even when the app is closed?',
     'Στην κλειδωμένη οθόνη δεν φαίνεται το περιεχόμενο. Δεν στέλνουμε ποτέ τοποθεσίες.': 'The lock screen does not show what they say. We never send locations.',
     'Οι ειδοποιήσεις είναι ανοιχτές.': 'Notifications are on.',
+    'Άνοιξε τις ειδοποιήσεις': 'Turn on notifications',
     '+0, όριο ημέρας': '+0, daily limit reached',
     '1 πόντος': '1 point',
     '10 βόλτες': '10 walks',

@@ -123,7 +123,7 @@ Everything for the listing is in `cityrova-app/fastlane/metadata/android/`, one 
    - Open a `/r/…` link from Chrome.
    - Tap a page's "Get it on Google Play" button on a phone without the app, install, sign in, and confirm the shared item opens (Install Referrer).
 2. **Closed testing:** new personal developer accounts need at least 12 testers for 14 days before production access.
-3. Complete the real-device runs in `GPS_DEVICE_MATRIX.md`.
+3. Run `PHONE_TEST_SHEET.md` on one phone from the internal-testing install. Then run its section C (the recorder) on a phone from each group in `GPS_DEVICE_MATRIX.md`, and fill in that file's Results table.
 4. **Production:** staged rollout (e.g. 10 % → 50 % → 100 %).
 
 ## 5. What has been verified here

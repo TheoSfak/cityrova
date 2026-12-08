@@ -1,0 +1,145 @@
+# CITYROVA one-phone test sheet (Phase 10)
+
+Everything so far has run on the emulator only. This sheet covers, in one pass on a real Android phone:
+- the walk-recorder cases of [GPS_DEVICE_MATRIX.md](GPS_DEVICE_MATRIX.md) (G1–G12);
+- every item that Phases 7–10 left "not tried on a real phone";
+- the steps from [OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) that only a phone can confirm.
+
+Print it, or copy it per phone, and tick **Pass** or **Fail** on each row. Write what you saw under **Notes**, especially for a failure: the time, the screen, and what you did just before.
+
+## Before you start
+
+| | |
+|---|---|
+| Phone (maker, model) | |
+| Android version, and the maker's skin (One UI, HyperOS…) | |
+| App version (phone Settings → Apps → CITYROVA, at the bottom) | |
+| Installed from | ☐ Play internal testing ☐ debug build |
+| Server | ☐ cityrova.gr ☐ other: |
+| Date and tester | |
+
+**You need:**
+- **The phone,** with the app installed from **Play internal testing** ([PLAY_RELEASE.md](PLAY_RELEASE.md) §4).
+  - A debug build is enough for sections C, D, F, G and H.
+  - Sections A, B, E and the links in section L need the Play install: Play signs it, and Google sign-in, App Links and the install referrer check that signature.
+- **The owner's accounts switched on** ([OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md)):
+  - push (section E);
+  - Google sign-in (section B);
+  - mail (the sign-up link in section A).
+- **A second account** for the other side of social actions (following, cheering, inviting). Use a second phone, or the website in a computer's browser.
+- **A known walking route** of 1–3 km, measured on a map, for the distance check in G2.
+- **About two hours,** of which an hour is walking. Sections C and D can be done on the same walks.
+
+**Never use real people's data.** Use the two test accounts only, and delete them at the end (H6) unless you keep them for the next run.
+
+Legend: tick one of Pass or Fail. Leave both empty for a row you could not run, and say why under Notes.
+
+## A. Install, icon, first launch
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| A1 | Install from the Play internal-testing link. Look at the icon in the app drawer and on the home screen. | The CITYROVA mark (pink line, lemon sun) on navy, shaped like the phone's other icons. Not Capacitor's blue X. | ☐ | ☐ | |
+| A2 | Android 13 and later: turn on themed icons (Wallpaper & style → Themed icons). | The CITYROVA icon follows the theme colour with the same mark, like the other themed icons. | ☐ | ☐ | |
+| A3 | Open the app. | A navy screen with the mark, then the sign-in screen. No white flash, no Capacitor logo. | ☐ | ☐ | |
+| A4 | With the phone set to English, open the app. Then set the phone to Greek and open it again. Then pick a language in the app's Settings. | The app follows the phone's language (English or Greek). The choice in Settings overrides the phone. | ☐ | ☐ | |
+| A5 | Create an account with email: the form, the 18+ declaration, the consents, then the email. Open the link from the email **on the phone**. | The email arrives within a minute or two, in the app's language. The link opens the website in the browser and says the email is verified. Back in the app, sign-in works. | ☐ | ☐ | |
+| A6 | Sign out, then "Forgot password". Use the email link, then sign in with the new password. | The email arrives. The new password works and the old one does not. | ☐ | ☐ | |
+
+## B. Google sign-in
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| B1 | On the sign-in screen, "Continue with Google" with a Google account that has no CITYROVA account. | The phone's account picker, then the short form for a new account (18+ and consents), then the Feed. | ☐ | ☐ | |
+| B2 | Sign out, then "Continue with Google" again with the same Google account. | You are signed straight in, with no form. | ☐ | ☐ | |
+| B3 | "Continue with Google" with a Google account whose email already has a CITYROVA account made with email (from A5). | You are signed in to that same account (Google has verified the email), with its posts and walks. No second account is made. Signing in with the email and password still works too. | ☐ | ☐ | |
+| B4 | The Google-only account from B1: Profile → Safety Center → Delete account. | Since there is no password, it asks you to type DELETE. It shows the grace period and the exact date before you confirm. Afterwards you are signed out. | ☐ | ☐ | |
+| B5 | If any step fails with "Developer console is not set up correctly" (error 10): | The SHA-1 of the key that signed this build has no Android OAuth client ([OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) §4.4). Note which build it was. | — | — | |
+
+## C. The walk recorder (GPS_DEVICE_MATRIX G1–G11)
+
+After each walk, check it in the app (Profile → All my walks): distance, time and the private and shareable lines. A developer can also look at `walking_sessions` on the server.
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| C1 (G1) | First walk on a fresh install: tap Walk → Start. Allow location "While using the app", with precise location on. Then allow notifications. | The walk starts. An ongoing "recording" notification shows, with the CITYROVA status-bar icon. | ☐ | ☐ | |
+| C2 (G1) | Clear the app's data or reinstall. Start a walk, allow location, but **deny notifications**. Walk 5 minutes and finish. | The walk records and finishes normally. There is no recording notification. | ☐ | ☐ | |
+| C3 (G2) | Walk your known route for 30 minutes, with the screen off and the phone in a pocket. | No gap over 60 s in the line. The distance is within ±5 % of the route's length. | ☐ | ☐ | |
+| C4 (G3) | During a walk, keep the phone still for 10 minutes (sitting on a bench), then walk on. | The walk is not cut or marked "interrupted". The line resumes when you move. | ☐ | ☐ | |
+| C5 (G4) | During a walk: switch apps, take photos with the camera app, lock and unlock several times. | Recording continues and the line has no gaps. | ☐ | ☐ | |
+| C6 (G5) | During a walk, swipe the app away from Recents. Walk 5 minutes, then open the app. | The notification stays and recording continues. The app shows the same walk still running. | ☐ | ☐ | |
+| C7 (G6) | During a walk, restart the phone. Unlock it and open the app. | The app recovers the walk and lets you finish it. If the walk cannot be recovered, it is finished as "interrupted" on the server after 24 h. | ☐ | ☐ | |
+| C8 (G7) | During a walk, turn on airplane mode for 10 minutes, then turn it off. Finish. | Finishing succeeds with no "points missing" error. The line covers the airplane-mode stretch. | ☐ | ☐ | |
+| C9 (G8) | Pause for 5 minutes, move about 200 m (or ride a bus stop), resume, and finish. | The line has two pieces. The distance does not include the paused stretch. | ☐ | ☐ | |
+| C10 (G9) | Note the battery %, walk 60 minutes, note it again. | Under about 8 % for the hour on a mid-range phone. Write the actual figure. | ☐ | ☐ | |
+| C11 (G10) | Start a walk indoors or between tall buildings, then go out. | No jump to a wrong place at the start. The shareable (pink) line leaves out the first and last 200 m. | ☐ | ☐ | |
+| C12 (G11) | Safety Center → Privacy zones: add one around your home on the map. Then walk from home, finish, and publish the walk publicly. | The pink line has no points inside the zone. The public page (the "Public page" address shown on the walk, opened in a browser) and the Story Card show only the pink line. | ☐ | ☐ | |
+| C13 | Remove the app's battery restrictions if the phone has them (Samsung: Battery → Background usage limits; Xiaomi: Autostart and Battery saver → No restrictions), then repeat C3 if it failed. | Write down which setting made the difference. It belongs in a help page for that maker. | ☐ | ☐ | |
+
+## D. Walk extras
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| D1 | During a walk, add a Moment with a photo taken **with the camera**. Add another from the gallery. | Android's camera and photo picker open, and both photos appear in the walk's Moments. | ☐ | ☐ | |
+| D2 | On a finished walk: Story Card, then share it to another app (Instagram Stories, Messages). | Android's share sheet opens with the image: only the pink line, never the start or end, with the distance and time. The other app receives it. | ☐ | ☐ | |
+| D3 | With the second account live-walking: cheer from the first account. Also the other way round. | The walker sees the cheer during the walk. With push on, it arrives as a notification too (E). | ☐ | ☐ | |
+| D4 | Co-walk: make the two accounts Walking Buddies (each follows the other). After a walk, add the second account with "Add a companion", and accept from the second account. | The walk becomes shared once accepted, and the shared post appears in the second account's feed with the pink line only. | ☐ | ☐ | |
+| D5 | During a walk, «Δείξε πού περπατάς» / "Share where you walk" with the second account, and follow it from there for 5 minutes. | The second account sees the dot move. It may be up to about 40 s behind. Sharing stops when the walk ends. | ☐ | ☐ | |
+
+## E. Push notifications (needs Firebase switched on)
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| E1 | Open the bell (notifications screen). On Android 13 and later, tap «Άνοιξε τις ειδοποιήσεις» / "Turn on notifications". | Android asks for permission. After "Allow", the card says notifications are on. | ☐ | ☐ | |
+| E2 | Close the app. From the second account, follow the first. | A notification arrives within a few seconds. In the status bar it shows the white CITYROVA mark, not a grey square. The colour is pink. | ☐ | ☐ | |
+| E3 | Set a PIN or pattern. Lock the phone and get another notification (a comment, a group walk invitation). Look at the lock screen twice: with the phone's lock-screen setting to hide sensitive content, and to show it. | Hidden: the lock screen shows only that CITYROVA has a notification, without names or walk titles. Unlocked, the text shows. **Write down what shows with the setting on "show":** the app promises «Στην κλειδωμένη οθόνη δεν φαίνεται το περιεχόμενο» (the lock screen does not show what notifications say), and Android may still show it when the person chose to. | ☐ | ☐ | |
+| E4 | With the app fully closed (swiped away), tap a notification. | The app opens on what it is about (the person, the post, the group walk), and the notification is marked read in the bell. | ☐ | ☐ | |
+| E5 | From the second account, comment on a post, then delete the post. On the first phone, tap that notification. | A clear message that the post is no longer there, not a blank screen or a bare "not found". | ☐ | ☐ | |
+| E6 | Try one of each: a ping («Πάμε μια βόλτα;» / "Up for a walk?") with "I'm in!", a group walk invitation and a cheer. | Each arrives as a notification and opens the right screen. | ☐ | ☐ | |
+| E7 | Reset the password with "Forgot password" (the app has no change-password screen yet). Get a notification from the second account. Then sign in again on the phone and get another. | The reset signs the phone out and removes its push token, so the first one does not arrive as a push. After signing in, the next one does. | ☐ | ☐ | |
+| E8 | If nothing arrives: | On the server, `journalctl -u cityrova-worker`, then `storage/logs/`. Note what you find. | — | — | |
+
+## F. Photos and the social screens
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| F1 | Edit profile → photo. Choose one from the gallery, then try choosing several. | The picker opens. With several chosen, the first is used. The photo shows on the profile. | ☐ | ☐ | |
+| F2 | New post with a photo taken with the camera. | The post appears in the feed with the photo. | ☐ | ☐ | |
+| F3 | Group walk chat and a direct message: send a photo. Delete your own chat message. | Photos send and show on both phones. The deleted message disappears for both. | ☐ | ☐ | |
+| F4 | Create a club with a picture. | The picture shows on the club page and in Discover. | ☐ | ☐ | |
+| F5 | Create a group walk with a meeting point on the map. Join it from the second account. | The second account sees the exact meeting point only after joining. | ☐ | ☐ | |
+| F6 | Report a post from the second account, then block its author from the thank-you screen. Unblock from Safety Center. | The report reaches `/admin/moderation`. The author's posts leave the feed while blocked and come back after unblocking. | ☐ | ☐ | |
+| F7 | Comment, then edit the comment. | The comment changes and shows "edited". | ☐ | ☐ | |
+| F8 | People search: type a name in Greeklish ("niki" for «Νίκη»). | The person is found. | ☐ | ☐ | |
+
+## G. Maps
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| M1 | Map → My areas, The city and Curated. Pan and zoom each. | Tiles load with no white lines between them, and panning is smooth. The city map shows only areas, with no numbers and no walks' start or end. | ☐ | ☐ | |
+| M2 | Map tiles on mobile data, not Wi-Fi. | They load within a few seconds. Note if the tile server is slow. | ☐ | ☐ | |
+
+## H. Account and stability
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| H1 | Press Home, use other apps for 10 minutes or more, then come back to CITYROVA. Repeat a few times during the day. | The app comes back where you were, or reloads to the Feed still signed in. **Watch for a crash:** on the emulator, Android System WebView once crashed after Home. If it happens, note the WebView version (Settings → Apps → Android System WebView). | ☐ | ☐ | |
+| H2 | Turn the phone's font size to the largest, then open Feed, a group walk and Settings. | Text grows and nothing important is cut off or overlaps. | ☐ | ☐ | |
+| H3 | Profile → Safety Center → Request my data. | The "your data is ready" notification arrives. The file downloads and opens. | ☐ | ☐ | |
+| H4 | Settings → Sign out of all devices (with the second phone or the website signed in to the same account). | Every other session is signed out. | ☐ | ☐ | |
+| H5 | Profile → Safety Center → Delete account (the email account). | It asks for the password, and shows the grace period and the exact date **before** you confirm. | ☐ | ☐ | |
+| H6 | At the end, delete both test accounts (H5), unless you keep them for the next run. | — | — | — | |
+
+## L. Links from outside the app (needs the Play install and the live domain)
+
+| # | What to do | What should happen | Pass | Fail | Notes |
+|---|---|---|---|---|---|
+| L1 | With the phone on USB, run `adb shell pm get-app-links gr.cityrova.app`. | `cityrova.gr: verified`. If it says `1024` or `legacy_failure`, `assetlinks.json` does not have the Play signing key's SHA-256 ([OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) §1). | ☐ | ☐ | |
+| L2 | From Messages or Gmail, tap links to a shared route (`/r/…`), a group walk (`/walks/…`), a club (`/clubs/…`), a city (`/explore/…`) and a profile (`/@…`). | Each opens in the app on the right screen, without asking which app to use. | ☐ | ☐ | |
+| L3 | Uninstall the app. Open a club link in Chrome and tap "Get it on Google Play". Install, open, sign in. | After sign-in, the app opens that club (the install referrer). | ☐ | ☐ | |
+
+## After the run
+
+- **Results:** copy the G1–G12 results into the Results table of [GPS_DEVICE_MATRIX.md](GPS_DEVICE_MATRIX.md). That is C1–C12, with L1–L3 as G12: a row per phone.
+- **Failures:** keep this sheet with its notes. A failure becomes a fix in the code; this sheet is the bug report.
+- **The device matrix** asks for a phone from each group (Samsung, Xiaomi, Oppo/Realme, an old Android, a low-end phone) before the production track. Each one needs at least section C. The rest needs only one phone.
+- **iPhone:** when the iOS app is built, run cases I1–I9 of [IOS_RELEASE.md](IOS_RELEASE.md) as well.
