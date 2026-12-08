@@ -2497,3 +2497,46 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Not tested here**
 - A database login limited to its own database could not be set up locally: XAMPP's own `mysql.db` grants table is damaged (Aria "wrong checksum", and its automatic repair failed). That damage predates this work. The "database already exists" path did run with root.
 - The installer was not run on Linux as root, with the `chown` steps. That happens on the first real install.
+
+## After Phase 10: the installer in a browser
+
+**What changed**
+- New `/install` page (`src/Install/WebInstaller.php`), for hosting without a terminal. It runs the same steps as `bin/install.php`:
+  - one form asks for the site address, database, mail, the details shown on the site and the first admin;
+  - it then writes `.env`, creates the tables and cities and the admin, and switches itself off.
+- Both installers now share `src/Install/Installer.php`, so the steps cannot drift apart. `Config::reset()` lets a request read the `.env` it has just written.
+- **Who can use the page.** The site is public before it is installed, so:
+  - the page exists only while there is no `.env`, or while an install it started is unfinished (`storage/install.pending`). On any other site, including the dev copy, `/install` is the app's 404;
+  - while it exists, every other page redirects to it;
+  - it asks for a setup code that it writes to `storage/install-code.txt`. Only someone who can open the site's files can read it. Ten wrong codes replace the code;
+  - it works only over https (localhost and `*.test` excepted, for testing);
+  - every form has a CSRF token, and the session cookie is HttpOnly and SameSite=Strict, and Secure over https;
+  - the page sends no-store, deny-framing, a strict CSP and noindex headers;
+  - passwords are never sent back into the form;
+  - after it finishes, it deletes the code, pending and attempts files and writes `storage/installed.lock`.
+- **If it stops part-way,** the "Finish the install" page says why and keeps the settings. Continue repeats only the steps that had not finished.
+- **The last page** lists what is still to do: the worker as a Cron Job, with the exact command; backups; and the preflight problems still open.
+- New `docs/INSTALL_HOSTING.md`: panel hosting from the database to the Cron Job, plus updating without a terminal. The server guide and the backend README point to it.
+
+**Checks**
+- A fresh copy served by local Apache under a sub-folder:
+  - every page redirected to `/install`;
+  - `.env` and `storage/install-code.txt` answered 403;
+  - a wrong code was refused and counted, and ten wrong codes replaced the code;
+  - an expired form was refused;
+  - mismatched admin passwords and a wrong database password wrote nothing;
+  - a lowercase code without dashes was accepted.
+- A blocked storage folder stopped the install part-way with the reason; Continue (with the admin fields prefilled) finished it.
+- After the install:
+  - `/install` answered 404;
+  - `/`, `/explore` and the health check answered 200;
+  - the new admin signed in to `/admin`;
+  - the base path `/cityrova-installtest` and secure cookies (off over http) were written correctly, and a legal name with quotes was stored as typed.
+- In the browser pane:
+  - the code page and the settings form at desktop width;
+  - the settings form and the finished page at 375 px, with no sideways scrolling.
+- The terminal installer, rebuilt on the shared steps, still installs a fresh copy. The dev site's `/install` is a 404.
+- Full server suite: 191 passed, 0 failed. The test copies and databases were removed.
+
+**Not tested here**
+- A real hosting account (cPanel or Plesk), nginx-only hosting, and the worker as a Cron Job on a host.

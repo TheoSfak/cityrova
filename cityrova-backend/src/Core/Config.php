@@ -28,6 +28,12 @@ final class Config
         return $value;
     }
 
+    /** Forget every loaded file, so the next read sees a .env written during this request (the installer). */
+    public static function reset(): void
+    {
+        self::$loaded = [];
+    }
+
     /** Test helper: override a config value at runtime. */
     public static function set(string $key, mixed $value): void
     {

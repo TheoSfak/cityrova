@@ -3,6 +3,9 @@
 From an empty Ubuntu 24.04 server to `preflight` saying "Ready for production", then backups, restoring and
 updating. Every config file named here is in [`deploy/`](../deploy); copy it, don't retype it.
 
+**No terminal on your hosting?** Hosting managed through a panel (cPanel, Plesk) uses the browser installer
+instead: [INSTALL_HOSTING.md](INSTALL_HOSTING.md).
+
 Commands run as root (`sudo -i` first). Replace `cityrova.gr` everywhere if the domain differs, including in the
 files under `deploy/`.
 
