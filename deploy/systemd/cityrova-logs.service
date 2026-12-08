@@ -1,0 +1,12 @@
+# Deletes the app's daily logs (storage/logs/app-YYYY-MM-DD.log) after 30 days and empties php-error.log once
+# it passes 50 MB. Started daily by cityrova-logs.timer.
+
+[Unit]
+Description=CITYROVA log cleanup
+
+[Service]
+Type=oneshot
+User=cityrova
+Group=cityrova
+ExecStart=/usr/bin/find /srv/cityrova/cityrova-backend/storage/logs -maxdepth 1 -name app-*.log -mtime +30 -delete
+ExecStart=/usr/bin/find /srv/cityrova/cityrova-backend/storage/logs -maxdepth 1 -name php-error.log -size +50M -exec truncate -s 0 {} \;

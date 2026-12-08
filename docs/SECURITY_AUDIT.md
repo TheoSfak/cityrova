@@ -125,6 +125,16 @@ No other call in the matrix succeeded across users.
 - The sync uses an ephemeral URL session: no cookies or cache, the bearer token only.
 - Universal Links are verified through `/.well-known/apple-app-site-association`. It lists the app only when `IOS_APP_IDS` holds well-formed `TEAMID.bundle` ids.
 
+**Server (Phase 10, `deploy/` and `docs/SERVER_GUIDE.md`)**
+- **Who may write what:** the code belongs to root. The site (PHP-FPM pool) and the worker run as `cityrova` and may write only to `storage/`; the worker's systemd unit makes everything else read-only. `.env` is `root:cityrova`, mode 640.
+- **What the web server runs:** only `public/index.php`. Any other `.php` file and any dotfile under `public/` is refused (tried on Apache: `.env`, `.htaccess` and a stray `.php` file got 403).
+- **The database** listens on the server only, and the app's login reaches its own database only.
+- **Backups:**
+  - root-only (folders 700, files 600);
+  - they leave out `.env` and the Firebase key;
+  - each counts only after its dump loads into a scratch database.
+  The guide asks for the off-site copy to be encrypted, kept in the EU, and out of the web server's reach (pulled by another machine, or written to a bucket with versioning and a write-only key).
+
 ## 3. Production preflight
 
 `php bin/console.php preflight` exits 1 unless all of the following hold:
@@ -150,4 +160,5 @@ Missing FCM push is a warning. Run it on the server before every release.
 - Real-device checks: see `GPS_DEVICE_MATRIX.md`.
 - (Phase 8) The iOS app has never been compiled or run; its review here is of the source only.
 - (Phase 9) Nothing checks the app's templates for unescaped values automatically; finding 4 was caught by a manual sweep. An HTML-escaping lint, or moving screens to a template helper that escapes by default, would catch the next one.
+- (Phase 10) The nginx, PHP-FPM and systemd files and the server guide's commands have not run on Ubuntu yet; the first install is their test.
 - (Phase 9) Google sign-in is written but has never run (no OAuth client ids yet), and push delivery to a real phone has not been verified (no Firebase project yet). Review both again once they run.

@@ -98,5 +98,5 @@ Ready for production.
         break;
 
     default:
-        echo "Commands: admin:create --email= [--role=super_admin|admin|moderator] [--name=], seed:dev" . PHP_EOL;
+        echo "Commands: admin:create --email= [--role=super_admin|admin|moderator] [--name=], preflight, seed:dev" . PHP_EOL;
 }

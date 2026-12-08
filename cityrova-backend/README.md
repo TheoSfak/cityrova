@@ -26,6 +26,14 @@ Open http://localhost/cityrova, and http://localhost/cityrova/admin for the admi
 
 ## Production notes
 
-- Point the web server's document root at `public/`. Set `APP_BASE_PATH=` (empty), `APP_URL=https://cityrova.gr`, `SECURE_COOKIES=true`, `APP_ENV=production`, `APP_DEBUG=false`.
-- Run `bin/worker.php` under Supervisor/systemd.
-- Set `GOOGLE_CLIENT_IDS`, `ANDROID_SHA256_FINGERPRINTS` and the SMTP settings.
+Follow [docs/SERVER_GUIDE.md](../docs/SERVER_GUIDE.md): from an empty Ubuntu 24.04 server to `preflight` passing, then backups, restoring and updating. The config files it installs are in [`deploy/`](../deploy):
+
+| File | What it is |
+|---|---|
+| `deploy/nginx/`, `deploy/apache/` | The web server site (use one). Only `public/index.php` runs. |
+| `deploy/php/` | The PHP-FPM pool (runs as `cityrova`) and PHP settings |
+| `deploy/systemd/` | The worker, the nightly backup and the log cleanup |
+| `deploy/backup.sh`, `deploy/restore.sh` | A checked backup of the database and photos, and restoring it |
+| `deploy/update.sh` | Backup, pull, preflight, migrate, reload, health check |
+
+`php bin/console.php preflight` must say "Ready for production" before going live.

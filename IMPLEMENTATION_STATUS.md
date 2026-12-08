@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–4 of 9 done)_
+_Last updated: 2026-12-08 (Phase 10 in progress: steps 1–5 of 9 done)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–4 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–5 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1674,3 +1674,99 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   Both still rely on review.
 - **Icons only on Android so far:** the iOS app shares `www/`, so it gets the same icons once it is built, but iOS has not been compiled (see `IOS_RELEASE.md`).
 - Nothing here was tried on a real phone.
+
+### Step 5: Production server kit ✅ (the backup scripts and the Apache config tested here; the rest waits for the first Ubuntu install)
+
+**`deploy/`: the server's config files**, for Ubuntu 24.04. Repository at `/srv/cityrova`, user `cityrova`, domain `cityrova.gr`.
+- **nginx** (`deploy/nginx/cityrova.conf`):
+  - port 80 answers only Let's Encrypt and moves everything else to `https://cityrova.gr`; `www` moves too;
+  - TLS 1.2 and 1.3 only;
+  - uploads up to 13 MB (a 10 MB photo and its form);
+  - dotfiles refused, `/assets/` served from disk with a week's cache;
+  - every other path goes to `index.php`, the only PHP file that runs.
+  - `cityrova-bootstrap.conf` is the HTTP-only site used once, before the certificate exists.
+- **Apache** (`deploy/apache/cityrova.conf`): the same, as an alternative. It uses `public/.htaccess` and hands `index.php` to PHP-FPM; `CGIPassAuth` passes the bearer token through.
+- **PHP** (`deploy/php/`):
+  - a pool of its own running as `cityrova` (up to 20 processes, a 60-second limit, a slow-request log after 5 seconds, errors to `storage/logs/php-error.log`, never on screen);
+  - an ini file: no PHP version header, UTC, opcache.
+- **systemd** (`deploy/systemd/`):
+  - `cityrova-worker.service` (restarts on failure, finishes its job on stop, read-only except `storage/`). The worker runs the five-minute housekeeping itself, so there is no cron.
+  - The nightly backup: `cityrova-backup.service` and `.timer`, at 03:30 and at the next boot if one was missed.
+  - Log cleanup: `cityrova-logs.service` and `.timer`. Daily app logs go after 30 days, and `php-error.log` is emptied past 50 MB.
+- `.gitattributes` keeps Unix line endings for `deploy/` and `*.sh`, also in a Windows checkout.
+
+**Backups**
+- **`deploy/backup.sh`** makes `/var/backups/cityrova/<UTC time>/`:
+  - the database (`mariadb-dump --single-transaction`: consistent, without locking the site);
+  - the uploaded photos;
+  - `tables.tsv`, `manifest.txt` and `SHA256SUMS`.
+  - A backup counts only after its dump loads into a scratch database, which gives each table's row count. A failure renames the folder `-FAILED` and exits non-zero.
+  - Folders older than 14 days are deleted.
+  - Root-only files; `.env` and the Firebase key are left out.
+- **`deploy/restore.sh`:**
+  - `--check` loads a backup into a scratch database and compares every table, the newest migration and the photo count with the record;
+  - `--into DATABASE` and `--photos DIR` restore for real, and refuse a target that is not empty.
+  - Every mode checks the archives' checksums first.
+
+**`deploy/update.sh`**
+- In order, stopping at the first failure:
+  1. fetch (nothing new: stop);
+  2. backup;
+  3. `git pull --ff-only`;
+  4. `preflight`, before anything touches the database;
+  5. migrations;
+  6. reload PHP-FPM and restart the worker;
+  7. the health check.
+- On a failure it says how to go back. At the end it lists installed config files older than the repository's copies.
+- The checkout belongs to root, so the site cannot rewrite its own code. Git runs as root and the PHP commands as `cityrova`.
+
+**`docs/SERVER_GUIDE.md`**
+- **Steps 1–9**, from an empty server to `preflight`:
+  1. DNS;
+  2. system and firewall;
+  3. packages, with a check of the ten PHP extensions;
+  4. the code and who owns what;
+  5. the database;
+  6. `.env` (every production value), PHP-FPM, migrations and the first admin;
+  7. the certificate and the site (nginx; Apache as an alternative);
+  8. the worker and timers;
+  9. preflight, the health check and four checks from outside.
+- **Backups:** off-site copies, stressed, with a pulled and a pushed way, encrypted and in the EU; a monthly restore test.
+- **Also covered:** restoring onto a new server, updating, and where each log is.
+- **It says plainly what was tested and what was not.** It also warns that OpenStreetMap's own tile server is not for an app's traffic (`MAP_TILE_URL`).
+- `cityrova-backend/README.md` now points to it. `bin/console.php` lists `preflight` in its help.
+
+**Tested here** (Windows, XAMPP: MariaDB 10.4, Apache 2.4.58, the dev database with 58 tables, 10,407 rows and 82 photos)
+- **Backup:**
+  - took 8 seconds and recorded 58 tables, 10,407 rows, 82 photos and migration `0015`;
+  - every table's count matched the live database.
+- **`restore.sh --check`:** passed.
+- **`--into` a new database:**
+  - `CHECKSUM TABLE` matched the live database on all 58 tables;
+  - `--into` the same, now full, database was refused.
+- **`--photos`:** all 82 files byte-identical to the originals; a second run was refused.
+- **Failure cases:**
+  - one changed byte in `db.sql.gz` failed the checksum;
+  - one changed count in `tables.tsv` failed the comparison and named the table;
+  - a dump of a missing database left a `-FAILED` folder and a non-zero exit;
+  - a 20-day-old folder was pruned.
+  - No scratch database was left behind.
+- **Apache:** `httpd -t` passed. The site, run on spare ports with the paths swapped for local ones:
+  - http moved to https and kept the query;
+  - the Let's Encrypt file was served;
+  - `www` moved to the bare domain;
+  - an asset was served with its cache header;
+  - `index.php` was handed to the FastCGI proxy (no socket on Windows to finish it).
+  - **Found and fixed:** `.env` under `public/` was served. Now `.env`, `.htaccess` and other `.php` files get 403.
+- **`update.sh`,** on a clone of the repository behind `main`, with `systemctl` replaced by a stub:
+  - with development settings it stopped at preflight, said the database had not changed, gave the way back, and never touched the services;
+  - with production settings it went through backup, pull, "Ready for production", "Nothing to migrate", reload and restart (the stub recorded both), and a health check against the XAMPP site;
+  - a second run said "nothing to do";
+  - a broken health URL failed with the way back.
+- **Checks:** `npm run check` ok (no app change); full server suite 188 passed, 0 failed.
+
+**Not done / known gaps**
+- **Not run on Linux:** the nginx, PHP-FPM and systemd files and the guide's commands (no Linux machine here; WSL and Docker were not installed). The first Ubuntu install is their test, and the guide asks for corrections.
+- **Backups are on the same server until the owner sets up the off-site copy.** The guide shows how but cannot do it.
+- **Map tiles:** the default tile server must be replaced before launch (a provider and its key: the owner's choice).
+- No emulator run: nothing in the app changed.

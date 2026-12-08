@@ -1,0 +1,31 @@
+# The CITYROVA background worker: mail, push, walk processing, photos, account deletion and the five-minute
+# housekeeping (expired pings, finished walks, old notifications, the city map…). Install as
+# /etc/systemd/system/cityrova-worker.service, then: systemctl daemon-reload && systemctl enable --now cityrova-worker
+# Its output goes to the journal: journalctl -u cityrova-worker
+
+[Unit]
+Description=CITYROVA background worker
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cityrova
+Group=cityrova
+WorkingDirectory=/srv/cityrova/cityrova-backend
+ExecStart=/usr/bin/php bin/worker.php
+# The worker finishes the job in hand on SIGTERM, then exits.
+KillSignal=SIGTERM
+TimeoutStopSec=120
+Restart=always
+RestartSec=5
+
+# It needs to write only to storage/.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/cityrova/cityrova-backend/storage
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# Nightly backup of the database and the uploaded photos, checked by restoring the database into a scratch
+# copy (deploy/backup.sh). Started by cityrova-backup.timer. Runs as root: it reads .env and creates the
+# scratch database through MariaDB's root socket login.
+
+[Unit]
+Description=CITYROVA nightly backup
+After=mariadb.service
+
+[Service]
+Type=oneshot
+Environment=APP_DIR=/srv/cityrova/cityrova-backend
+Environment=BACKUP_DIR=/var/backups/cityrova
+Environment=KEEP_DAYS=14
+ExecStart=/srv/cityrova/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

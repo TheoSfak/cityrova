@@ -1,0 +1,12 @@
+# Runs cityrova-logs.service once a day.
+# Install next to the service, then: systemctl daemon-reload && systemctl enable --now cityrova-logs.timer
+
+[Unit]
+Description=CITYROVA log cleanup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
