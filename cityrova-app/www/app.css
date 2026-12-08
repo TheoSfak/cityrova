@@ -13,6 +13,7 @@
     --font: "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --tabs-h: 4.4rem; /* the tab bar above the safe area: what stays clear of it measures from this */
 }
 /* hidden always wins over a class that sets display (rows, buttons). */
 [hidden] { display: none !important; }
@@ -30,7 +31,7 @@ body {
 
 main {
     min-height: 100%;
-    padding: calc(var(--safe-top) + 1.25rem) 1.25rem calc(var(--safe-bottom) + 6rem);
+    padding: calc(var(--safe-top) + 1.25rem) 1.25rem calc(var(--safe-bottom) + var(--tabs-h) + 2rem);
     max-width: 34rem;
     margin: 0 auto;
 }
@@ -157,16 +158,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 .tabs[hidden] { display: none; }
 .tabs button {
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 600;
+    line-height: 1.2;
     color: #B8C7CF;
     background: none;
     border: 0;
-    padding: 0.7rem 0.25rem;
+    padding: 0.45rem 0.15rem 0.5rem;
     border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
 }
+.tab__icon { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs button[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, 0.1); }
-.tabs button[aria-current="page"] span { box-shadow: 0 3px 0 var(--bougainvillea-bright); padding-bottom: 2px; }
+.tabs button[aria-current="page"] .tab__label { box-shadow: 0 3px 0 var(--bougainvillea-bright); padding-bottom: 2px; }
 
 /* ---------- phase 5: home, live cheers, co-walk invites, feed */
 .section-title { margin-top: 1.75rem; }
@@ -302,7 +311,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 .msg__meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 0.15rem; display: flex; gap: 0.6rem; }
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
 .thread__seen { text-align: right; margin-top: 0.3rem; min-height: 1.2em; }
-.composer { position: sticky; bottom: calc(var(--safe-bottom) + 4.6rem); display: flex; align-items: flex-end; gap: 0.5rem; margin-top: 0.8rem; background: var(--chalk); padding: 0.4rem 0; }
+.composer { position: sticky; bottom: calc(var(--safe-bottom) + var(--tabs-h) + 0.4rem); display: flex; align-items: flex-end; gap: 0.5rem; margin-top: 0.8rem; background: var(--chalk); padding: 0.4rem 0; }
 .composer[hidden] { display: none; }
 .composer textarea { flex: 1; min-height: 2.7rem; max-height: 8rem; resize: vertical; margin: 0; }
 .composer .button { padding: 0.65rem 1rem; }
@@ -354,9 +363,14 @@ label small { font-weight: 500; }
 input[type="date"] { width: 100%; }
 
 /* phase 9 navigation: five tabs, profile, discover */
-.tabs button[data-tab="record"] span { display: inline-block; background: var(--bougainvillea); color: #fff; padding: 0.3rem 0.75rem; border-radius: 999px; }
+/* Walk, the main action: its icon sits in a bougainvillea disc that rises out of the bar. */
+.tabs button[data-tab="record"] { color: #fff; padding-top: 0; }
+.tabs button[data-tab="record"] .tab__icon {
+    width: 2.9rem; height: 2.9rem; box-sizing: border-box; padding: 0.6rem; margin-top: -1.1rem; margin-bottom: 0.15rem;
+    border-radius: 50%; background: var(--bougainvillea); stroke: #fff; box-shadow: 0 0 0 4px var(--ink);
+}
 .tabs button[data-tab="record"][aria-current="page"] { background: none; }
-.tabs button[data-tab="record"][aria-current="page"] span { box-shadow: 0 0 0 2px #fff; padding-bottom: 0.3rem; }
+.tabs button[data-tab="record"][aria-current="page"] .tab__icon { box-shadow: 0 0 0 4px var(--ink), 0 0 0 6px #fff; }
 .me { display: flex; align-items: center; gap: 0.9rem; }
 .me h1 { font-size: 1.4rem; }
 .me__avatar { width: 64px; height: 64px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: var(--sea); color: #fff; font-size: 1.6rem; font-weight: 700; }

@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–3 of 9 done)_
+_Last updated: 2026-12-07 (Phase 10 in progress: steps 1–4 of 9 done)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–3 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–4 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1635,4 +1635,42 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **One extra request per tap:** the check before opening asks the server once, so a notification opens a little later on a slow connection.
 - **Push taps not tried:** the push path uses the same check, but push needs the owner's Firebase project, so it was not tried.
 - **Retention is not configurable:** 90 and 180 days are constants, not settings.
+- Nothing here was tried on a real phone.
+
+### Step 4: App polish and an escaping check ✅
+
+**App: tab bar icons**
+- Each tab now has a line icon above its label: Feed (posts one under another), Discover (a compass), Walk (two footprints), Map (a folded map) and Profile (a person). They are inline SVG in `index.html` in the text colour, so there are no image files and they follow the selected state.
+- **Walk**, the main action, has its icon in a bougainvillea disc that rises out of the bar. When it is selected, the disc gets a white ring.
+- The labels stay. A label too long for its column is cut with "…", though none is in Greek or English.
+- The bar is taller than before, so its height is now one value (`--tabs-h`). The page's bottom space and the chat composer's resting place are measured from it.
+
+**App: the escaping check**
+- New `scripts/escape-check.mjs`, run by `npm run check` between the language and native checks.
+- It reads every `${…}` in the template strings of `www/*.js`, skipping strings, comments and regular expressions, and following templates inside templates.
+- It fails when a `${…}` uses a server text field (`name`, `display_name`, `username`, `body`, `text`, `title`, `description`, `caption`, `bio`, `message`, `area_label`, `meeting_point_label`, the `*_url` fields and others) or `name()`/`cityName()` outside `esc()`, `encodeURIComponent()` or `avatar()` (which escapes what it inserts).
+- A field that is only tested (`m.caption ? … : ''`, `a.slug === b`, `!u.bio`) never reaches the page and is not flagged. A line that is safe for another reason says why in an `esc-check:` comment. There is one: `linkHead()` escapes the route title itself.
+- Before scanning, it checks itself against samples it must catch (the Phase 9 club-name bug, nested templates, `||` fallbacks, URLs in `src`) and samples it must leave alone.
+- **Result on the app:** 1,573 template values, nothing unescaped. Undoing the Phase 9 fix (`esc(club.name)` back to `club.name`) makes it fail on that line.
+
+**Emulator** (debug build; a `[DEV]` user and buddy with posts and a 12-message conversation, removed afterwards)
+- **English:**
+  - the Feed showed all five icons, Feed selected;
+  - in a full conversation, the message box sat 30 px above the bar and clear of the Walk disc.
+- **Greek:**
+  - no label was cut off, «Ανακάλυψη» included;
+  - the selected Walk tab showed its ring and underline;
+  - the map ended above the bar.
+- **Afterwards:** no `[DEV]` users left; the language was set back to the phone's.
+
+**Checks**
+- `npm run check`: i18n ok (820 texts), escape ok (1,573 template values), native ok.
+- Full server suite: 188 passed, 0 failed (no server change in this step).
+
+**Not done / known gaps**
+- **What the check cannot see:**
+  - server text passed into `tr()` placeholders, or built into HTML inside a helper function and returned, is not followed;
+  - a server text field outside its list (a new field name) is not known to it.
+  Both still rely on review.
+- **Icons only on Android so far:** the iOS app shares `www/`, so it gets the same icons once it is built, but iOS has not been compiled (see `IOS_RELEASE.md`).
 - Nothing here was tried on a real phone.

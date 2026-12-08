@@ -248,7 +248,7 @@ function onLeave(fn) {
 
 const isCurrent = (view) => current === view;
 
-tabs.querySelectorAll('[data-tab] span').forEach((s) => { s.textContent = tr(s.textContent.trim()); });
+tabs.querySelectorAll('[data-tab] .tab__label').forEach((s) => { s.textContent = tr(s.textContent.trim()); });
 document.documentElement.lang = locale;
 
 tabs.addEventListener('click', (e) => {
@@ -1711,7 +1711,7 @@ async function linkRoute(link) {
     if (current !== 'link') return;
     const duration = r.duration_seconds ?? (r.estimated_minutes ? r.estimated_minutes * 60 : null);
     const difficulty = r.curated?.difficulty ?? r.difficulty;
-    app.innerHTML = `${linkHead(r.title || link.title || tr('Διαδρομή'), r.author ? (tr('από') + ' ') + esc(name(r.author)) : tr('Από την ομάδα CITYROVA'))}
+    app.innerHTML = `${/* esc-check: linkHead() escapes its title */ linkHead(r.title || link.title || tr('Διαδρομή'), r.author ? (tr('από') + ' ') + esc(name(r.author)) : tr('Από την ομάδα CITYROVA'))}
         <div class="lmap-wrap" style="margin-top:1rem"><div id="lmap" class="lmap"></div></div>
         <div class="stats">
             <div><strong>${km(r.distance_meters)}</strong><span>km</span></div>

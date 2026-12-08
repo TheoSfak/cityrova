@@ -4,7 +4,7 @@
   "private": true,
   "description": "CITYROVA app for Android and iOS (Capacitor + native GPS recorder: Kotlin foreground service, Swift Core Location)",
   "scripts": {
-    "check": "node scripts/i18n-check.mjs && node scripts/native-check.mjs",
+    "check": "node scripts/i18n-check.mjs && node scripts/escape-check.mjs && node scripts/native-check.mjs",
     "sync": "node scripts/vendor.mjs && cap sync android",
     "sync:ios": "npm run check && node scripts/vendor.mjs && cap sync ios",
     "build:debug": "npm run check && npm run sync && cd android && gradlew.bat assembleDebug",

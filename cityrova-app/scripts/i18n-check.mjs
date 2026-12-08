@@ -38,7 +38,7 @@ for (const file of files) {
 
 // Tab labels in index.html are translated at boot (app.js) with their Greek text as the key.
 const html = readFileSync(join(www, 'index.html'), 'utf8');
-for (const m of html.matchAll(/<span>([^<]+)<\/span>/g)) {
+for (const m of html.matchAll(/<span class="tab__label">([^<]+)<\/span>/g)) {
     used.add(m[1].trim());
     if (!(m[1].trim() in EN)) problems.push(`index.html: no English for tab "${m[1].trim()}"`);
 }
