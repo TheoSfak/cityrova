@@ -2173,6 +2173,28 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - no sideways scrolling. A table on Privacy caused it and was fixed.
 
 **Not done**
-- Every page reuses the same six Pexels photos. More photos need a new download, which needs the owner's OK.
+- Every page reuses the same six Pexels photos. (Done in the next section.)
 - The shared pages and the forms were looked at in English at desktop width only.
+- Not looked at on a real phone.
+
+## After Phase 10: more photos, so each page has its own
+
+**What changed**
+- 11 more Pexels photos (free licence), downloaded with the owner's OK. They were stored as WebP at 1200 and 640 px with the camera data removed, in `public/assets/img/people/`. The Pexels IDs are 1072841, 1615815, 5560606, 6126480, 6147393, 8121793, 8972326, 15141438, 18999129, 28134946 and 32846940.
+- The home page keeps the owner's six photos. The other pages no longer reuse them:
+  - **How it works:** the hero, the "Buddies" step and the "Keep the moment" step;
+  - **Organisers:** a new hero photo, and the three "Who it is for" tiles each get a photo (new `.tile--photo` style in `pages.css`);
+  - **Help:** a new hero photo;
+  - **About:** a new photo by the sea, with a small round second photo on its corner (`.snap--mini`);
+  - **Safety:** a busy public square for "When you meet new people".
+- Every photo has its own alt text in English and in Greek.
+- The licence rule still holds: app screens stay in their own phone frames, and the credit line "Photos from Pexels. The people in them are not CITYROVA users" is unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Full-page shots at 1440 px of How it works, Organisers, Help, About and Safety.
+- Browser at 375 px: the same five pages in English and Greek, with no sideways scrolling.
+
+**Not done**
+- The Cities pages, Privacy, Terms and the error page still have no people photos.
 - Not looked at on a real phone.

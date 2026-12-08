@@ -361,6 +361,15 @@
 .collage--solo { padding: 0 0 0 0; max-width: 30rem; margin-inline: auto; }
 .collage--solo .snap { aspect-ratio: 4 / 4.3; rotate: -2deg; }
 .collage--solo .snap--arch { aspect-ratio: 4 / 4.8; }
+/* a small round second photo stuck on the corner of the big one (about) */
+.collage--solo .snap--mini { position: absolute; z-index: 1; width: 40%; right: -4%; bottom: -8%; aspect-ratio: 1; rotate: 7deg; --shadow: var(--sea); box-shadow: 6px 6px 0 var(--shadow); }
+@media (max-width: 600px) { .collage--solo .snap--mini { right: 0; width: 36%; } .collage--solo:has(.snap--mini) { margin-bottom: 1.5rem; } }
+
+/* a tile with a photo on top; the emoji badge sits on the photo's edge */
+.tile--photo { padding-top: .8rem; }
+.tile__photo { margin: 0 -.4rem; border: var(--outline); border-radius: 16px; overflow: hidden; aspect-ratio: 3 / 2; background: var(--ink); }
+.tile__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile--photo .tile__icon { position: relative; margin: -1.7rem 0 .8rem .6rem; background: var(--tint, var(--pop)); }
 .qa-group + .mail-card { margin-top: clamp(3rem, 6vw, 4.5rem); }
 
 /* about: the logo drawn big, with the three words of the tagline stuck around it */

@@ -16,7 +16,7 @@ $support = config('app.support_email');
         </div>
         <div class="page-hero__stage">
             <div class="collage collage--solo">
-                <figure class="snap snap--arch"><?= $photo('5560299', 'Δύο φίλοι κάθονται σε ένα παγκάκι στο πάρκο και κοιτάζουν τα κινητά τους.', false, '(max-width: 900px) 92vw, 560px') ?></figure>
+                <figure class="snap snap--arch"><?= $photo('15141438', 'Άνθρωποι περπατούν σε ένα πέτρινο μονοπάτι ανάμεσα σε ελιές μια ηλιόλουστη μέρα.', false, '(max-width: 900px) 92vw, 560px') ?></figure>
                 <p class="sticker sticker--pink sticker--a" aria-hidden="true">💬 Ρώτα μας ό,τι θες</p>
             </div>
         </div>

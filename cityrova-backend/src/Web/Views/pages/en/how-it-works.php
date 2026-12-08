@@ -12,7 +12,7 @@
         </div>
         <div class="page-hero__stage">
             <div class="collage">
-                <figure class="snap"><?= $photo('6147271', 'Three friends walk along a city pavement, one of them looking at his phone.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
+                <figure class="snap"><?= $photo('5560606', 'Five friends in bright clothes walk together down a city street.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
                 <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation and a friend who is walking right now.', false) ?></figure>
                 <p class="sticker sticker--lemon sticker--a" aria-hidden="true">🚶 7 stops, one walk</p>
             </div>
@@ -47,7 +47,7 @@
                     <p>Buddies can send each other walk invitations and Live Cheers, and you decide who can send you messages.</p>
                 </div>
                 <div class="route-step__media route-step__media--wide">
-                    <figure class="snap"><?= $photo('5896446', 'Two girls stop on the pavement to look at something on a phone.') ?></figure>
+                    <figure class="snap"><?= $photo('6147393', 'Three friends with coffee cups chat as they walk through a park.') ?></figure>
                     <p class="sticker sticker--pink" aria-hidden="true">🤝 Buddies!</p>
                 </div>
             </li>
@@ -83,7 +83,7 @@
                     <p>The walk stays private until you press “Post to the feed”, and even then the start and end of the route are cut off. A Story Card puts your route, moments and crew in one picture for your stories.</p>
                 </div>
                 <div class="route-step__media route-step__media--wide">
-                    <figure class="snap"><?= $photo('5588358', 'Two friends laugh as they look at a yellow phone together.') ?></figure>
+                    <figure class="snap"><?= $photo('1072841', 'Four friends walk hand in hand along the beach at sunset.') ?></figure>
                     <p class="sticker sticker--lemon" aria-hidden="true">📸 Shared album</p>
                 </div>
             </li>

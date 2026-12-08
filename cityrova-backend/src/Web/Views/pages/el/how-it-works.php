@@ -12,7 +12,7 @@
         </div>
         <div class="page-hero__stage">
             <div class="collage">
-                <figure class="snap"><?= $photo('6147271', 'Τρεις φίλοι περπατούν σε ένα πεζοδρόμιο της πόλης, ο ένας κοιτάζει το κινητό του.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
+                <figure class="snap"><?= $photo('5560606', 'Πέντε φίλοι με χρωματιστά ρούχα περπατούν μαζί σε έναν δρόμο της πόλης.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
                 <figure class="phone"><?= $screen('1_feed', 'Η ροή του CITYROVA: μια πρόσκληση «Πάμε μια βόλτα;» και ένας φίλος που περπατά αυτή τη στιγμή.', false) ?></figure>
                 <p class="sticker sticker--lemon sticker--a" aria-hidden="true">🚶 7 στάσεις, μία βόλτα</p>
             </div>
@@ -47,7 +47,7 @@
                     <p>Οι buddies στέλνουν ο ένας στον άλλον προσκλήσεις για βόλτα και Live Cheers, και εσύ ορίζεις ποιος μπορεί να σου στείλει μήνυμα.</p>
                 </div>
                 <div class="route-step__media route-step__media--wide">
-                    <figure class="snap"><?= $photo('5896446', 'Δύο κορίτσια σταματούν στο πεζοδρόμιο να δουν κάτι σε ένα κινητό.') ?></figure>
+                    <figure class="snap"><?= $photo('6147393', 'Τρεις φίλοι με καφέδες στο χέρι κουβεντιάζουν καθώς περπατούν σε ένα πάρκο.') ?></figure>
                     <p class="sticker sticker--pink" aria-hidden="true">🤝 Buddies!</p>
                 </div>
             </li>
@@ -83,7 +83,7 @@
                     <p>Η βόλτα μένει ιδιωτική μέχρι να πατήσεις «Δημοσίευση στη ροή», και ακόμα και τότε η αρχή και το τέλος της διαδρομής κόβονται. Η Story Card βάζει τη διαδρομή, τις στιγμές και την παρέα σου σε μία εικόνα για τις ιστορίες σου.</p>
                 </div>
                 <div class="route-step__media route-step__media--wide">
-                    <figure class="snap"><?= $photo('5588358', 'Δύο φίλες γελούν κοιτάζοντας μαζί ένα κίτρινο κινητό.') ?></figure>
+                    <figure class="snap"><?= $photo('1072841', 'Τέσσερις φίλοι περπατούν χέρι χέρι στην ακτή το ηλιοβασίλεμα.') ?></figure>
                     <p class="sticker sticker--lemon" aria-hidden="true">📸 Κοινό άλμπουμ</p>
                 </div>
             </li>

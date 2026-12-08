@@ -21,7 +21,8 @@ $support = config('app.support_email');
 <section class="panel panel--plain" aria-labelledby="why-title">
     <div class="panel__inner split">
         <div class="collage collage--solo">
-            <figure class="snap"><?= $photo('5225107', 'A couple in a park point at something in the distance, phone in hand.') ?></figure>
+            <figure class="snap"><?= $photo('28134946', 'Four friends walk by the sea in the golden evening light, under a tall cliff.') ?></figure>
+            <figure class="snap snap--round snap--mini"><?= $photo('8972326', 'An older couple walk arm in arm, chatting along a city pavement.', true, '240px') ?></figure>
             <p class="sticker sticker--pink sticker--a" aria-hidden="true">Shall we?</p>
         </div>
         <div>

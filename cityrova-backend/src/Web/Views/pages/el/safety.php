@@ -53,7 +53,7 @@ $support = config('app.support_email');
 <section class="panel panel--lemon" aria-labelledby="meet-title">
     <div class="panel__inner split">
         <div class="collage collage--solo">
-            <figure class="snap"><?= $photo('6147271', 'Τρεις φίλοι περπατούν σε ένα πεζοδρόμιο της πόλης, ο ένας κοιτάζει το κινητό του.') ?></figure>
+            <figure class="snap"><?= $photo('1615815', 'Κόσμος διασχίζει μια πολυσύχναστη, πολύχρωμη πλατεία της πόλης μέρα μεσημέρι.') ?></figure>
             <p class="sticker sticker--pink sticker--a" aria-hidden="true">👋 Χάρηκα!</p>
         </div>
         <div>

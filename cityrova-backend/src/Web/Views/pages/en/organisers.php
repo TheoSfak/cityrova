@@ -15,7 +15,7 @@ $support = config('app.support_email');
         </div>
         <div class="page-hero__stage">
             <div class="collage">
-                <figure class="snap"><?= $photo('5560293', 'Three friends in bright clothes look at their phones in front of a graffiti wall.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
+                <figure class="snap"><?= $photo('8121793', 'Four friends with coffee cups walk along a park path.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
                 <figure class="phone"><?= $screen('9_newwalk', 'Organising a new group walk: the title, a description, when, how long and how far.', false) ?></figure>
                 <p class="sticker sticker--pink sticker--a" aria-hidden="true">You lead, they show up</p>
             </div>
@@ -29,9 +29,9 @@ $support = config('app.support_email');
             <h2 id="who-title">Who it is for.</h2>
         </div>
         <ul class="tiles">
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🫶</span><h3>Friends and neighbours</h3><p>People who want to bring friends and neighbours together for regular walks.</p></li>
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🥾</span><h3>Walking groups</h3><p>Walking, hiking and running groups that need one place for their walks and their members.</p></li>
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🏛️</span><h3>Organisations</h3><p>Guides, associations, schools, municipalities and local businesses that organise walks in their city.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('32846940', 'Four women walk their dogs along a park path.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🫶</span><h3>Friends and neighbours</h3><p>People who want to bring friends and neighbours together for regular walks.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('18999129', 'A group strolls along a tree-lined path in a city park.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🥾</span><h3>Walking groups</h3><p>Walking, hiking and running groups that need one place for their walks and their members.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('6126480', 'Visitors walk up a cobbled street in an old town.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🏛️</span><h3>Organisations</h3><p>Guides, associations, schools, municipalities and local businesses that organise walks in their city.</p></li>
         </ul>
     </div>
 </section>

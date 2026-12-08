@@ -15,7 +15,7 @@ $support = config('app.support_email');
         </div>
         <div class="page-hero__stage">
             <div class="collage">
-                <figure class="snap"><?= $photo('5560293', 'Τρεις φίλοι με έντονα χρώματα κοιτάζουν τα κινητά τους μπροστά σε έναν τοίχο με γκράφιτι.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
+                <figure class="snap"><?= $photo('8121793', 'Τέσσερις φίλοι με καφέδες περπατούν σε ένα μονοπάτι του πάρκου.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
                 <figure class="phone"><?= $screen('9_newwalk', 'Μια νέα ομαδική βόλτα: τίτλος, περιγραφή, πότε, πόση ώρα και πόσο μακριά.', false) ?></figure>
                 <p class="sticker sticker--pink sticker--a" aria-hidden="true">Εσύ οργανώνεις, οι άλλοι έρχονται</p>
             </div>
@@ -29,9 +29,9 @@ $support = config('app.support_email');
             <h2 id="who-title">Για ποιους είναι.</h2>
         </div>
         <ul class="tiles">
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🫶</span><h3>Φίλοι και γείτονες</h3><p>Για όσους θέλουν να μαζεύουν φίλους και γείτονες για τακτικές βόλτες.</p></li>
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🥾</span><h3>Ομάδες περπατήματος</h3><p>Για ομάδες περπατήματος, πεζοπορίας και τρεξίματος που θέλουν ένα σημείο για τις βόλτες και τα μέλη τους.</p></li>
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🏛️</span><h3>Φορείς</h3><p>Για ξεναγούς, συλλόγους, σχολεία, δήμους και τοπικές επιχειρήσεις που οργανώνουν βόλτες στην πόλη τους.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('32846940', 'Τέσσερις γυναίκες βγάζουν βόλτα τα σκυλιά τους σε ένα πάρκο.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🫶</span><h3>Φίλοι και γείτονες</h3><p>Για όσους θέλουν να μαζεύουν φίλους και γείτονες για τακτικές βόλτες.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('18999129', 'Μια παρέα περπατά σε ένα δεντρόφυτο μονοπάτι ενός πάρκου της πόλης.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🥾</span><h3>Ομάδες περπατήματος</h3><p>Για ομάδες περπατήματος, πεζοπορίας και τρεξίματος που θέλουν ένα σημείο για τις βόλτες και τα μέλη τους.</p></li>
+            <li class="tile tile--photo"><figure class="tile__photo"><?= $photo('6126480', 'Επισκέπτες περπατούν σε έναν λιθόστρωτο δρόμο μιας παλιάς πόλης.', true, '(max-width: 600px) 92vw, 420px') ?></figure><span class="tile__icon" aria-hidden="true">🏛️</span><h3>Φορείς</h3><p>Για ξεναγούς, συλλόγους, σχολεία, δήμους και τοπικές επιχειρήσεις που οργανώνουν βόλτες στην πόλη τους.</p></li>
         </ul>
     </div>
 </section>
