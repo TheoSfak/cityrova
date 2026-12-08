@@ -1,167 +1,244 @@
 <?php
 /** @var string $playUrl */
 /** @var string $qrSvg */
+require __DIR__ . '/../_home_media.php';
+$playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>';
 ?>
-<section class="hero">
-    <div class="hero__copy">
-        <h1 class="hero__title">Your city, on&nbsp;foot and in&nbsp;good&nbsp;company.</h1>
-        <p class="hero__lede">
-            CITYROVA is the social network for people who walk. Share your walks and moments,
-            call your friends for a last-minute stroll and find group walks in your neighbourhood.
-        </p>
-        <div class="get-app">
-            <a class="play-button" href="<?= e($playUrl) ?>">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="#fff"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>
-                <span><small>Get it on</small> Google Play</span>
-            </a>
-            <figure class="get-app__qr">
+<section class="panel panel--lemon hero" aria-labelledby="hero-title">
+    <?= $trail() ?>
+    <div class="panel__inner split">
+        <div class="hero__copy">
+            <h1 class="hero__ask" id="hero-title">Up for a walk?</h1>
+            <p class="sticker sticker--pink hero__answer" aria-hidden="true">I’m in!</p>
+            <p class="lede">
+                CITYROVA is the social network for people who walk. Call your crew for a last-minute stroll,
+                share your routes and moments, and find group walks in your neighbourhood.
+            </p>
+            <div class="get-app">
+                <a class="play-button" href="<?= e($playUrl) ?>">
+                    <?= $playIcon ?>
+                    <span><small>Get it on</small> Google Play</span>
+                </a>
+                <figure class="get-app__qr">
+                    <?= $qrSvg ?>
+                    <figcaption>Scan with your phone to download it.</figcaption>
+                </figure>
+            </div>
+            <p class="hero__note">For Android phones, in English and Greek. Adults 18+ only.</p>
+        </div>
+
+        <div class="hero__stage">
+            <div class="collage">
+                <figure class="snap"><?= $photo('5560293', 'Three friends in bright clothes look at their phones in front of a graffiti wall.', false, '(max-width: 900px) 92vw, 640px') ?></figure>
+                <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation with the answers “I’m in!” and “Maybe”, and a friend who is walking right now.', false) ?></figure>
+                <p class="sticker sticker--count" aria-hidden="true">3 friends said “I’m in!”</p>
+                <p class="sticker sticker--lemon sticker--live" aria-hidden="true"><span class="live-dot"></span>Eleni is walking now</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="vibes">
+    <div class="vibes__inner">
+        <p class="vibes__label">Every moment of a walk has its vibe:</p>
+        <ul class="vibes__list">
+            <li>☕ Coffee walk</li>
+            <li>🌅 Sunset</li>
+            <li>🐕 With the dog</li>
+            <li>📷 Photo hunt</li>
+            <li>💬 Good talk</li>
+            <li>🌊 Sea breeze</li>
+            <li>🌃 City lights</li>
+            <li>🌿 Nature</li>
+        </ul>
+    </div>
+</div>
+
+<section class="panel panel--plain walkthrough" aria-labelledby="walk-title">
+    <div class="panel__inner split">
+        <div class="walkthrough__photo">
+            <figure class="snap snap--arch"><?= $photo('5588358', 'Two friends laugh as they look at a yellow phone together.') ?></figure>
+            <p class="sticker sticker--mint" aria-hidden="true">👏 Bravo!</p>
+        </div>
+        <div>
+            <h2 id="walk-title">From “shall we?” to the group photo.</h2>
+            <p class="lede">No need to plan it days ahead. This is how a walk happens on CITYROVA:</p>
+            <ol class="steps">
+                <li>
+                    <h3>You throw out the idea</h3>
+                    <p>Tap “Up for a walk?”, say where and when, and the invitation goes to your Walking Buddies. It expires on its own, so it never hangs around.</p>
+                </li>
+                <li>
+                    <h3>Your crew says “I’m in!”</h3>
+                    <p>Your friends answer “I’m in!” or “Maybe”, and you sort out the details in a short chat.</p>
+                </li>
+                <li>
+                    <h3>You walk</h3>
+                    <p>Tap “Walk” and GPS records the distance, time and route. Your buddies see that you are walking, not where, and send you Live Cheers: Bravo, Go on, Fire or Heart.</p>
+                </li>
+                <li>
+                    <h3>You keep the moment</h3>
+                    <p>Add photos and notes along the route, tag your crew, and the walk becomes one shared post with a shared album.</p>
+                </li>
+            </ol>
+            <p class="buddies-note">
+                <strong>Walking Buddies:</strong> when you follow each other, you become buddies. Then you can send each
+                other walk invitations and Live Cheers. And you decide who can send you a message.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="panel panel--sea feature" aria-labelledby="groups-title">
+    <div class="panel__inner split">
+        <div class="collage">
+            <figure class="snap"><?= $photo('6147271', 'Three friends walk along a city pavement, one of them looking at his phone.') ?></figure>
+            <figure class="phone phone--second"><?= $screen('6_club', 'A Walking Club page with its members and upcoming walks.') ?></figure>
+            <figure class="phone"><?= $screen('2_groupwalk', 'A group walk in the app: time, places, duration, distance and the “Join” button.') ?></figure>
+            <p class="sticker sticker--lemon" aria-hidden="true">11 of 20 places</p>
+        </div>
+        <div>
+            <h2 id="groups-title">Want more company? There are group walks.</h2>
+            <p class="lede">Someone organises, everyone else just shows up. It is the easiest way to meet people in your city.</p>
+            <div class="feature__more">
+                <div>
+                    <h3>Group walks</h3>
+                    <p>Every group walk has a time, a meeting point, a pace, a distance and a set number of places. Tap “Join” and, once you are approved, you are in the walk’s chat. Only the people going see the exact meeting point, and the chat closes 48 hours after the walk.</p>
+                </div>
+                <div>
+                    <h3>Walking Clubs</h3>
+                    <p>Neighbourhood and interest communities with their own feed and their own walks: the early-morning seafront crowd, the dog walkers, the sunset chasers. Join a club or start your own, open or private.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel panel--plain feature" aria-labelledby="record-title">
+    <div class="panel__inner split split--flip">
+        <div class="collage">
+            <figure class="snap"><?= $photo('5896446', 'Two girls stop on the pavement to look at something on a phone.') ?></figure>
+            <figure class="phone"><?= $screen('5_walk', 'A walk in the app: the route, distance, time and pace.') ?></figure>
+            <p class="sticker sticker--pink" aria-hidden="true">🏅 First walk!</p>
+        </div>
+        <div>
+            <h2 id="record-title">Every walk counts. And it stays yours.</h2>
+            <p class="lede">
+                GPS records the distance, time, pace and your route on the map. The walk stays private until you press
+                “Post to the feed” yourself, and even then its start and end are cut off.
+            </p>
+            <div class="feature__more">
+                <div>
+                    <h3>Moments</h3>
+                    <p>Photos and short notes pinned to the spot on the route where you took them, each with its own vibe.</p>
+                </div>
+                <div>
+                    <h3>Story Card</h3>
+                    <p>One picture with your route, your moments and your crew, in the right size for your stories.</p>
+                </div>
+                <div>
+                    <h3>Points, achievements, challenges</h3>
+                    <p>Earn points for the walking you do, alone or together, unlock achievements such as your first group walk, and take part in challenges.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel panel--blush feature" aria-labelledby="discover-title">
+    <div class="panel__inner split">
+        <div class="collage">
+            <figure class="snap"><?= $photo('5225107', 'A couple in a park point at something in the distance, phone in hand.') ?></figure>
+            <figure class="phone phone--second"><?= $screen('3_discover', 'The Discover screen: people search, group walks and Walking Clubs.') ?></figure>
+            <figure class="phone"><?= $screen('4_map', 'The city map, with hexagons showing where people walk.') ?></figure>
+            <p class="sticker sticker--mint" aria-hidden="true">📍 Where to today?</p>
+        </div>
+        <div>
+            <h2 id="discover-title">See where your city walks.</h2>
+            <p class="lede">
+                The city map shows the neighbourhoods that fill up with walkers, so you can find new places to explore.
+                It shows only areas where at least 5 people walked, 24 hours late, and never anyone’s route.
+            </p>
+            <div class="feature__more">
+                <div>
+                    <h3>Discover</h3>
+                    <p>The next group walks, your city’s Walking Clubs and featured routes, all in one place. You can also find friends by name or @username.</p>
+                </div>
+                <div>
+                    <h3>Take a look from here</h3>
+                    <p>The map and the featured routes are open without the app too, on the <a href="<?= e(url('/explore')) ?>">Cities</a> page.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel panel--ink privacy" aria-labelledby="privacy-title">
+    <div class="panel__inner split split--flip">
+        <figure class="snap snap--round"><?= $photo('5560299', 'Two friends sit on a bench in a park, looking at their phones.') ?></figure>
+        <div>
+            <h2 id="privacy-title">Your location stays yours.</h2>
+            <p class="lede">A walking app knows where you walk. That is why privacy is set up from the start, without you having to dig through settings.</p>
+            <ul class="privacy-points">
+                <li><strong>Nobody sees where you are now.</strong> There is no public live dot. Only on a walk where you turn it on, the buddies you pick see where you are, and sharing stops when the walk ends.</li>
+                <li><strong>Your routes are private</strong> until you press “Post to the feed” yourself.</li>
+                <li><strong>Your home does not show.</strong> The start and end of every route are cut automatically, and you can set privacy zones.</li>
+                <li><strong>The city map is collective.</strong> Only areas with at least 5 people, 24 hours later, with no one’s route.</li>
+                <li><strong>Photos are cleaned.</strong> We remove the hidden location data from every photo you upload.</li>
+                <li><strong>You decide who sees you.</strong> Private profile, mute, block and report, all inside the app.</li>
+            </ul>
+            <p class="privacy__more"><a href="<?= e(url('/safety')) ?>">See how we protect you in the Safety Center</a></p>
+        </div>
+    </div>
+</section>
+
+<section class="panel panel--plain faq" aria-labelledby="faq-title">
+    <div class="panel__inner faq__inner">
+        <h2 id="faq-title">Before you download</h2>
+        <details>
+            <summary>Which phones does it work on?</summary>
+            <p>Android phones with Android 8.0 or newer, from Google Play. There is no iPhone app yet.</p>
+        </details>
+        <details>
+            <summary>Do I need to have a crew already?</summary>
+            <p>No. You can record your walks on your own, join a group walk or a Walking Club and meet people there.</p>
+        </details>
+        <details>
+            <summary>Who sees where I am?</summary>
+            <p>Nobody, unless you turn it on during a walk, and then only the buddies you pick, until the walk ends. Location in the background is used only while you record a walk you started.</p>
+        </details>
+        <details>
+            <summary>Who can sign up?</summary>
+            <p>Adults only, 18 and over.</p>
+        </details>
+        <details>
+            <summary>Which languages is it in?</summary>
+            <p>English and Greek. The app starts in your phone’s language, and you can switch whenever you like.</p>
+        </details>
+        <details>
+            <summary>How do I delete my account?</summary>
+            <p>From the Safety Center in the app, or on the <a href="<?= e(url('/account-deletion')) ?>">Delete account</a> page. The Safety Center also lets you download a copy of your data.</p>
+        </details>
+    </div>
+</section>
+
+<section class="panel panel--pink download" id="download" aria-labelledby="download-title">
+    <?= $trail() ?>
+    <div class="panel__inner">
+        <div class="download__grid">
+            <div>
+                <h2 id="download-title">Your next walk is looking for company.</h2>
+                <p class="lede">Download CITYROVA, follow your friends and send your first “Up for a walk?”.</p>
+                <a class="play-button" href="<?= e($playUrl) ?>">
+                    <?= $playIcon ?>
+                    <span><small>Get it on</small> Google Play</span>
+                </a>
+            </div>
+            <figure class="download__qr">
                 <?= $qrSvg ?>
-                <figcaption>Scan with your phone to download it.</figcaption>
+                <figcaption>Open your phone’s camera and scan the code.</figcaption>
             </figure>
         </div>
-        <p class="hero__note">For Android. Adults 18+ only.</p>
+        <p class="download__credit">Photos from Pexels. The people in them are not CITYROVA users.</p>
     </div>
-
-    <div class="hero__map" aria-hidden="true">
-        <svg class="city" viewBox="0 0 520 600" role="presentation">
-            <rect width="520" height="600" rx="32" class="city__land"/>
-            <path class="city__sea" d="M0 32a32 32 0 0 1 32-32h456a32 32 0 0 1 32 32v86c-90 16-140-12-220 8-80 20-150-14-220 6-30 8-60 6-80 0Z"/>
-            <path class="city__park" d="M330 390c30-18 90-12 104 22 12 30-14 62-52 64-44 2-82-50-52-86Z"/>
-            <g class="city__streets">
-                <path d="M10 190c130-14 300 16 500-10"/>
-                <path d="M0 360c160-20 330 20 520-10"/>
-                <path d="M0 505c150-20 360 20 520-35"/>
-                <path d="M70 600 122 150"/>
-                <path d="M250 600c-6-180 22-300-20-460"/>
-                <path d="M440 600 392 150"/>
-            </g>
-            <g class="city__lanes">
-                <path d="M0 270c110-10 200 6 300-4s160-14 220-6"/>
-                <path d="M170 600c10-120 40-200 20-450"/>
-                <path d="M330 600c0-140 20-280 0-440"/>
-                <path d="M0 435c120-6 210 12 300 0"/>
-                <path d="M300 560c60-10 140 0 220-20"/>
-                <path d="M120 230 30 600"/>
-            </g>
-            <path class="route route--masked" d="M95 548c8-34 28-62 55-86"/>
-            <path class="route route--live" pathLength="1" d="M150 462c25-18 40-42 46-67 8-35 40-59 54-89 16-36 12-74 50-94 40-20 100-12 130-34"/>
-            <path class="route route--masked" d="M430 178c14-10 22-20 28-32"/>
-            <text class="city__hint" x="40" y="586">start and end are hidden automatically</text>
-            <g class="moment" transform="translate(206 372)">
-                <circle r="16"/>
-                <path d="M-6-3h10v6a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4Zm10 1h2a2.5 2.5 0 0 1 0 5h-2" class="moment__icon"/>
-            </g>
-            <g class="moment moment--late" transform="translate(318 206)">
-                <circle r="16"/>
-                <path d="M-8 4h16M-5 4a5 5 0 0 1 10 0M0-8v3M-7-5l2 2M7-5l-2 2" class="moment__icon"/>
-            </g>
-            <g class="vibe" transform="translate(230 340)"><rect width="104" height="28" rx="14"/><text x="52" y="19">Coffee Walk</text></g>
-            <g class="vibe vibe--late" transform="translate(342 222)"><rect width="76" height="28" rx="14"/><text x="38" y="19">Sunset</text></g>
-        </svg>
-
-        <div class="map-card map-card--ping">
-            <span class="avatar avatar--sea">J</span>
-            <div>
-                <p class="map-card__title">Fancy a walk?</p>
-                <p>Heading out for 30' on the seafront at 19:00. Anyone coming?</p>
-                <p class="map-card__actions"><span class="chip chip--solid">I'm in!</span><span class="map-card__meta">Ends in 2 hours</span></p>
-            </div>
-        </div>
-        <div class="map-card map-card--crew">
-            <span class="avatar-stack"><span class="avatar">M</span><span class="avatar avatar--sea">N</span><span class="avatar avatar--lemon">J</span></span>
-            <p>Maria, Nikos and John walked <strong>4.8&nbsp;km</strong> together.</p>
-        </div>
-    </div>
-</section>
-
-<section class="feed-section" aria-labelledby="feed-title">
-    <div class="feed-section__intro">
-        <h2 id="feed-title">Your neighbourhood, in one feed.</h2>
-        <p>
-            The app opens on the feed, not on an empty map. That is where you see who is walking, who is looking for company
-            and which walks are planned for tonight.
-        </p>
-        <p class="feed-section__buddy">
-            When you follow each other you become <strong>Walking Buddies</strong>. Then you can send each other
-            walk invitations, messages and cheers.
-        </p>
-    </div>
-
-    <ol class="feed" aria-label="Example feed">
-        <li class="feed-entry"><div class="feed-item feed-item--cheer">
-            <div class="feed-item__row">
-                <span class="pulse" aria-hidden="true"></span>
-                <p><strong>Eleni is walking now</strong> (2.3&nbsp;km)</p>
-                <span class="chip">Bravo!</span>
-            </div>
-            </div>
-            <p class="feed-note">Live Cheers: your buddies see that you are walking, never where you are.</p>
-        </li>
-
-        <li class="feed-entry"><div class="feed-item feed-item--cowalk">
-            <header class="feed-item__head">
-                <span class="avatar-stack"><span class="avatar">M</span><span class="avatar avatar--sea">N</span><span class="avatar avatar--lemon">J</span></span>
-                <p><strong>Maria, Nikos, John</strong><span>Sunday afternoon</span></p>
-            </header>
-            <svg class="mini-route" viewBox="0 0 400 150" aria-hidden="true">
-                <rect width="400" height="150" rx="16" class="mini-route__bg"/>
-                <path d="M0 40c90-10 200 14 400-6M0 110c120-12 260 10 400-8M120 0l-20 150M290 0l10 150" class="mini-route__street"/>
-                <path d="M40 120c40-10 60-50 110-55s70 30 120 10 50-50 90-58" class="mini-route__line"/>
-                <circle cx="150" cy="65" r="9" class="mini-route__pin"/>
-                <circle cx="300" cy="62" r="9" class="mini-route__pin"/>
-            </svg>
-            <p class="feed-item__stats"><span><strong>4.8</strong> km</span><span><strong>1:12</strong> h</span><span class="chip chip--quiet">Deep Talk</span></p>
-            </div>
-            <p class="feed-note">Co-Walking: tag your crew and the walk becomes one shared post with a shared album.</p>
-        </li>
-
-        <li class="feed-entry"><div class="feed-item feed-item--event">
-            <p class="feed-item__club">Seafront Evening Walks</p>
-            <h3>Evening walk at the Venetian harbour</h3>
-            <dl class="event-facts">
-                <div><dt>When</dt><dd>Thursday, 19:30</dd></div>
-                <div><dt>Meeting point</dt><dd>Lions Square</dd></div>
-                <div><dt>Pace</dt><dd>Easy, 5&nbsp;km</dd></div>
-            </dl>
-            <p class="feed-item__row"><span class="seats" aria-hidden="true"><span></span></span><span>12 of 20 places</span><span class="chip chip--solid">Join</span></p>
-            </div>
-            <p class="feed-note">Group walks: once approved you join the walk's chat, which closes 48 hours after it.</p>
-        </li>
-
-        <li class="feed-entry"><div class="feed-item feed-item--club">
-            <div class="feed-item__row">
-                <span class="club-badge" aria-hidden="true">DW</span>
-                <p><strong>Heraklion Dog Walkers</strong><span>Morning walks with our dogs, every Saturday.</span></p>
-            </div>
-            </div>
-            <p class="feed-note">Walking Clubs: neighbourhood and interest communities with their own feed.</p>
-        </li>
-    </ol>
-</section>
-
-<section class="privacy-section" aria-labelledby="privacy-title">
-    <h2 id="privacy-title">Your location stays yours.</h2>
-    <ul class="privacy-list">
-        <li><strong>Nobody sees where you are now unless you choose.</strong> There is no public live dot. Only on a walk where you turn it on, the buddies you pick see where you are, never inside your privacy zones, and sharing stops when the walk ends.</li>
-        <li><strong>Your routes are private</strong> until you press "Publish" yourself.</li>
-        <li><strong>Your home does not show.</strong> The start and end of every route are cut automatically, and you can set privacy zones.</li>
-        <li><strong>The city map is collective.</strong> It shows areas where at least 5 people walked, 24 hours late and without anyone's route.</li>
-        <li><strong>Photos are cleaned.</strong> We remove the hidden location data (EXIF) from every photo you upload.</li>
-    </ul>
-    <p class="privacy-section__more"><a href="<?= e(url('/safety')) ?>">See how we protect you in the Safety Center</a></p>
-</section>
-
-<section class="download" id="download" aria-labelledby="download-title">
-    <div class="download__copy">
-        <h2 id="download-title">Your next walk already has company.</h2>
-        <p>Download CITYROVA, sign in with your Google account in one tap and see who is walking in your city tonight.</p>
-        <a class="play-button play-button--light" href="<?= e($playUrl) ?>">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>
-            <span><small>Get it on</small> Google Play</span>
-        </a>
-    </div>
-    <figure class="download__qr">
-        <?= $qrSvg ?>
-        <figcaption>Open your phone's camera and scan the code.</figcaption>
-    </figure>
 </section>

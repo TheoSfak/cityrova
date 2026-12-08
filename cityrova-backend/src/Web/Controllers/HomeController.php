@@ -23,6 +23,7 @@ final class HomeController
             'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title')),
             'showAppBanner' => $request->isAndroid(),
             'bodyClass' => 'home',
+            'styles' => ['css/home.css'],
         ]));
     }
 

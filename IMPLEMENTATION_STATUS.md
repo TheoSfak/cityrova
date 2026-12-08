@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-08 (Phase 10 done: the launch now waits for the owner's accounts and a run on a real phone)_
+_Last updated: 2026-12-08 (Phase 10 done; the public home page was redesigned after it. The launch waits for the owner's accounts and a run on a real phone)_
 
 ## Environment
 
@@ -1998,3 +1998,59 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - the lock-screen wording;
   - a map tile provider before launch.
 - **iOS** has none of Phases 9 and 10 (on hold).
+
+## After Phase 10: a new public home page ✅ (seen in a browser at desktop and phone widths; not yet on a real phone)
+
+The owner asked for a playful, colourful home page for a young audience, with real people holding phones, the app's screens shown as pictures, and much more about what the app does.
+
+**Design: "sticker book"** (`public/assets/css/home.css`, loaded only on the home page)
+- Loud colour panels with big rounded corners: lemon, sea, blush, harbour navy and bougainvillea. Photos, phones, buttons and questions carry a 3px navy outline and a hard offset shadow, like stickers.
+- **The hero** asks «Πάμε μια βόλτα;» / "Up for a walk?" and a pink «Μέσα!» / "I'm in!" sticker answers it. The bougainvillea route draws itself behind the photo once, on load. It comes back, dotted, in the download panel.
+- **Reduced motion** is respected: the route is simply there, and nothing pops in.
+- **Font:** Commissioner (SIL OFL), now self-hosted in `public/assets/fonts/` with its licence. It is a variable font: weight 400–900 and the "flair" axis, used at 100 for headings. The `@font-face` rules are in `site.css`, so every page now uses it. Before this, the font was named but never loaded.
+- **Shared rules stay shared:** the Play button, chips, avatars and feed cards stay in `site.css` for the public pages. Every home-only rule moved to `home.css`. The Cities and Safety pages were checked afterwards.
+
+**Pictures**
+- **Six stock photos** from Pexels (free licence), chosen by the owner, stored in `public/assets/img/people/`:
+  - 640 and 1200 px WebP;
+  - re-encoded, so there is no EXIF.
+- **The licence says the people in them must not seem to endorse the app.** So:
+  - every app screen sits in its own phone frame next to a photo, never in someone's hand;
+  - the page says the photos are from Pexels and the people in them are not CITYROVA users.
+- **The app screens** are the Play listing screenshots at 540 × 960 WebP, in `public/assets/img/screens/{el,en}/`. The Greek page shows the Greek app and the English page the English one.
+- **Helpers:** `src/Web/Views/site/_home_media.php` writes the `<img>` tags (srcset, width and height, lazy loading below the hero) and the route SVG.
+
+**What the page says now** (Greek and English, checked against the code)
+- **The hero.**
+- **The eight moment vibes,** with the app's own names.
+- **How a walk happens, in four steps:** the ping, «Μέσα!», walking with Live Cheers, then the co-walk post with a shared album. A short note explains Walking Buddies.
+- **Group walks and Walking Clubs:**
+  - the meeting point is shown only to people going;
+  - the chat closes 48 h after the walk;
+  - anyone can start a club, open or private.
+- **Recording a walk:** it stays private until «Δημοσίευση στη ροή» / "Post to the feed". Also Moments, the Story Card, points, achievements and challenges.
+- **The city map and Discover:**
+  - the map follows the k ≥ 5 and 24 h rules;
+  - a link to the Cities page.
+- **Privacy:** six points.
+- **Six questions before you download:**
+  - Android 8.0 or newer (minSdk 26);
+  - no iPhone app yet;
+  - 18+;
+  - the languages;
+  - deleting your account.
+- **The download panel.**
+
+**Corrections along the way**
+- **Google sign-in:** the old download text said you could sign in with Google "in one tap". That has not been switched on, so the claim is gone.
+- **The walk button:** both the page and the Play listing now use its exact label. The English listing said "Publish"; the button says "Post to the feed". The Greek listing now says «Δημοσίευση στη ροή».
+- **Messages:** the page does not say only buddies can message you. Each person picks who can message them.
+
+**Checks**
+- Desktop (1280) and phone (375) widths, in Greek and English, with no sideways scrolling on the phone. The QR codes hide on touch screens, as before.
+- `npm run check` passes, store check included.
+- Full server suite: 190 passed, 0 failed. This includes "no Greek text on the English home page".
+- The XAMPP copy is deployed.
+
+**Not done**
+- Not looked at on a real phone or in Chrome for Android. Checked only in Edge and the app's browser pane with a phone-sized window.

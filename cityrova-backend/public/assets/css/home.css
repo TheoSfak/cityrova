@@ -1,0 +1,338 @@
+/* CITYROVA home page – "sticker book".
+   Loud colour panels (lemon, sea, blush, harbour navy, bougainvillea) with big rounded corners,
+   real photos and real app screens framed like stickers: a 3px ink outline and a hard offset shadow.
+   The one loud moment is the hero: «Πάμε μια βόλτα;» answered by a «Μέσα!» sticker, with the
+   bougainvillea route drawing itself behind the photo. The route comes back at the end of the page. */
+
+body.home {
+    background: #fff;
+    overflow-x: clip;
+    --pop: #FFD43B;          /* hero lemon, a touch brighter than the brand lemon */
+    --blush: #FFE0EA;        /* soft bougainvillea panel */
+    --mint: #BFEBDD;         /* soft sea panel */
+    --deep-pink: #C2306F;
+    --outline: 3px solid var(--ink);
+    --gutter: clamp(.5rem, 1.6vw, 1.25rem);
+    --panel-radius: clamp(28px, 4.5vw, 56px);
+}
+
+.home h1, .home h2, .home h3 { font-variation-settings: "FLAR" 100; }
+.home h2 { font-size: clamp(2rem, 1.3rem + 3vw, 3.4rem); font-weight: 850; letter-spacing: -0.03em; line-height: 1.02; }
+.home h3 { font-size: var(--step-1); font-weight: 800; letter-spacing: -0.01em; }
+
+/* ------------------------------------------------------------------ panels */
+
+.panel {
+    position: relative;
+    margin: 0 var(--gutter) var(--gutter);
+    border-radius: var(--panel-radius);
+    padding: clamp(3rem, 7vw, 6.5rem) 0;
+    overflow: hidden;
+}
+.panel__inner { width: var(--page); margin: 0 auto; position: relative; }
+.panel--lemon { background: var(--pop); }
+.panel--sea { background: var(--sea); color: #fff; }
+.panel--blush { background: var(--blush); }
+.panel--mint { background: var(--mint); }
+.panel--ink { background: var(--ink); color: #fff; }
+.panel--pink { background: var(--deep-pink); color: #fff; }
+.panel--plain { background: #fff; }
+
+.lede { font-size: var(--step-1); line-height: 1.5; max-width: 34rem; }
+.panel--sea p, .panel--ink p, .panel--pink p { color: #fff; }
+
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(2.5rem, 6vw, 6rem);
+    align-items: center;
+}
+.split--flip > :first-child { order: 2; }
+@media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; }
+    .split--flip > :first-child { order: 0; }
+}
+
+/* ------------------------------------------------------------------ stickers, photos, phones */
+
+.snap {
+    margin: 0;
+    border: var(--outline);
+    border-radius: 28px;
+    overflow: hidden;
+    background: var(--ink);
+    box-shadow: 10px 10px 0 var(--shadow, var(--bougainvillea));
+}
+.snap img { width: 100%; height: 100%; object-fit: cover; }
+.snap--arch { border-radius: 999px 999px 28px 28px; }
+.snap--round { border-radius: 50%; aspect-ratio: 1; }
+
+.phone {
+    margin: 0;
+    background: var(--ink);
+    border: 7px solid var(--ink);
+    border-radius: 30px;
+    box-shadow: 8px 8px 0 var(--shadow, var(--pop));
+    overflow: hidden;
+}
+.phone img { width: 100%; height: auto; border-radius: 23px; }
+
+.sticker {
+    display: inline-block;
+    margin: 0;
+    padding: .55rem 1.1rem;
+    border: var(--outline);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 800;
+    line-height: 1.2;
+    box-shadow: 4px 4px 0 var(--ink);
+    white-space: nowrap;
+}
+.sticker--pink { background: var(--bougainvillea-bright); color: #fff; }
+.sticker--lemon { background: var(--pop); }
+.sticker--mint { background: var(--mint); }
+
+/* a collage: one photo, one or two phones overlapping it, a sticker or two */
+.collage { position: relative; padding: 0 6% 14% 0; }
+.collage .snap { aspect-ratio: 4 / 3.4; }
+.collage .phone { position: absolute; width: 36%; right: 0; bottom: 0; rotate: 4deg; }
+.collage .phone--second { right: auto; left: 30%; bottom: -4%; rotate: -5deg; z-index: 1; }
+.collage .phone--second + .phone { right: -2%; bottom: 6%; }
+.collage .sticker { position: absolute; z-index: 2; }
+
+/* ------------------------------------------------------------------ hero */
+
+.hero { padding-top: clamp(2.5rem, 6vw, 5rem); }
+.hero .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+@media (max-width: 900px) { .hero .split { grid-template-columns: 1fr; } }
+
+.hero__copy { position: relative; z-index: 1; }
+.hero__ask {
+    font-size: clamp(3.2rem, 1.6rem + 6.4vw, 7.4rem);
+    font-weight: 900;
+    line-height: .92;
+    letter-spacing: -0.045em;
+    margin-bottom: 1.5rem;
+}
+.hero__answer {
+    display: inline-block;
+    font-size: clamp(1.3rem, 1rem + 1.4vw, 2rem);
+    padding: .5rem 1.4rem;
+    rotate: -7deg;
+    margin: -.4rem 0 1.6rem .4rem;
+}
+.hero .lede { margin-bottom: 2rem; }
+
+.get-app { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.home .play-button { border: var(--outline); box-shadow: 5px 5px 0 var(--ink); background: var(--ink); color: #fff; }
+.home .play-button:hover { background: var(--bougainvillea); color: #fff; }
+.home .play-button:active { translate: 3px 3px; box-shadow: 2px 2px 0 var(--ink); }
+.get-app__qr { display: flex; align-items: center; gap: .8rem; margin: 0; max-width: 14rem; }
+.get-app__qr svg { width: 84px; height: 84px; flex: none; background: #fff; border: var(--outline); border-radius: 12px; padding: 3px; }
+.get-app__qr figcaption { font-size: var(--step--1); line-height: 1.35; }
+.hero__note { font-size: var(--step--1); margin: 1.5rem 0 0; font-weight: 600; }
+
+.hero__stage { position: relative; }
+.hero__stage .collage { padding: 4% 4% 16% 0; }
+.hero__stage .snap { --shadow: var(--bougainvillea); aspect-ratio: 5 / 4.4; rotate: 2deg; }
+.hero__stage .phone { --shadow: var(--sea); width: 38%; right: -1%; bottom: 0; rotate: -4deg; }
+.hero__stage .sticker--count { top: 0; left: -4%; rotate: -6deg; }
+.hero__stage .sticker--live { bottom: 24%; left: -6%; rotate: 5deg; }
+.live-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--bougainvillea-bright); margin-right: .45rem; vertical-align: .05em; box-shadow: 0 0 0 0 rgba(224, 69, 126, .6); animation: live 2.2s ease-out infinite; }
+
+.trail { position: absolute; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.trail__casing { stroke: #fff; stroke-width: 18; }
+.trail__line { stroke: var(--bougainvillea); stroke-width: 9; }
+.trail__start { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+.trail__end { fill: var(--pop); stroke: var(--ink); stroke-width: 4; }
+.hero .trail { inset: auto -2% 1% 30%; width: 75%; z-index: 0; }
+
+/* one orchestrated entrance, hero only: the route draws, then the photo, the phone and the stickers land */
+.hero .trail__line, .hero .trail__casing { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.6s .2s cubic-bezier(.5, 0, .2, 1) forwards; }
+.hero__answer, .hero__stage .snap, .hero__stage .phone, .hero__stage .sticker { animation: land .5s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.hero__stage .snap { animation-delay: .1s; }
+.hero__stage .phone { animation-delay: .35s; }
+.hero__answer { animation-delay: .7s; }
+.hero__stage .sticker--count { animation-delay: .9s; }
+.hero__stage .sticker--live { animation-delay: 1.1s; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes land { from { opacity: 0; scale: .7; } }
+@keyframes live { 70% { box-shadow: 0 0 0 10px rgba(224, 69, 126, 0); } 100% { box-shadow: 0 0 0 0 rgba(224, 69, 126, 0); } }
+
+@media (max-width: 900px) {
+    .hero__stage { max-width: 34rem; margin: 0 auto; width: 100%; }
+}
+
+/* ------------------------------------------------------------------ vibe band */
+
+.vibes {
+    margin: clamp(1.5rem, 4vw, 3rem) 0 clamp(2.5rem, 5vw, 4rem);
+    background: var(--ink);
+    color: #fff;
+    rotate: -1.5deg;
+    width: 106vw;
+    margin-left: -3vw;
+    padding: 1.25rem calc(3vw + var(--gutter));
+    border-block: 3px solid var(--ink);
+}
+.vibes__inner { width: var(--page); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; }
+.vibes__label { margin: 0 .5rem 0 0; font-weight: 800; color: var(--pop); }
+.vibes__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.vibes__list li { background: #fff; color: var(--ink); border-radius: 999px; padding: .35rem .9rem; font-weight: 700; font-size: var(--step--1); white-space: nowrap; }
+.vibes__list li:nth-child(3n+1) { background: var(--pop); }
+.vibes__list li:nth-child(3n+2) { background: var(--mint); }
+.vibes__list li:nth-child(3n) { background: var(--blush); }
+
+/* ------------------------------------------------------------------ how a walk happens */
+
+.walkthrough .snap { --shadow: var(--sea); aspect-ratio: 4 / 4.6; }
+.walkthrough__photo { position: relative; }
+.walkthrough__photo .sticker { position: absolute; right: -2%; top: 10%; rotate: 6deg; }
+.walkthrough h2 { margin-bottom: 1rem; max-width: 16ch; }
+.walkthrough .lede { margin-bottom: 2.25rem; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6rem; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 3rem 1fr; gap: 0 1rem; counter-increment: step; }
+.steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    width: 3rem; height: 3rem;
+    display: grid; place-items: center;
+    border: var(--outline);
+    border-radius: 50%;
+    font-weight: 900;
+    font-size: 1.3rem;
+    background: var(--pop);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+.steps li:nth-child(2)::before { background: var(--bougainvillea-bright); color: #fff; }
+.steps li:nth-child(3)::before { background: var(--mint); }
+.steps li:nth-child(4)::before { background: var(--blush); }
+.steps h3 { margin: .45rem 0 .35rem; }
+.steps p { margin: 0; color: var(--ink-soft); }
+.buddies-note {
+    margin: 2.25rem 0 0;
+    padding: 1.1rem 1.3rem;
+    background: var(--mint);
+    border: var(--outline);
+    border-radius: 20px;
+    box-shadow: 5px 5px 0 var(--ink);
+}
+
+/* ------------------------------------------------------------------ feature panels */
+
+.feature h2 { margin-bottom: 1.25rem; max-width: 17ch; }
+.feature .lede { margin-bottom: 2rem; }
+.feature__more { display: grid; gap: 1.4rem; margin: 0; }
+.feature__more > div { padding-left: 1.1rem; border-left: 4px solid var(--accent, var(--pop)); }
+.feature__more h3 { margin-bottom: .35rem; }
+.feature__more p { margin: 0; }
+.panel--sea .feature__more p, .panel--ink .feature__more p { color: #E3F1F1; }
+
+.panel--sea .snap { --shadow: var(--pop); }
+.panel--sea .phone { --shadow: var(--bougainvillea-bright); }
+.panel--sea .collage .sticker { top: -4%; right: 8%; rotate: 5deg; }
+
+.panel--plain .feature__more > div:nth-child(1) { --accent: var(--bougainvillea-bright); }
+.panel--plain .feature__more > div:nth-child(2) { --accent: var(--sea); }
+.panel--plain .feature__more > div:nth-child(3) { --accent: var(--pop); }
+.panel--plain .collage .snap { --shadow: var(--pop); }
+.panel--plain .collage .phone { --shadow: var(--bougainvillea-bright); }
+.panel--plain .collage .sticker { top: 6%; left: -3%; rotate: -6deg; }
+
+.panel--blush .feature__more > div { --accent: var(--bougainvillea); }
+.panel--blush .collage .snap { --shadow: var(--sea); }
+.panel--blush .collage .phone { --shadow: var(--ink); }
+.panel--blush .collage .sticker { top: -5%; left: 4%; rotate: -4deg; }
+.panel--blush a { color: var(--deep-pink); font-weight: 700; }
+.panel--blush a:hover { color: var(--ink); }
+
+/* ------------------------------------------------------------------ privacy */
+
+.privacy .snap { --shadow: var(--pop); max-width: 26rem; margin: 0 auto; }
+.privacy h2 { color: #fff; margin-bottom: 1.25rem; max-width: 14ch; }
+.privacy .lede { color: #DDE7EC; margin-bottom: 2rem; }
+.privacy-points { list-style: none; margin: 0 0 2rem; padding: 0; display: grid; gap: 1.1rem; }
+.privacy-points li { padding-left: 2.2rem; position: relative; color: #C9D6DD; }
+.privacy-points li::before {
+    content: "";
+    position: absolute; left: 0; top: .15em;
+    width: 1.3rem; height: 1.3rem; border-radius: 50%;
+    background: var(--pop) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10.5 3.2 3L15 7' fill='none' stroke='%2314324A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+.privacy-points strong { color: #fff; }
+.privacy__more { margin: 0; }
+.privacy__more a { color: var(--pop); font-weight: 800; }
+.privacy__more a:hover { color: #fff; }
+
+/* ------------------------------------------------------------------ before you download (questions) */
+
+.faq__inner { max-width: 50rem; }
+.faq h2 { margin-bottom: 2rem; }
+.faq details { border: var(--outline); border-radius: 20px; background: #fff; margin-bottom: 1rem; box-shadow: 5px 5px 0 var(--ink); }
+.faq details:nth-of-type(3n+1) { box-shadow: 5px 5px 0 var(--bougainvillea-bright); }
+.faq details:nth-of-type(3n+2) { box-shadow: 5px 5px 0 var(--sea); }
+.faq details:nth-of-type(3n) { box-shadow: 5px 5px 0 var(--pop); }
+.faq summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 1.1rem 3.5rem 1.1rem 1.3rem;
+    font-weight: 800;
+    font-size: var(--step-1);
+    position: relative;
+    line-height: 1.3;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+    content: "+";
+    position: absolute; right: 1.1rem; top: 50%;
+    translate: 0 -50%;
+    width: 1.9rem; height: 1.9rem; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--pop); border: 2px solid var(--ink);
+    font-weight: 900; line-height: 1;
+    transition: rotate .2s ease;
+}
+.faq details[open] summary::after { rotate: 45deg; }
+.faq summary:focus-visible { outline-offset: -6px; border-radius: 18px; }
+.faq details > p { margin: 0; padding: 0 1.3rem 1.3rem; color: var(--ink-soft); max-width: 42rem; }
+.faq details a { color: var(--deep-pink); font-weight: 700; }
+
+/* ------------------------------------------------------------------ download */
+
+.download { text-align: left; }
+.download .trail { right: 22%; top: -10%; width: min(46rem, 60%); }
+@media (max-width: 720px) { .download .trail { display: none; } }
+.download .trail__casing { stroke: var(--deep-pink); }
+.download .trail__line { stroke: #fff; stroke-width: 7; stroke-dasharray: .001 .03; }
+.download__grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3rem; align-items: center; position: relative; }
+.download h2 { color: #fff; max-width: 15ch; margin-bottom: 1.25rem; }
+.download .lede { margin-bottom: 2rem; }
+.home .download .play-button { background: var(--pop); color: var(--ink); }
+.home .download .play-button:hover { background: #fff; color: var(--ink); }
+.download__qr { margin: 0; text-align: center; max-width: 15rem; }
+.download__qr svg { width: 13rem; height: 13rem; background: #fff; border: var(--outline); border-radius: 22px; padding: 10px; margin: 0 auto .75rem; box-shadow: 8px 8px 0 var(--pop); }
+.download__qr figcaption { font-size: var(--step--1); color: #fff; }
+.download__credit { margin: 3rem 0 0; font-size: var(--step--1); color: #FFD7E5 !important; position: relative; }
+@media (max-width: 720px) {
+    .download__grid { grid-template-columns: 1fr; }
+}
+
+/* QR codes are for desktop visitors; on phones the Play button is the action. */
+@media (hover: none) and (pointer: coarse) {
+    .get-app__qr, .download__qr { display: none; }
+}
+
+@media (max-width: 520px) {
+    .collage .phone { width: 40%; }
+    .hero__stage .sticker--live { left: -2%; }
+    .hero__stage .sticker--count { left: 0; }
+    .sticker { font-size: .9rem; padding: .45rem .9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero .trail__line, .hero .trail__casing { stroke-dashoffset: 0; }
+}

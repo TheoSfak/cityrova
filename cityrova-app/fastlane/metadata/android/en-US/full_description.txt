@@ -5,7 +5,7 @@ The app opens on the feed: who walked, who is looking for company, which walks a
 
 What you can do
 • "Up for a walk?": a quick invitation to your buddies, answered with "I’m in!" or "Maybe", with a short chat.
-• Record your walk with GPS: distance, time, route. It stays private until you press "Publish" yourself.
+• Record your walk with GPS: distance, time, route. It stays private until you press "Post to the feed" yourself.
 • Walk moments: photos and short notes along the route.
 • Co-Walking: tag your crew and the walk becomes one shared post with a shared album.
 • Live Cheers: your buddies see that you are walking, never where you are, and send you a "Bravo!".
