@@ -27,7 +27,7 @@ final class Preflight
     /**
      * @param array<string,mixed> $s  settings: env, debug, url, base_path, secure_cookies, jwt_secret,
      *        android_fingerprints, ios_app_ids, mail_driver, smtp_host, push_driver, fcm_project_id,
-     *        google_client_ids, dev_admin_email, dev_admin_password, tile_url
+     *        google_client_ids, dev_admin_email, dev_admin_password, tile_url, style_url
      * @param array<string,mixed> $machine  storage_writable, gd_freetype, fonts (bool), and
      *        fcm_file: what serviceAccount() found at FCM_CREDENTIALS
      * @return list<array{check:string, level:string, detail:string, group:string, state:string}>
@@ -53,6 +53,8 @@ final class Preflight
         $add('JWT_SECRET is long and random', strlen($secret) >= 64 && count(array_unique(str_split($secret))) >= 10, strlen($secret) . ' characters');
         $add('No development admin in .env', ($s['dev_admin_email'] ?? '') === '' && ($s['dev_admin_password'] ?? '') === '', 'DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD must be empty');
         $add('Map tiles over https', str_starts_with((string) ($s['tile_url'] ?? ''), 'https://'), (string) ($s['tile_url'] ?? ''));
+        $style = (string) ($s['style_url'] ?? '');
+        $add('Vector map style over https', str_starts_with($style, 'https://'), $style === '' ? 'MAP_STYLE_URL=false: every map uses the raster tiles (MAP_TILE_URL), so they carry all the traffic' : $style, $style !== '');
         $add('storage/ is writable', !empty($machine['storage_writable']), 'uploads, exports, share images, logs');
         $add('GD with FreeType (share images)', !empty($machine['gd_freetype']), 'php-gd built with FreeType');
         $add('Share image fonts present', !empty($machine['fonts']), 'resources/fonts/DejaVuSansCondensed*.ttf');
@@ -179,7 +181,7 @@ final class Preflight
             'push_driver' => config('push.driver'), 'fcm_project_id' => config('push.fcm_project_id'),
             'google_client_ids' => config('auth.google_client_ids', []),
             'dev_admin_email' => (string) env('DEV_ADMIN_EMAIL', ''), 'dev_admin_password' => (string) env('DEV_ADMIN_PASSWORD', ''),
-            'tile_url' => config('maps.tile_url'),
+            'tile_url' => config('maps.tile_url'), 'style_url' => \Cityrova\Support\MapTiles::styleUrl(),
         ], [
             'storage_writable' => $writable,
             'gd_freetype' => function_exists('imagettftext') && (gd_info()['FreeType Support'] ?? false),

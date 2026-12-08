@@ -3,8 +3,16 @@
 declare(strict_types=1);
 
 return [
-    // Raster tiles for the Leaflet maps (web City Explorer and the app's Map tab). The OSM default is
-    // fine for development; production should point to a tile provider with an agreement.
+    // The map background (web City Explorer and the app's Map tab): a vector style drawn by MapLibre
+    // inside Leaflet. OpenFreeMap is free, with no key and no usage limit. MAP_STYLE_URL=false switches
+    // every map to the raster tiles below. The style's tiles, fonts and icons must come from its own host,
+    // the only one the site's security policy lets the page fetch from.
+    'style_url' => (string) env('MAP_STYLE_URL', 'https://tiles.openfreemap.org/styles/liberty'),
+    // The credits shown on the map, "Text|URL" separated by ";".
+    'style_attribution' => (string) env('MAP_STYLE_ATTRIBUTION', 'OpenFreeMap|https://openfreemap.org; © OpenMapTiles|https://www.openmaptiles.org/; © OpenStreetMap contributors|https://www.openstreetmap.org/copyright'),
+
+    // Raster tiles: the fallback for devices without WebGL2 (a small share), or for every map when the
+    // vector style is off. OSM's own server is fine for that small share, not for an app's whole traffic.
     'tile_url' => (string) env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     'tile_attribution' => (string) env('MAP_TILE_ATTRIBUTION', '© OpenStreetMap contributors'),
     'tile_attribution_url' => (string) env('MAP_TILE_ATTRIBUTION_URL', 'https://www.openstreetmap.org/copyright'),

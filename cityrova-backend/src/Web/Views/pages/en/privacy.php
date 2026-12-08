@@ -51,6 +51,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <li><strong>Direct messages:</strong> only you and the recipient. You decide who can message you (buddies, people you follow, or nobody). If you report a message, the moderation team sees only that message.</li>
     <li><strong>Challenge participants:</strong> your name and progress on the leaderboard, unless you choose not to appear. Never your routes.</li>
     <li><strong>Processors:</strong> our hosting provider, email provider and Google (Sign-In, and Firebase Cloud Messaging for notifications). They receive only what they need to do their job.</li>
+    <li><strong>Maps:</strong> the map background comes from OpenFreeMap (openfreemap.org), a free map service built on OpenStreetMap data. When a map opens, your browser or phone asks it for the pieces of the map, so it sees your IP address, as any website does. We send it nothing about you or your walks. On the few devices that cannot draw that map, the background comes the same way from OpenStreetMap's own map server.</li>
 </ul>
 <p>We do not sell personal data and do not use it for targeted advertising.</p>
 

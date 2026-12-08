@@ -8,6 +8,7 @@ use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Core\Http\Router;
+use Cityrova\Support\MapTiles;
 use Throwable;
 
 /** HTTP kernel shared by the public site, /api/v1 and /admin. */
@@ -98,11 +99,11 @@ final class App
                 ->withHeader('X-Frame-Options', 'DENY')
                 ->withHeader('Content-Security-Policy', implode('; ', [
                     "default-src 'self'",
-                    "img-src 'self' data:" . self::tileOrigin(),
+                    "img-src 'self' data:" . MapTiles::origin((string) config('maps.tile_url')),
                     "style-src 'self'",
                     "script-src 'self'",
                     "font-src 'self'",
-                    "connect-src 'self'",
+                    "connect-src 'self'" . MapTiles::origin(MapTiles::styleUrl()),
                     "form-action 'self'",
                     "frame-ancestors 'none'",
                     "base-uri 'self'",
@@ -119,16 +120,5 @@ final class App
             $response->withHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         return $response;
-    }
-
-    /** The map tile host (City Explorer), allowed as an image source: " https://tile.example.org". */
-    private static function tileOrigin(): string
-    {
-        $parts = parse_url(str_replace('{s}', 'a', (string) config('maps.tile_url', '')));
-        if (!is_array($parts) || !in_array($parts['scheme'] ?? '', ['https', 'http'], true) || empty($parts['host'])) {
-            return '';
-        }
-        $host = str_contains((string) config('maps.tile_url'), '{s}.') ? '*.' . substr($parts['host'], 2) : $parts['host'];
-        return ' ' . $parts['scheme'] . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
     }
 }

@@ -89,7 +89,7 @@ gradlew.bat bundleRelease
   - "Report" on other people's posts (in the "⋯" menu), comments, profiles, clubs, group walks, «Πάμε μια βόλτα;» pings, routes, Walking Buddies challenges and direct messages, with a reason and optional details;
   - "Block" on profiles, in the post menu and in a message thread, and Safety Center → Blocked people to undo it. "Mute" hides someone's posts and pings without telling them.
   - Moderators handle reports in `/admin/moderation`. The terms forbid harassment and hate speech.
-- Map tiles load from the configured tile server (OpenStreetMap by default), which sees the device's IP like any image request.
+- The map background loads from OpenFreeMap (the configured style), or from OpenStreetMap's tile server on the few phones without WebGL2. Either sees the device's IP, like any web request; nothing else is sent. The privacy policy names both.
 
 ### Store listing (Greek first, English second)
 
@@ -207,4 +207,3 @@ The first upload is still **`versionCode 9`, `versionName "0.9.0"`**: nothing ha
 - content rating, Data safety and the foreground-service video in Play Console;
 - the phone run;
 - the 12 testers for 14 days on closed testing;
-- choosing a map tile provider (`MAP_TILE_URL` in `SERVER_GUIDE.md`): the default OpenStreetMap server does not allow an app's traffic.

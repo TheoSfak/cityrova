@@ -16,7 +16,7 @@ $prod = [
     'jwt_secret' => bin2hex(random_bytes(32)) . 'x', 'android_fingerprints' => [implode(':', str_split(strtoupper(hash('sha256', 'k')), 2))], 'ios_app_ids' => ['ABCDE12345.gr.cityrova.app'],
     'mail_driver' => 'smtp', 'smtp_host' => 'smtp.example.gr', 'push_driver' => 'fcm', 'fcm_project_id' => 'cityrova-app',
     'google_client_ids' => ['123456789012-abc123def456.apps.googleusercontent.com'], 'dev_admin_email' => '', 'dev_admin_password' => '',
-    'tile_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    'tile_url' => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', 'style_url' => 'https://tiles.openfreemap.org/styles/liberty',
 ];
 $machine = ['storage_writable' => true, 'gd_freetype' => true, 'fonts' => true, 'fcm_file' => ['state' => 'ok', 'project_id' => 'cityrova-app']];
 $levels = static fn (array $s, array $m): array => array_column(Preflight::run($s, $m), 'level', 'check');
@@ -36,6 +36,7 @@ T::test('preflight: each development setting fails its own check', function () u
         'Mail: MAIL_DRIVER=smtp and SMTP_HOST' => ['mail_driver' => 'log'],
         'No development admin in .env' => ['dev_admin_password' => 'x'],
         'Map tiles over https' => ['tile_url' => 'http://tiles.example/{z}/{x}/{y}.png'],
+        'Vector map style over https' => ['style_url' => 'http://tiles.example/style.json'],
     ];
     foreach ($cases as $check => $change) {
         $failing = array_keys(array_filter($levels(array_merge($prod, $change), $machine), static fn ($l) => $l === 'fail'));
@@ -175,4 +176,20 @@ T::test('app links: the Android manifest and the iOS entitlements open exactly D
     check_same(DeepLinkService::APP_PATHS, $m[1], 'AndroidManifest.xml pathPrefix list');
     // iOS opens the same paths through apple-app-site-association (built from APP_PATHS); the app claims the domain.
     check(str_contains((string) file_get_contents($app . '/ios/App/App/App.entitlements'), 'applinks:$(CITYROVA_LINK_HOST)'), 'iOS associated domains declared');
+});
+
+T::test('map background: the vector style credits are parsed, and only a usable host enters the security policy', function () {
+    check_same([
+        ['text' => 'OpenFreeMap', 'url' => 'https://openfreemap.org'],
+        ['text' => '© OpenMapTiles', 'url' => 'https://www.openmaptiles.org/'],
+        ['text' => '© OpenStreetMap contributors', 'url' => 'https://www.openstreetmap.org/copyright'],
+    ], \Cityrova\Support\MapTiles::attribution('OpenFreeMap|https://openfreemap.org; © OpenMapTiles|https://www.openmaptiles.org/; © OpenStreetMap contributors|https://www.openstreetmap.org/copyright'));
+    check_same([['text' => 'Plain', 'url' => ''], ['text' => 'Bad', 'url' => '']], \Cityrova\Support\MapTiles::attribution('Plain; ;Bad|javascript:alert(1)'), 'no link without an http(s) URL');
+    check_same(' https://tiles.openfreemap.org', \Cityrova\Support\MapTiles::origin('https://tiles.openfreemap.org/styles/liberty'));
+    check_same(' https://*.tile.example.org', \Cityrova\Support\MapTiles::origin('https://{s}.tile.example.org/{z}/{x}/{y}.png'));
+    check_same('', \Cityrova\Support\MapTiles::origin(''), 'switched off');
+    check_same('', \Cityrova\Support\MapTiles::origin('javascript:alert(1)'));
+    $client = \Cityrova\Support\MapTiles::client();
+    check_same(['tile_url', 'attribution', 'attribution_url', 'max_zoom', 'style_url', 'style_attribution'], array_keys($client));
+    check(str_starts_with($client['style_url'], 'https://'), 'a vector style by default');
 });

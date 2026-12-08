@@ -8,19 +8,15 @@ use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Support\MapTiles;
 
 /** Map tab (spec §3.1, §4.6, §7): heatmaps, curated routes, route discovery, tile settings. */
 final class MapController
 {
-    /** Public: the tile layer the app should draw under its own data. */
+    /** Public: the map background the app draws under its own data (vector style, raster fallback). */
     public function config(Request $r): Response
     {
-        return Response::ok([
-            'tile_url' => (string) config('maps.tile_url'),
-            'attribution' => (string) config('maps.tile_attribution'),
-            'attribution_url' => (string) config('maps.tile_attribution_url'),
-            'max_zoom' => (int) config('maps.max_zoom', 19),
-        ]);
+        return Response::ok(MapTiles::client());
     }
 
     /** GET /heatmap/personal — the caller's own cells and walks (private). */

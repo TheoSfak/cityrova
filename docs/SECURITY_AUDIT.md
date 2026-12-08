@@ -48,6 +48,7 @@ No other call in the matrix succeeded across users.
 **Web**
 - CSRF tokens on every form.
 - CSP without `unsafe-inline` for scripts. `frame-ancestors 'none'`. `no-store` on admin, account and API responses.
+- (After launch) The vector map adds one host to the CSP: `connect-src` allows the map style's own host (`tiles.openfreemap.org` by default), for the style, tiles, fonts and icons. MapLibre's worker is a same-origin module file, so `script-src 'self'` covers it, with no `blob:`. Place names in the style are third-party data drawn on a canvas, never inserted as HTML; the map credits come from `.env` and are built as DOM nodes.
 - HSTS and a `Secure`, `HttpOnly`, `SameSite=Lax` session cookie when `SECURE_COOKIES=true`.
 
 **Media**
@@ -154,7 +155,7 @@ No other call in the matrix succeeded across users.
 - (Phase 10) if push is on: a Firebase project id and a readable service-account key for that same project, whose private key loads. Only the key's state and project id are reported, never its contents;
 - (Phase 10) well-formed Google client ids, if any are set;
 - no development admin in `.env`;
-- HTTPS map tiles;
+- HTTPS map tiles, and an HTTPS vector map style unless it is switched off;
 - writable storage;
 - GD with FreeType, and the share-image fonts present.
 

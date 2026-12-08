@@ -2590,3 +2590,28 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 
 **Not tested here**
 - Hostinger itself: its Git page, the webhook, LiteSpeed's handling of the two `.htaccess` files, and the Cron Job. That happens on the first real deployment.
+
+## After launch: free vector maps from OpenFreeMap ✅ (seen in the browser and on the Android emulator; not yet on a real phone)
+
+**Why:** the maps loaded OpenStreetMap's own tile server, whose usage policy does not allow an app's traffic. The owner chose to keep the maps free; OpenFreeMap is free, with no key, no sign-up and no usage limit.
+
+**What changed**
+- **Vector maps.** The site's City Explorer and the app's Map tab draw OpenFreeMap's "liberty" style with MapLibre GL JS 6.21, inside Leaflet through `@maplibre/maplibre-gl-leaflet` 0.1.4. Leaflet still draws the heat areas, routes and popups, so nothing above the background changed.
+- **Loaded only when a map opens.** MapLibre (1.1 MB, plus a 0.5 MB worker) is imported the first time a map appears, so no other page or screen pays for it. MapLibre 6 ships ES modules as `.mjs`; `scripts/vendor.mjs` copies them as `.js` into the app and the site (so every server types them as JavaScript), sets the worker's URL, and strips the source map comments.
+- **Labels in the user's language.** Greek shows `name:el`; English shows `name:en`, then the Latin transliteration, then the local name. The style's own labels showed both scripts stacked. Street names have no Latin form in OpenFreeMap's data, so they stay Greek in English.
+- **Fallback.** Without WebGL2, or if the style or MapLibre fails to load, the map uses the raster tiles (`MAP_TILE_URL`, OSM's by default), as before. In the app a failure is retried on the next map.
+- **Settings.** New `MAP_STYLE_URL` (empty: OpenFreeMap liberty; `false`: raster everywhere) and `MAP_STYLE_ATTRIBUTION` ("Text|URL;…"). `Support\MapTiles` builds the same map settings for `GET /map/config` (two new keys: `style_url`, `style_attribution`) and the City Explorer page, which also passes its language. The credits are built as DOM nodes.
+- **Security policy.** `connect-src` now allows the style's own host (`tiles.openfreemap.org`). The worker is a same-origin module file, so `script-src 'self'` covers it, with no `blob:`. Preflight checks the style is https.
+- **Privacy policy.** A "Maps" item in both languages names OpenFreeMap and, for the fallback, OpenStreetMap's server: both see the visitor's IP, nothing else is sent.
+- The installers, `.env.example`, the server and hosting guides, Play's Data safety notes, the security audit and phone-sheet rows M1–M2 say the same.
+
+**Checks**
+- Browser (localhost): the Heraklion map draws as vectors, in Greek and in English, with the credits, and no security-policy or console errors apart from three warnings from OpenFreeMap's own style. With WebGL2 hidden, the raster tiles appeared instead. Leaflet markers placed on MapLibre's own icons stayed on them after zooming.
+- Emulator (Pixel 8, debug build, English, one test account made by the test helper and removed after): My areas, The city and Curated each draw the vector map with English labels. Switching between them five times rebuilt the map each time with no WebGL errors.
+- `npm run check` passes. Full server suite: 192 passed, 0 failed (new: credits parsing, CSP origin, the map settings keys, the style host in the CSP, preflight). `npm audit --omit=dev`: 0 vulnerabilities. Debug APK 7.6 MB (was 7.1 MB).
+- The XAMPP copy is deployed.
+
+**Not done / known gaps**
+- Not seen on a real phone, or with real heat areas and routes on the map (none exist locally; the alignment check used MapLibre's own icons).
+- OpenFreeMap is a donation-funded service with no guarantee. If its style cannot be loaded, the maps fall back to OSM's raster tiles. If only its tiles fail, the background stays empty under the areas and routes. `MAP_STYLE_URL` can point to another provider's style, or `false` switches to the raster tiles.
+- The release build was not rebuilt; the next Play upload needs it.

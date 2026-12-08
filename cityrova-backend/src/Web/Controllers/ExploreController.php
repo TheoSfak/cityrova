@@ -8,12 +8,14 @@ use Cityrova\Core\Database;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
+use Cityrova\Core\Lang;
 use Cityrova\Core\View;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\Geo;
+use Cityrova\Support\MapTiles;
 use Cityrova\Support\PlayStore;
 use Cityrova\Support\QrCode;
 
@@ -89,12 +91,8 @@ final class ExploreController
         $routes = CuratedRouteService::forCity((int) $city['id']);
         // Map data as compact [lat, lng] arrays for Leaflet; the page embeds it as inert JSON.
         $mapData = [
-            'tiles' => [
-                'url' => (string) config('maps.tile_url'),
-                'attribution' => (string) config('maps.tile_attribution'),
-                'attribution_url' => (string) config('maps.tile_attribution_url'),
-                'max_zoom' => (int) config('maps.max_zoom', 19),
-            ],
+            'tiles' => MapTiles::client(),
+            'lang' => Lang::locale(),
             'center' => $heatmap['center'],
             'cells' => array_map(static fn (array $c): array => ['l' => $c['level'], 'b' => $c['boundary']], $heatmap['cells']),
             'routes' => array_map(static fn (array $r): array => [

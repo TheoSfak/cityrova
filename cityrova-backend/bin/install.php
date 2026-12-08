@@ -67,7 +67,7 @@ if (isset($opts['help'])) {
       --mail-from=ADDRESS    default no-reply@ the site's host
       --support-email=ADDRESS, --privacy-email=ADDRESS   default support@ and privacy@ the site's host
       --legal-name=NAME, --legal-address=TEXT            shown on the legal pages
-      --tile-url=URL         map tiles (https, with {z}/{x}/{y}); empty keeps OpenStreetMap's, which preflight flags
+      --tile-url=URL         fallback map tiles for devices without WebGL2 (https, with {z}/{x}/{y}); empty keeps OpenStreetMap's
       --admin-email=ADDRESS, --admin-name=NAME           the first admin
       --skip-admin           make no admin now (bin/console.php admin:create later)
 
@@ -234,7 +234,7 @@ if (is_file(Installer::envFile())) {
     $a['privacy_email'] = ask('Privacy email (shown on the site)', 'privacy-email', 'privacy@' . $host);
     $a['legal_name'] = ask('Legal name of the company or person behind the site', 'legal-name', 'CITYROVA');
     $a['legal_address'] = ask('Legal address (shown on the legal pages)', 'legal-address', '');
-    $a['tile_url'] = ask('Map tiles URL (empty: OpenStreetMap\'s own, fine to start, not for real traffic)', 'tile-url', '');
+    $a['tile_url'] = ask('Fallback map tiles URL, for devices without WebGL2 (empty: OpenStreetMap\'s own, fine for those few)', 'tile-url', '');
 
     try {
         Installer::writeEnv(Installer::settings($a), 'bin/install.php');

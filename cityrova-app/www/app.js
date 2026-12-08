@@ -1496,15 +1496,86 @@ const DIFFICULTY = { easy: tr('Εύκολη'), moderate: tr('Μέτρια'), har
 const mapState = { seg: 'me', period: 'month', city: null };
 let tileConfig = null;
 let cities = null;
+let vectorLoad = null; // the vector style once MapLibre is ready, or false for the raster tiles
+let webgl2 = null;
 
-/** A Leaflet map in `el` with the server's tile layer; returns the map (removed on the next view). */
+/** Map credits ({text, url} pairs) as the HTML Leaflet's attribution control takes, built as DOM nodes. */
+function mapCredits(list) {
+    const box = document.createElement('span');
+    list.forEach(({ text, url }, i) => {
+        const part = document.createElement(url ? 'a' : 'span');
+        if (url) { part.href = url; part.rel = 'noopener'; }
+        part.textContent = text;
+        box.append(...(i ? [' ', part] : [part]));
+    });
+    return box.innerHTML;
+}
+
+/** Place and street names in the app's language, the local name when there is none. */
+function localizeLabels(style) {
+    const name = locale === 'el'
+        ? ['coalesce', ['get', 'name:el'], ['get', 'name']]
+        : ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
+    for (const layer of style.layers || []) {
+        const field = layer.layout?.['text-field'];
+        if (field && /["{]name[:_"}]/.test(JSON.stringify(field))) layer.layout['text-field'] = name;
+    }
+    return style;
+}
+
+const loadFile = (tag, attrs) => new Promise((resolve, reject) => {
+    const node = Object.assign(document.createElement(tag), attrs, { onload: resolve, onerror: () => reject(new Error(attrs.src || attrs.href)) });
+    document.head.append(node);
+});
+
+/**
+ * The vector map (MapLibre inside Leaflet, OpenFreeMap by default), loaded the first time a map opens.
+ * Resolves to the style with labels in the app's language, or to false for the raster tiles: no style
+ * set, no WebGL2 on this phone, or a failure (tried again on the next map).
+ */
+function vectorStyle() {
+    webgl2 ??= (() => {
+        try {
+            const gl = document.createElement('canvas').getContext('webgl2');
+            gl?.getExtension('WEBGL_lose_context')?.loseContext();
+            return !!gl;
+        } catch { return false; }
+    })();
+    if (!tileConfig.style_url || !webgl2) return Promise.resolve(false);
+    vectorLoad ??= (async () => {
+        const [maplibre, res] = await Promise.all([import('./vendor/maplibre/maplibre-gl.js'), fetch(tileConfig.style_url)]);
+        if (!res.ok) throw new Error('map style ' + res.status);
+        const style = localizeLabels(await res.json());
+        maplibre.setWorkerUrl(new URL('vendor/maplibre/maplibre-gl-worker.js', document.baseURI).href);
+        window.maplibregl = maplibre;
+        await Promise.all([
+            window.L.maplibreGL ? null : loadFile('script', { src: 'vendor/maplibre/leaflet-maplibre-gl.js' }),
+            loadFile('link', { rel: 'stylesheet', href: 'vendor/maplibre/maplibre-gl.css' }),
+        ]);
+        return style;
+    })().catch((e) => {
+        console.warn('Vector map unavailable, using raster tiles', e);
+        vectorLoad = null;
+        return false;
+    });
+    return vectorLoad;
+}
+
+/** A Leaflet map in `el` with the server's map background; returns the map (removed on the next view). */
 async function leafletMap(el) {
     tileConfig ??= (await api('/map/config', { auth: false })).data;
-    const map = window.L.map(el, { zoomControl: false, attributionControl: true });
-    const a = document.createElement('a');
-    a.href = tileConfig.attribution_url;
-    a.textContent = tileConfig.attribution;
-    window.L.tileLayer(tileConfig.tile_url, { maxZoom: tileConfig.max_zoom, attribution: a.outerHTML }).addTo(map);
+    const style = await vectorStyle();
+    const map = window.L.map(el, { zoomControl: false, attributionControl: true, maxZoom: tileConfig.max_zoom });
+    if (style) {
+        window.L.maplibreGL({
+            style: JSON.parse(JSON.stringify(style)),
+            maxZoom: tileConfig.max_zoom,
+            attributionControl: { customAttribution: mapCredits(tileConfig.style_attribution || []) },
+        }).addTo(map);
+    } else {
+        const credits = mapCredits([{ text: tileConfig.attribution, url: tileConfig.attribution_url }]);
+        window.L.tileLayer(tileConfig.tile_url, { maxZoom: tileConfig.max_zoom, attribution: credits }).addTo(map);
+    }
     window.L.control.zoom({ position: 'bottomright' }).addTo(map);
     const prev = cleanup;
     cleanup = () => { prev?.(); map.remove(); };

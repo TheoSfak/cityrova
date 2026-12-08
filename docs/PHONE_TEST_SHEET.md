@@ -115,8 +115,8 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 
 | # | What to do | What should happen | Pass | Fail | Notes |
 |---|---|---|---|---|---|
-| M1 | Map → My areas, The city and Curated. Pan and zoom each. | Tiles load with no white lines between them, and panning is smooth. The city map shows only areas, with no numbers and no walks' start or end. | ☐ | ☐ | |
-| M2 | Map tiles on mobile data, not Wi-Fi. | They load within a few seconds. Note if the tile server is slow. | ☐ | ☐ | |
+| M1 | Map → My areas, The city and Curated. Pan and zoom each. | The map draws sharply, with no white lines, and panning and pinch zoom stay smooth; the areas and routes stay on the streets they belong to. Place and street names are in the app's language (Greek names in Greek, Latin ones in English). The city map shows only areas, with no numbers and no walks' start or end. | ☐ | ☐ | |
+| M2 | The map on mobile data, not Wi-Fi. | It draws within a few seconds. Note if OpenFreeMap is slow. If the phone has no WebGL2, the older picture map appears instead: note the phone's model. | ☐ | ☐ | |
 
 ## H. Account and stability
 

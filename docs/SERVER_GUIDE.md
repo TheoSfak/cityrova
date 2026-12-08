@@ -136,7 +136,7 @@ It asks its questions, then works through these in order and stops at the first 
 | SMTP server, port, encryption, user, password | the mail account's. Left empty, mail only goes to `storage/mail` and preflight fails |
 | Mail from, support and privacy email | `no-reply@`, `support@` and `privacy@cityrova.gr` by default: they appear on the site |
 | Legal name and address | the real ones: they appear in the legal pages |
-| Map tiles URL | a tile provider's https URL. Empty keeps OpenStreetMap's own server, whose usage policy does not allow an app's traffic |
+| Map tiles URL | only for the few devices without WebGL2: every other map uses OpenFreeMap's free vector map (`MAP_STYLE_URL`, nothing to set). Empty keeps OpenStreetMap's own server, fine for that small share |
 | Admin email, name, password | the first admin, asked twice. Passwords are never shown |
 
 **Without questions.** `php bin/install.php --help` lists an option for every answer. Passwords are read from

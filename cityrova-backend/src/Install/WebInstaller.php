@@ -216,7 +216,7 @@ final class WebInstaller
             . $field('privacy_email', 'Privacy email <em>(empty: privacy@ your domain)</em>', $v('privacy_email'), 'type="email"')
             . $field('legal_name', 'Legal name', $v('legal_name', 'CITYROVA'), '', 'The company or person behind the site, for the Terms and Privacy pages.')
             . $field('legal_address', 'Legal address', $v('legal_address'))
-            . $field('tile_url', 'Map tiles URL', $v('tile_url'), 'spellcheck="false" placeholder="https://…/{z}/{x}/{y}.png"', 'Empty uses OpenStreetMap\'s own server: fine to start, but its rules do not allow an app\'s traffic for long.')
+            . $field('tile_url', 'Fallback map tiles URL', $v('tile_url'), 'spellcheck="false" placeholder="https://…/{z}/{x}/{y}.png"', 'Only for the few devices that cannot draw the vector map, which comes from OpenFreeMap for free. Empty uses OpenStreetMap\'s own server, fine for those few.')
             . '</fieldset></details>'
 
             . '<button class="button">Install CITYROVA</button>'

@@ -106,11 +106,14 @@ T::test('public City Explorer, sitemap and the curated /r/ page', function () us
     check_same(200, $page['status']);
     check(str_contains($page['body'], 'vendor/leaflet/leaflet.js') && str_contains($page['body'], 'js/explore.js'), 'map scripts');
     check(str_contains($page['body'], 'id="explore-data"'), 'inert map JSON');
-    check(str_contains($page['headers']['content-security-policy'] ?? '', 'tile.openstreetmap.org'), 'CSP allows the tile host');
+    $csp = $page['headers']['content-security-policy'] ?? '';
+    check(str_contains($csp, "img-src 'self' data: https://tile.openstreetmap.org"), 'CSP allows the raster tile host as images');
+    check(str_contains($csp, "connect-src 'self' https://tiles.openfreemap.org"), 'CSP lets the vector map fetch from its style host');
     check_same(404, http('GET', "$base/explore/atlantis", null, ['Accept' => 'text/html'])['status']);
     preg_match('#<script type="application/json" id="explore-data">(.*?)</script>#s', $page['body'], $m);
     $data = json_decode(html_entity_decode($m[1] ?? 'null'), true) ?? json_decode($m[1] ?? 'null', true);
-    check(is_array($data) && isset($data['tiles']['url'], $data['cells'], $data['routes']), 'map JSON parses');
+    check(is_array($data) && isset($data['tiles']['tile_url'], $data['tiles']['style_url'], $data['cells'], $data['routes']), 'map JSON parses');
+    check_same('el', $data['lang'], 'labels follow the page language');
     foreach ($data['cells'] as $c) {
         check_same(['l', 'b'], array_keys($c), 'levels and shapes only');
     }
@@ -167,7 +170,8 @@ T::test('Europe: countries, a country\'s cities, one city, country pages and the
 T::test('map API: public tile config, heatmaps and curated routes behind auth, validation', function () use ($base, $auth, $title, &$x) {
     $cfg = http('GET', "$base/api/v1/map/config");
     check_same(200, $cfg['status']);
-    check_same(['tile_url', 'attribution', 'attribution_url', 'max_zoom'], array_keys($cfg['json']['data']));
+    check_same(['tile_url', 'attribution', 'attribution_url', 'max_zoom', 'style_url', 'style_attribution'], array_keys($cfg['json']['data']));
+    check_same('OpenFreeMap', $cfg['json']['data']['style_attribution'][0]['text'] ?? null, 'vector map credits');
     foreach (['/heatmap/personal', '/heatmap/city?city=heraklion', '/routes/curated?city=heraklion', '/routes/discover?bbox=35.3,25.1,35.4,25.2'] as $path) {
         check_same(401, http('GET', "$base/api/v1$path")['status'], $path);
     }

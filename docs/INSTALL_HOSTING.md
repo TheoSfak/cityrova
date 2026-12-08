@@ -53,7 +53,8 @@ Open `https://cityrova.gr`. Every page leads to `https://cityrova.gr/install` (`
   - the mailbox for sending mail. Hostinger's is `smtp.hostinger.com`, port 465, SSL, with a mailbox you make
     under Emails;
   - the contact emails and the legal name and address;
-  - the map tiles.
+  - the fallback map tiles, for the few devices that cannot draw the vector map. The maps themselves use
+    OpenFreeMap, free and with nothing to set.
 
 Press **Install CITYROVA**. In under a minute it does the following, then switches itself off for good:
 - writes `cityrova-backend/.env` with production settings and a new secret key;
