@@ -3,6 +3,8 @@
 /** @var list<array> $featured cities of this country with curated routes or a city map */
 /** @var list<array> $cities every active city of this country, largest first */
 $featuredIds = array_flip(array_map(static fn (array $c): int => (int) $c['id'], $featured));
+require __DIR__ . '/../site/_home_media.php';
+$pid = $placePhoto('country:' . $country['code']);
 ?>
 <section class="panel panel--lemon page-hero" aria-labelledby="page-title">
     <div class="panel__inner split country-hero">
@@ -11,7 +13,10 @@ $featuredIds = array_flip(array_map(static fn (array $c): int => (int) $c['id'],
             <h1 id="page-title"><?= e(city_name($country)) ?></h1>
             <p class="lede"><?= e(__('explore.country_lede', ['n' => count($cities)])) ?></p>
         </div>
-        <p class="country-badge" aria-hidden="true"><span><?= e($country['code']) ?></span><small>🏙️ <?= e(__('explore.cities_count', ['n' => count($cities)])) ?></small></p>
+        <div class="place-stage">
+            <figure class="snap"><?= $photo($pid, __('explore.photo_' . $pid), false, '(max-width: 900px) 92vw, 520px') ?></figure>
+            <p class="country-badge" aria-hidden="true"><span><?= e($country['code']) ?></span><small>🏙️ <?= e(__('explore.cities_count', ['n' => count($cities)])) ?></small></p>
+        </div>
     </div>
 </section>
 
@@ -39,6 +44,7 @@ $featuredIds = array_flip(array_map(static fn (array $c): int => (int) $c['id'],
         </ul>
 
         <p class="explore__note"><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a></p>
+        <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
         <p class="explore__credit"><?= e(__('explore.geonames_credit')) ?> <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
     </div>
 </section>

@@ -443,6 +443,31 @@
 @media (max-width: 900px) { .country-hero { grid-template-columns: 1fr; } .country-badge { justify-self: start; width: 9.5rem; } .country-badge span { font-size: 3rem; } }
 
 .city-hero .play-button { margin-top: .4rem; }
+
+/* country and city heroes: a walking photo (an illustration, not that place) with the badge or a sticker on it */
+.country-hero:has(.place-stage) { grid-template-columns: minmax(0, 1fr) minmax(0, 32rem); }
+.place-stage { position: relative; padding: 0 0 8% 6%; }
+.place-stage .snap { aspect-ratio: 4 / 3; rotate: 2deg; }
+.place-stage .country-badge { position: absolute; left: -2%; bottom: -4%; width: clamp(8rem, 5rem + 7vw, 11rem); rotate: -8deg; }
+.place-stage .country-badge span { font-size: clamp(2.6rem, 1.5rem + 3vw, 3.8rem); }
+.place-stage .sticker--a { position: absolute; left: 0; bottom: 4%; rotate: -6deg; z-index: 1; }
+@media (max-width: 900px) {
+    .country-hero:has(.place-stage) { grid-template-columns: 1fr; }
+    .place-stage { max-width: 34rem; }
+    .place-stage .country-badge { justify-self: auto; }
+}
+
+/* cities index: four photos, four kinds of city walk */
+.walk-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1.2rem, 2.5vw, 2rem); }
+.walk-strip__item { position: relative; padding-bottom: 1.4rem; }
+.walk-strip .snap { aspect-ratio: 3 / 4; box-shadow: 8px 8px 0 var(--ink); }
+.walk-strip__item:nth-child(odd) .snap { rotate: -2deg; }
+.walk-strip__item:nth-child(even) .snap { rotate: 2deg; margin-top: 1.4rem; }
+.walk-strip .sticker { position: absolute; left: 50%; bottom: 0; translate: -50% 0; white-space: nowrap; rotate: -3deg; z-index: 1; }
+@media (max-width: 1100px) { .walk-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .walk-strip .snap { aspect-ratio: 4 / 5; } .walk-strip__item:nth-child(even) .snap { margin-top: 0; } }
+.explore__credit + .explore__credit { margin-top: .3rem; }
+.explore-routes + .explore__credit { margin-top: clamp(2rem, 4vw, 3rem); }
 .fun .explore-map { border: var(--outline); border-radius: 28px; box-shadow: 10px 10px 0 var(--pop); margin-bottom: clamp(3rem, 6vw, 4.5rem); }
 .fun .explore-legend { border-top: var(--outline); }
 .fun .curated-card__link { border: var(--outline); border-radius: 22px; box-shadow: 5px 5px 0 var(--sea); }

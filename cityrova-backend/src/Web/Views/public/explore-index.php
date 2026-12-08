@@ -27,6 +27,23 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
     </div>
 </section>
 
+<section class="panel panel--lemon" aria-labelledby="strip-title">
+    <div class="panel__inner">
+        <div class="section-head">
+            <h2 id="strip-title"><?= e(__('explore.strip_title')) ?></h2>
+            <p class="lede"><?= e(__('explore.strip_lede')) ?></p>
+        </div>
+        <ul class="walk-strip">
+            <?php foreach (['12384636' => ['sea', 'pink'], '1187520' => ['old', 'sky'], '34593699' => ['park', 'mint'], '20158423' => ['snow', 'lemon']] as $id => [$k, $tone]): ?>
+                <li class="walk-strip__item">
+                    <figure class="snap"><?= $photo((string) $id, __('explore.photo_' . $id), true, '(max-width: 560px) 92vw, (max-width: 1100px) 46vw, 300px') ?></figure>
+                    <p class="sticker sticker--<?= $tone ?>"><?= e(__('explore.strip_' . $k)) ?></p>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+</section>
+
 <section class="panel panel--plain explore-lists">
     <div class="panel__inner">
         <?php if ($featured): ?>
@@ -57,6 +74,7 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
         </ul>
 
         <p class="explore__note"><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a></p>
+        <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
         <p class="explore__credit"><?= e(__('explore.geonames_credit')) ?> <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
     </div>
 </section>

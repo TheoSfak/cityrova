@@ -2198,3 +2198,22 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Not done**
 - The Cities pages, Privacy, Terms and the error page still have no people photos.
 - Not looked at on a real phone.
+
+## After Phase 10: photos on the Cities pages
+
+**What changed**
+- 10 more Pexels photos (free licence), downloaded with the owner's OK and stored as 1200 and 640 px WebP files with the camera data removed. The Pexels IDs are 1187520, 4557303, 5838858, 6382981, 12384636, 13546166, 17837422, 20068460, 20158423 and 34593699.
+- **Cities index:** a new "Every city walks its own way" strip with four photos, one each for the seafront, old towns, the park and the snow (`.walk-strip`).
+- **Country and city pages:** the hero shows a walking photo. The country badge sits on the country page's photo; on a city page the photo has a "Your next walk" sticker. The photo comes from a pool of six through `$placePhoto()` in `site/_home_media.php`, using a crc32 of the country code or city slug, so a place always shows the same photo.
+- The photos are generic and do not show the place named on the page. All three pages now say so: "Photos from Pexels, for illustration: they may not show this place, and the people in them are not CITYROVA users."
+- The alt texts and labels are in English and Greek (`explore.strip_*`, `explore.photo_*`, `explore.photo_note`, `explore.hero_walk_here`).
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Desktop shots at 1440 px: the index, Greece and Heraklion.
+- Browser at 375 px: the index in English and Greek, Greece, Germany and Heraklion, with no sideways scrolling.
+- A bug found and fixed: the country page's grid rule (`:has()`, higher specificity) beat the phone rule and squeezed the text into a narrow column on phones.
+
+**Not done**
+- Privacy, Terms and the error page still have no people photos, which suits them.
+- Not looked at on a real phone.
