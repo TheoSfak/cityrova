@@ -144,13 +144,15 @@ No other call in the matrix succeeded across users.
 - a long JWT secret;
 - well-formed App Link fingerprints;
 - well-formed iOS app ids, if any are set (empty is a warning until the iOS app ships);
-- SMTP mail;
+- SMTP mail with a host;
+- (Phase 10) if push is on: a Firebase project id and a readable service-account key for that same project, whose private key loads. Only the key's state and project id are reported, never its contents;
+- (Phase 10) well-formed Google client ids, if any are set;
 - no development admin in `.env`;
 - HTTPS map tiles;
 - writable storage;
 - GD with FreeType, and the share-image fonts present.
 
-Missing FCM push is a warning. Run it on the server before every release.
+Missing FCM push or Google sign-in is a warning. Run it on the server before every release. (Phase 10) `npm run release-check` does the same for the build computer: the upload key opens with its password (passed to `keytool` through the environment, never the command line or the output), and `google-services.json` is for `gr.cityrova.app`.
 
 ## 4. Not covered / follow-ups
 

@@ -8,7 +8,8 @@
     "sync": "node scripts/vendor.mjs && cap sync android",
     "sync:ios": "npm run check && node scripts/vendor.mjs && cap sync ios",
     "build:debug": "npm run check && npm run sync && cd android && gradlew.bat assembleDebug",
-    "check:i18n": "node scripts/i18n-check.mjs"
+    "check:i18n": "node scripts/i18n-check.mjs",
+    "release-check": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

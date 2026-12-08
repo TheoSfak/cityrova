@@ -37,3 +37,5 @@ cityrova-app/android/keystore.properties
 # Phase 9: the owner's Firebase files for push (kept out of the public repository)
 cityrova-app/android/app/google-services.json
 cityrova-app/ios/App/App/GoogleService-Info.plist
+# OpenSSL random seed, written when the tests generate RSA keys
+.rnd

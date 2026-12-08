@@ -70,17 +70,21 @@ switch ($command) {
 
     case 'preflight':
         [$settings, $machine] = \Cityrova\Support\Preflight::current();
-        $failed = 0;
-        foreach (\Cityrova\Support\Preflight::run($settings, $machine) as $c) {
-            $failed += $c['level'] === 'fail' ? 1 : 0;
-            echo str_pad(strtoupper($c['level']), 5) . ' ' . $c['check'] . ($c['level'] === 'ok' ? '' : '  (' . $c['detail'] . ')') . "
-";
+        $checks = \Cityrova\Support\Preflight::run($settings, $machine);
+        $failed = count(array_filter($checks, static fn (array $c): bool => $c['level'] === 'fail'));
+        echo 'Server' . PHP_EOL;
+        foreach ($checks as $c) {
+            if ($c['group'] === 'server') {
+                echo '  ' . str_pad(strtoupper($c['level']), 5) . ' ' . $c['check'] . ($c['level'] === 'ok' ? '' : '  (' . $c['detail'] . ')') . PHP_EOL;
+            }
         }
-        echo $failed ? "
-{$failed} required check(s) failed: not ready for production.
-" : "
-Ready for production.
-";
+        echo PHP_EOL . 'Your accounts (docs/OWNER_SWITCH_ON.md)' . PHP_EOL;
+        foreach ($checks as $c) {
+            if ($c['group'] === 'accounts') {
+                echo '  ' . str_pad($c['state'], 8) . ' ' . $c['check'] . '  (' . $c['detail'] . ')' . ($c['level'] === 'fail' ? '  <- blocks the launch' : '') . PHP_EOL;
+            }
+        }
+        echo PHP_EOL . ($failed ? "{$failed} required check(s) failed: not ready for production." : 'Ready for production.') . PHP_EOL;
         exit($failed ? 1 : 0);
 
     case 'seed:dev':

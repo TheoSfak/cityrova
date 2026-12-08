@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-08 (Phase 10 in progress: steps 1–5 of 9 done)_
+_Last updated: 2026-12-08 (Phase 10 in progress: steps 1–6 of 9 done)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–5 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–6 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1770,3 +1770,56 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Backups are on the same server until the owner sets up the off-site copy.** The guide shows how but cannot do it.
 - **Map tiles:** the default tile server must be replaced before launch (a provider and its key: the owner's choice).
 - No emulator run: nothing in the app changed.
+
+### Step 6: Owner switch-on guide and the account report ✅ (the reports tested here; the console steps wait for the owner's accounts)
+
+**`docs/OWNER_SWITCH_ON.md`**
+- **What goes where,** for each thing only the owner can do:
+  1. the upload key and Play App Signing (making the key, `keystore.properties`, the first upload, the fingerprints from Play Console into `ANDROID_SHA256_FINGERPRINTS`);
+  2. mail (SMTP and the SPF, DKIM and DMARC records);
+  3. Firebase push (Analytics off, `google-services.json` into the app, the service-account key to `/etc/cityrova/fcm.json` and deleted from the download folder, the project id);
+  4. Google sign-in (consent screen with the legal page URLs, the web client shared by the app and the server, Android clients for the app signing and upload keys' SHA-1).
+- An "at a glance" table: where each value comes from, where it goes, and whether it is a secret.
+- Each part ends with what both reports should show, and how to try it on a phone. It says what the reports cannot see.
+- `SERVER_GUIDE.md`, `PLAY_RELEASE.md` and `SECURITY_AUDIT.md` point to it. `PLAY_RELEASE.md` no longer describes the worker as two queues under cron.
+
+**`preflight`: "Your accounts"** (`Preflight::run`, `bin/console.php`)
+- **Two parts in the output:** "Server" (this server's settings, as before) and "Your accounts". In the second, each account is `set`, `missing` or `wrong`, with a reason:
+  - Play app signing;
+  - mail;
+  - Firebase push;
+  - Google sign-in;
+  - Apple Universal Links.
+- **Wrong always fails.** Missing fails only where the launch needs it: the Play key and mail. Push, Google sign-in and Apple are optional, and missing is a warning.
+- **New checks:**
+  - **Mail:** `SMTP_HOST` must be set with `MAIL_DRIVER=smtp`.
+  - **Google sign-in:** each id in `GOOGLE_CLIENT_IDS` must look like `…apps.googleusercontent.com`.
+  - **Firebase push**, when it is on: `FCM_PROJECT_ID` must be a project id, and `FCM_CREDENTIALS` must be a readable service-account key whose private key loads, for that same project. Before, an existing file of any kind passed.
+- **`Preflight::serviceAccount()`** reports only the file's state and project id, never its contents.
+
+**`npm run release-check`** (new `cityrova-app/scripts/release-check.mjs`): the build computer's side.
+- **Upload key:** `keystore.properties` complete, the keystore present, and the alias opening with the password. `keytool` gets the password through the environment, never on the command line, and the script never prints it.
+- **Firebase:** `google-services.json` is JSON and names `gr.cityrova.app`.
+- **Google sign-in:** `cityrovaGoogleClientId`, looked up like Gradle does (the environment, `~/.gradle`, `android/gradle.properties`) and well-formed.
+- **What it prints:** the upload key's SHA-256 and SHA-1, the Firebase project id and the client id, which the server must match. It exits 1 when the release cannot be signed or something is wrong.
+
+**Tested**
+- **Unit tests (3 new or updated):**
+  - every account in every state: 21 cases, including a key for another Firebase project, an empty project id, a malformed client id and an SMTP driver without a host;
+  - the development defaults: every account missing, none wrong, exactly two failing;
+  - `serviceAccount()` against real files: no path, no file, not JSON, another kind of Google key, no private key, a broken key, and a good one with a freshly made RSA key.
+  - Turning off the project comparison in the code made the test fail, as it should.
+- **`preflight` on the XAMPP copy:** "Server" and "Your accounts" printed, all five accounts `missing`, exit 1.
+- **`release-check` on this computer:** all three `missing`, the upload key blocking, exit 1.
+- **`release-check` on a copy of the android folder** with a throwaway test key (2 days, deleted afterwards):
+  - everything `set`, the fingerprints read from the key, exit 0;
+  - a wrong password, another package and a malformed id: all three `wrong`;
+  - empty password fields and a file that is not JSON: `wrong`; a client id from the environment: `set`;
+  - a missing keystore: `wrong`.
+  - The password never appeared in the output.
+- **Checks:** `npm run check` ok; full server suite 190 passed, 0 failed.
+- **No emulator run:** the app's screens did not change.
+
+**Not done / known gaps**
+- **None of the console steps were tried:** there are no accounts yet. The menu paths are as of December 2026, and the guide asks for corrections.
+- **What neither report can see:** the Android OAuth clients, whether the consent screen is published, and real push delivery. Only a phone shows those (step 8).

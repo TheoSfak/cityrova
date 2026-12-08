@@ -7,6 +7,8 @@ This is the checklist for the first Play release.
 
 ## 1. Signing (you)
 
+[OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) has the full steps for the upload key, Play App Signing, Firebase and Google sign-in. `npm run release-check` (in `cityrova-app/`) shows what the build computer has and prints the fingerprints the server needs. In short:
+
 1. Create an **upload key**, once, and keep it outside the repository:
    ```
    keytool -genkeypair -v -keystore cityrova-upload.jks -alias cityrova-upload -keyalg RSA -keysize 4096 -validity 10000
@@ -15,6 +17,8 @@ This is the checklist for the first Play release.
 3. In Play Console, enrol in **Play App Signing**. Google holds the app signing key; you upload with the upload key.
 
 ## 2. Production server (you)
+
+[SERVER_GUIDE.md](SERVER_GUIDE.md) goes from an empty server to `preflight` passing, with the config files in `deploy/`. In short:
 
 1. Point the domain's document root at `cityrova-backend/public/`, with HTTPS.
 2. Fill `.env` from `.env.example`:
@@ -29,7 +33,7 @@ This is the checklist for the first Play release.
    - plus the upload key, so internal-sharing builds also verify;
    - comma-separated, `AA:BB:…` form.
 4. `APP_LINK_HOSTS`: only if the app should also answer `www.cityrova.gr`. Then build the app for that host too (step 3).
-5. Run the migrations, the worker (`bin/worker.php` on the `default` and `gps` queues, e.g. under systemd or cron), and:
+5. Run the migrations, the worker (`deploy/systemd/cityrova-worker.service`: all queues and the housekeeping), and:
    ```
    php bin/console.php preflight
    ```

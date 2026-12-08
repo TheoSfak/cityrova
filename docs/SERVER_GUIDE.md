@@ -21,6 +21,8 @@ differs and fix this guide.
 - The SHA-256 fingerprints of the Play app signing key and the upload key (Play Console → Test and release →
   App integrity), for Android App Links. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
 - For push notifications: the Firebase project id and a service-account JSON file.
+- The owner's accounts (Play signing key, Firebase, Google sign-in): [OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md)
+  says what goes where. Mail and the Play key are needed to launch; the others can follow.
 - A place for backup copies **off this server** (another machine, or object storage). See [Backups](#backups).
 - A password manager for `.env`, the database password and the Firebase file. The backups leave them out.
 
@@ -238,8 +240,10 @@ sudo -u cityrova php bin/console.php preflight
 curl -s https://cityrova.gr/api/v1/health
 ```
 
-Preflight must end with "Ready for production". `WARN` lines are allowed: no iOS app yet, or no push
-notifications. The health check must answer `"status":"ok"` with `"database":"ok"`.
+Preflight must end with "Ready for production". Its second part, "Your accounts", shows each outside
+account as `set`, `missing` or `wrong` ([OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md) sets them up). `missing`
+is allowed for Apple until the iOS app ships, and for push and Google sign-in if you leave them off. The health
+check must answer `"status":"ok"` with `"database":"ok"`.
 
 Then from your own computer, check:
 
