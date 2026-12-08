@@ -93,15 +93,27 @@ gradlew.bat bundleRelease
 
 ### Store listing (Greek first, English second)
 
-- **App name:** CITYROVA
-- **Short description (≤ 80):** Περπάτα την πόλη σου, ανακάλυψε διαδρομές και βρες παρέα για βόλτα.
-- **Full description:** what the app does (record walks privately, share a route without its start and end, group walks in public places with a safety notice, clubs, city map, curated routes). Privacy-first wording; no fake numbers or testimonials.
+Everything for the listing is in `cityrova-app/fastlane/metadata/android/`, one folder per language (`el-GR` is the default, `en-US` the translation). Paste it into Play Console → Grow → Main store listing, or upload it with `fastlane supply`.
+
+- **Texts:**
+  - `title.txt`: «CITYROVA: Βόλτες με παρέα» / "CITYROVA: Walks with company" (Play allows 30 characters);
+  - `short_description.txt` (80);
+  - `full_description.txt` (4000);
+  - `changelogs/9.txt`: the "What's new" text for versionCode 9 (500).
+  - The texts promise only what the app does now. They do not mention Google sign-in (it works only once it is switched on, `OWNER_SWITCH_ON.md`), and they say that background location is used only while recording a walk the user started.
+- **Graphics** (`images/`):
+  - `icon.png`: 512×512, 32-bit PNG;
+  - `featureGraphic.png`: 1024×500, 24-bit PNG, with the tagline in each language;
+  - `phoneScreenshots/1_…6_….png`: 1080×1920. They show the feed with a ping and a live walk, a group walk, Discover, the city map, a walk with its private and shareable line, and a club.
 - **Category:** Health & Fitness. **Contact email:** `SUPPORT_EMAIL`. **Website:** `https://cityrova.gr`.
-- **Graphics:**
-  - icon 512×512;
-  - feature graphic 1024×500;
-  - 2–8 phone screenshots (1080×1920 or larger): Home feed, Recorder, Walk detail (private vs shareable line), Map (city heatmap), a shared route, a group walk.
-  - Use the `[DEV]` demo set only to *take* screenshots on a development build, never against production.
+- **Checks and redraws:**
+  - `npm run check` runs `scripts/store-check.mjs`. It checks text lengths, the size and alpha of each image, 2–8 screenshots per language with sides 320–3840 px and at most 2:1, the changelog for the current versionCode, and that no text carries a `[DEV]` marker.
+  - `npm run store-art` redraws the icon and the feature graphics from `cityrova-app/store-art/*.html` with a headless Edge or Chrome, and drops the alpha channel from emulator screenshots.
+- **How the screenshots were taken (to take them again):**
+  - Use a debug build on the emulator, set to `wm size 1080x1920`.
+  - Turn on system UI demo mode, with a clean status bar and the clock set to the emulator's time. The time zone is an evening one, with a 24-hour clock.
+  - The data is a `[DEV]` set on the local development server: realistic names and texts on screen, while every account has an `e2e-…@cityrova.test` email and the bio `[DEV] store screenshot account`. The set is removed after the shots, with `cleanup_test_users`.
+  - Never take screenshots against production, and never with real people's data.
 
 ### Release tracks
 

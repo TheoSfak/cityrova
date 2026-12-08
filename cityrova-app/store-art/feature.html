@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- The Play Store feature graphic, 1024×500. feature.html?lang=el or ?lang=en. Rendered by scripts/store-art.mjs.
+     The route fades in where it starts: the app hides the start and end of every shared walk. -->
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<style>
+    html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; background: #14324A; }
+    svg { position: absolute; inset: 0; }
+    .words { position: absolute; left: 72px; top: 150px; width: 470px; color: #FFFFFF;
+             font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+    .mark { font-size: 76px; font-weight: 700; letter-spacing: 0.01em; line-height: 1; margin: 0; }
+    .line { font-size: 30px; font-weight: 400; line-height: 1.3; margin: 22px 0 0; color: #DCE5E0; }
+</style>
+</head>
+<body>
+<svg width="1024" height="500" viewBox="0 0 1024 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+        <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="470" y1="430" x2="640" y2="330">
+            <stop offset="0" stop-color="#E0457E" stop-opacity="0"/>
+            <stop offset="1" stop-color="#E0457E" stop-opacity="1"/>
+        </linearGradient>
+        <linearGradient id="streets-fade" gradientUnits="userSpaceOnUse" x1="330" y1="0" x2="620" y2="0">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+        </linearGradient>
+        <mask id="streets"><rect width="1024" height="500" fill="url(#streets-fade)"/></mask>
+    </defs>
+    <!-- Streets: an old town's uneven blocks, barely there. -->
+    <g fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2" mask="url(#streets)">
+        <path d="M280 -10 L380 510"/><path d="M430 -10 L520 510"/><path d="M600 -10 L650 510"/><path d="M760 -10 L790 510"/><path d="M905 -10 L960 510"/>
+        <path d="M-10 120 L1034 40"/><path d="M-10 255 L1034 190"/><path d="M-10 375 L1034 330"/><path d="M-10 480 L1034 455"/>
+        <path d="M640 230 L1034 500" stroke-opacity="0.05"/>
+    </g>
+    <!-- The walk. -->
+    <path d="M470 430 C560 400 600 330 650 300 S760 290 800 250 S860 140 880 120"
+          fill="none" stroke="url(#fade)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M650 300 C700 270 760 290 800 250 S860 140 880 120"
+          fill="none" stroke="#E0457E" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="880" cy="120" r="30" fill="#F2C230"/>
+</svg>
+<div class="words">
+    <p class="mark">CITYROVA</p>
+    <p class="line" id="line">Η πόλη σου, με τα πόδια<br>και με παρέα.</p>
+</div>
+<script>
+    if (new URLSearchParams(location.search).get('lang') === 'en') {
+        document.documentElement.lang = 'en';
+        document.getElementById('line').innerHTML = 'Your city, on foot<br>and in good company.';
+    }
+</script>
+</body>
+</html>

@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–6 of 9 done)
+## Phase 10: Open gaps, then launch preparation (in progress: steps 1–7 of 9 done)
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1823,3 +1823,67 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 **Not done / known gaps**
 - **None of the console steps were tried:** there are no accounts yet. The menu paths are as of December 2026, and the guide asks for corrections.
 - **What neither report can see:** the Android OAuth clients, whether the consent screen is published, and real push delivery. Only a phone shows those (step 8).
+
+### Step 7: Store listing ✅ (ready to paste into Play Console; uploading it is the owner's step)
+
+**Texts** (`cityrova-app/fastlane/metadata/android/{el-GR,en-US}/`, the layout `fastlane supply` reads)
+- **Title:** «CITYROVA: Βόλτες με παρέα» (25 of 30) and "CITYROVA: Walks with company" (28).
+- **Short description:** 80 and 79 of 80.
+- **Full description:** about 2,200 and 2,000 of 4,000. It covers recording walks privately, sharing a route without its start and end, «Πάμε μια βόλτα;» pings, group walks, clubs, the city map and the Safety Center.
+- **"What's new":** `changelogs/9.txt`, for versionCode 9.
+- **Honest by construction:**
+  - The texts use the app's own words ("Up for a walk?", "I'm in!").
+  - They do not promise Google sign-in, which works only once the owner switches it on. The public home page does still say "sign in with your Google account in one tap"; that line becomes true at switch-on.
+  - They say that background location is used only while recording a walk the user started.
+
+**Graphics**
+- **Store icon and feature graphic:** drawn from `cityrova-app/store-art/icon.html` and `feature.html` (the site's mark on navy, with the tagline in each language) by `npm run store-art` (`scripts/store-art.mjs`, headless Edge or Chrome).
+  - The icon is a 512×512 32-bit PNG.
+  - The feature graphic is a 1024×500 24-bit PNG.
+  - The script writes PNGs itself (no image library), and drops the alpha channel the emulator's screenshots carry.
+- **Six phone screenshots per language,** 1080×1920:
+  1. the feed with a ping and a live walk;
+  2. a group walk;
+  3. Discover;
+  4. the city map;
+  5. a walk with its private and shareable line;
+  6. a club.
+- **How the screenshots were taken:**
+  - On the emulator, with a debug build, the size set to 1080×1920 (Play's 2:1 limit) and demo mode for a clean status bar.
+  - The emulator was set to an evening time zone with a 24-hour clock, so the times on screen agree.
+  - Data came from the `[DEV]` set (the owner's choice: hidden marker). Names and texts on screen look real, while every account has an `e2e-…@cityrova.test` email and the bio `[DEV] store screenshot account`.
+  - No screen showing that bio was used.
+  - The set was removed afterwards: 0 test users left, and the city map was rebuilt. The emulator's size, time zone, clock format and language were restored.
+
+**The app's own icon** (it was Capacitor's placeholder until now)
+- **Launcher:** an adaptive icon with the mark on navy (vector, `mipmap-anydpi-v26`, min SDK 26), plus a monochrome layer for Android 13 themed icons. The placeholder PNGs are deleted.
+- **Splash:** navy with the mark, through the Android 12+ splash screen and a layer-list for older versions.
+- **Notifications:** a white status-bar mark (`ic_stat_cityrova`), tinted bougainvillea, set as Firebase's default notification icon and colour.
+- **Checked on the emulator:** the splash, and App info shows the round navy icon with the mark.
+
+**Map tile seams fixed** (found while taking the screenshots)
+- **The problem:** at screen densities such as 2.625, Leaflet's tiles left hairline white seams between them.
+- **The fix:** `outline: 1px solid transparent; mix-blend-mode: plus-lighter` on the tiles, in the app (`app.css`) and on the website (`site.css`). Each half alone was tried and left a faint seam.
+- **Checked:** seams gone on the emulator in both map views, in the rebuilt app.
+
+**`npm run check` now includes `scripts/store-check.mjs`.** For each language it checks:
+- **Texts:** the lengths, the changelog for the current versionCode, LF line endings, and no `[DEV]` marker.
+- **Images:**
+  - the icon is 512×512 with alpha;
+  - the feature graphic is 1024×500 without alpha;
+  - there are 2–8 screenshots, each side 320–3840 px, at most 2:1, without alpha, and within Play's file-size limits.
+- It caught the emulator's alpha channel on all 12 screenshots before `store-art` flattened them. The flattened shots are pixel-identical to the originals.
+
+**Docs:** the store listing section of `PLAY_RELEASE.md` now points to the fastlane folder. It lists what each file holds and how to redraw the art and retake the screenshots.
+
+**Tested**
+- `npm run check` ok, including the store check; full server suite 190 passed, 0 failed.
+- The debug build was installed and walked through on the emulator in Greek and English, for all twelve screenshots.
+- The release build compiles and minifies with R8 after the icon resources changed.
+- The XAMPP copy is deployed, and the site serves the seam fix.
+
+**Not done / known gaps**
+- **Nothing is uploaded to Play:** there is no developer account yet.
+- **The launcher icon is not seen in a launcher.** App info shows it, but a launcher home screen or app drawer does not (the emulator's gestures do not open the drawer).
+- **Not tried on a real phone:** the themed (monochrome) icon and the notification icon. Both go on the step 8 sheet.
+- **The Google sign-in claim on the home page** stays until switch-on.

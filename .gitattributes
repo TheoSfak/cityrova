@@ -1,3 +1,5 @@
 # Files that run on Linux servers keep Unix line endings, also in a Windows checkout.
 deploy/** text eol=lf
 *.sh text eol=lf
+# The Play listing texts are pasted or uploaded as they are; store-check refuses Windows line endings in them.
+cityrova-app/fastlane/**/*.txt text eol=lf

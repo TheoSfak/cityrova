@@ -266,6 +266,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 .lmap-wrap { position: relative; isolation: isolate; margin-top: 0.9rem; border-radius: 22px; overflow: hidden; background: var(--land); }
 .lmap { height: 52vh; min-height: 300px; }
 .leaflet-container { font-family: var(--font); background: var(--land); }
+/* At screen densities like 2.625 the tiles leave hairline seams between them; adding the edges back closes them. */
+.leaflet-container img.leaflet-tile { outline: 1px solid transparent; mix-blend-mode: plus-lighter; }
 .heat--1 { --heat: #F4D3E1; } .heat--2 { --heat: #EAA0C0; } .heat--3 { --heat: #DD5F92; } .heat--4 { --heat: #C2306F; } .heat--5 { --heat: #85184A; }
 .leaflet-container path.heat { fill: var(--heat); fill-opacity: 0.62; stroke: var(--heat); stroke-width: 1; stroke-opacity: 0.9; }
 .leaflet-container path.mroute__casing { fill: none; stroke: #fff; stroke-width: 8; stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; }

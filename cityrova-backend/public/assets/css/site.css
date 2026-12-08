@@ -697,6 +697,8 @@ p { margin: 0 0 1em; }
 .leaflet-container path.explore-route:hover { stroke: var(--sea); }
 .leaflet-container path.explore-route__start { fill: var(--lemon); fill-opacity: 1; stroke: var(--ink); stroke-width: 2.5; }
 .leaflet-container { font-family: var(--font); }
+/* At fractional screen densities the tiles leave hairline seams between them; adding the edges back closes them. */
+.leaflet-container img.leaflet-tile { outline: 1px solid transparent; mix-blend-mode: plus-lighter; }
 .explore-popup { display: grid; gap: .2rem; min-width: 10rem; }
 .explore-popup strong { font-size: var(--step-0); line-height: 1.25; }
 .explore-popup span { color: var(--ink-soft); }

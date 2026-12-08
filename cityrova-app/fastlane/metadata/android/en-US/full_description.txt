@@ -1,0 +1,28 @@
+CITYROVA is the social network for people who walk. Share your walks and moments, call your friends for a last-minute stroll and find group walks in your neighbourhood.
+
+Your neighbourhood, in one feed
+The app opens on the feed: who walked, who is looking for company, which walks are planned for tonight. When you follow each other you become Walking Buddies, and you can send each other messages and walk invitations.
+
+What you can do
+• "Up for a walk?": a quick invitation to your buddies, answered with "I’m in!" or "Maybe", with a short chat.
+• Record your walk with GPS: distance, time, route. It stays private until you press "Publish" yourself.
+• Walk moments: photos and short notes along the route.
+• Co-Walking: tag your crew and the walk becomes one shared post with a shared album.
+• Live Cheers: your buddies see that you are walking, never where you are, and send you a "Bravo!".
+• Group walks: meeting point, pace, places. Once approved, you join the walk's chat.
+• Walking Clubs: neighbourhood and interest communities with their own feed and their own walks.
+• The city map and curated routes to discover new places.
+• Challenges, points and achievements for the walking you do, alone or together.
+
+Your location stays yours
+• Nobody sees where you are now. There is no public live dot.
+• Only on a walk where you turn it on, the buddies you pick see where you are, and sharing stops when the walk ends.
+• Your home does not show: the start and end of every route are cut automatically, and you set privacy zones.
+• The city map shows only areas where at least 5 people walked, 24 hours late and without anyone's route.
+• We remove the hidden location data from every photo you upload.
+• Private profile, mute, block and report.
+• The Safety Center holds your privacy zones, the people you muted or blocked, your data download and account deletion.
+
+Location in the background is used only while you record a walk you started.
+
+In Greek and English. Adults 18+ only.
