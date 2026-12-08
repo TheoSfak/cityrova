@@ -111,7 +111,7 @@ return [
     'site.more_safety' => 'The tools that keep your location yours.',
     'site.back_home' => 'Back to home',
     'site.error_sticker' => '🧭 Wrong turn?',
-    'site.error_credit' => 'Photo from Pexels. The people in it are not CITYROVA users.',
+    'site.photo_credit_one' => 'Photo from Pexels. The people in it are not CITYROVA users.',
 
     'admin.login_title' => 'Admin sign-in',
     'admin.login_failed' => 'Wrong credentials or no admin access.',

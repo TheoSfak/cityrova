@@ -184,7 +184,7 @@ p { margin: 0 0 1em; }
 .site-menu-toggle[aria-expanded="true"] .site-menu-toggle__bars::after { transform: translateY(-6px) rotate(-45deg); }
 
 /* With JavaScript, narrow screens fold the menu behind the toggle; without it the links wrap. */
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
     .js-menu { flex-wrap: wrap; }
     .js-menu .site-menu-toggle { display: inline-flex; }
     .js-menu .site-nav { display: none; }

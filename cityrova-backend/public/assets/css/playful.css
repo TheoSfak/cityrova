@@ -20,6 +20,90 @@ body.fun {
 .fun h2 { font-size: clamp(2rem, 1.3rem + 3vw, 3.4rem); font-weight: 850; letter-spacing: -0.03em; line-height: 1.02; }
 .fun h3 { font-size: var(--step-1); font-weight: 800; letter-spacing: -0.01em; }
 
+/* ------------------------------------------------------------------ header: a sticker bar that stays on top */
+
+html:has(body.fun) { scroll-padding-top: 7rem; }
+.fun .site-header {
+    position: sticky; top: .6rem; z-index: 40;
+    width: auto;
+    margin: .75rem var(--gutter) var(--gutter);
+    padding: .75rem .9rem .75rem clamp(1rem, 2.5vw, 2rem);
+    background: #fff;
+    border: var(--outline);
+    border-radius: 28px;
+    box-shadow: 6px 6px 0 var(--ink);
+}
+.fun .wordmark { font-size: clamp(1.9rem, 1.4rem + 1vw, 2.4rem); transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); }
+.fun .wordmark:hover { rotate: -3deg; }
+.fun .site-nav { gap: .6rem .7rem; font-size: var(--step-0); font-weight: 800; }
+.fun .site-nav__links { gap: .3rem; }
+.fun .site-nav__links a {
+    display: flex; align-items: center; gap: .4rem;
+    padding: .55rem .85rem;
+    border: 2px solid transparent;
+    transition: translate .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.fun .site-nav__emoji { font-size: 1.1em; line-height: 1; }
+.fun .site-nav__links li:nth-child(6n+1) a { --tint: var(--pop); }
+.fun .site-nav__links li:nth-child(6n+2) a { --tint: var(--mint); }
+.fun .site-nav__links li:nth-child(6n+3) a { --tint: var(--blush); }
+.fun .site-nav__links li:nth-child(6n+4) a { --tint: var(--sky); }
+.fun .site-nav__links li:nth-child(6n+5) a { --tint: var(--pop); }
+.fun .site-nav__links li:nth-child(6n) a { --tint: var(--blush); }
+.fun .site-nav__links a:hover { background: var(--tint); border-color: var(--ink); translate: 0 -2px; box-shadow: 3px 3px 0 var(--ink); }
+.fun .site-nav__links a[aria-current="page"] { background: var(--tint); color: var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); rotate: -2deg; }
+.fun .site-nav__lang {
+    width: 3rem; height: 3rem; min-width: 0;
+    border: var(--outline); background: var(--mint);
+    box-shadow: 3px 3px 0 var(--ink); rotate: -6deg;
+    transition: rotate .2s ease, background-color .15s ease;
+}
+.fun .site-nav__lang:hover { background: var(--pop); rotate: 6deg; }
+.fun .site-nav__cta {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .72rem 1.3rem;
+    background: var(--bougainvillea-bright); color: #fff;
+    border: var(--outline); box-shadow: 4px 4px 0 var(--ink);
+    font-weight: 800;
+    transition: translate .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.fun .site-nav__cta:hover { background: var(--deep-pink); color: #fff; translate: -2px -2px; box-shadow: 6px 6px 0 var(--ink); }
+.site-nav__play { width: 1.2em; height: 1.2em; flex: none; }
+.fun .site-menu-toggle { border: var(--outline); background: var(--pop); box-shadow: 3px 3px 0 var(--ink); font-size: var(--step-0); font-weight: 800; padding: .6rem 1.1rem; }
+/* on a not-so-wide screen the emoji step aside so the links stay on one line (Greek labels are longer) */
+@media (min-width: 1241px) and (max-width: 1460px) { .fun .site-nav__emoji { display: none; } }
+@media (min-width: 1241px) and (max-width: 1720px) { .fun:lang(el) .site-nav__emoji { display: none; } }
+@media (max-width: 1240px) {
+    .fun .site-header { padding: .6rem .7rem .6rem 1.1rem; border-radius: 22px; box-shadow: 4px 4px 0 var(--ink); }
+    .fun .site-header.is-open { max-height: calc(100vh - 1.2rem); overflow-y: auto; }
+    .fun .js-menu.is-open .site-nav { border: 0; box-shadow: none; padding: .9rem 0 .3rem; background: transparent; }
+    .fun .js-menu.is-open .site-nav__links a { font-size: var(--step-1, 1.2rem); }
+    .fun .js-menu.is-open .site-nav__links a[aria-current="page"] { rotate: none; }
+    .fun .js-menu.is-open .site-nav__cta { justify-content: center; font-size: var(--step-0); }
+}
+@media (max-width: 560px) { .fun .wordmark { font-size: 1.7rem; } }
+/* wide screens: logo on the left, the links in the middle, language and download on the right */
+@media (min-width: 1241px) {
+    .fun .site-nav { flex: 1; flex-wrap: nowrap; }
+    .fun .site-nav__links { margin-inline: auto; flex-wrap: nowrap; }
+}
+/* Greek labels are longer: up to 1400px the Greek menu folds behind the Menu button too (the same rules as site.css at 1240px) */
+@media (min-width: 1241px) and (max-width: 1400px) {
+    .fun:lang(el) .js-menu { flex-wrap: wrap; }
+    .fun:lang(el) .js-menu .site-menu-toggle { display: inline-flex; }
+    .fun:lang(el) .js-menu .site-nav { display: none; }
+    .fun:lang(el) .js-menu.is-open .site-nav { display: flex; flex-basis: 100%; flex-direction: column; align-items: stretch; gap: .75rem; padding: .9rem 0 .3rem; }
+    .fun:lang(el) .js-menu.is-open .site-nav__links { flex-direction: column; margin-inline: 0; }
+    .fun:lang(el) .js-menu.is-open .site-nav__links a { padding: .75rem .9rem; font-size: var(--step-1); }
+    .fun:lang(el) .js-menu.is-open .site-nav__links a[aria-current="page"] { rotate: none; }
+    .fun:lang(el) .js-menu.is-open .site-nav__lang { align-self: flex-start; }
+    .fun:lang(el) .js-menu.is-open .site-nav__cta { justify-content: center; padding: .85rem 1rem; }
+    .fun:lang(el) .site-header.is-open { max-height: calc(100vh - 1.2rem); overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fun .wordmark, .fun .site-nav__links a, .fun .site-nav__lang, .fun .site-nav__cta { transition: none; }
+}
+
 /* ------------------------------------------------------------------ panels */
 
 .panel {

@@ -494,6 +494,14 @@
     .legal-hero__emoji { position: static; translate: none; margin: 0 0 1.25rem 1.25rem; width: 5rem; font-size: 2.6rem; border-radius: 22px; }
     .legal-hero .panel__inner { padding-right: 0; }
 }
+/* privacy and terms: an arched photo on the right, the emoji tile stuck on its corner */
+.legal-hero--photo .panel__inner { padding-right: 0; }
+.legal-hero--photo .split { align-items: center; }
+.legal-hero__stage { position: relative; width: 100%; max-width: 21rem; justify-self: center; padding-left: 8%; }
+.legal-hero__stage .snap { aspect-ratio: 4 / 4.6; rotate: 2deg; }
+.legal-hero__stage .legal-hero__emoji { position: absolute; left: 0; right: auto; top: 48%; bottom: auto; translate: none; margin: 0; width: clamp(5rem, 3rem + 4vw, 7rem); font-size: clamp(2.4rem, 1.4rem + 2.4vw, 3.6rem); border-radius: 24px; rotate: -8deg; }
+.legal-hero__credit { width: fit-content; margin: 1.2rem auto 0; padding: .3rem .8rem; border-radius: 12px; background: rgba(255, 255, 255, .9); font-size: var(--step--1); color: var(--ink-soft); text-align: center; }
+@media (max-width: 720px) { .legal-hero__stage { max-width: 19rem; justify-self: start; } .legal-hero__stage .legal-hero__emoji { top: 40%; } }
 
 /* ------------------------------------------------------------------ forms: account deletion, password reset, email check */
 

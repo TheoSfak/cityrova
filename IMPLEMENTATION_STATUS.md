@@ -2215,7 +2215,7 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - A bug found and fixed: the country page's grid rule (`:has()`, higher specificity) beat the phone rule and squeezed the text into a narrow column on phones.
 
 **Not done**
-- Privacy and Terms still have no people photos, which suits them. (The error page got one in the next section.)
+- Privacy and Terms still have no people photos. (They got one in a later section.)
 - Not looked at on a real phone.
 
 ## After Phase 10: a photo on the error page
@@ -2228,3 +2228,31 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Checks**
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - `/no-such-page` still answers 404. Checked at 1440 px in English and at 375 px in Greek, with no sideways scrolling.
+
+## After Phase 10: photos on Privacy and Terms, and a new top menu
+
+**Privacy and Terms**
+- The header of both pages is now two columns. On the left: the title, the lede and the version sticker. On the right: an arched walking photo of people seen from behind, with the page's emoji tile (🔒 or 📜) stuck on its corner.
+  - Privacy reuses Pexels 5838858 and Terms reuses 17837422, both from the Cities pool, so nothing new was downloaded.
+  - A credit sits under each photo. The key `site.error_credit` was renamed to `site.photo_credit_one`, and the error page uses it too.
+- Any other page using `pages/legal.php` keeps the old text-only header.
+
+**Top menu (every public page)**
+- A full-width white bar (3px ink outline, hard shadow) that stays at the top as you scroll. `scroll-padding-top` keeps anchor links clear of it.
+- On wide screens the logo is on the left, the links are centred, and the language button and "Get the app" are on the right.
+- A bigger logo and bigger, bolder link text (`--step-0`).
+- Each link has an emoji: 👟 How it works, 🗺️ Cities, 📣 Organisers, 🛡️ Safety, 💬 Help, 💗 About.
+  - On hover, a link becomes a coloured pill with an outline and shadow. The current page keeps its pill, slightly tilted.
+- The language button is a tilted round sticker. "Get the app" is a pink button with the Google Play triangle.
+- Fitting it all on one line:
+  - the menu now folds behind the Menu button up to 1240px (it was 1080px);
+  - in Greek, whose labels are longer, it folds up to 1400px;
+  - the emoji are hidden up to 1460px in English and up to 1720px in Greek.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Privacy and Terms at 1440 px, and at 375 px in English and Greek, with no sideways scrolling. The error page credit was checked after the key rename.
+- The menu was measured at 1250, 1410, 1460, 1470 and 1730 px in both languages to confirm a single line or the folded menu. It was also checked open and closed at 375 px, and staying at the top while scrolling.
+
+**Not done**
+- Not looked at on a real phone.

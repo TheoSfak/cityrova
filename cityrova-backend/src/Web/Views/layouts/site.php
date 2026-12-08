@@ -61,14 +61,14 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
     <nav class="site-nav" id="site-nav" aria-label="<?= e(__('site.nav_label')) ?>">
         <ul class="site-nav__links">
             <?php foreach ([
-                '/how-it-works' => 'site.nav_how', '/explore' => 'site.nav_explore', '/organisers' => 'site.nav_organisers',
-                '/safety' => 'site.nav_safety', '/help' => 'site.nav_help', '/about' => 'site.nav_about',
-            ] as $navPath => $navLabel): $navUrl = url($navPath); ?>
-                <li><a href="<?= e($navUrl) ?>"<?= $herePath === $navUrl || str_starts_with($herePath, $navUrl . '/') ? ' aria-current="page"' : '' ?>><?= e(__($navLabel)) ?></a></li>
+                '/how-it-works' => ['site.nav_how', '👟'], '/explore' => ['site.nav_explore', '🗺️'], '/organisers' => ['site.nav_organisers', '📣'],
+                '/safety' => ['site.nav_safety', '🛡️'], '/help' => ['site.nav_help', '💬'], '/about' => ['site.nav_about', '💗'],
+            ] as $navPath => [$navLabel, $navEmoji]): $navUrl = url($navPath); ?>
+                <li><a href="<?= e($navUrl) ?>"<?= $herePath === $navUrl || str_starts_with($herePath, $navUrl . '/') ? ' aria-current="page"' : '' ?>><span class="site-nav__emoji" aria-hidden="true"><?= $navEmoji ?></span><?= e(__($navLabel)) ?></a></li>
             <?php endforeach; ?>
         </ul>
         <a class="site-nav__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>" title="<?= e(__('site.lang_switch')) ?>"><?= $otherLocale === 'en' ? 'EN' : 'ΕΛ' ?></a>
-        <a class="site-nav__cta" href="<?= e(url('/#download')) ?>"><?= e(__('site.nav_download')) ?></a>
+        <a class="site-nav__cta" href="<?= e(url('/#download')) ?>"><svg class="site-nav__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg><?= e(__('site.nav_download')) ?></a>
     </nav>
 </header>
 
