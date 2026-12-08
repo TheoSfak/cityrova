@@ -26,6 +26,7 @@
             <h2 id="route-title">Ακολούθησε τη διαδρομή.</h2>
             <p class="lede">Κάθε στάση είναι κάτι που κάνεις στην εφαρμογή, από την εγγραφή μέχρι το πρώτο σου επίτευγμα.</p>
         </div>
+        <p class="route-start"><span class="sticker sticker--lemon">📍 Ξεκίνα εδώ</span></p>
         <ol class="route-steps">
             <li class="route-step">
                 <span class="route-step__pin" aria-hidden="true"></span>
@@ -129,9 +130,10 @@
                 <li><strong>Κανείς δεν βλέπει πού είσαι.</strong> Οι buddies σου βλέπουν ότι περπατάς, όχι πού.</li>
                 <li><strong>Οι διαδρομές σου είναι δικές σου</strong> μέχρι να αποφασίσεις να τις μοιραστείς, και η αρχή και το τέλος κόβονται πάντα.</li>
             </ul>
-            <p><a href="<?= e(url('/safety')) ?>">Δες πώς στο Κέντρο Ασφάλειας</a></p>
+            <p class="privacy-cta"><a class="sticker sticker--lemon" href="<?= e(url('/safety')) ?>">🛡️ Δες πώς στο Κέντρο Ασφάλειας</a></p>
         </div>
         <div class="phone-pair">
+            <p class="sticker sticker--pink sticker--a" aria-hidden="true">🔒 Εσύ αποφασίζεις</p>
             <figure class="phone"><?= $screen('10_safety', 'Το Κέντρο Ασφάλειας: ζώνες απορρήτου, άτομα σε σίγαση και μπλοκαρισμένα, τα δεδομένα σου και η διαγραφή λογαριασμού.') ?></figure>
             <figure class="phone"><?= $screen('4_map', 'Ο χάρτης της πόλης: γειτονιές χρωματισμένες ανάλογα με το πόσοι περπατούν εκεί, ποτέ η διαδρομή κάποιου.') ?></figure>
         </div>

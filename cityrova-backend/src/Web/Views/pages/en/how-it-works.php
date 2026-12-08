@@ -26,6 +26,7 @@
             <h2 id="route-title">Follow the route.</h2>
             <p class="lede">Every stop is one thing you do in the app, from signing up to your first achievement.</p>
         </div>
+        <p class="route-start"><span class="sticker sticker--lemon">📍 Start here</span></p>
         <ol class="route-steps">
             <li class="route-step">
                 <span class="route-step__pin" aria-hidden="true"></span>
@@ -129,9 +130,10 @@
                 <li><strong>Nobody sees where you are.</strong> Your buddies see that you are walking, not where.</li>
                 <li><strong>Your routes are yours</strong> until you choose to share them, and the start and end are always cut off.</li>
             </ul>
-            <p><a href="<?= e(url('/safety')) ?>">See how in the Safety Center</a></p>
+            <p class="privacy-cta"><a class="sticker sticker--lemon" href="<?= e(url('/safety')) ?>">🛡️ See how in the Safety Center</a></p>
         </div>
         <div class="phone-pair">
+            <p class="sticker sticker--pink sticker--a" aria-hidden="true">🔒 Only you decide</p>
             <figure class="phone"><?= $screen('10_safety', 'The Safety Center: privacy zones, muted and blocked people, your data and deleting your account.') ?></figure>
             <figure class="phone"><?= $screen('4_map', 'The city map: neighbourhoods coloured by how many people walk there, never anyone’s route.') ?></figure>
         </div>

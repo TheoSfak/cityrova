@@ -2386,3 +2386,19 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - Both pages at 1440 px in English. Both at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
 - The headless 1440 px capture showed some Organisers photos and phone screens as dark boxes, because lazy images were not loaded in a very tall capture. In the browser all 9 images on the page load (naturalWidth > 0).
+
+## After Phase 10: a more playful How it works page
+
+**What changed**
+- The page was already built as a route with numbered stops, so the additions are small:
+  - a "📍 Start here" / "📍 Ξεκίνα εδώ" sticker now opens the route, mirroring the 🏁 finish sticker. On phones it sits over the line, which runs down the left;
+  - the stop cards lean towards the line, odd stops one way and even stops the other.
+- The ink privacy panel:
+  - a "🔒 Only you decide" / "🔒 Εσύ αποφασίζεις" sticker on the phone pair (`aria-hidden`);
+  - the "See how in the Safety Center" link becomes a tilted lemon sticker button that straightens on hover. There is no transition with reduced motion.
+- English and Greek pages changed alike. The text is unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- The page at 1440 px in English and at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
+- The headless capture again showed the lazy phone screens as dark boxes. In the browser they load.

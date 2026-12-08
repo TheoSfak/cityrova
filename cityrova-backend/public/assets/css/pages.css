@@ -146,6 +146,17 @@
 
 .route-finish { text-align: center; margin: clamp(2rem, 5vw, 3.5rem) 0 0; position: relative; z-index: 1; }
 .route-finish .sticker { font-size: clamp(1.1rem, .9rem + 1vw, 1.6rem); padding: .7rem 1.6rem; rotate: -3deg; }
+/* the route now has a start sticker too, and the stop cards lean towards the line */
+.route-start { text-align: center; margin: 0 0 clamp(1.5rem, 3vw, 2.25rem); position: relative; z-index: 1; }
+.route-start .sticker { font-size: clamp(1.1rem, .9rem + 1vw, 1.6rem); padding: .7rem 1.6rem; rotate: 3deg; }
+.route-step__card { rotate: -1deg; }
+.route-step:nth-child(even) .route-step__card { rotate: 1deg; }
+/* the Safety Center link on the ink privacy panel becomes a lemon sticker button */
+.privacy-cta { margin-top: 1.75rem; }
+.privacy-cta .sticker { text-decoration: none; rotate: -2deg; transition: rotate .12s ease, translate .12s ease; }
+.privacy-cta .sticker:hover { rotate: 0deg; translate: -2px -2px; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .privacy-cta .sticker { transition: none; } }
+@media (max-width: 820px) { .route-start { text-align: left; padding-left: .9rem; } }
 
 @media (max-width: 820px) {
     .route-steps::before, .route-steps::after { left: 2.3rem; }
