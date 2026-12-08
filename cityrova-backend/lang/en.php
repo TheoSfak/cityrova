@@ -342,6 +342,7 @@ return [
     'explore.featured_heading' => 'Cities with routes and a map',
     'explore.countries_heading' => 'Pick a country',
     'explore.cities_count' => ':n cities',
+    'explore.cities_one' => '1 city',
     'explore.countries_count' => ':n countries',
     'explore.hero_map' => '🗺️ The city map',
     'explore.hero_map_alt' => 'The city map in the app: neighbourhoods coloured by how many people walk there.',

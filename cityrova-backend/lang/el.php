@@ -348,6 +348,7 @@ return [
     'explore.featured_heading' => 'Πόλεις με διαδρομές και χάρτη',
     'explore.countries_heading' => 'Διάλεξε χώρα',
     'explore.cities_count' => ':n πόλεις',
+    'explore.cities_one' => '1 πόλη',
     'explore.countries_count' => ':n χώρες',
     'explore.hero_map' => '🗺️ Ο χάρτης της πόλης',
     'explore.hero_map_alt' => 'Ο χάρτης της πόλης στην εφαρμογή: γειτονιές χρωματισμένες ανάλογα με το πόσοι περπατούν εκεί.',

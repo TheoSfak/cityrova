@@ -400,7 +400,7 @@
 
 /* ------------------------------------------------------------------ cities: /explore, a country, a city */
 
-.explore-lists .explore__section, .fun .explore-routes h2 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem); margin: 0 0 1.4rem; }
+.explore-lists .explore__section, .fun .explore-routes h2 { margin: 0 0 1.4rem; }
 .explore-lists .explore__section ~ .explore__section { margin-top: clamp(2.5rem, 5vw, 3.5rem); }
 .fun .city-list { gap: 1.1rem; }
 .fun .city-list__link {
@@ -425,8 +425,42 @@
 .fun .city-chips a { border: 2px solid var(--ink); background: #fff; font-weight: 700; padding: .45rem .95rem; }
 .fun .city-chips a:hover { background: var(--bougainvillea-bright); color: #fff; }
 
-.explore-lists .explore__note { margin-top: clamp(2.5rem, 5vw, 3.5rem); font-weight: 600; color: var(--ink); }
-.explore-lists .explore__note a { color: var(--deep-pink); font-weight: 800; }
+/* The lists sit on a colour panel (all countries mint, a country's cities sky, a city's map mint): the headings
+   become white pill stickers, the cards and chips lean a little either way, and straighten on hover. */
+.explore-lists .explore__section, .fun .explore-routes h2 {
+    display: inline-flex; align-items: center; gap: .55rem;
+    padding: .35rem 1.2rem .45rem; background: #fff; border: var(--outline); border-radius: 999px; box-shadow: 4px 4px 0 var(--ink);
+    font-size: clamp(1.3rem, 1rem + 1.1vw, 1.9rem); line-height: 1.15; rotate: -1.5deg;
+}
+.explore__emoji { font-size: .9em; }
+.fun .country-list li:nth-child(odd) .country-list__link { rotate: -.8deg; }
+.fun .country-list li:nth-child(even) .country-list__link { rotate: .8deg; }
+.fun .country-list .country-list__link:hover, .fun .city-chips a:hover { rotate: 0deg; }
+.fun .city-list li:nth-child(odd) .city-list__link { rotate: -1deg; }
+.fun .city-list li:nth-child(even) .city-list__link { rotate: 1deg; }
+.fun .city-chips a { box-shadow: 3px 3px 0 var(--ink); }
+.fun .city-chips li:nth-child(4n+2) a { background: var(--pop); }
+.fun .city-chips li:nth-child(4n+3) a { background: var(--blush); }
+.fun .city-chips li:nth-child(4n) a { background: var(--mint); }
+.fun .city-chips li:nth-child(3n+1) a { rotate: -2deg; }
+.fun .city-chips li:nth-child(3n+2) a { rotate: 1.5deg; }
+.fun .city-chips a:hover { background: var(--bougainvillea-bright); color: #fff; }
+.explore-lists .explore__credit { color: var(--ink); }
+
+/* "Can't find your city?" becomes a small card with a tilted envelope tile */
+.explore-ask {
+    display: flex; align-items: center; gap: 1.1rem; width: fit-content; max-width: 100%;
+    margin: clamp(2.5rem, 5vw, 3.5rem) 0 1.5rem; padding: 1.1rem 1.4rem;
+    background: #fff; border: var(--outline); border-radius: 24px; box-shadow: 6px 6px 0 var(--bougainvillea-bright);
+}
+.explore-ask p { margin: 0; font-weight: 600; line-height: 1.45; }
+.explore-ask a { color: var(--deep-pink); font-weight: 800; }
+.explore-ask__tile {
+    flex: none; display: grid; place-items: center; width: 3.2rem; height: 3.2rem;
+    background: var(--pop); border: var(--outline); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink);
+    font-size: 1.6rem; rotate: -8deg;
+}
+.explore-lists--city .profile__empty-tile { background: var(--pop); }
 
 .country-hero { grid-template-columns: minmax(0, 1fr) auto; }
 .country-badge {

@@ -20,10 +20,10 @@ $pid = $placePhoto('country:' . $country['code']);
     </div>
 </section>
 
-<section class="panel panel--plain explore-lists">
+<section class="panel panel--sky explore-lists">
     <div class="panel__inner">
         <?php if ($featured): ?>
-            <h2 class="explore__section"><?= e(__('explore.featured_heading')) ?></h2>
+            <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">⭐</span> <?= e(__('explore.featured_heading')) ?></h2>
             <ul class="city-list">
                 <?php foreach ($featured as $c): $n = (int) $c['curated']; ?>
                     <li>
@@ -36,15 +36,19 @@ $pid = $placePhoto('country:' . $country['code']);
             </ul>
         <?php endif; ?>
 
-        <h2 class="explore__section"><?= e(__('explore.all_cities')) ?></h2>
+        <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">🏙️</span> <?= e(__('explore.all_cities')) ?></h2>
         <ul class="city-chips">
             <?php foreach ($cities as $c): if (isset($featuredIds[(int) $c['id']])) { continue; } ?>
                 <li><a href="<?= e(url('/explore/' . $c['slug'])) ?>"><?= e(city_name($c)) ?></a></li>
             <?php endforeach; ?>
         </ul>
 
-        <p class="explore__note"><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a></p>
+        <div class="explore-ask">
+            <span class="explore-ask__tile" aria-hidden="true">💌</span>
+            <p><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= str_replace('@', '<wbr>@', e(config('app.support_email'))) ?></a></p>
+        </div>
         <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
         <p class="explore__credit"><?= e(__('explore.geonames_credit')) ?> <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
     </div>
 </section>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

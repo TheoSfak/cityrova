@@ -26,7 +26,7 @@ $pid = $placePhoto('city:' . $city['slug']);
     </div>
 </section>
 
-<section class="panel panel--plain explore-lists">
+<section class="panel panel--mint explore-lists explore-lists--city">
 <div class="panel__inner">
     <figure class="explore-map">
         <div class="explore-map__canvas" id="explore-map" role="region" aria-label="<?= e(__('explore.map_label', ['city' => city_name($city)])) ?>">
@@ -47,9 +47,9 @@ $pid = $placePhoto('city:' . $city['slug']);
     <script type="application/json" id="explore-data"><?= $json ?></script>
 
     <section class="explore-routes" aria-labelledby="explore-routes-h">
-        <h2 id="explore-routes-h"><?= e(__('explore.routes_heading')) ?></h2>
+        <h2 id="explore-routes-h"><span class="explore__emoji" aria-hidden="true">🗺️</span> <?= e(__('explore.routes_heading')) ?></h2>
         <?php if (!$routes): ?>
-            <p class="profile__empty"><?= e(__('explore.routes_empty')) ?></p>
+            <?= \Cityrova\Core\View::partial('public/_empty', ['emoji' => '🧭', 'text' => __('explore.routes_empty')]) ?>
         <?php else: ?>
             <ul class="curated-list">
                 <?php foreach ($routes as $r): ?>
@@ -61,3 +61,4 @@ $pid = $placePhoto('city:' . $city['slug']);
     <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
 </div>
 </section>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

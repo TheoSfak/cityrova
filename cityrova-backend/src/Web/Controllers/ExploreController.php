@@ -15,6 +15,7 @@ use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\Geo;
 use Cityrova\Support\PlayStore;
+use Cityrova\Support\QrCode;
 
 /**
  * Read-only public City Explorer (spec §3.2): curated routes and the aggregated city heatmap on a
@@ -33,7 +34,7 @@ final class ExploreController
             'canonical' => absolute_url('/explore'),
             'featured' => self::featured(null),
             'countries' => $countries,
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + self::app() + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
     /** /explore/country/{code}: one country's cities, largest first. */
@@ -51,7 +52,7 @@ final class ExploreController
             'country' => $country,
             'featured' => self::featured($country['code']),
             'cities' => CityService::inCountry($country['code']),
-        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + self::app() + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
     /**
@@ -118,8 +119,14 @@ final class ExploreController
             'heatmap' => $heatmap,
             'routes' => $routes,
             'mapData' => $mapData,
-            'playUrl' => PlayStore::url('city', (int) $city['id']),
-        ] + PageController::playful(['vendor/leaflet/leaflet.css']), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + self::app('city', (int) $city['id']) + PageController::playful(['vendor/leaflet/leaflet.css']), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+    }
+
+    /** The Play link (with an install referrer when the page is about one city) and its QR code for the download panel. */
+    private static function app(?string $kind = null, ?int $id = null): array
+    {
+        $playUrl = PlayStore::url($kind, $id);
+        return ['playUrl' => $playUrl, 'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title'))];
     }
 
     /** /sitemap.xml: the public pages worth indexing. */

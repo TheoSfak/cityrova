@@ -2323,3 +2323,27 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - all four pages at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
 - There is no team curated route in the local database, so its template was rendered once from the CLI with a throwaway array. It showed the stickers, panel and download block without errors.
 - The seed data was removed afterwards: `emu_store.php clean` reports 0 test users. The test route that had been published is gone.
+
+## After Phase 10: playful city explore pages
+
+**What changed**
+- The heroes were already playful. The list panels under them were white; now each has its own colour:
+  - `/explore`: the countries on mint;
+  - `/explore/country/{code}`: the cities on sky;
+  - `/explore/{city}`: the map and the curated routes on mint.
+- The section headings become white pill stickers, each with an emoji: ⭐ cities with routes and a map, 🌍 pick a country, 🏙️ all cities, 🗺️ curated routes.
+- The cards and chips lean slightly and straighten on hover:
+  - country cards and featured city cards lean a little either way;
+  - the city chips take turns in white, lemon, blush and mint, with a small tilt and an ink shadow.
+- "Can't find your city?" becomes a white card with a tilted 💌 tile. The email breaks only before the @. The credits under it use ink for contrast on the colour.
+- A city with no curated routes shows the friendly empty card (🧭) instead of a grey line.
+- Each of the three pages now ends with the pink download panel and QR code:
+  - the city page's Google Play link keeps its city install referrer;
+  - the index and country pages use the plain Play link.
+  - New `ExploreController::app()`.
+- Fixed "1 cities" for one-city countries (Iceland, Liechtenstein, Luxembourg, Malta). New string `explore.cities_one`: "1 city" / "1 πόλη".
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- All three pages at 1440 px. All three at 375 px in Greek, with no sideways scrolling (scrollWidth 375). The Leaflet map still loads on the city page.
+- No city in the local database has curated routes or a published city map, so the featured lists don't appear locally. The index and country templates were rendered once from the CLI with a throwaway list: both featured cards, the 💌 card and the download panel rendered without errors.

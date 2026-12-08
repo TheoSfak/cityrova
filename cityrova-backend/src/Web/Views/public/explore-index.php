@@ -44,10 +44,10 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
     </div>
 </section>
 
-<section class="panel panel--plain explore-lists">
+<section class="panel panel--mint explore-lists">
     <div class="panel__inner">
         <?php if ($featured): ?>
-            <h2 class="explore__section"><?= e(__('explore.featured_heading')) ?></h2>
+            <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">⭐</span> <?= e(__('explore.featured_heading')) ?></h2>
             <ul class="city-list">
                 <?php foreach ($featured as $c): ?>
                     <li>
@@ -60,21 +60,25 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
             </ul>
         <?php endif; ?>
 
-        <h2 class="explore__section"><?= e(__('explore.countries_heading')) ?></h2>
+        <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">🌍</span> <?= e(__('explore.countries_heading')) ?></h2>
         <ul class="country-list">
             <?php foreach ($countries as $co): ?>
                 <li>
                     <a class="country-list__link" href="<?= e(url('/explore/country/' . strtolower($co['code']))) ?>">
                         <span class="country-list__code" aria-hidden="true"><?= e($co['code']) ?></span>
                         <strong><?= e(city_name($co)) ?></strong>
-                        <span class="country-list__count"><?= e(__('explore.cities_count', ['n' => (int) $co['cities']])) ?></span>
+                        <span class="country-list__count"><?= e((int) $co['cities'] === 1 ? __('explore.cities_one') : __('explore.cities_count', ['n' => (int) $co['cities']])) ?></span>
                     </a>
                 </li>
             <?php endforeach; ?>
         </ul>
 
-        <p class="explore__note"><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a></p>
+        <div class="explore-ask">
+            <span class="explore-ask__tile" aria-hidden="true">💌</span>
+            <p><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= str_replace('@', '<wbr>@', e(config('app.support_email'))) ?></a></p>
+        </div>
         <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
         <p class="explore__credit"><?= e(__('explore.geonames_credit')) ?> <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
     </div>
 </section>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>
