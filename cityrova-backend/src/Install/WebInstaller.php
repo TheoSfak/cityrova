@@ -381,7 +381,7 @@ final class WebInstaller
             . '<p><a class="button" href="' . self::e($site . '/admin') . '">Sign in to the admin</a> <a class="button button--quiet" href="' . self::e($site . '/') . '">Open the site</a></p>'
             . '<h2>Still to do</h2>'
             . '<ol class="todo">'
-            . '<li><strong>The background worker.</strong> It sends the mail and push notifications and processes walks and photos. In your hosting panel, add a Cron Job that runs every minute (Hostinger: Websites → Advanced → Cron Jobs, type "PHP"):<br><code>' . $root . '/bin/worker.php --once</code><br><span class="muted">Where the panel wants a whole command, it is <code>php ' . $root . '/bin/worker.php --once</code>.</span></li>'
+            . '<li><strong>The background worker.</strong> It sends the mail and push notifications and processes walks and photos. In your hosting panel, add a Cron Job that runs every minute. On Hostinger: Websites → Advanced → Cron Jobs, type "PHP", every time field set to its "every (*)" option, and as the file the part of this path after your home folder:<br><code>' . $root . '/bin/worker.php --once</code><br><span class="muted">Where the panel wants a whole command instead, it is <code>php ' . $root . '/bin/worker.php --once</code>.</span></li>'
             . '<li><strong>Backups.</strong> Keep the hosting panel\'s daily backups on, and keep a copy of <code>cityrova-backend/.env</code> in a password manager.</li>'
             . '<li><strong>The accounts</strong> below, added to <code>cityrova-backend/.env</code> with the File Manager when you have them (docs/OWNER_SWITCH_ON.md says where each comes from).</li>'
             . '</ol>'

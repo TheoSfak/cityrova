@@ -72,9 +72,15 @@ install**. To start over with other settings, delete `cityrova-backend/.env` and
 
 - **The worker.** It sends the mail and push notifications and processes walks and photos. Without it the site
   looks fine and quietly does none of this.
-  - Go to Advanced → Cron Jobs → type **PHP** → every minute.
-  - The command is the path the installer's last page shows, like
-    `/home/u123456789/domains/cityrova.gr/public_html/cityrova-backend/bin/worker.php --once`.
+  - Go to Advanced → Cron Jobs and choose type **PHP**, not Custom. Hostinger's Custom type refused
+    `cd … && php …`: Run now answered "The cron job didn't start".
+  - Command to Run: Hostinger fills in `/usr/bin/php /home/u…/` itself. Type the rest:
+    `domains/cityrova.gr/public_html/cityrova-backend/bin/worker.php --once`
+  - Set every time field to its "every" option: Every minute (*), Every hour (*), Every day (*), Every
+    month (*) and Every weekday (*). They are at the top or bottom of each menu, and all five are needed;
+    picking a number such as 1 for the hour would make it run only during that hour.
+  - Press **Run now**, then **View Output**: it says `Processed 0 job(s).` This is how cityrova.gr's own
+    job was set up and checked on 8 December 2026. Hostinger's `/usr/bin/php` was new enough.
 - **Backups.** Hostinger keeps daily backups on its business plans. Also keep a copy of
   `cityrova-backend/.env` in a password manager.
 - **The accounts.** Add these to `cityrova-backend/.env` with the File Manager when you have them. The
