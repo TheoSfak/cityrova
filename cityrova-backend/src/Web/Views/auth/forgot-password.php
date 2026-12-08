@@ -13,6 +13,7 @@
         <div class="notice" role="status">
             <p><strong><?= e(__('web.check_email')) ?></strong> <?= e(__('web.forgot_sent')) ?></p>
         </div>
+        <p class="sticker sticker--mint form-sticker" aria-hidden="true">⏱️ <?= e(__('web.sticker_link_hour')) ?></p>
     <?php endif; ?>
 
     <form class="form" method="post" action="<?= e(url('/forgot-password')) ?>" novalidate>

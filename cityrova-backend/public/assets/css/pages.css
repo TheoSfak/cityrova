@@ -797,4 +797,4 @@
 .deletion-list li:nth-child(2) span { --tint: var(--sky); rotate: 4deg; }
 .deletion-list li:nth-child(3) span { --tint: var(--pop); }
 .deletion-list p { margin: 0; }
-.deletion-grace { margin: 0 0 1rem; rotate: -2deg; white-space: normal; font-size: var(--step--1); }
+.deletion-grace, .form-sticker { margin: 0 0 1rem; rotate: -2deg; white-space: normal; font-size: var(--step--1); }

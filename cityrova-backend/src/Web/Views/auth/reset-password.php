@@ -10,6 +10,7 @@ $min = (int) config('auth.password_min', 10);
 <div class="form-page">
     <h1><?= e(__('web.reset_title')) ?></h1>
     <?php if ($done): ?>
+        <p class="sticker sticker--lemon form-sticker" aria-hidden="true">🎉 <?= e(__('web.sticker_password_saved')) ?></p>
         <div class="notice" role="status">
             <p><strong><?= e(__('web.reset_done_strong')) ?></strong> <?= e(__('web.reset_done')) ?></p>
         </div>

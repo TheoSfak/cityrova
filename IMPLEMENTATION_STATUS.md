@@ -2436,3 +2436,22 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed, including the web account-deletion tests. `npm run check` passes.
 - The form page at 1440 px in English and at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
 - The confirm page's valid-link state needs a real emailed token, so it was rendered from the CLI: the sticker and the confirm button are both there. Its expired-link state was checked in the browser.
+
+## After Phase 10: friendlier password reset and email check pages
+
+**What changed**
+- Email check (`/verify-email`): its right-hand column only had the emoji tile; now it has a real "How it goes" list:
+  - confirmed: "Confirm your email" (done) → "Open CITYROVA and sign in" (you are here) → "See who is walking in your city", plus a "🎉 Confirmed!" sticker over the title;
+  - dead link: "Open the sign-in screen in the app" (you are here) → "Ask for a new confirmation email" → "Open the new link within its time". This matches the app's resend flow and the page's own text.
+- New password (`/reset-password`): a "🎉 New password saved" sticker when it is done.
+- Forgot password (`/forgot-password`): after sending, a "⏱️ The link works for 1 hour" reminder. This matches `auth.password_reset_ttl` (60 × 60).
+- The stickers share the delete-account sticker style (`.form-sticker`) and are `aria-hidden`, because the notices say the same.
+- New strings in English and Greek: `web.steps_verified_*`, `web.steps_verify_again_*`, `web.sticker_*`. The forms, tokens and flows are unchanged. The bad-token email check page still answers 400.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- The dead-link email check page at 1440 px in English and at 375 px in Greek, with no sideways scrolling.
+- The success states need real emailed tokens, so they were rendered from the CLI. Each shows its sticker and three steps, with the current one marked:
+  - email confirmed;
+  - password saved;
+  - reset link sent.
