@@ -783,3 +783,18 @@
     .card-stickers li:nth-child(1) { right: -.35rem; }
 }
 .sheet { min-width: 0; }
+
+/* ------------------------------------------------------------------ delete account: what goes, each with its own tile, and the grace period as a sticker */
+.form-page ul.deletion-list { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .7rem; color: var(--ink); }
+.deletion-list li {
+    display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .8rem; align-items: center; margin: 0;
+    padding: .7rem .9rem; background: #fff; border: 2px solid var(--ink); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink);
+}
+.deletion-list span {
+    display: grid; place-items: center; width: 2.6rem; height: 2.6rem;
+    border: 2px solid var(--ink); border-radius: 12px; background: var(--tint, var(--blush)); font-size: 1.3rem; rotate: -5deg;
+}
+.deletion-list li:nth-child(2) span { --tint: var(--sky); rotate: 4deg; }
+.deletion-list li:nth-child(3) span { --tint: var(--pop); }
+.deletion-list p { margin: 0; }
+.deletion-grace { margin: 0 0 1rem; rotate: -2deg; white-space: normal; font-size: var(--step--1); }

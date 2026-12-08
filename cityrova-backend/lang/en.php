@@ -429,6 +429,7 @@ return [
     'web.deletion_item2' => 'Your routes, walks, posts, comments, messages and photos.',
     'web.deletion_item3' => 'Your membership of clubs, group walks and challenges.',
     'web.deletion_grace' => 'The account is deactivated at once and permanently deleted after :days days. If you change your mind in that time, sign in again and cancel the deletion. We keep only what the law requires, such as proof that you accepted the terms, no longer linked to you.',
+    'web.deletion_grace_sticker' => ':days days to change your mind',
     'web.deletion_sent' => 'If an account exists with this email, we sent you a confirmation link. It is valid for 24 hours.',
     'web.deletion_email' => 'Account email',
     'web.deletion_hint' => 'We will send you a link to confirm the account is yours. This works for Google accounts too.',

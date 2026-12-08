@@ -2423,3 +2423,16 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Privacy in English and Terms in Greek at 1440 px. Privacy in Greek at 375 px, with no sideways scrolling (scrollWidth 375).
 - Tapping section 5 in the phone index brings its heading to just below the top bar. Its link reads "5 Ποιος βλέπει τι".
 - Terms has 9 section anchors and Privacy has 10.
+
+## After Phase 10: a friendlier Delete account page
+
+**What changed**
+- The page already had its blush panel, 🗑️ tile and "How it goes" steps from the form pages. Deleting an account is serious, so the additions stay calm:
+  - "What will be deleted" becomes three small outlined cards, each with a tilted emoji tile: 👤 profile, email, password; 🗺️ routes, walks, posts, messages, photos; 👥 clubs, group walks, challenges;
+  - a mint "⏳ 14 days to change your mind" / "⏳ 14 ημέρες για να το ξανασκεφτείς" sticker (`web.deletion_grace_sticker`, `:days` from the grace setting) sits above the grace paragraph. The confirm page shows it above its confirm text too.
+- The sticker is `aria-hidden` because the paragraph says the same. The deletion texts, form, CSRF and flow are unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed, including the web account-deletion tests. `npm run check` passes.
+- The form page at 1440 px in English and at 375 px in Greek, with no sideways scrolling (scrollWidth 375).
+- The confirm page's valid-link state needs a real emailed token, so it was rendered from the CLI: the sticker and the confirm button are both there. Its expired-link state was checked in the browser.

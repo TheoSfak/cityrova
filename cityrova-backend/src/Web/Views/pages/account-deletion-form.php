@@ -11,11 +11,12 @@
     <p><?= e(__('web.deletion_intro')) ?></p>
 
     <h2><?= e(__('web.deletion_what')) ?></h2>
-    <ul>
-        <li><?= e(__('web.deletion_item1')) ?></li>
-        <li><?= e(__('web.deletion_item2')) ?></li>
-        <li><?= e(__('web.deletion_item3')) ?></li>
+    <ul class="deletion-list">
+        <li><span aria-hidden="true">👤</span><p><?= e(__('web.deletion_item1')) ?></p></li>
+        <li><span aria-hidden="true">🗺️</span><p><?= e(__('web.deletion_item2')) ?></p></li>
+        <li><span aria-hidden="true">👥</span><p><?= e(__('web.deletion_item3')) ?></p></li>
     </ul>
+    <p class="sticker sticker--mint deletion-grace" aria-hidden="true">⏳ <?= e(__('web.deletion_grace_sticker', ['days' => (int) $graceDays])) ?></p>
     <p><?= e(__('web.deletion_grace', ['days' => (int) $graceDays])) ?></p>
 
     <?php if ($sent): ?>

@@ -21,6 +21,7 @@
         </div>
         <p><a class="button" href="<?= e(url('/account-deletion')) ?>"><?= e(__('web.request_new_link')) ?></a></p>
     <?php else: ?>
+        <p class="sticker sticker--mint deletion-grace" aria-hidden="true">⏳ <?= e(__('web.deletion_grace_sticker', ['days' => (int) $graceDays])) ?></p>
         <p><?= e(__('web.deletion_confirm_text', ['days' => (int) $graceDays, 'date' => $dateIfConfirmed])) ?></p>
         <form class="form" method="post" action="<?= e(url('/account-deletion/confirm')) ?>">
             <?= \Cityrova\Core\Csrf::field() ?>
