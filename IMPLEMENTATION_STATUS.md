@@ -2347,3 +2347,22 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Full server suite: 191 passed, 0 failed. `npm run check` passes.
 - All three pages at 1440 px. All three at 375 px in Greek, with no sideways scrolling (scrollWidth 375). The Leaflet map still loads on the city page.
 - No city in the local database has curated routes or a published city map, so the featured lists don't appear locally. The index and country templates were rendered once from the CLI with a throwaway list: both featured cards, the 💌 card and the download panel rendered without errors.
+
+## After Phase 10: playful Help and About pages
+
+**What changed**
+- Help: the four question groups each become their own colour card on the white panel: Getting started (blush), Walks (mint), People (lemon), Your account (sky).
+  - Each card has an ink outline and shadow.
+  - Each heading has a big white emoji tile that leans one way or the other.
+  - The questions inside get a plain ink shadow, so they read on any colour.
+  - The heading column stays in view below the sticky top bar on wide screens (`top: 7.5rem`). Below 820px the heading sits above the questions.
+- About: "Why we made it" moves to a sky panel and "Contact" to a mint panel, so the page has no white sections left.
+- The mail cards ("Still stuck?" on Help, "Contact" on About):
+  - the envelope now sits in a tilted lemon tile;
+  - a pink sticker hangs off the top edge: "🙋 Ask us" / "🙋 Ρώτα μας" and "👋 Say hi" / "👋 Πες ένα γεια". The stickers are `aria-hidden`.
+  - On phones up to 520px the tile sits above the text instead of squeezing it.
+- English and Greek pages changed alike. The questions, answers and links are unchanged.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Help and About at 1440 px in English. Both at 375 px in Greek, with no sideways scrolling (scrollWidth 375), including the stacked mail card.

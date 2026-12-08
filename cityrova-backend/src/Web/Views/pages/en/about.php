@@ -18,7 +18,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="why-title">
+<section class="panel panel--sky" aria-labelledby="why-title">
     <div class="panel__inner split">
         <div class="collage collage--solo">
             <figure class="snap"><?= $photo('28134946', 'Four friends walk by the sea in the golden evening light, under a tall cliff.') ?></figure>
@@ -47,9 +47,10 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-labelledby="contact-title">
+<section class="panel panel--mint" aria-labelledby="contact-title">
     <div class="panel__inner">
         <div class="mail-card">
+            <p class="sticker sticker--pink mail-card__sticker" aria-hidden="true">👋 Say hi</p>
             <span class="mail-card__icon" aria-hidden="true">✉️</span>
             <div>
                 <h2 id="contact-title">Contact</h2>

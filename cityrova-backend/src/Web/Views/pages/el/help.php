@@ -23,7 +23,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--plain" aria-label="Ερωτήσεις">
+<section class="panel panel--plain qa-panel" aria-label="Ερωτήσεις">
     <div class="panel__inner">
         <section class="qa-group" id="start" aria-labelledby="start-title">
             <div class="qa-group__head">
@@ -126,6 +126,7 @@ $support = config('app.support_email');
             </div>
         </section>
         <div class="mail-card">
+            <p class="sticker sticker--pink mail-card__sticker" aria-hidden="true">🙋 Ρώτα μας</p>
             <span class="mail-card__icon" aria-hidden="true">✉️</span>
             <div>
                 <h2>Δεν βρήκες απάντηση;</h2>
