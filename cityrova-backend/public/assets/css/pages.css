@@ -546,6 +546,11 @@ body.fun:has(.form-page) { background: var(--blush); }
 .error-hero__actions .sticker:hover { background: var(--ink); color: #fff; }
 .error-hero__trail { right: -4%; bottom: -6%; width: min(44rem, 70%); opacity: .9; }
 .error-hero__trail .trail__line { stroke-dasharray: .02 .03; }
+.error-hero .split { align-items: center; }
+.error-hero__photo { max-width: 24rem; }
+.error-hero__photo .sticker--a { top: 8%; left: -8%; rotate: -8deg; }
+.error-hero__credit { position: relative; width: fit-content; margin: 1.4rem auto 0; padding: .3rem .8rem; border-radius: 12px; background: rgba(255, 255, 255, .9); font-size: var(--step--1); color: var(--ink-soft); text-align: center; }
+@media (max-width: 900px) { .error-hero__photo { max-width: 18rem; margin-inline: 0 auto; } .error-hero__photo .sticker--a { left: 0; } }
 
 /* ------------------------------------------------------------------ shared pages: a profile, a club, a group walk, a route */
 /* The card on the left becomes a colour sticker; the feed on the right keeps white cards with ink outlines. */

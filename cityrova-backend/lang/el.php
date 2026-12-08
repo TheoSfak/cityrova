@@ -115,6 +115,8 @@ return [
     'site.more_explore' => 'Πάνω από 1.100 πόλεις, σε όλη την Ευρώπη.',
     'site.more_safety' => 'Τα εργαλεία που κρατάνε την τοποθεσία σου δική σου.',
     'site.back_home' => 'Επιστροφή στην αρχική',
+    'site.error_sticker' => '🧭 Λάθος στροφή;',
+    'site.error_credit' => 'Η φωτογραφία είναι από το Pexels. Τα πρόσωπα σε αυτήν δεν είναι χρήστες του CITYROVA.',
 
     // admin
     'admin.login_title' => 'Σύνδεση διαχειριστή',

@@ -2215,5 +2215,16 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - A bug found and fixed: the country page's grid rule (`:has()`, higher specificity) beat the phone rule and squeezed the text into a narrow column on phones.
 
 **Not done**
-- Privacy, Terms and the error page still have no people photos, which suits them.
+- Privacy and Terms still have no people photos, which suits them. (The error page got one in the next section.)
 - Not looked at on a real phone.
+
+## After Phase 10: a photo on the error page
+
+**What changed**
+- The error page (`errors/generic.php`, used for 404 and the other errors) is now two columns. On the left: the code, the message and the three links. On the right: an arched photo of three people on a hill above the sea with a "🧭 Wrong turn?" sticker.
+- It reuses Pexels photo 4557303 from the Cities pages, so nothing new was downloaded. A credit under it says: "Photo from Pexels. The people in it are not CITYROVA users." It sits on a light box so the dashed trail behind it does not cross the text.
+- New strings in English and Greek: `site.error_sticker` and `site.error_credit`.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- `/no-such-page` still answers 404. Checked at 1440 px in English and at 375 px in Greek, with no sideways scrolling.
