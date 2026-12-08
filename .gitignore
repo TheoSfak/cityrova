@@ -39,3 +39,6 @@ cityrova-app/android/app/google-services.json
 cityrova-app/ios/App/App/GoogleService-Info.plist
 # OpenSSL random seed, written when the tests generate RSA keys
 .rnd
+
+# bin/install.php: written once the server is installed
+cityrova-backend/storage/installed.lock

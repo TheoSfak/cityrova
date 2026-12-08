@@ -2455,3 +2455,45 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - email confirmed;
   - password saved;
   - reset link sent.
+
+## After Phase 10: an installer for the live server
+
+**What changed**
+- New `cityrova-backend/bin/install.php`: the first install on a server, in one run. It works through these in order and stops at the first problem:
+  1. checks PHP 8.2+ and the extensions;
+  2. writes `.env` from the answers, with production values and a new JWT secret (or keeps an `.env` that is already there);
+  3. tries the database login, and makes the database if it is missing;
+  4. makes the storage folders;
+  5. runs every migration;
+  6. makes the first super admin, unless one exists;
+  7. runs preflight;
+  8. writes `storage/installed.lock`, so it never runs twice. Updates stay with `deploy/update.sh`.
+- It asks its questions, or takes `--no-interaction` with an option per answer (`--help` lists them).
+  - Passwords are never options: it asks for them hidden, or reads `CITYROVA_DB_PASSWORD`, `CITYROVA_SMTP_PASSWORD` and `CITYROVA_ADMIN_PASSWORD`.
+  - It is CLI-only. Locally the web answers 403 for it; on the server it sits outside `public/`.
+- `Migrator::createDatabaseIfMissing()` now leaves a database that already exists alone. Before, it always ran `CREATE DATABASE`, which fails for a login that may use its own database but not create databases (common on hosting panels), so `migrate.php` and `update.sh` would have failed there.
+- Bug fix: `php bin/console.php admin:create --email=…` never read its options. PHP's `getopt()` stops at the command word, so the email arrived empty and it said "Invalid email". That broke step 6 of the server guide. The options are now read directly. The admin creation itself moved to `Support\AdminAccount`, shared by the console and the installer.
+- `.env.example` now lists `MAP_TILE_URL` and its attribution settings. `.gitignore` ignores `storage/installed.lock`.
+- `docs/SERVER_GUIDE.md` step 6 now runs the installer, then the two `chown` lines. A table lists the settings to add later (Android fingerprints, Google sign-in, Firebase). The backend README lists the command.
+
+**Checks**
+- A fresh copy of the backend, without questions, on an empty database:
+  - 17 migrations and 59 tables;
+  - 1,151 cities;
+  - one active, verified super admin;
+  - a `.env` with `APP_ENV=production`, debug off, secure cookies, an empty base path, `PUSH_DRIVER=none` and no development admin;
+  - preflight correctly blocked on the missing Play fingerprints and SMTP.
+- Served with PHP's built-in server, the installed copy answered `/api/v1/health` with `status: ok, database: ok`, served `/` and `/how-it-works`, and redirected `/admin` to sign-in.
+- A second run refused because of the lock. With the lock removed, it kept the `.env`, applied nothing and made no second admin.
+- With questions, on a database made beforehand:
+  - a wrong database password is reported and asked again;
+  - a mismatched admin password is asked again;
+  - the SMTP and tile answers land in `.env`, and quoted values are stored exactly as typed.
+- Running out of answers after a failed login stops the install and writes no `.env`.
+- `admin:create` with the fix: a short password is refused, and a moderator was created.
+- The dev database: `migrate.php` says "Nothing to migrate". Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- The test databases, copies and test logins were removed afterwards.
+
+**Not tested here**
+- A database login limited to its own database could not be set up locally: XAMPP's own `mysql.db` grants table is damaged (Aria "wrong checksum", and its automatic repair failed). That damage predates this work. The "database already exists" path did run with root.
+- The installer was not run on Linux as root, with the `chown` steps. That happens on the first real install.

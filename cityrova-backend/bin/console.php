@@ -15,45 +15,25 @@ if (PHP_SAPI !== 'cli') {
 }
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use Cityrova\Core\Database;
-use Cityrova\Modules\Admin\AuditLog;
-use Cityrova\Modules\Admin\RoleService;
-use Cityrova\Modules\Auth\AuthService;
-use Cityrova\Modules\User\UserService;
+use Cityrova\Support\AdminAccount;
 
 $command = $argv[1] ?? 'help';
-$options = getopt('', ['email:', 'role:', 'name:']);
+// getopt() stops at the first plain word, which is the command itself, so the --key=value options after it are read here.
+$options = [];
+foreach (array_slice($argv, 2) as $arg) {
+    if (preg_match('/^--(email|role|name)=(.*)$/s', $arg, $m)) {
+        $options[$m[1]] = $m[2];
+    }
+}
 
 $createAdmin = static function (string $email, string $password, string $role, string $name): void {
-    $email = mb_strtolower(trim($email));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        fwrite(STDERR, "Invalid email\n");
+    try {
+        $userId = AdminAccount::create($email, $password, $role, $name);
+    } catch (\InvalidArgumentException $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
         exit(1);
     }
-    if (strlen($password) < (int) config('auth.password_min', 10)) {
-        fwrite(STDERR, "Password too short\n");
-        exit(1);
-    }
-    $user = UserService::findByEmail($email);
-    if ($user) {
-        $userId = (int) $user['id'];
-        Database::execute(
-            'UPDATE users SET password_hash = :h, email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP()), status = \'active\' WHERE id = :id',
-            ['h' => AuthService::hashPassword($password), 'id' => $userId]
-        );
-    } else {
-        $userId = UserService::create([
-            'email' => $email,
-            'password_hash' => AuthService::hashPassword($password),
-            'username' => UserService::generateUsername($name),
-            'display_name' => $name,
-            'date_of_birth' => null,
-            'email_verified' => true,
-        ]);
-    }
-    RoleService::grant($userId, $role, null);
-    AuditLog::record(null, 'admin.role_granted_cli', 'user', $userId, ['role' => $role]);
-    echo "Admin ready: {$email} ({$role}), user #{$userId}" . PHP_EOL;
+    echo 'Admin ready: ' . mb_strtolower(trim($email)) . " ({$role}), user #{$userId}" . PHP_EOL;
 };
 
 switch ($command) {

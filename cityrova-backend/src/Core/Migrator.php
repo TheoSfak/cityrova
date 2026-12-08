@@ -20,14 +20,24 @@ final class Migrator
 
     public static function createDatabaseIfMissing(): void
     {
-        $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', config('database.host'), (int) config('database.port'));
-        $pdo = new PDO($dsn, (string) config('database.user'), (string) config('database.password'), [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
         $name = (string) config('database.name');
         if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
             throw new \RuntimeException('Invalid database name');
         }
+        $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', config('database.host'), (int) config('database.port'));
+        $user = (string) config('database.user');
+        $password = (string) config('database.password');
+        // A database that already exists is left alone. This matters on hosts where the app's login may use its
+        // own database but not run CREATE DATABASE, which fails there even with IF NOT EXISTS.
+        try {
+            new PDO($dsn . ';dbname=' . $name, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            return;
+        } catch (\PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) !== 1049) { // 1049: unknown database. Anything else is a real failure.
+                throw $e;
+            }
+        }
+        $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     }
 

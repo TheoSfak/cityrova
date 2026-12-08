@@ -18,6 +18,7 @@ Open http://localhost/cityrova, and http://localhost/cityrova/admin for the admi
 
 | Command | What it does |
 |---|---|
+| `php bin/install.php` | First install on a server: `.env`, database, tables, storage, first admin, preflight. Runs once (`--help` for every option) |
 | `php bin/migrate.php` | Apply pending SQL migrations |
 | `php bin/worker.php` | Run the background worker (mail, account deletion…) |
 | `php bin/worker.php --queue=mail --once` | Drain one queue and exit (cron-friendly) |

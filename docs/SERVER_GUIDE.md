@@ -9,7 +9,9 @@ files under `deploy/`.
 **What was tested where.** The backup and restore scripts were run for real against a MariaDB copy of the app,
 including the failure cases (a damaged archive, a wrong record, a failed dump, an occupied target). `update.sh`
 was run against a clone of the repository, with `systemctl` stood in by a stub. The Apache config was
-syntax-checked and served test requests on Apache 2.4.58. **The nginx, PHP-FPM and systemd files and the
+syntax-checked and served test requests on Apache 2.4.58. `bin/install.php` was run against empty MariaDB
+databases, with and without questions. The installed copy answered the health check and served its pages.
+It was not run as root with the `chown` steps on Linux: that is part of the first install. **The nginx, PHP-FPM and systemd files and the
 commands in this guide have not been run on Ubuntu yet:** the first install is that test. Note anything that
 differs and fix this guide.
 
@@ -104,35 +106,54 @@ MariaDB listens only on the server itself by default; keep it that way.
 
 ## 6. Settings, PHP and the first admin
 
-### .env
+### The installer: .env, tables and the first admin
 
 ```sh
 cd /srv/cityrova/cityrova-backend
-cp .env.example .env
-chown root:cityrova .env
-chmod 640 .env
-php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'    # this is the JWT_SECRET
-nano .env
+php bin/install.php
+chown root:cityrova .env && chmod 640 .env
+chown -R cityrova:cityrova storage            # it ran as root: hand storage/ back to the site
 ```
 
-Set these (the rest of `.env.example` can keep its values):
+It asks its questions, then works through these in order and stops at the first problem:
+
+1. checks PHP 8.2+ and the extensions;
+2. writes `.env` with the production values (`APP_ENV=production`, debug off, secure cookies, no development
+   admin) and a new `JWT_SECRET`. Changing that secret later signs everyone out;
+3. tries the database login from step 5;
+4. makes the storage folders;
+5. runs every migration;
+6. makes the first admin. That account signs in at `https://cityrova.gr/admin`;
+7. runs preflight.
+
+| Question | Answer |
+|---|---|
+| Site address | `https://cityrova.gr` (the default) |
+| Database server, port, name, user, password | `localhost`, `3306`, `cityrova`, `cityrova`, the password from step 5 |
+| SMTP server, port, encryption, user, password | the mail account's. Left empty, mail only goes to `storage/mail` and preflight fails |
+| Mail from, support and privacy email | `no-reply@`, `support@` and `privacy@cityrova.gr` by default: they appear on the site |
+| Legal name and address | the real ones: they appear in the legal pages |
+| Map tiles URL | a tile provider's https URL. Empty keeps OpenStreetMap's own server, whose usage policy does not allow an app's traffic |
+| Admin email, name, password | the first admin, asked twice. Passwords are never shown |
+
+**Without questions.** `php bin/install.php --help` lists an option for every answer. Passwords are read from
+`CITYROVA_DB_PASSWORD`, `CITYROVA_SMTP_PASSWORD` and `CITYROVA_ADMIN_PASSWORD` instead, so they stay out of
+the shell history.
+
+**It runs once.** At the end it writes `storage/installed.lock`, and after that it refuses to run. Updates
+use `deploy/update.sh` (see [Updating](#updating)). A run that stopped part-way can simply be run again:
+- it keeps the `.env` it already wrote;
+- migrations that finished are not repeated;
+- an existing admin is kept.
+
+**Settings to add to `.env` later**, when the accounts exist ([OWNER_SWITCH_ON.md](OWNER_SWITCH_ON.md)).
+Preflight lists each one as `missing` until then:
 
 | Setting | Production value |
 |---|---|
-| `APP_ENV` | `production` |
-| `APP_DEBUG` | `false` |
-| `APP_URL` | `https://cityrova.gr` |
-| `APP_BASE_PATH` | empty |
-| `SECURE_COOKIES` | `true` |
-| `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | `localhost`, `cityrova`, `cityrova`, the password from step 5 |
-| `JWT_SECRET` | the 64 characters printed above. Changing it later signs everyone out. |
+| `ANDROID_SHA256_FINGERPRINTS` | the Play signing and upload key fingerprints, comma-separated. Needed to launch. |
 | `GOOGLE_CLIENT_IDS` | the OAuth client ids of Google Sign-In |
-| `ANDROID_SHA256_FINGERPRINTS` | the Play signing and upload key fingerprints, comma-separated |
-| `MAIL_DRIVER` | `smtp`, with the `SMTP_` settings of the mail account |
-| `SUPPORT_EMAIL`, `PRIVACY_EMAIL`, `LEGAL_ENTITY_NAME`, `LEGAL_ADDRESS` | the real ones: they appear in the legal pages |
-| `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD` | empty |
-| `PUSH_DRIVER`, `FCM_PROJECT_ID`, `FCM_CREDENTIALS` | `fcm`, the project id, `/etc/cityrova/fcm.json` |
-| `MAP_TILE_URL` | the map tiles. The default is OpenStreetMap's own server, whose usage policy does not allow an app's traffic: use a tile provider's https URL. |
+| `PUSH_DRIVER`, `FCM_PROJECT_ID`, `FCM_CREDENTIALS` | `fcm`, the project id, `/etc/cityrova/fcm.json`. The installer leaves push off (`none`). |
 
 For push notifications, put the Firebase service-account file outside the code:
 
@@ -156,15 +177,8 @@ ls -l /run/php/cityrova.sock                  # owned by www-data: the web serve
 The pool allows 20 PHP processes at once, about 1 GB of memory at full load. On a 2 GB server with MariaDB that
 is the limit. Lower `pm.max_children` on a smaller server.
 
-### Tables and the first admin
-
-```sh
-cd /srv/cityrova/cityrova-backend
-sudo -u cityrova php bin/migrate.php
-sudo -u cityrova php bin/console.php admin:create --email=you@example.com --name="Your name"
-```
-
-`admin:create` asks for the password. That account signs in at `https://cityrova.gr/admin`.
+More admins later: `sudo -u cityrova php bin/console.php admin:create --email=… --name="…" [--role=admin|moderator]`.
+It asks for the password.
 
 ## 7. HTTPS and the web server
 
