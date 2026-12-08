@@ -4,7 +4,7 @@
 /** @var string $playUrl */
 $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
 ?>
-<section class="profile">
+<section class="profile profile--user">
     <div class="profile__card">
         <?php if ($profile['avatar_url']): ?>
             <img class="profile__avatar" src="<?= e($profile['avatar_url']) ?>" alt="" width="112" height="112">

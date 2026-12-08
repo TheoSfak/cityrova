@@ -74,6 +74,8 @@ final class App
                 'title' => $e->getMessage(),
                 'status' => $e->status,
                 'message' => $e->getMessage(),
+                'bodyClass' => 'fun',
+                'styles' => ['css/playful.css', 'css/pages.css'],
             ]), $e->status);
         }
         foreach ($e->headers as $name => $value) {

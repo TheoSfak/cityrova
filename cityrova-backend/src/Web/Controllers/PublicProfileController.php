@@ -43,7 +43,7 @@ final class PublicProfileController
             'profile' => $profile,
             'posts' => $posts,
             'playUrl' => PlayStore::url('user', $profile['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     public function club(Request $request): Response
@@ -66,7 +66,7 @@ final class PublicProfileController
             'club' => $club,
             'posts' => $posts,
             'playUrl' => PlayStore::url('club', $club['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** Only public walks get a page; the meeting point shows its name, never coordinates. */
@@ -85,7 +85,7 @@ final class PublicProfileController
             'showAppBanner' => true,
             'event' => $event,
             'playUrl' => PlayStore::url('walk', $event['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=120');
     }
 
     /**
@@ -110,7 +110,7 @@ final class PublicProfileController
             'route' => $route,
             'routeTitle' => $title,
             'playUrl' => PlayStore::url('route', $route['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** A curated route drawn by the CITYROVA team (no walk, no author): the whole path is public. */
@@ -132,6 +132,6 @@ final class PublicProfileController
             'showAppBanner' => true,
             'route' => $route,
             'playUrl' => PlayStore::url('route', $route['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 }

@@ -154,7 +154,7 @@ T::test('Europe: countries, a country\'s cities, one city, country pages and the
     check(str_contains($page['body'], 'Lisbon'), 'Portuguese cities listed');
     check_same(404, http('GET', "$base/explore/country/zz", null, ['Accept' => 'text/html'])['status']);
 
-    foreach (['/how-it-works', '/organisers', '/help', '/about'] as $path) {
+    foreach (['/how-it-works', '/organisers', '/help', '/about', '/safety', '/explore', '/privacy', '/terms'] as $path) {
         $el = http('GET', "$base$path?lang=el", null, ['Accept' => 'text/html']);
         $en = http('GET', "$base$path?lang=en", null, ['Accept' => 'text/html']);
         check_same([200, 200], [$el['status'], $en['status']], $path);

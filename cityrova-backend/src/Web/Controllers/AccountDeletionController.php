@@ -64,6 +64,6 @@ final class AccountDeletionController
             'title' => __('site.nav_deletion'),
             'graceDays' => AccountDeletionService::graceDays(),
             'dateIfConfirmed' => gmdate('d/m/Y', strtotime(AccountDeletionService::dateIfRequestedNow() . ' UTC')),
-        ]), $status);
+        ] + PageController::playful()), $status);
     }
 }

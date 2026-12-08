@@ -20,7 +20,7 @@ final class AuthPagesController
     public function verifyEmail(Request $request): Response
     {
         $ok = AuthService::verifyEmail((string) ($request->query['token'] ?? ''));
-        return Response::html(View::render('auth/verify-email', [
+        return Response::html(self::page('auth/verify-email', [
             'title' => __('auth.verify_title'),
             'ok' => $ok,
         ]), $ok ? 200 : 400);
@@ -28,7 +28,7 @@ final class AuthPagesController
 
     public function forgotForm(Request $request): Response
     {
-        return Response::html(View::render('auth/forgot-password', [
+        return Response::html(self::page('auth/forgot-password', [
             'title' => __('auth.forgot_title'),
             'sent' => (bool) Session::pullFlash('forgot_sent', false),
             'errors' => [],
@@ -41,7 +41,7 @@ final class AuthPagesController
         try {
             $data = Validator::validate($request->body, ['email' => 'required|email']);
         } catch (ValidationException $e) {
-            return Response::html(View::render('auth/forgot-password', [
+            return Response::html(self::page('auth/forgot-password', [
                 'title' => __('auth.forgot_title'), 'sent' => false, 'errors' => $e->fields, 'old' => $request->body,
             ]), 422);
         }
@@ -53,7 +53,7 @@ final class AuthPagesController
     public function resetForm(Request $request): Response
     {
         $token = (string) ($request->query['token'] ?? '');
-        return Response::html(View::render('auth/reset-password', [
+        return Response::html(self::page('auth/reset-password', [
             'title' => __('auth.reset_title'),
             'token' => $token,
             'valid' => UserTokenService::peek($token, UserTokenService::PASSWORD_RESET) !== null,
@@ -69,21 +69,27 @@ final class AuthPagesController
         $password = (string) ($request->body['password'] ?? '');
         if ($password !== (string) ($request->body['password_confirmation'] ?? '')) {
             $view['errors'] = ['password_confirmation' => __('validation.same')];
-            return Response::html(View::render('auth/reset-password', $view), 422);
+            return Response::html(self::page('auth/reset-password', $view), 422);
         }
         try {
             AuthService::resetPassword(['token' => $token, 'password' => $password], $request->ip());
         } catch (ValidationException $e) {
             $view['errors'] = $e->fields;
-            return Response::html(View::render('auth/reset-password', $view), 422);
+            return Response::html(self::page('auth/reset-password', $view), 422);
         } catch (HttpException $e) {
             if ($e->errorCode !== 'INVALID_TOKEN') {
                 throw $e;
             }
             $view['valid'] = false;
-            return Response::html(View::render('auth/reset-password', $view), 400);
+            return Response::html(self::page('auth/reset-password', $view), 400);
         }
         $view['done'] = true;
-        return Response::html(View::render('auth/reset-password', $view));
+        return Response::html(self::page('auth/reset-password', $view));
+    }
+
+    /** The auth pages wear the same playful look as the other public pages. */
+    private static function page(string $template, array $data): string
+    {
+        return View::render($template, $data + PageController::playful());
     }
 }

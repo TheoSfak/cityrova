@@ -2115,3 +2115,64 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Not done**
 - The Play listing screenshots still show the old wordmark inside the app; take new ones before uploading (`docs/PLAY_RELEASE.md`).
 - Not looked at on a real phone.
+
+## After Phase 10: every public page in the home page's playful style ✅ (checked in the browser at desktop and phone widths; not yet on a real phone)
+
+**Why:** the home page had the colourful "sticker book" look, but every other page was plain text in a narrow column. Every public page except the home page now uses that same style.
+
+**Shared pieces**
+- **`public/assets/css/playful.css`:** taken out of `home.css` so both use the same pieces: panels, photo and phone frames, stickers, the route line, the questions and the pink download panel. Pages use it by adding the body class `fun`; the home page is `home fun`.
+- **`public/assets/css/pages.css`:** the extra pieces the other pages need:
+  - page headers;
+  - the How it works route;
+  - cards, the group-walk "ticket" and big numbers;
+  - Help's question groups;
+  - the "Where to next?" cards;
+  - the legal paper sheet;
+  - the Cities, form, error and shared-page styles.
+- **`PageController::playful()`:** gives a page its body class and stylesheets. The Cities pages, the shared profile, club, walk and route pages, the account deletion and password pages, and the error page all use it.
+- **`site/_download.php` and `site/_more_pages.php`:** the closing "Get the app" panel and the "Where to next?" links. `_home_media.php` now also has `$playIcon`.
+- **A bug fixed on the home page too:** sticker text was white on a white sticker when it sat on a sea, navy or pink panel.
+
+**The pages** (both languages; the wording that was already checked is unchanged, only laid out again)
+- **How it works:** a lemon header, then the seven steps as stops along a dotted pink route, each with an app screen or a photo, then the privacy panel.
+- **For organisers:**
+  - who it is for, as cards;
+  - a "ticket" with the five settings of a group walk;
+  - big numbers: 15′–90 days, 2–200 places, 4 ways to choose who sees it, 48 h of chat;
+  - what happens on the day;
+  - Walking Clubs.
+- **Help:** topic chips, and the same 16 questions in four coloured groups, ending with a "Still stuck?" card that gives the support email.
+- **About:** the logo drawn large and animated, with "Walk. Discover. Connect." around it; why we made it; what we care about; contact.
+- **Safety Center:** now one of the playful pages, not a legal page. It has an "In danger, call 112" band and sections on location, people, meeting new people and your data.
+- **Cities:**
+  - the index: a header with 32 countries and 1,151 cities, and the map and Discover screens;
+  - a country: a header with a big country-code badge;
+  - a city: a header, and the map in a framed card;
+  - countries and cities are shown as outlined cards and chips.
+- **Privacy and Terms:** a coloured header holding the title, summary and version, then the text on a paper sheet with a sticky index. The text itself is unchanged.
+- **Delete account, Forgot and Reset password, Email check:** a card on a pink page.
+- **Error pages:** a big code, the message, and links to home, Cities and Help.
+- **Shared profile, club, group walk and route pages:** the card on the left is a coloured sticker; posts, places, maps and moments have ink outlines.
+
+**New app screenshots** (`public/assets/img/screens/{el,en}/`, 540×960 WebP)
+- `7_points` (achievements and points), `8_ping` ("Up for a walk?"), `9_newwalk` (a new group walk) and `10_safety` (the Safety Center, with a home zone).
+- How they were taken:
+  - on the emulator with the `[DEV]` set (`emu_store.php`) and a test privacy zone;
+  - at 1080×1920, in demo mode with a 24-hour clock;
+  - the Greek set with the app's language set to Greek.
+- Afterwards the set was removed (0 test users left) and the emulator was restored: its size, demo mode, clock format and the app's language.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. The English-page test now also covers `/safety`, `/explore`, `/privacy` and `/terms` (no Greek text, menu entry marked). `npm run check` passes.
+- Browser at 1400 px:
+  - all the pages above, in English;
+  - the shared profile, club, walk and route pages, with the `[DEV]` set seeded for the check and then removed.
+- Browser at 375 px:
+  - How it works, About, Safety, Organisers, Help, the Cities index and a country page, Privacy and Terms;
+  - no sideways scrolling. A table on Privacy caused it and was fixed.
+
+**Not done**
+- Every page reuses the same six Pexels photos. More photos need a new download, which needs the owner's OK.
+- The shared pages and the forms were looked at in English at desktop width only.
+- Not looked at on a real phone.

@@ -1,0 +1,193 @@
+/* CITYROVA "sticker book": the parts every public page shares with the home page.
+   Loud colour panels with big rounded corners, real photos and real app screens framed like stickers
+   (a 3px ink outline and a hard offset shadow), round stickers, the bougainvillea route, the questions
+   and the pink download panel. Pages opt in with the body class "fun" (the home page too). */
+
+body.fun {
+    background: #fff;
+    overflow-x: clip;
+    --pop: #FFD43B;          /* hero lemon, a touch brighter than the brand lemon */
+    --blush: #FFE0EA;        /* soft bougainvillea panel */
+    --mint: #BFEBDD;         /* soft sea panel */
+    --sky: #D7ECF7;          /* soft sky panel */
+    --deep-pink: #C2306F;
+    --outline: 3px solid var(--ink);
+    --gutter: clamp(.5rem, 1.6vw, 1.25rem);
+    --panel-radius: clamp(28px, 4.5vw, 56px);
+}
+
+.fun h1, .fun h2, .fun h3 { font-variation-settings: "FLAR" 100; }
+.fun h2 { font-size: clamp(2rem, 1.3rem + 3vw, 3.4rem); font-weight: 850; letter-spacing: -0.03em; line-height: 1.02; }
+.fun h3 { font-size: var(--step-1); font-weight: 800; letter-spacing: -0.01em; }
+
+/* ------------------------------------------------------------------ panels */
+
+.panel {
+    position: relative;
+    margin: 0 var(--gutter) var(--gutter);
+    border-radius: var(--panel-radius);
+    padding: clamp(3rem, 7vw, 6.5rem) 0;
+    overflow: hidden;
+}
+.panel__inner { width: var(--page); margin: 0 auto; position: relative; }
+.panel--lemon { background: var(--pop); }
+.panel--sea { background: var(--sea); color: #fff; }
+.panel--blush { background: var(--blush); }
+.panel--mint { background: var(--mint); }
+.panel--sky { background: var(--sky); }
+.panel--ink { background: var(--ink); color: #fff; }
+.panel--pink { background: var(--deep-pink); color: #fff; }
+.panel--plain { background: #fff; }
+
+.lede { font-size: var(--step-1); line-height: 1.5; max-width: 34rem; }
+.panel--sea p, .panel--ink p, .panel--pink p { color: #fff; }
+.panel--sea h2, .panel--ink h2, .panel--pink h2 { color: #fff; }
+
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(2.5rem, 6vw, 6rem);
+    align-items: center;
+}
+.split--flip > :first-child { order: 2; }
+@media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; }
+    .split--flip > :first-child { order: 0; }
+}
+
+/* ------------------------------------------------------------------ stickers, photos, phones */
+
+.snap {
+    margin: 0;
+    border: var(--outline);
+    border-radius: 28px;
+    overflow: hidden;
+    background: var(--ink);
+    box-shadow: 10px 10px 0 var(--shadow, var(--bougainvillea));
+}
+.snap img { width: 100%; height: 100%; object-fit: cover; }
+.snap--arch { border-radius: 999px 999px 28px 28px; }
+.snap--round { border-radius: 50%; aspect-ratio: 1; }
+
+.phone {
+    margin: 0;
+    background: var(--ink);
+    border: 7px solid var(--ink);
+    border-radius: 30px;
+    box-shadow: 8px 8px 0 var(--shadow, var(--pop));
+    overflow: hidden;
+}
+.phone img { width: 100%; height: auto; border-radius: 23px; }
+
+.sticker {
+    display: inline-block;
+    margin: 0;
+    padding: .55rem 1.1rem;
+    border: var(--outline);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 800;
+    line-height: 1.2;
+    box-shadow: 4px 4px 0 var(--ink);
+    white-space: nowrap;
+}
+.sticker--pink { background: var(--bougainvillea-bright); color: #fff; }
+.sticker--lemon { background: var(--pop); }
+.sticker--mint { background: var(--mint); }
+.sticker--sky { background: var(--sky); }
+
+/* a collage: one photo, one or two phones overlapping it, a sticker or two */
+.collage { position: relative; padding: 0 6% 14% 0; }
+.collage .snap { aspect-ratio: 4 / 3.4; }
+.collage .phone { position: absolute; width: 36%; right: 0; bottom: 0; rotate: 4deg; }
+.collage .phone--second { right: auto; left: 30%; bottom: -4%; rotate: -5deg; z-index: 1; }
+.collage .phone--second + .phone { right: -2%; bottom: 6%; }
+.collage .sticker { position: absolute; z-index: 2; }
+
+.live-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--bougainvillea-bright); margin-right: .45rem; vertical-align: .05em; box-shadow: 0 0 0 0 rgba(224, 69, 126, .6); animation: live 2.2s ease-out infinite; }
+
+/* ------------------------------------------------------------------ the route */
+
+.trail { position: absolute; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.trail__casing { stroke: #fff; stroke-width: 18; }
+.trail__line { stroke: var(--bougainvillea); stroke-width: 9; }
+.trail__start { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+.trail__end { fill: var(--pop); stroke: var(--ink); stroke-width: 4; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes land { from { opacity: 0; scale: .7; } }
+@keyframes live { 70% { box-shadow: 0 0 0 10px rgba(224, 69, 126, 0); } 100% { box-shadow: 0 0 0 0 rgba(224, 69, 126, 0); } }
+
+/* ------------------------------------------------------------------ the Play button */
+
+.fun .play-button { border: var(--outline); box-shadow: 5px 5px 0 var(--ink); background: var(--ink); color: #fff; }
+.fun .play-button:hover { background: var(--bougainvillea); color: #fff; }
+.fun .play-button:active { translate: 3px 3px; box-shadow: 2px 2px 0 var(--ink); }
+
+/* ------------------------------------------------------------------ questions */
+
+.faq__inner { max-width: 50rem; }
+.faq h2 { margin-bottom: 2rem; }
+.faq details { border: var(--outline); border-radius: 20px; background: #fff; margin-bottom: 1rem; box-shadow: 5px 5px 0 var(--ink); }
+.faq details:nth-of-type(3n+1) { box-shadow: 5px 5px 0 var(--bougainvillea-bright); }
+.faq details:nth-of-type(3n+2) { box-shadow: 5px 5px 0 var(--sea); }
+.faq details:nth-of-type(3n) { box-shadow: 5px 5px 0 var(--pop); }
+.faq summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 1.1rem 3.5rem 1.1rem 1.3rem;
+    font-weight: 800;
+    font-size: var(--step-1);
+    position: relative;
+    line-height: 1.3;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+    content: "+";
+    position: absolute; right: 1.1rem; top: 50%;
+    translate: 0 -50%;
+    width: 1.9rem; height: 1.9rem; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--pop); border: 2px solid var(--ink);
+    font-weight: 900; line-height: 1;
+    transition: rotate .2s ease;
+}
+.faq details[open] summary::after { rotate: 45deg; }
+.faq summary:focus-visible { outline-offset: -6px; border-radius: 18px; }
+.faq details > p { margin: 0; padding: 0 1.3rem 1.3rem; color: var(--ink-soft); max-width: 42rem; }
+.faq details a { color: var(--deep-pink); font-weight: 700; }
+
+/* ------------------------------------------------------------------ download */
+
+.download { text-align: left; }
+.download .trail { right: 22%; top: -10%; width: min(46rem, 60%); }
+@media (max-width: 720px) { .download .trail { display: none; } }
+.download .trail__casing { stroke: var(--deep-pink); }
+.download .trail__line { stroke: #fff; stroke-width: 7; stroke-dasharray: .001 .03; }
+.download__grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3rem; align-items: center; position: relative; }
+.download h2 { color: #fff; max-width: 15ch; margin-bottom: 1.25rem; }
+.download .lede { margin-bottom: 2rem; }
+.fun .download .play-button { background: var(--pop); color: var(--ink); }
+.fun .download .play-button:hover { background: #fff; color: var(--ink); }
+.download__qr { margin: 0; text-align: center; max-width: 15rem; }
+.download__qr svg { width: 13rem; height: 13rem; background: #fff; border: var(--outline); border-radius: 22px; padding: 10px; margin: 0 auto .75rem; box-shadow: 8px 8px 0 var(--pop); }
+.download__qr figcaption { font-size: var(--step--1); color: #fff; }
+.download__credit { margin: 3rem 0 0; font-size: var(--step--1); color: #FFD7E5 !important; position: relative; }
+@media (max-width: 720px) {
+    .download__grid { grid-template-columns: 1fr; }
+}
+
+/* QR codes are for desktop visitors; on phones the Play button is the action. */
+@media (hover: none) and (pointer: coarse) {
+    .get-app__qr, .download__qr { display: none; }
+}
+
+@media (max-width: 520px) {
+    .collage .phone { width: 40%; }
+    .sticker { font-size: .9rem; padding: .45rem .9rem; }
+}
+
+/* stickers keep their own ink, also on the dark and pink panels whose text is white */
+.panel .sticker { color: var(--ink); }
+.panel .sticker--pink { color: #fff; }

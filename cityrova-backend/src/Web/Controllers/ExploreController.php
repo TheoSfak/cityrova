@@ -33,7 +33,7 @@ final class ExploreController
             'canonical' => absolute_url('/explore'),
             'featured' => self::featured(null),
             'countries' => $countries,
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
     /** /explore/country/{code}: one country's cities, largest first. */
@@ -51,7 +51,7 @@ final class ExploreController
             'country' => $country,
             'featured' => self::featured($country['code']),
             'cities' => CityService::inCountry($country['code']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
     /**
@@ -113,14 +113,13 @@ final class ExploreController
             'canonical' => absolute_url('/explore/' . $city['slug']),
             'ogImage' => OgImageService::url(OgImageService::citySpec($city, $heatmap['cells'], $routes)),
             'showAppBanner' => true,
-            'styles' => ['vendor/leaflet/leaflet.css'],
             'scripts' => ['vendor/leaflet/leaflet.js', 'js/explore.js'],
             'city' => $city,
             'heatmap' => $heatmap,
             'routes' => $routes,
             'mapData' => $mapData,
             'playUrl' => PlayStore::url('city', (int) $city['id']),
-        ], 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+        ] + PageController::playful(['vendor/leaflet/leaflet.css']), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
     /** /sitemap.xml: the public pages worth indexing. */

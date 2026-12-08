@@ -1,29 +1,11 @@
 <?php
-/** @var string $page */
-/** @var string $body */
-$links = [
-    'how-it-works' => __('site.nav_how'),
-    'organisers' => __('site.nav_organisers'),
-    'help' => __('site.nav_help'),
-    'about' => __('site.nav_about'),
-];
-?>
-<div class="page">
-    <aside class="page__aside">
-        <nav aria-label="<?= e(__('site.info_nav')) ?>">
-            <?php foreach ($links as $slug => $label): ?>
-                <a href="<?= e(url('/' . $slug)) ?>"<?= $slug === $page ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
-            <?php endforeach; ?>
-            <a href="<?= e(url('/explore')) ?>"><?= e(__('site.nav_explore')) ?></a>
-            <a href="<?= e(url('/safety')) ?>"><?= e(__('site.nav_safety')) ?></a>
-        </nav>
-    </aside>
-    <article class="prose">
-        <?= $body ?>
-        <div class="info-cta">
-            <h2><?= e(__('site.info_cta_title')) ?></h2>
-            <p><?= e(__('site.info_cta_text')) ?></p>
-            <a class="site-nav__cta" href="<?= e(url('/#download')) ?>"><?= e(__('site.nav_download')) ?></a>
-        </div>
-    </article>
-</div>
+/**
+ * The "about CITYROVA" pages (how it works, organisers, help, about) and the Safety Center:
+ * the page's own panels, then the other pages, then the download panel.
+ * @var string $page @var string $body @var string $playUrl @var string $qrSvg
+ */
+use Cityrova\Core\View;
+
+echo $body;
+echo View::partial('site/_more_pages', ['page' => $page]);
+echo View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => $credit ?? true]);
