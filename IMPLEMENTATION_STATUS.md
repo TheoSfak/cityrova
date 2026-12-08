@@ -2256,3 +2256,19 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 
 **Not done**
 - Not looked at on a real phone.
+
+## After Phase 10: a playful footer
+
+**What changed**
+- The footer on every public page is now a navy panel with the same big rounded corners and side gaps as the colour panels.
+- It uses the light-on-dark logo (`brand_lockup('dark')`), bigger.
+- A tilted lemon sticker says "👋 See you on the walk!" / "👋 Τα λέμε στη βόλτα!" (`site.footer_wave`).
+- The three column headings are coloured sticker pills: 👟 The app (lemon), 💬 Support (mint), 💗 CITYROVA (blush).
+- The links are white and bigger, and turn lemon with a wavy underline on hover. Keyboard focus shows a lemon outline. The language link has a 🌐.
+- The divider above the copyright line is a little route: pink dashes with a white start dot and a lemon finish dot.
+- The support email can only break before the "@" (a `<wbr>`), so on phones it no longer splits mid-word.
+
+**Checks**
+- Full server suite: 191 passed, 0 failed. `npm run check` passes.
+- Looked at on About at 1440 px in English and at 375 px in Greek, with no sideways scrolling.
+- A first version drew the dashed route across the footer. It ran through the links and the copyright line, so it was replaced by the route-style divider.

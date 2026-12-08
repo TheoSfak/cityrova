@@ -79,12 +79,13 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
 <footer class="site-footer">
     <div class="site-footer__inner">
         <div class="site-footer__brand">
-            <p class="site-footer__name" role="img" aria-label="CITYROVA. Walk. Discover. Connect."><?= brand_lockup() ?></p>
+            <p class="site-footer__name" role="img" aria-label="CITYROVA. Walk. Discover. Connect."><?= brand_lockup('dark') ?></p>
             <p><?= e(__('site.footer_europe')) ?></p>
+            <p class="sticker sticker--lemon site-footer__wave" aria-hidden="true"><?= e(__('site.footer_wave')) ?></p>
         </div>
         <nav class="site-footer__cols" aria-label="<?= e(__('site.footer_nav')) ?>">
             <div>
-                <h2><?= e(__('site.footer_app')) ?></h2>
+                <h2 class="site-footer__tag site-footer__tag--pop">👟 <?= e(__('site.footer_app')) ?></h2>
                 <ul>
                     <li><a href="<?= e(url('/how-it-works')) ?>"><?= e(__('site.nav_how')) ?></a></li>
                     <li><a href="<?= e(url('/organisers')) ?>"><?= e(__('site.nav_organisers')) ?></a></li>
@@ -93,21 +94,21 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
                 </ul>
             </div>
             <div>
-                <h2><?= e(__('site.footer_help')) ?></h2>
+                <h2 class="site-footer__tag site-footer__tag--mint">💬 <?= e(__('site.footer_help')) ?></h2>
                 <ul>
                     <li><a href="<?= e(url('/help')) ?>"><?= e(__('site.nav_help')) ?></a></li>
                     <li><a href="<?= e(url('/safety')) ?>"><?= e(__('site.nav_safety')) ?></a></li>
                     <li><a href="<?= e(url('/account-deletion')) ?>"><?= e(__('site.nav_deletion')) ?></a></li>
-                    <li><a href="mailto:<?= e(config('app.support_email')) ?>"><?= e(config('app.support_email')) ?></a></li>
+                    <li><a class="site-footer__mail" href="mailto:<?= e(config('app.support_email')) ?>"><?= str_replace('@', '<wbr>@', e(config('app.support_email'))) ?></a></li>
                 </ul>
             </div>
             <div>
-                <h2>CITYROVA</h2>
+                <h2 class="site-footer__tag site-footer__tag--blush">💗 CITYROVA</h2>
                 <ul>
                     <li><a href="<?= e(url('/about')) ?>"><?= e(__('site.nav_about')) ?></a></li>
                     <li><a href="<?= e(url('/privacy')) ?>"><?= e(__('site.nav_privacy')) ?></a></li>
                     <li><a href="<?= e(url('/terms')) ?>"><?= e(__('site.nav_terms')) ?></a></li>
-                    <li><a class="site-footer__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>"><?= $otherLocale === 'en' ? 'English' : 'Ελληνικά' ?></a></li>
+                    <li><a class="site-footer__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>">🌐 <?= $otherLocale === 'en' ? 'English' : 'Ελληνικά' ?></a></li>
                 </ul>
             </div>
         </nav>

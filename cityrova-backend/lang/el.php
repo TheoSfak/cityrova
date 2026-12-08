@@ -91,6 +91,7 @@ return [
     'site.footer_help' => 'Υποστήριξη',
     'site.footer_legal' => 'Νομικά',
     'site.footer_europe' => 'Σε όλη την Ευρώπη: ΕΕ, ΕΟΧ, Ελβετία και Ηνωμένο Βασίλειο.',
+    'site.footer_wave' => '👋 Τα λέμε στη βόλτα!',
     'site.info_nav' => 'Για το CITYROVA',
     'site.info_cta_title' => 'Έτοιμος για την πρώτη σου βόλτα;',
     'site.info_cta_text' => 'Το CITYROVA είναι δωρεάν στο Google Play, για κινητά Android.',

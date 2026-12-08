@@ -86,6 +86,7 @@ return [
     'site.footer_help' => 'Support',
     'site.footer_legal' => 'Legal',
     'site.footer_europe' => 'All over Europe: the EU, the EEA, Switzerland and the UK.',
+    'site.footer_wave' => '👋 See you on the walk!',
     'site.info_nav' => 'About CITYROVA',
     'site.info_cta_title' => 'Ready for your first walk?',
     'site.info_cta_text' => 'CITYROVA is free on Google Play, for Android phones.',
