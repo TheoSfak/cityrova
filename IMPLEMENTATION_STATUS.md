@@ -1,6 +1,6 @@
 # CITYROVA: Implementation Status
 
-_Last updated: 2026-12-08 (Phase 10 in progress: steps 1–6 of 9 done)_
+_Last updated: 2026-12-08 (Phase 10 done: the launch now waits for the owner's accounts and a run on a real phone)_
 
 ## Environment
 
@@ -1438,7 +1438,7 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 - **Real devices:** everything above ran on the emulator. The real-device runs in `GPS_DEVICE_MATRIX.md` and the Play submission are the owner's steps.
 - **iOS** has none of Phase 9 (on hold).
 
-## Phase 10: Open gaps, then launch preparation (in progress: steps 1–8 of 9 done)
+## Phase 10: Open gaps, then launch preparation ✅ server tested; Android debug and release builds verified on the emulator; the Play launch waits for the owner's accounts and a real-phone run
 
 **Why:** the spec's roadmap ends at Phase 8, and Phase 9 came from an audit of the app. Phases 7–9 left a list of "not done" items that need no outside account. The Play launch is blocked on the owner's accounts (upload key, Firebase, Google OAuth), but everything around them can be prepared. By the owner's decision (2026-12-07), Phase 10 closes the gaps first and then prepares the launch.
 
@@ -1933,3 +1933,68 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
 **Not done / known gaps**
 - **Nothing on the sheet has been run:** that needs a phone, and for most sections the owner's accounts.
 - **iPhone:** not on this sheet. `IOS_RELEASE.md` has its own cases for when the iOS app is built.
+
+### Step 9: Close the phase ✅
+
+**Access audit** (`tests/Http/AccessAuditTest.php`)
+- The audit now counts 220 routes (163 API, 30 admin). Phase 10 added two:
+  - `PATCH /comments/{id}`;
+  - `DELETE /pings/{id}/messages/{messageId}`.
+- Step 2 put both into the cross-user matrix: B and the blocked C try to edit A's comment and delete A's ping message, and get 403 or 404. The matrix now has 92 calls; 21 routes stay allowlisted.
+- The fingerprint of A's 29 tables already covers both: it reads every column of A's comments, `edited_at` included, and the text and deletion mark of A's ping messages. Both are unchanged after the matrix.
+- No other route was added in Phase 10; the audit would fail on an uncovered one.
+
+**Security review** (`docs/SECURITY_AUDIT.md`, now "updated in Phases 8, 9 and 10")
+- **People search:** what is searchable (name and username words only, never the email or bio), who is found (active accounts only, never across a block either way), when the words are rewritten and deleted, and the limits that keep a long query cheap.
+- **The Phase 9 follow-up** about unescaped templates is marked partly closed: `escape-check.mjs` repeats the sweep on every check, and what it cannot follow is stated.
+- **New follow-ups:**
+  - the lock-screen sentence, which may overstate what Android hides (row E3 of the phone sheet);
+  - the app has no change-password screen.
+  - Google sign-in and push now point to their rows on the phone sheet.
+- The earlier Phase 10 steps had already added the comment and ping-message rules, notification retention, report evidence, the server kit, `preflight` and `release-check`.
+
+**Play** (`docs/PLAY_RELEASE.md`, new section 8)
+- **Version:** the first upload is still `versionCode 9`, "0.9.0", since nothing has gone to Play. A version bump needs a changelog in both languages, or the check fails.
+- **What changed for Play:** the listing, the icons, and the new features. No new data types; the Data safety table now notes edited comments, deleted ping messages and the report copy.
+- **What is ready for the owner,** and what is still theirs: the accounts, the console forms, the phone run, closed testing, and a map tile provider.
+- **Release build:** it compiles and minifies with R8, now 1.6 MB (was 1.8 MB) since the placeholder PNG icons became vectors.
+
+**Docs followed end to end**
+- A link check over the root, `cityrova-backend/README.md` and `docs/`: every link resolves, and every repository path they name exists.
+- The only paths that don't exist yet are the owner's own files, which the docs say to create (`keystore.properties`, `google-services.json`).
+- **The chain:**
+  1. `SERVER_GUIDE.md` (empty server to `preflight`);
+  2. `OWNER_SWITCH_ON.md` (the four accounts);
+  3. `PLAY_RELEASE.md` (bundle, console, listing, tracks);
+  4. `PHONE_TEST_SHEET.md`.
+
+**Phase acceptance run** (emulator, debug build, Greek then English, with a `[DEV]` set)
+- **Search:** "nikh", "stavrak" and «Νικη» find Νίκη Σταυράκη; "zzqx" finds no one.
+- **Editing a comment:** Eleni's comment was edited from its "Αλλαγή" / "Edit" button. It shows the new text and «επεξεργάστηκε» / "edited".
+- **A ping chat:** answered Niki's ping with «Μέσα!», sent a message, then deleted it after the confirmation («Να διαγραφεί το μήνυμα για όλους;»). The chat was empty again, and the server row's text was wiped and marked deleted.
+- **Account deletion:** before the password is asked for, the Safety Center states "in 14 days, on 22 December 2026", in Greek and English. Cancelled; all accounts stayed active.
+- **Tab bar icons, the map seam fix and the store screens** were seen in step 7's screenshot run on the same build.
+- **Not run again:** the notification whose subject is gone (verified in step 3).
+- All `[DEV]` data was removed afterwards (0 test users left), and the app follows the device language again.
+
+**Checks**
+- `npm run check`: 821 texts, all translated; escape, native and store checks pass.
+- Full server suite: 190 passed, 0 failed.
+- The XAMPP copy is deployed.
+
+**Done-when, checked**
+- **The gaps are closed:** search, own words, notifications and housekeeping, tab icons and the escape check. Each was verified on the emulator in Greek and English, at its step and again in this run.
+- **From an empty server to an internal-testing upload:** every step that needs no account is done, and each that needs one has its instructions and a report that says set, missing or wrong. Following the docs on a real server is the owner's first use of them (the Linux files have not run here).
+
+**Not done / known gaps** (for the phase)
+- **The owner's steps:** the accounts (upload key, mail, Firebase, Google OAuth), the server install, the Play Console forms, the phone run and closed testing.
+- **Never run here:**
+  - Google sign-in;
+  - push delivery to a phone;
+  - the Linux server files;
+  - anything on a real phone.
+- **Found, for the owner to decide:**
+  - an in-app change-password screen;
+  - the lock-screen wording;
+  - a map tile provider before launch.
+- **iOS** has none of Phases 9 and 10 (on hold).

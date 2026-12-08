@@ -1,6 +1,6 @@
-# CITYROVA security audit (Phase 7, updated in Phases 8 and 9)
+# CITYROVA security audit (Phase 7, updated in Phases 8, 9 and 10)
 
-Date: 2026-12-06, updated 2026-12-07. Scope: the `/api/v1` API, the `/admin` panel, public web pages, and the apps' handling of links and settings. Phase 8 added direct messages, live location sharing, challenges, English and the iOS app; their checks are marked (Phase 8). Phase 9 brought the social screens into the Android app and added people suggestions, points and achievements; its checks are marked (Phase 9).
+Date: 2026-12-06, updated 2026-12-08. Scope: the `/api/v1` API, the `/admin` panel, public web pages, and the apps' handling of links and settings. Phase 8 added direct messages, live location sharing, challenges, English and the iOS app; their checks are marked (Phase 8). Phase 9 brought the social screens into the Android app and added people suggestions, points and achievements; its checks are marked (Phase 9). Phase 10 added editing your own comments and ping messages, a new people search, notification retention, the production server kit and the release reports; its checks are marked (Phase 10).
 
 The audit is mostly automated, so it re-runs with the test suite: `tests/Http/AccessAuditTest.php` and `tests/Unit/ReleaseUnitTest.php`. A manual review covers what the tests cannot reach.
 
@@ -100,6 +100,12 @@ No other call in the matrix succeeded across users.
 - **Notifications:** each item opens only what the viewer may already open. Pushes carry names and walk titles, never places, coordinates or message text, and the Android channel is private on the lock screen.
 - **The app's HTML:** screens are built from template strings, and every server value goes through `esc()` (see finding 4). (Phase 10) `scripts/escape-check.mjs`, part of `npm run check`, fails when a `${…}` puts a server text field (a name, body, title, description, URL…) or `name()`/`cityName()` into a template outside `esc()`, `encodeURIComponent()` or `avatar()`. A field only tested (`a ? … : …`, a comparison) is not flagged. It checks itself first against samples it must catch, the Phase 9 club-name bug among them. It does not follow server text passed through `tr()` placeholders or helper functions; those still rely on review.
 
+**Phase 10: people search**
+- **What is searchable:** only the words of a person's display name and username, with their Latin and Greeklish spellings. Never the email, bio, city or anything else.
+- **Who is found:** only active accounts, and never anyone who has blocked the searcher, or whom the searcher blocked (`PeopleSearchTest`). A private profile is found by name as before, and still shows only what a private profile shows.
+- **Lifetime:** the words are rewritten on every name or username change, and deleted with the profile.
+- **Limits:** a query has at most 4 words, and each word at most 32 spellings, so a long query cannot make an expensive search.
+
 **Phase 10: your own words, editable**
 - **Editing a comment** (`PATCH /comments/{id}`): only its author, and only while they can still see the post (a block from the post's author ends it). It has the same checks as a new comment (1–1,000 characters) and its own limit (60 edits in 10 minutes). Anyone else gets 404, as if the comment did not exist. An edit notifies no one; the comment shows "edited".
 - **Deleting a ping chat message** (`DELETE /pings/{id}/messages/{messageId}`): only its sender, while the chat can still be read. The text is wiped, not hidden. Others learn of it through `deleted_ids` when their chat next refreshes, and get only the id.
@@ -161,6 +167,8 @@ Missing FCM push or Google sign-in is a warning. Run it on the server before eve
 - Rate limits were tested for the documented endpoints only. A WAF or reverse-proxy limit is still advisable in production.
 - Real-device checks: `PHONE_TEST_SHEET.md` (lock-screen privacy of pushes, privacy zones, links), with the recorder cases in `GPS_DEVICE_MATRIX.md`.
 - (Phase 8) The iOS app has never been compiled or run; its review here is of the source only.
-- (Phase 9) Nothing checks the app's templates for unescaped values automatically; finding 4 was caught by a manual sweep. An HTML-escaping lint, or moving screens to a template helper that escapes by default, would catch the next one.
+- (Phase 9, partly closed in Phase 10) Finding 4 was caught by a manual sweep; `scripts/escape-check.mjs` now repeats it on every `npm run check`. It does not follow server text through `tr()` placeholders or helper functions, so those still rely on review. Moving screens to a template helper that escapes by default would close the rest.
 - (Phase 10) The nginx, PHP-FPM and systemd files and the server guide's commands have not run on Ubuntu yet; the first install is their test.
-- (Phase 9) Google sign-in is written but has never run (no OAuth client ids yet), and push delivery to a real phone has not been verified (no Firebase project yet). Review both again once they run.
+- (Phase 9) Google sign-in is written but has never run (no OAuth client ids yet), and push delivery to a real phone has not been verified (no Firebase project yet). Review both again once they run: rows B1–B5 and E1–E8 of `PHONE_TEST_SHEET.md`.
+- (Phase 10) **The lock screen and push text.** The Android channel is private, so a secure lock screen hides what a notification says. But when the person has chosen to show sensitive content on the lock screen, Android shows it anyway. The app's notifications screen says the lock screen does not show the content, which then overstates it. Row E3 of the phone sheet records what a phone does; the sentence should be softened if a phone shows the text.
+- (Phase 10) **No change-password screen in the app.** `POST /profile/me/password` exists but has no screen; people change a password by resetting it, which signs out every session (and removes push tokens). Not a weakness, but a person who suspects their password is known has only the reset path.

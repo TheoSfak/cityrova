@@ -1,4 +1,4 @@
-# CITYROVA Google Play release (Phase 7, updated for 0.8 in Phase 8)
+# CITYROVA Google Play release (Phase 7, updated in Phases 8, 9 and 10)
 
 This is the checklist for the first Play release.
 
@@ -77,7 +77,7 @@ gradlew.bat bundleRelease
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
-| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them. Ping messages (0.9): Walking Buddies only |
+| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them; (Phase 10) the author can edit them, and they then show "edited". Ping messages (0.9): Walking Buddies only; (Phase 10) the sender can delete their own. A report keeps a copy of the reported text for moderators, erased with the reported person's account |
 | App interactions (follows, reactions, cheers, challenges, points, achievements) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on |
 | Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled. Removed on sign-out on that phone, sign-out everywhere, a password change or reset, and account deletion. Pushes (0.9) carry names and walk titles, never locations or message text, and are private on the lock screen |
 
@@ -128,7 +128,7 @@ Everything for the listing is in `cityrova-app/fastlane/metadata/android/`, one 
 
 ## 5. What has been verified here
 
-- Debug and release builds compile. The release build is minified with R8 (1.8 MB APK, unsigned, version 0.9.0).
+- Debug and release builds compile. The release build is minified with R8 (1.6 MB APK, unsigned, version 0.9.0; Phase 10 replaced the placeholder PNG icons with vectors).
 - A local test copy signed with the debug key:
   - boots with the plugins intact;
   - talks to `https://cityrova.gr/api/v1`;
@@ -170,3 +170,41 @@ Everything for the listing is in `cityrova-app/fastlane/metadata/android/`, one 
 - **Data safety:** no new data. The sign-up asks for what the table above already lists (email, name, date of birth, optional city).
 - **Close of the phase (step 10):** a brand-new account went through the whole app on the emulator, with no website step except opening the confirmation email's link: sign-up, a Home privacy zone, search and follow, a post, a reaction and a comment, joining a group walk and a club, creating a club walk, approving a follow request, a ping, the notifications for all of these, and two recorded walks. The first was fed at 29 km/h and was marked "Suspicious speed" with no points; the second, at walking pace, earned points and "First walk", and its line was cut at the Home zone.
   - The Data safety table above now spells out comments, ping messages and the push token. No new data types since 0.8.
+
+## 8. Phase 10 (launch preparation)
+
+The first upload is still **`versionCode 9`, `versionName "0.9.0"`**: nothing has gone to Play yet, and the store listing's "What's new" is `changelogs/9.txt`. When the version goes up, add `changelogs/<versionCode>.txt` in both languages, or `npm run check` fails.
+
+**What changed for Play**
+- **The store listing is ready:** texts, icon, feature graphic and screenshots in both languages (section 4, "Store listing").
+- **The app's own icon:**
+  - an adaptive launcher icon with a monochrome layer for themed icons;
+  - the splash screen;
+  - the status-bar icon for notifications.
+  Before this, they were Capacitor's placeholders.
+- **New in the app:**
+  - people search that understands Greeklish and unaccented spellings;
+  - editing your own comments and deleting your own ping messages;
+  - tab bar icons;
+  - a clear message when a notification's subject is gone;
+  - the deletion date stated before an account is deleted;
+  - map tiles without seams.
+- **Data safety:** no new data types.
+  - Edited comments and deleted ping messages are written into the table above.
+  - Notifications are deleted 90 days after they are read, or after 180 days if never read.
+  - A report keeps a copy of the reported text for moderators, erased with the reported person's account.
+  - The privacy policy states the notification retention.
+
+**What is ready for the owner**
+- `OWNER_SWITCH_ON.md`: the upload key, mail, Firebase and Google sign-in, step by step. `npm run release-check` on the build computer and `preflight` on the server report what is set, missing or wrong.
+- `SERVER_GUIDE.md` and `deploy/`: from an empty Ubuntu server to `preflight` passing, with backups and a tested restore.
+- `PHONE_TEST_SHEET.md`: the run on a real phone, from the internal-testing install, before closed testing.
+
+**Verified here:** the release build compiles and minifies with R8 (1.6 MB, unsigned). No release keystore was used.
+
+**Still the owner's:**
+- the accounts and the upload;
+- content rating, Data safety and the foreground-service video in Play Console;
+- the phone run;
+- the 12 testers for 14 days on closed testing;
+- choosing a map tile provider (`MAP_TILE_URL` in `SERVER_GUIDE.md`): the default OpenStreetMap server does not allow an app's traffic.
