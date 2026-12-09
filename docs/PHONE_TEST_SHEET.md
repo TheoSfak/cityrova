@@ -129,6 +129,10 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M12 | Finish a walk of at least 1 km (or open the Feed after one). | A sheet celebrates the new achievements with confetti and a short buzz: the highest tier one big, the others listed. It does not come back for the same ones. | ☐ | ☐ | |
 | M13 | In that sheet (or on an unlocked badge in Profile → Achievements): 📸 Story, then pick Instagram. Then 📝 To the Feed. | Instagram opens a 1080×1920 card with the badge in its tier's colours, its name, your name and the day. The Feed post appears once. | ☐ | ☐ | |
 | M14 | Profile → Achievements: pin three unlocked badges, try a fourth, then open your profile from the second phone. | A fourth is refused ("Up to 3 pinned"). The other phone sees the three big badges first, in order, then the rest as chips. Locked secret badges show "❔ Secret achievement". | ☐ | ☐ | |
+| M15 | Admin → a user → Guide: make the first phone's account a guide. On that phone: Map → ✏️ Routes, draw a route through 3–4 sights, then on it "🎧 Make it a tour". | The profile shows "🎧 Verified guide". The tour editor opens with the route on the map. | ☐ | ☐ | |
+| M16 | In the editor: tap the route at 3 places to add stops, each with a story; give one a photo and one a question. Reorder two, then turn on Published. | Each stop appears numbered on the map and in the list; a stop far off the route is refused. Published needs 3 stops; then the tour is on Discover → 🎧 Walking tours for others in the city. | ☐ | ☐ | |
+| M17 | Second phone: Discover → the tour → Start the tour → Start walk, and walk it outdoors. | The Walk screen shows "Next stop: … N m". At each stop the phone buzzes and the stop's story opens by itself; the question gives points for the right answer. Locked stops show 🔒 until reached. | ☐ | ☐ | |
+| M18 | Reach the last stop, rate the tour, finish the walk. | "You finished the tour!" with points and stars, then the "First tour" badge. The guide's phone gets "… finished your tour". The tour page shows the rating, "Finished by 1" and the time on the leaderboard. | ☐ | ☐ | |
 
 ## H. Account and stability
 

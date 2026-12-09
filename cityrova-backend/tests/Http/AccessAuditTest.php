@@ -254,6 +254,19 @@ function audit_matrix(array $o): array
         ['C', 'GET', '/api/v1/planned-routes/{id}', '/api/v1/planned-routes/' . $v('PRS'), null],
         ['C', 'POST', '/api/v1/planned-routes/{id}/challenge', '/api/v1/planned-routes/' . $v('PRS') . '/challenge', ['user_ids' => [(int) $v('C')]]],
         ['B', 'PUT', '/api/v1/walk-sessions/{id}/planned-route', '/api/v1/walk-sessions/' . $v('LS') . '/planned-route', ['route_id' => (int) $v('PRS')]],
+        // Walking tours: a draft is the guide's own; only the guide edits; the blocked user sees nothing.
+        ['B', 'GET', '/api/v1/tours/{id}', '/api/v1/tours/' . $v('T'), null],
+        ['B', 'POST', '/api/v1/tours/{id}/stops/{stop}/unlock', '/api/v1/tours/' . $v('T') . '/stops/' . $v('TDS') . '/unlock', ['lat' => 35.3405, 'lng' => 25.13075, 'session_id' => (int) $v('LS')]],
+        ['B', 'PATCH', '/api/v1/tours/{id}', '/api/v1/tours/' . $v('TP'), ['title' => 'hacked', 'published' => false]],
+        ['B', 'DELETE', '/api/v1/tours/{id}', '/api/v1/tours/' . $v('TP'), null],
+        ['B', 'POST', '/api/v1/tours/{id}/stops', '/api/v1/tours/' . $v('TP') . '/stops', ['lat' => 35.341, 'lng' => 25.1315, 'title' => 'x', 'story' => 'x']],
+        ['B', 'PUT', '/api/v1/tours/{id}/stops/order', '/api/v1/tours/' . $v('TP') . '/stops/order', ['ids' => []]],
+        ['B', 'PATCH', '/api/v1/tours/{id}/stops/{stop}', '/api/v1/tours/' . $v('TP') . '/stops/' . $v('TS'), ['title' => 'hacked']],
+        ['B', 'DELETE', '/api/v1/tours/{id}/stops/{stop}', '/api/v1/tours/' . $v('TP') . '/stops/' . $v('TS'), null],
+        ['C', 'GET', '/api/v1/tours/{id}', '/api/v1/tours/' . $v('TP'), null],
+        ['C', 'POST', '/api/v1/tours/{id}/stops/{stop}/unlock', '/api/v1/tours/' . $v('TP') . '/stops/' . $v('TS') . '/unlock', ['lat' => 35.3405, 'lng' => 25.13075]],
+        ['C', 'POST', '/api/v1/tours/{id}/stops/{stop}/answer', '/api/v1/tours/' . $v('TP') . '/stops/' . $v('TS') . '/answer', ['choice' => 0]],
+        ['C', 'PUT', '/api/v1/tours/{id}/rating', '/api/v1/tours/' . $v('TP') . '/rating', ['stars' => 1]],
         // Share images exist only while there is a public page.
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/user/' . $v('PRIV') . '.png', null],
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/walk/' . $v('E') . '.png', null],
@@ -286,6 +299,10 @@ function audit_fingerprint(array $o): string
         $q('SELECT session_id, companion_user_id, status FROM walk_session_companions WHERE session_id = :s ORDER BY companion_user_id', ['s' => $o['S']]),
         $q('SELECT COUNT(*) AS n FROM walk_cheers WHERE session_id = :s', ['s' => $o['S']]),
         $q('SELECT id, status, deleted_at FROM media_files WHERE id = :m', ['m' => $o['MD']]),
+        $q('SELECT id, title, status, moderation_status FROM tours WHERE id IN (:t, :tp) ORDER BY id', ['t' => $o['T'], 'tp' => $o['TP']]),
+        $q('SELECT s.id, s.position, s.title FROM tour_stops s WHERE s.tour_id IN (:t2, :tp2) ORDER BY s.id', ['t2' => $o['T'], 'tp2' => $o['TP']]),
+        $q('SELECT stop_id, user_id FROM tour_stop_unlocks k JOIN tour_stops s ON s.id = k.stop_id WHERE s.tour_id IN (:t3, :tp3)', ['t3' => $o['T'], 'tp3' => $o['TP']]),
+        $q('SELECT tour_id, user_id, rating FROM tour_progress WHERE tour_id IN (:t4, :tp4)', ['t4' => $o['T'], 'tp4' => $o['TP']]),
         $q('SELECT route_id, status FROM curated_routes WHERE route_id = :cr', ['cr' => $o['CR']]),
         $q('SELECT conversation_id, user_id, last_read_message_id, cleared_through_id, muted FROM dm_members WHERE conversation_id = :c ORDER BY user_id', ['c' => $o['DM']]),
         $q('SELECT id, body, media_id, deleted_at FROM dm_messages WHERE conversation_id = :c ORDER BY id', ['c' => $o['DM']]),
@@ -364,6 +381,21 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     $plan = ['waypoints' => [[35.34, 25.13], [35.342, 25.133]], 'polyline' => \Cityrova\Modules\Walk\Geo::encode([[35.34, 25.13], [35.342, 25.133]])];
     $o['PR'] = PlannedRouteService::create($o['A'], ['title' => 'E2E ιδιωτική διαδρομή'] + $plan)['id'];
     $o['PRS'] = PlannedRouteService::create($o['A'], ['title' => 'E2E κοινή διαδρομή', 'shared' => true] + $plan)['id'];
+    \Cityrova\Modules\Walk\TourService::setGuide($o['A'], true);
+    $tourStops = static function (int $tourId) use ($o): int {
+        $first = 0;
+        foreach ([[35.3405, 25.13075], [35.341, 25.1315], [35.3415, 25.13225]] as $i => [$lat, $lng]) {
+            $t = \Cityrova\Modules\Walk\TourService::addStop($o['A'], $tourId, ['lat' => $lat, 'lng' => $lng, 'title' => 'E2E στάση', 'story' => 'E2E',
+                'quiz' => ['question' => 'E2E;', 'options' => ['a', 'b'], 'answer' => 0]]);
+            $first = $first ?: $t['stops'][0]['id'];
+        }
+        return $first;
+    };
+    $o['T'] = \Cityrova\Modules\Walk\TourService::create($o['A'], ['route_id' => $o['PR'], 'title' => 'E2E πρόχειρη ξενάγηση'])['id'];
+    $o['TDS'] = $tourStops($o['T']);
+    $o['TP'] = \Cityrova\Modules\Walk\TourService::create($o['A'], ['route_id' => $o['PRS'], 'title' => 'E2E ξενάγηση'])['id'];
+    $o['TS'] = $tourStops($o['TP']);
+    \Cityrova\Modules\Walk\TourService::update($o['A'], $o['TP'], ['published' => true]);
     $gpx = '<gpx><trk><trkseg><trkpt lat="35.3400" lon="25.1300"/><trkpt lat="35.3420" lon="25.1330"/><trkpt lat="35.3440" lon="25.1360"/></trkseg></trk></gpx>';
     $o['CR'] = CuratedRouteService::createTeam($o['A'], ['title' => 'E2E draft', 'city_id' => 1, 'difficulty' => 'easy', 'status' => 'draft'], $gpx);
 
@@ -415,9 +447,14 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
 
 T::test('unauthenticated: every protected API route answers 401', function () use ($base, $routes, $norm) {
     $wrong = [];
+    $swept = 0;
     foreach ($routes as $r) {
         if (!in_array('Cityrova\Core\Middleware\ApiAuth', $r['middleware'], true)) {
             continue;
+        }
+        // More routes than the per-IP API limit allows in a minute: start each 150 afresh.
+        if ($swept++ % 150 === 0) {
+            Database::execute('DELETE FROM rate_limits');
         }
         // A value each parameter's pattern accepts, so the route matches and only auth decides.
         $path = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', static fn (array $m): string => str_contains($m[2] ?? '', '\d') ? '1' : 'abc1', $r['path']);

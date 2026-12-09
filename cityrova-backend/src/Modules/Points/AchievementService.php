@@ -62,6 +62,10 @@ final class AchievementService
         'route_first' => ['route_first', 1, 'gold', 'routes', false],
         'cities_3' => ['cities', 3, 'silver', 'explorer', false],
         'four_seasons' => ['seasons', 4, 'gold', 'explorer', false],
+        'first_tour' => ['tours_completed', 1, 'bronze', 'tours', false],
+        'tours_5' => ['tours_completed', 5, 'gold', 'tours', false],
+        'quiz_10' => ['tour_quiz', 10, 'silver', 'tours', false],
+        'tour_guide' => ['tours_published', 1, 'gold', 'tours', false],
         'early_bird' => ['early_bird', 1, 'silver', 'secret', true],
         'night_owl' => ['night_owl', 1, 'silver', 'secret', true],
         'new_year' => ['new_year', 1, 'gold', 'secret', true],
@@ -333,7 +337,7 @@ final class AchievementService
                    AND NOT EXISTS (SELECT 1 FROM planned_route_attempts c WHERE c.route_id = m.route_id AND c.user_id <> :u3 AND c.seconds < m.best)",
                 ['u1' => $userId, 'u2' => $userId, 'u3' => $userId, 'min' => self::ROUTE_FIRST_MIN_WALKERS]
             ),
-        ] + $timed + PointsService::counts($userId);
+        ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + PointsService::counts($userId);
     }
 
     /**

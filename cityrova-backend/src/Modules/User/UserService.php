@@ -141,7 +141,7 @@ final class UserService
         $row = Database::fetch(
             'SELECT u.id, u.email, u.email_verified_at, u.status, u.locale, u.google_sub, u.password_hash, u.created_at,
                     p.username, p.display_name, p.bio, p.date_of_birth, p.age_visibility, p.city_id,
-                    p.avatar_media_id, p.cover_media_id, p.profile_visibility,
+                    p.avatar_media_id, p.cover_media_id, p.profile_visibility, p.guide_since,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
                     s.allow_live_cheers, s.allow_messages_from, s.contribute_city_heatmap, s.show_achievements
              FROM users u
@@ -174,6 +174,7 @@ final class UserService
             'profile' => [
                 'username' => $row['username'],
                 'display_name' => $row['display_name'],
+                'guide' => $row['guide_since'] !== null,
                 'bio' => $row['bio'],
                 // date_of_birth is returned only to its owner, never on public endpoints.
                 'date_of_birth' => $row['date_of_birth'],

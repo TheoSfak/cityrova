@@ -154,7 +154,7 @@ export async function viewUser(id, view = 'user', web = null) {
     app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button>
         <header class="me" style="margin-top:0.5rem">
             ${avatar(u)}
-            <div><h1>${esc(name(u))}</h1>
+            <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
                 <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}${u.age_range ? ' · ' + esc(u.age_range) : ''}</p>
                 ${rel.follows_you ? `<span class="tag">${tr('Σε ακολουθεί')}</span>` : ''}</div>
         </header>

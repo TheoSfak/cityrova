@@ -25,7 +25,7 @@ use Cityrova\Modules\Walk\RouteService;
  */
 final class DeepLinkService
 {
-    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan'];
+    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan', 'tour'];
     /** The path prefixes the apps open (Android manifest, iOS Universal Links); the rest stays on the web. */
     public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@'];
     private const MAX_LENGTH = 500;
@@ -92,7 +92,7 @@ final class DeepLinkService
             $value = is_string($q['referrer'] ?? null) ? $q['referrer'] : '';
         }
         $value = rawurldecode($value);
-        if (preg_match('/^(route|walk|club|user|city|plan):([1-9]\d{0,17})$/', $value, $m)) {
+        if (preg_match('/^(route|walk|club|user|city|plan|tour):([1-9]\d{0,17})$/', $value, $m)) {
             return [$m[1], (int) $m[2]];
         }
         return null;
@@ -137,7 +137,8 @@ final class DeepLinkService
             'club' => self::club($viewerId, ClubService::find($id)),
             'user' => self::user(ProfileViewService::byId($viewerId, $id)),
             'city' => self::city(($c = CityService::find($id)) && (int) $c['is_active'] === 1 ? $c : null),
-            'plan' => self::plan(PlannedRouteService::forLinkId($viewerId, $id)),
+            'plan' => self::plan($viewerId, PlannedRouteService::forLinkId($viewerId, $id)),
+            'tour' => self::tour(\Cityrova\Modules\Walk\TourService::forLinkId($viewerId, $id)),
         };
     }
 
@@ -168,15 +169,28 @@ final class DeepLinkService
             return ['type' => 'route', 'id' => $team['id'], 'title' => (string) $team['title'], 'web_url' => $team['web_url'], 'curated' => true];
         }
         // A route someone drew on the map and shared (or the viewer's own).
-        return self::plan($slug !== null ? PlannedRouteService::forLink($viewerId, $slug) : null);
+        return self::plan($viewerId, $slug !== null ? PlannedRouteService::forLink($viewerId, $slug) : null);
     }
 
-    private static function plan(?array $plan): array
+    private static function plan(int $viewerId, ?array $plan): array
     {
         if (!$plan) {
             throw HttpException::notFound(__('links.not_found'));
         }
+        // A drawn route that is a published walking tour opens as the tour.
+        $tour = \Cityrova\Modules\Walk\TourService::forRoute($viewerId, (int) $plan['id']);
+        if ($tour) {
+            return self::tour($tour);
+        }
         return ['type' => 'plan', 'id' => $plan['id'], 'title' => (string) $plan['title'], 'web_url' => $plan['web_url']];
+    }
+
+    private static function tour(?array $tour): array
+    {
+        if (!$tour) {
+            throw HttpException::notFound(__('links.not_found'));
+        }
+        return ['type' => 'tour', 'id' => $tour['id'], 'title' => (string) $tour['title'], 'web_url' => $tour['web_url']];
     }
 
     private static function walk(int $viewerId, ?array $row): array

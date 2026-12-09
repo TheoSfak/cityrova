@@ -75,6 +75,9 @@ final class PlannedRouteService
             $params['t'] = $data['title'];
         }
         if (array_key_exists('shared', $data)) {
+            if (!$data['shared'] && Database::fetchValue("SELECT 1 FROM tours WHERE route_id = :r AND status = 'published'", ['r' => $routeId])) {
+                throw new ValidationException(['shared' => __('tours.route_is_tour')]);
+            }
             $sets[] = 'shared_at = :sh';
             $params['sh'] = $data['shared'] ? ($route['shared_at'] ?? now_utc()) : null;
         }
@@ -586,6 +589,8 @@ final class PlannedRouteService
             'shared' => $r['shared_at'] !== null,
             'web_url' => $r['shared_at'] !== null ? absolute_url('/r/' . $r['slug']) : null,
             'best' => $board[0] ?? null,
+            // Its walking tour: any (draft too) for the author, a published, visible one for others.
+            'tour' => self::tourOf($routeId, $mine),
             'created_at' => iso8601($r['created_at']),
             'updated_at' => iso8601($r['updated_at']),
         ];
@@ -601,6 +606,16 @@ final class PlannedRouteService
             $out['my_best'] = $mineBest ? ['id' => (int) $mineBest['id'], 'seconds' => (int) $mineBest['seconds'], 'walked_at' => iso8601($mineBest['walked_at'])] : null;
         }
         return $out;
+    }
+
+    /** @return array{id:int, status:string}|null */
+    private static function tourOf(int $routeId, bool $mine): ?array
+    {
+        $t = Database::fetch('SELECT id, status, moderation_status FROM tours WHERE route_id = :r', ['r' => $routeId]);
+        if (!$t || (!$mine && ($t['status'] !== 'published' || $t['moderation_status'] !== 'visible'))) {
+            return null;
+        }
+        return ['id' => (int) $t['id'], 'status' => $t['status']];
     }
 
     /** Each walker's best time, fastest first: active walkers, none blocked either way with the viewer. */

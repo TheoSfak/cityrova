@@ -58,6 +58,16 @@ $statusLabels = ['active' => 'Ενεργός', 'suspended' => 'Σε αναστο
             </form>
         <?php endif; ?>
 
+        <?php if (RoleService::can($adminRoles, 'users.manage')): ?>
+            <h3>Ξεναγός</h3>
+            <p class="muted small">Οι πιστοποιημένοι ξεναγοί γράφουν ξεναγήσεις με στάσεις στην εφαρμογή και έχουν το σήμα «Ξεναγός» στο προφίλ τους.</p>
+            <form method="post" action="<?= e(url('/admin/users/' . (int) $user['id'] . '/guide')) ?>" class="inline" data-confirm="<?= !empty($isGuide) ? 'Να μην είναι πια ξεναγός; Οι ξεναγήσεις του μένουν.' : 'Πιστοποίηση ως ξεναγού;' ?>">
+                <?= Csrf::field() ?>
+                <input type="hidden" name="action" value="<?= !empty($isGuide) ? 'revoke' : 'grant' ?>">
+                <button class="btn btn--small <?= !empty($isGuide) ? '' : 'btn--quiet' ?>" type="submit"><?= !empty($isGuide) ? '✓ Ξεναγός · Αφαίρεση' : 'Πιστοποίηση ως ξεναγού' ?></button>
+            </form>
+        <?php endif; ?>
+
         <?php if (RoleService::can($adminRoles, 'roles.manage')): ?>
             <h3>Ρόλοι διαχείρισης</h3>
             <div class="roles">

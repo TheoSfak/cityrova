@@ -26,7 +26,7 @@ use Cityrova\Modules\Walk\RouteService;
  */
 final class ReportService
 {
-    public const TARGETS = ['user', 'post', 'comment', 'club', 'ping', 'ping_message', 'route', 'event', 'event_message', 'dm_message', 'challenge'];
+    public const TARGETS = ['user', 'post', 'comment', 'club', 'ping', 'ping_message', 'route', 'event', 'event_message', 'dm_message', 'challenge', 'tour'];
     public const REASONS = ['spam', 'harassment', 'hate', 'violence', 'nudity', 'unsafe_location', 'impersonation', 'underage', 'other'];
     public const AUTO_FLAG_THRESHOLD = 3;
 
@@ -99,6 +99,7 @@ final class ReportService
             // Only someone in the conversation can report a direct message, and only that message reaches moderators.
             'dm_message' => (\Cityrova\Modules\Message\DirectMessageService::messageForMember($viewerId, $id) ?? throw HttpException::notFound())['sender_user_id'],
             'challenge' => (\Cityrova\Modules\Challenge\ChallengeService::visibleTo($viewerId, $id) ?? throw HttpException::notFound())['creator_user_id'],
+            'tour' => \Cityrova\Modules\Walk\TourService::show($viewerId, $id)['author']['id'],
         };
         return $owner !== null ? (int) $owner : null;
     }
@@ -178,6 +179,7 @@ final class ReportService
             'event_message' => Database::fetch('SELECT COALESCE(body, \'[φωτογραφία]\') AS text, IF(deleted_at IS NULL, \'visible\', \'removed\') AS state, sender_user_id AS user_id FROM walk_event_messages WHERE id = :id', ['id' => $id]),
             'dm_message' => Database::fetch("SELECT COALESCE(body, '[φωτογραφία]') AS text, IF(deleted_at IS NULL, 'visible', 'removed') AS state, sender_user_id AS user_id FROM dm_messages WHERE id = :id", ['id' => $id]),
             'challenge' => Database::fetch("SELECT CONCAT(title, ' – ', COALESCE(description, '')) AS text, status AS state, creator_user_id AS user_id FROM challenges WHERE id = :id", ['id' => $id]),
+            'tour' => Database::fetch("SELECT CONCAT(title, ' – ', COALESCE(intro, ''), ' – ', COALESCE((SELECT GROUP_CONCAT(CONCAT(s.title, ': ', s.story) ORDER BY s.position SEPARATOR ' | ') FROM tour_stops s WHERE s.tour_id = tours.id), '')) AS text, moderation_status AS state, user_id FROM tours WHERE id = :id", ['id' => $id]),
             'user' => Database::fetch('SELECT CONCAT(p.display_name, \' (@\', p.username, \') \', COALESCE(p.bio, \'\')) AS text, u.status AS state, u.id AS user_id FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = :id', ['id' => $id]),
             default => null,
         } ?: null;
@@ -263,6 +265,9 @@ final class ReportService
                 break;
             case 'challenge':
                 Database::execute("UPDATE challenges SET status = :s, updated_at = UTC_TIMESTAMP() WHERE id = :id", ['s' => $visible ? 'active' : 'removed', 'id' => $id]);
+                break;
+            case 'tour':
+                Database::execute('UPDATE tours SET moderation_status = :s, updated_at = UTC_TIMESTAMP() WHERE id = :id', ['s' => $visible ? 'visible' : 'removed', 'id' => $id]);
                 break;
             case 'user':
                 throw new ValidationException(['action' => __('reports.use_suspend')]);

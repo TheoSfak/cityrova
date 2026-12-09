@@ -94,6 +94,7 @@ final class UserController
             'user' => $user,
             'profile' => $profile,
             'roles' => RoleService::rolesFor($id),
+            'isGuide' => \Cityrova\Modules\Walk\TourService::isGuide($id),
             'sessions' => $sessions,
             'consents' => $consents,
             'audit' => $audit,
@@ -148,6 +149,19 @@ final class UserController
         }
         $grant ? RoleService::grant($id, $role, (int) $admin['id']) : RoleService::revoke($id, $role);
         AuditLog::record((int) $admin['id'], $grant ? 'admin.role_granted' : 'admin.role_revoked', 'user', $id, ['role' => $role], $request->ip());
+        Session::flash('admin_flash', __('admin.saved'));
+        return Response::redirect(url('/admin/users/' . $id), 303);
+    }
+
+    /** A walking-tour guide, verified by the team: writes tours and shows the Guide badge. */
+    public function setGuide(Request $request): Response
+    {
+        $id = (int) $request->param('id');
+        $admin = $request->attributes['admin'];
+        $guide = ($request->body['action'] ?? '') === 'grant';
+        $this->guardTarget($id, null);
+        \Cityrova\Modules\Walk\TourService::setGuide($id, $guide);
+        AuditLog::record((int) $admin['id'], $guide ? 'admin.guide_granted' : 'admin.guide_revoked', 'user', $id, [], $request->ip());
         Session::flash('admin_flash', __('admin.saved'));
         return Response::redirect(url('/admin/users/' . $id), 303);
     }

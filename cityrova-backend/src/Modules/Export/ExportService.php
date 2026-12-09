@@ -210,6 +210,7 @@ final class ExportService
                  FROM location_shares l LEFT JOIN user_profiles v ON v.user_id = l.viewer_user_id WHERE l.owner_user_id = :u ORDER BY l.id', $u),
             // Routes drawn on the map (with their points) and times on drawn routes.
             'planned_routes' => \Cityrova\Modules\Walk\PlannedRouteService::export($userId),
+            'tours' => \Cityrova\Modules\Walk\TourService::export($userId),
             'walk_ping_messages' => Database::fetchAll('SELECT ping_id, body, created_at FROM walk_ping_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'walk_events_organized' => Database::fetchAll(
                 'SELECT id, title, description, visibility, status, meeting_point_label, meeting_lat, meeting_lng, starts_at, ends_at,

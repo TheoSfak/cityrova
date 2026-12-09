@@ -20,6 +20,7 @@ import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } fro
 import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
+import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours } from './tours.js';
 
 const VERSION = '0.9';
 
@@ -171,6 +172,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile',
+    tours: 'discover', tour: 'discover', tourEdit: 'discover',
     friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
@@ -236,7 +238,7 @@ function render(view, arg, tab) {
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, friends: viewFriends,
-        plans: viewPlans, plan: viewPlan, planner: viewPlanner,
+        plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
     })[view](arg);
     window.scrollTo(0, 0);
     bootDone();
@@ -972,6 +974,8 @@ function setLive(s) {
     live = { ...live, ...s };
     liveAt = Date.now();
     followTick(live);
+    // A tour's stops: the recorder's last fix, asked for only while a tour is on.
+    tourTick(live, () => (Recorder ? Recorder.status().then((x) => x.lastFix || null) : Promise.resolve(null)));
     if (current === 'record') renderRecorder();
 }
 
@@ -1042,7 +1046,7 @@ function renderRecorder() {
                     <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? 'url(#wave)' : 'rgba(255,255,255,0.22)'}" stroke-width="5" stroke-linecap="round"/>
                 </svg>
             </div>
-            ${active ? '' : followBanner(false)}
+            ${active ? '' : tourBanner(false) || followBanner(false)}
             ${active ? `
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
@@ -1056,6 +1060,7 @@ function renderRecorder() {
                 </div>
                 <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
                     <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
+                ${tourBanner(true)}
                 ${followBanner(true)}`
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
@@ -1072,6 +1077,7 @@ function renderRecorder() {
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
     bindFollow(app, renderRecorder);
+    bindTour(app, renderRecorder);
     if (active) renderCheers();
     if (lastResult) renderResult(lastResult);
 }
@@ -2008,7 +2014,7 @@ async function curatedDetail(route) {
 
 const PENDING = 'crv.pendingLink';
 const REFERRER_CHECKED = 'crv.referrerChecked';
-const LINK_TYPES = /^(route|walk|club|user|city|plan):[1-9]\d{0,17}$/;
+const LINK_TYPES = /^(route|walk|club|user|city|plan|tour):[1-9]\d{0,17}$/;
 
 /** What to ask the server about: an App Link's path, or a Play referrer "type:id"; null for anything else. */
 function linkTarget(value) {
@@ -2059,6 +2065,7 @@ async function viewLink(target) {
         return show('map');
     }
     if (link.type === 'plan') return replace('plan', link.id);
+    if (link.type === 'tour') return replace('tour', link.id);
     try {
         await ({ route: linkRoute, walk: linkWalk, club: linkClub, user: linkUser })[link.type](link);
     } catch (e) {
@@ -2153,7 +2160,7 @@ async function viewProfile() {
     app.innerHTML = `
         <header class="me me--cover">
             ${avatar(u)}
-            <div><h1>${esc(name(u))}</h1>
+            <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
                 <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}</p></div>
         </header>
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
@@ -2269,6 +2276,9 @@ async function viewDiscover() {
         <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
             <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
         <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <section id="tours-box" hidden><div class="section-head"><h2 class="section-title">🎧 ${tr('Ξεναγήσεις')}</h2>
+            <button type="button" class="linkish" data-go="tours">${tr('Όλες')} ›</button></div>
+            <div id="tours"></div></section>
         <div class="section-head"><h2 class="section-title">${tr('Επιλεγμένες διαδρομές')}</h2>
             <button type="button" class="linkish" data-curated>${tr('Στον χάρτη')} ›</button></div>
         <div id="curated"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -2282,6 +2292,7 @@ async function viewDiscover() {
     // People: searched as typed; each result can be followed from the list.
     onLeave(bindPeopleSearch(app.querySelector('#people-q'), app.querySelector('#people'), returning));
     peopleSuggestions(app.querySelector('#suggest'), app.querySelector('#suggest-box'));
+    loadTours(app.querySelector('#tours'), app.querySelector('#tours-box'));
 
     const fill = (id, html) => {
         if (current !== 'discover') return null;

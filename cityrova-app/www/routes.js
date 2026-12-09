@@ -12,7 +12,7 @@ import { tr } from './i18n.js';
 import {
     app, api, esc, name, show, replace, goBack, isCurrent, onLeave, km, dateOnly, leafletMap, decode, clock, drawLine, Share,
 } from './app.js';
-import { buddies, sheet } from './social.js';
+import { buddies, sheet, myProfile } from './social.js';
 import { avatar } from './profile.js';
 
 const FOLLOW = 'crv.follow';
@@ -28,7 +28,7 @@ export const routeFacts = (r) => [`${km(r.distance_meters)} km`, '~' + duration(
     .filter(Boolean).join(' · ');
 
 /** The route's line on a Leaflet map, a start dot and a finish flag; returns its bounds. */
-function drawPlan(map, polyline, { casing = true } = {}) {
+export function drawPlan(map, polyline, { casing = true } = {}) {
     const L = window.L;
     const line = decode(polyline);
     const group = L.featureGroup().addTo(map);
@@ -303,6 +303,9 @@ export async function viewPlan(id) {
             <button class="button button--quiet" data-share>🔗 ${tr('Μοιράσου')}</button>
             <button class="button button--quiet" data-challenge>🏁 ${tr('Πρόκληση')}</button>
         </div>
+        ${r.tour ? `<button type="button" class="tour-link" data-open-tour="${r.tour.id}">🎧 <span><strong>${r.mine && r.tour.status !== 'published' ? tr('Η ξενάγησή σου (πρόχειρη)') : tr('Ξενάγηση με στάσεις')}</strong>
+            <small class="muted">${r.mine ? tr('Δες ή άλλαξε τις στάσεις') : tr('Οι ιστορίες κάθε στάσης ανοίγουν όταν φτάνεις')}</small></span><span aria-hidden="true">›</span></button>` : ''}
+        <div data-make-tour></div>
         <p class="notice notice--good" id="done" hidden></p>
         <p class="error" id="err" role="alert"></p>
         <section class="block"><h2>🏁 ${tr('Κατάταξη')}</h2>
@@ -335,6 +338,17 @@ export async function viewPlan(id) {
         setFollow(r);
         show('record');
     });
+    app.querySelector('[data-open-tour]')?.addEventListener('click', () => show('tour', r.tour.id));
+    // A guide's own route can become a walking tour.
+    if (r.mine && !r.tour) {
+        myProfile().then((me) => {
+            const slot = isCurrent('plan') && me?.profile?.guide && app.querySelector('[data-make-tour]');
+            if (!slot) return;
+            slot.innerHTML = `<button type="button" class="tour-link" data-new-tour>🎧 <span><strong>${tr('Κάν’ την ξενάγηση')}</strong>
+                <small class="muted">${tr('Πρόσθεσε στάσεις με ιστορίες, φωτογραφίες και ερωτήσεις')}</small></span><span aria-hidden="true">›</span></button>`;
+            slot.querySelector('[data-new-tour]').addEventListener('click', () => show('tourEdit', { routeId: r.id }));
+        });
+    }
     /** The author's route becomes shared (after asking); others' routes are shared already. */
     const ensureShared = async (question) => {
         if (r.shared) return true;

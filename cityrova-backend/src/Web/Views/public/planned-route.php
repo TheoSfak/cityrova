@@ -1,6 +1,7 @@
 <?php
 /** @var array $route a shared drawn route from PlannedRouteService::publicBySlug */
 /** @var string $playUrl */
+/** @var ?array $tour its published walking tour, if any (TourService::publicForRoute) */
 use Cityrova\Modules\Walk\Geo;
 use Cityrova\Support\RouteSvg;
 
@@ -19,9 +20,10 @@ $stickers = array_values(array_filter([
 <section class="profile route-page">
     <div class="profile__card">
         <?= \Cityrova\Core\View::partial('public/_stickers', ['stickers' => $stickers]) ?>
-        <p class="route-page__kicker"><?= e(__('public.plan_kicker')) ?><?= $route['city'] ? ' · <a href="' . e(url('/explore/' . $route['city']['slug'])) . '">' . e(city_name($route['city'])) . '</a>' : '' ?></p>
-        <h1 class="profile__name"><?= e($route['title']) ?></h1>
-        <p class="walk__organizer"><span><?= e(__('public.plan_by', ['name' => $route['author']['display_name'] ?? ''])) ?></span></p>
+        <p class="route-page__kicker"><?= e($tour ? __('public.tour_kicker') : __('public.plan_kicker')) ?><?= $route['city'] ? ' · <a href="' . e(url('/explore/' . $route['city']['slug'])) . '">' . e(city_name($route['city'])) . '</a>' : '' ?></p>
+        <h1 class="profile__name"><?= e($tour['title'] ?? $route['title']) ?></h1>
+        <p class="walk__organizer"><span><?= e($tour ? __('public.tour_by', ['name' => $tour['author']['display_name'] ?? '']) : __('public.plan_by', ['name' => $route['author']['display_name'] ?? ''])) ?></span></p>
+        <?php if ($tour && $tour['intro']): ?><p class="tour-intro"><?= nl2br(e($tour['intro'])) ?></p><?php endif; ?>
         <a class="play-button" href="<?= e($playUrl) ?>">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="#fff"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>
             <span><small><?= e(__('public.route_view_in_app')) ?></small> <?= e(__('public.open_app')) ?></span>
@@ -47,6 +49,13 @@ $stickers = array_values(array_filter([
                 <div><dt><?= e(__('public.plan_ascent')) ?></dt><dd><?= (int) $route['ascent_meters'] ?> <small>m</small></dd></div>
             <?php endif; ?>
         </dl>
+        <?php if ($tour): ?>
+            <section class="tour-stops">
+                <h2><?= e(__('public.tour_stops', ['n' => count($tour['stops'])])) ?></h2>
+                <ol><?php foreach ($tour['stops'] as $s): ?><li><span aria-hidden="true">🔒</span> <?= e($s['title']) ?></li><?php endforeach; ?></ol>
+                <p><?= e(__('public.tour_locked')) ?></p>
+            </section>
+        <?php endif; ?>
     </div>
 </section>
 </div>

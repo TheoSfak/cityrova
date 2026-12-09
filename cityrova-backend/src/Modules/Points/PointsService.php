@@ -23,6 +23,8 @@ use Cityrova\Support\Cursor;
  *  - group_walk:      a group walk the person was going to and recorded a validated walk during; 20, 40 a day.
  *  - group_walk_host: the organizer, once per walk, when at least one other person earned group_walk; 15, 30 a day.
  *  - challenge_completed: a challenge reached; 25, 50 a day.
+ *  - tour_completed:  every stop of a walking tour reached, once per tour; 30, 60 a day.
+ *  - tour_quiz:       a stop's question answered right, once per stop; 5, 40 a day.
  */
 final class PointsService
 {
@@ -33,6 +35,8 @@ final class PointsService
         'group_walk' => [20, 40],
         'group_walk_host' => [15, 30],
         'challenge_completed' => [25, 50],
+        'tour_completed' => [30, 60],
+        'tour_quiz' => [5, 40],
     ];
 
     /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */

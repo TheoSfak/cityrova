@@ -140,14 +140,19 @@ final class PublicProfileController
             throw HttpException::notFound();
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
+        // A published walking tour on this route: its title, guide, introduction and stop names.
+        $tour = \Cityrova\Modules\Walk\TourService::publicForRoute((int) $route['id']);
         return Response::html(View::render('public/planned-route', [
-            'title' => $route['title'],
-            'description' => __('public.plan_description', ['name' => $route['author']['display_name'] ?? '', 'km' => $km]),
+            'title' => $tour['title'] ?? $route['title'],
+            'description' => $tour
+                ? __('public.tour_description', ['name' => $tour['author']['display_name'] ?? '', 'km' => $km, 'n' => count($tour['stops'])])
+                : __('public.plan_description', ['name' => $route['author']['display_name'] ?? '', 'km' => $km]),
             'canonical' => $route['web_url'],
             'ogImage' => OgImageService::url(OgImageService::planSpec($route)),
             'showAppBanner' => true,
             'route' => $route,
-        ] + self::app('plan', $route['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+            'tour' => $tour,
+        ] + ($tour ? self::app('tour', $tour['id']) : self::app('plan', $route['id'])) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** The app link (with an install referrer for this page) and its QR code for the closing download panel. */

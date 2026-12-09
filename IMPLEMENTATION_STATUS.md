@@ -2748,3 +2748,66 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Not tried on a real phone. The Instagram story hand-off is untested.
 - There are no seasonal limited-time badges yet, only "four seasons". Badges for walking tours or club territories will come with those features.
 - Released as 0.9.5 (versionCode 14), tagged v0.9.5, to Play internal testing on 2026-12-09.
+
+## After launch: Walking tours ✅ (server tested; seen on the Android emulator; not yet on a real phone)
+
+**Why:** a tour turns a walk into something to discover. Each stop's story opens only when you get there, so it gives people a reason to go out and walk.
+
+**What changed**
+- **Migration `0023_walking_tours.sql`:**
+  - adds `user_profiles.guide_since`;
+  - new tables `tours` (one per drawn route), `tour_stops`, `tour_progress` (started, finished, rating) and `tour_stop_unlocks` (when each stop was reached and the quiz answer);
+  - `user_reports.target_type` gets `tour`.
+- **Guides:**
+  - A guide is verified by the team: Admin → a user → Ξεναγός. Only guides can write tours (otherwise 403).
+  - Profiles and user cards carry `guide`, and the app shows "🎧 Verified guide".
+- **Writing a tour** (`TourService`):
+  - A tour lives on one of the guide's own drawn routes and has 3–12 stops.
+  - Each stop is at most 80 m from the line and has a title, a story (up to 3,000 characters), an optional photo (media purpose `tour`) and an optional question with 2–4 answers.
+  - Stops can be reordered, moved by dragging and deleted.
+  - Publishing needs 3 stops and makes the route shared by link. While a published tour is on a route, that route cannot be unshared.
+  - Up to 50 tours per guide.
+- **Walking a tour:**
+  - "Start the tour" makes the recorder follow the route, so the walk counts on its leaderboard.
+  - While recording, the app reads the recorder's last fix every ~4 s. Within 30 m of a locked stop it calls `POST /tours/{id}/stops/{stop}/unlock` with the position and the walk's id. The server accepts it only during a recording or paused walk and within 45 m.
+  - The phone buzzes and the stop's sheet opens (story, photo, question). A right answer gives `tour_quiz` points (5, up to 40 a day).
+  - Reaching every stop finishes the tour:
+    - `tour_completed` points (30, up to 60 a day);
+    - a notification to the guide;
+    - star rating (1–5, only after finishing);
+    - the new achievements `first_tour`, `tours_5`, `quiz_10` and `tour_guide` (for publishing one). There are now 37 achievements, with a new "tours" group.
+  - Locked stops show only their title and 🔒. Their stories reach a phone only once unlocked.
+- **Finding tours:**
+  - Discover → 🎧 Walking tours (the viewer's city, most walked first).
+  - A drawn route links to its tour.
+  - The route's web page `/r/{slug}` becomes a tour page with the stop titles locked.
+  - Deep links and Play referrers support `tour:{id}`.
+- **Moderation and account:**
+  - Tours can be reported and removed through the existing flow.
+  - Blocked people and suspended guides are hidden both ways.
+  - Export includes `tours.written` and `tours.walked`.
+  - Deleting an account removes the person's tours and progress.
+- **Privacy policy (el/en):** a new "Walking tours" paragraph. The position sent when reaching a stop is checked, then not kept.
+- Phone-test rows M15–M18.
+
+**Checks**
+- Full server suite: 216 passed, 0 failed. New `ToursTest` (4 tests):
+  - writing: guides only, own route, stops on the line, questions, order, publishing;
+  - who sees a tour: city list, blocks, suspended guides, reports;
+  - walking: unlocks during a recorded walk only, near the stop; questions; completion; points; rating;
+  - links, the web page, export and deletion.
+- `AccessAuditTest` now covers every tour route in the cross-user matrix and the fingerprint. Its 401 sweep resets the per-IP API limit as it goes, because there are now more routes than 300 a minute allows.
+- `AchievementsTest` checks 37 codes and the new group. `npm run check` passes.
+- On the emulator (Pixel 8, debug build, English, `[DEV]` users, removed afterwards), all of the following worked:
+  - Discover showed the tour card.
+  - The tour page showed the map with locked pins.
+  - Start the tour → Start walk, then a simulated walk: each of the 3 stops opened by itself on arrival; the question marked the right answer.
+  - The last stop showed "You finished the tour! +30 points", rating 5★ saved, then the "First tour" badge celebration.
+  - As the guide: the editor (map pins, list), adding a stop with a question by tapping the line, reorder, delete, "Make it a tour" and "A tour with stops" on route pages, and the "… finished your tour" notification.
+- The XAMPP copy is deployed and migrated.
+
+**Not done / known gaps**
+- Not tried on a real phone or iPhone. On iOS, `lastFix` comes from the same `status()` call, but it is untested.
+- A new stop goes to the end of the list. The guide orders stops with ↑/↓; they are not placed along the line automatically.
+- No audio and no paid live tours yet. There is no guide application form: the team marks guides in the admin panel.
+- The guide's tours are not listed on their public profile yet.

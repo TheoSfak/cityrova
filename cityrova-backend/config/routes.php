@@ -13,6 +13,7 @@ use Cityrova\Api\V1\MediaController as ApiMediaController;
 use Cityrova\Api\V1\LiveLocationController;
 use Cityrova\Api\V1\LocationShareController;
 use Cityrova\Api\V1\PlannedRouteController;
+use Cityrova\Api\V1\TourController;
 use Cityrova\Api\V1\MessageController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
@@ -247,6 +248,20 @@ return static function (Router $r): void {
             $r->post('/planned-routes/{id:\d+}/challenge', [PlannedRouteController::class, 'challenge']);
             $r->put('/walk-sessions/{id:\d+}/planned-route', [PlannedRouteController::class, 'follow']);
             $r->delete('/planned-route-attempts/{id:\d+}', [PlannedRouteController::class, 'removeAttempt']);
+            // Walking tours: guides write them on their drawn routes; stops open where they are.
+            $r->get('/tours', [TourController::class, 'index']);
+            $r->get('/tours/mine', [TourController::class, 'mine']);
+            $r->post('/tours', [TourController::class, 'create']);
+            $r->get('/tours/{id:\d+}', [TourController::class, 'show']);
+            $r->patch('/tours/{id:\d+}', [TourController::class, 'update']);
+            $r->delete('/tours/{id:\d+}', [TourController::class, 'delete']);
+            $r->post('/tours/{id:\d+}/stops', [TourController::class, 'addStop']);
+            $r->put('/tours/{id:\d+}/stops/order', [TourController::class, 'reorder']);
+            $r->patch('/tours/{id:\d+}/stops/{stop:\d+}', [TourController::class, 'updateStop']);
+            $r->delete('/tours/{id:\d+}/stops/{stop:\d+}', [TourController::class, 'deleteStop']);
+            $r->post('/tours/{id:\d+}/stops/{stop:\d+}/unlock', [TourController::class, 'unlock']);
+            $r->post('/tours/{id:\d+}/stops/{stop:\d+}/answer', [TourController::class, 'answer']);
+            $r->put('/tours/{id:\d+}/rating', [TourController::class, 'rate']);
 
             // Challenges (Phase 8)
             $r->get('/challenges', [ChallengeController::class, 'index']);
@@ -329,6 +344,7 @@ return static function (Router $r): void {
             $r->post('/users/{id:\d+}/status', [UserController::class, 'setStatus'], [new AdminAuth('users.manage')]);
             $r->post('/users/{id:\d+}/logout-all', [UserController::class, 'logoutAll'], [new AdminAuth('users.manage')]);
             $r->post('/users/{id:\d+}/roles', [UserController::class, 'setRole'], [new AdminAuth('roles.manage')]);
+            $r->post('/users/{id:\d+}/guide', [UserController::class, 'setGuide'], [new AdminAuth('users.manage')]);
             $r->get('/audit', [AuditController::class, 'index'], [new AdminAuth('audit.view')]);
             $r->get('/jobs', [JobController::class, 'index'], [new AdminAuth('jobs.manage')]);
             $r->get('/settings', [SettingsController::class, 'index'], [new AdminAuth('settings.manage')]);

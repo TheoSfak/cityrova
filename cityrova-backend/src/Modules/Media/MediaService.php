@@ -24,7 +24,7 @@ final class MediaService
     private const FULL_EDGE = 2048;
     private const THUMB_EDGE = 480;
     private const ALLOWED = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat', 'curated', 'dm'];
+    public const PURPOSES = ['post', 'avatar', 'cover', 'club', 'moment', 'event', 'chat', 'curated', 'dm', 'tour'];
 
     public static function upload(int $userId, ?array $file, string $purpose): array
     {
