@@ -2615,3 +2615,28 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Not seen on a real phone, or with real heat areas and routes on the map (none exist locally; the alignment check used MapLibre's own icons).
 - OpenFreeMap is a donation-funded service with no guarantee. If its style cannot be loaded, the maps fall back to OSM's raster tiles. If only its tiles fail, the background stays empty under the areas and routes. `MAP_STYLE_URL` can point to another provider's style, or `false` switches to the raster tiles.
 - The release build was not rebuilt; the next Play upload needs it.
+
+## After launch: Stage A, invites to one buddy, faster chat and "Where am I" ✅ (server tested; seen on the Android emulator; not yet on a real phone)
+
+**Why:** the owner found the app a bit flat and asked for an instant chat when inviting someone, and for seeing their own position on the map. This is the first stage of a four-stage plan (B: a shared meet-up map and timed location sharing with friends; C: drawing a route with its walking time, and sharing it; D: invites for people without the app, an explored-city map, neighbourhood rankings).
+
+**What changed**
+- **Invite one buddy.** `walk_pings.invitee_user_id` (migration `0019_direct_walk_invites.sql`). A ping with an invitee is seen only by its author and the invitee; it must be a Walking Buddy, one open invite per pair (409 `INVITE_ACTIVE`), 30 a day, next to the one ping to all. The invitee may chat at once, without answering first (`can_chat` in the ping). A new notification type `walk_invite` (pushed; respects "Tell me when a Walking Buddy asks" and mutes). Cancelling tells the invitee too. Account deletion removes invites addressed to the person; the export names whom each of your invites was for.
+- **Faster chat.** The ping chat and direct messages ask for new messages every 2 s while open (was 5 s), and at once when the app comes back to the screen. Push is sent by the worker, which on Hostinger runs once a minute, so push cannot make an open chat instant; polling does.
+- **Push for the ping chat.** New `walk_ping_reads` (who has read what, and polled when) and a `ping.chat_push` job: the chat's other people who are not on its screen get one push per burst, naming the sender, never the text.
+- **In-app banner.** A push about an invite or a chat message that arrives while the app is open shows a banner on top that opens it, unless that screen is already showing.
+- **App:**
+  - "Πάμε βόλτα;" asks "Σε ποιον;": all Walking Buddies, or one of them. A buddy's profile has a "🚶 Πάμε βόλτα;" button that starts an invite to them. Sending opens the ping with its chat.
+  - Invite cards on the Feed: "{name} σε καλεί για βόλτα", shown first, with a Chat button.
+  - **Where am I:** every map has a button over the zoom buttons. It shows a blue dot with its accuracy, and a cone the way the phone faces (compass, else direction of travel), and follows the phone while the map is open. It starts by itself when location is already allowed and asks only on a tap. The position never leaves the phone.
+- **Fixed:** the Feed greeting showed "User" instead of the person's name (it read the name from the wrong level of `/profile/me`). This was in the released 0.9.1.
+
+**Checks**
+- Full server suite: 200 passed, 0 failed (new: invites to one buddy, the chat push, and over HTTP an invitee chatting without answering and a non-buddy refused; the DM poll tests now expect 2 s). `npm run check` passes.
+- Emulator (Pixel 8, debug build, English, two `[DEV]` buddies made by the test helper and removed after): the form's "Who for?" and its note; sending opened the invite's chat; the buddy's reply appeared in about 2 s; the push job and read rows were written; a second invite to the same person was refused with the message; the profile button opened the form for that person; as the invitee, the Feed card and the chat without answering; on the Map the dot at the emulator's location, with the cone, following a moved location; the greeting with the name.
+- The XAMPP copy is deployed and migrated.
+
+**Not done / known gaps**
+- Not on a real phone. Push (and so the in-app banner) was not seen arriving: the local server has no Firebase credentials and no worker running.
+- No "is typing" indicator; no invite button inside a direct-message thread.
+- The release build was not rebuilt; the next Play upload needs a new versionCode.

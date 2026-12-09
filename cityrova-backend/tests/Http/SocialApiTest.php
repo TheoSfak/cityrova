@@ -196,6 +196,18 @@ T::test('API clubs and walk pings', function () use ($base, $auth, &$s) {
     check_same([$mid], $after['meta']['deleted_ids'], 'an open chat learns of the delete');
     check_same(200, http('DELETE', "$base/api/v1/pings/$pingId", null, $auth('ana'))['status']);
     check_same(false, http('GET', "$base/api/v1/pings/$pingId/messages", null, $auth('bob'))['json']['meta']['chat_open'], 'and closed after cancel');
+
+    // An invite to bob alone: bob chats at once, kim never sees it, and kim (not a buddy) cannot be invited.
+    $invite = http('POST', "$base/api/v1/pings", ['message' => 'Οι δυο μας στο λιμάνι;', 'invitee_user_id' => $s['bob']], $auth('ana'));
+    check_same([201, $s['bob']], [$invite['status'], $invite['json']['data']['invitee']['id'] ?? null]);
+    $inviteId = $invite['json']['data']['id'];
+    check_same(true, http('GET', "$base/api/v1/pings/$inviteId", null, $auth('bob'))['json']['data']['can_chat'], 'the invitee can chat');
+    check_same(201, http('POST', "$base/api/v1/pings/$inviteId/messages", ['body' => 'Ναι!'], $auth('bob'))['status'], 'without answering first');
+    check_same(2000, http('GET', "$base/api/v1/pings/$inviteId/messages", null, $auth('ana'))['json']['meta']['poll_after_ms']);
+    check_same(404, http('GET', "$base/api/v1/pings/$inviteId", null, $auth('kim'))['status'], 'nobody else sees it');
+    check_same(422, http('POST', "$base/api/v1/pings", ['message' => 'Βόλτα;', 'invitee_user_id' => $s['kim']], $auth('ana'))['status'], 'buddies only');
+    check_same(200, http('DELETE', "$base/api/v1/pings/$inviteId", null, $auth('ana'))['status']);
+    Database::execute("DELETE FROM jobs WHERE job = 'ping.chat_push'");
 });
 
 T::test('public profile and club pages: SSR, Open Graph, Play referrer, privacy', function () use ($base, &$s) {

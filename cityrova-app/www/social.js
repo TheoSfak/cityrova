@@ -21,7 +21,7 @@ function sheet(html) {
     return el;
 }
 
-async function buddies() {
+export async function buddies() {
     return (await api('/me/buddies?limit=100')).data.map((b) => b.user || b);
 }
 

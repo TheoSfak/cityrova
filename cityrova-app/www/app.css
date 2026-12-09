@@ -829,3 +829,48 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 }
 @keyframes lift-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes flicker { from { transform: scale(1) rotate(-3deg); } to { transform: scale(1.12) rotate(3deg); } }
+
+/* ------------------------------------------------------------------ Stage A: where am I, invites, live banner */
+
+/* "Where am I" over the zoom buttons, and the phone's position: a blue dot, its accuracy, the way it faces. */
+.locate button { width: 34px; height: 34px; display: grid; place-items: center; background: #fff; border: 0; border-radius: 4px; color: var(--ink-soft); cursor: pointer; padding: 0; }
+.locate button[aria-pressed="true"] { color: #1a73e8; }
+.locate svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.locate svg circle[fill="none"] { fill: none; }
+.me-dot { position: relative; }
+.me-dot__core { position: absolute; inset: 3px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
+.me-dot__cone {
+    position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+    background: conic-gradient(from -30deg, rgba(26, 115, 232, 0.35) 0 60deg, transparent 60deg);
+    transform-origin: 50% 50%; pointer-events: none;
+}
+.me-dot__cone[hidden] { display: none; }
+.me-acc { fill: #1a73e8; fill-opacity: 0.12; stroke: #1a73e8; stroke-opacity: 0.35; stroke-width: 1; }
+.locate-note {
+    position: absolute; left: 0.6rem; right: 3.4rem; bottom: 0.6rem; z-index: 1000; margin: 0;
+    background: rgba(255, 255, 255, 0.96); border-radius: 12px; padding: 0.55rem 0.75rem; font-size: 0.85rem; box-shadow: var(--shadow);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .me-dot__core { animation: me-pulse 2.4s ease-out infinite; }
+    @keyframes me-pulse {
+        0% { box-shadow: 0 0 0 0 rgba(26, 115, 232, 0.45), 0 1px 6px rgba(0, 0, 0, 0.35); }
+        70% { box-shadow: 0 0 0 12px rgba(26, 115, 232, 0), 0 1px 6px rgba(0, 0, 0, 0.35); }
+        100% { box-shadow: 0 0 0 0 rgba(26, 115, 232, 0), 0 1px 6px rgba(0, 0, 0, 0.35); }
+    }
+}
+
+/* An invite to one person stands out from the pings to all. */
+.ping--invite { background: linear-gradient(135deg, var(--tint-lemon), var(--tint-coral)); box-shadow: var(--shadow-lift); }
+.ping--invite.ping--mine { background: linear-gradient(135deg, var(--tint-aqua), var(--tint-lemon)); }
+
+/* A push that arrives while the app is open: a banner on top that opens it. */
+.toast {
+    position: fixed; left: 0.75rem; right: 0.75rem; top: calc(var(--safe-top, 0px) + 0.6rem); z-index: 3000;
+    display: flex; align-items: center; gap: 0.6rem; text-align: left; font: inherit; color: var(--ink);
+    background: #fff; border: 0; border-radius: 18px; padding: 0.8rem 1rem; box-shadow: var(--shadow-lift); cursor: pointer;
+}
+.toast__icon { font-size: 1.5rem; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .toast { animation: toast-in 0.35s ease-out; }
+    @keyframes toast-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+}

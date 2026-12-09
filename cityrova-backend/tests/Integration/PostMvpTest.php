@@ -187,7 +187,7 @@ T::test('messages: thread, polling meta, unread, read receipt, mute, clear, dele
 
     [$rows, $meta] = DirectMessageService::messages($b, $c['id'], []);
     check_same([$m1['id'], $m2['id']], array_column($rows, 'id'), 'oldest first');
-    check_same([5000, $m2['id'], true], [$meta['poll_after_ms'], $meta['last_id'], $meta['can_send']]);
+    check_same([2000, $m2['id'], true], [$meta['poll_after_ms'], $meta['last_id'], $meta['can_send']]);
     check_same(0, DirectMessageService::unreadCount($b), 'reading marks read');
     [, $metaA] = DirectMessageService::messages($a, $c['id'], ['after_id' => $m2['id']]);
     check_same($m2['id'], $metaA['other_read_through_id'], 'read receipt');

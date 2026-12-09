@@ -870,4 +870,17 @@ export const EN = {
     '⏸ Παύση': '⏸ Pause',
     '▶ Συνέχεια': '▶ Resume',
     'σημεία GPS': 'GPS fixes',
+    // Stage A: where am I, invites to one buddy, the live banner
+    'Πού είμαι': 'Where am I',
+    'Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.': 'The app is not allowed to use your location. Allow it in your phone’s settings.',
+    'Δεν βρέθηκε η θέση σου. Έλεγξε ότι η τοποθεσία είναι ανοιχτή και δοκίμασε ξανά.': 'Your position was not found. Check that location is on and try again.',
+    '{name} σε καλεί για βόλτα. Πάμε;': '{name} invites you for a walk. Coming?',
+    '{name} έγραψε στη συζήτηση για τη βόλτα.': '{name} wrote in your walk chat.',
+    'Η πρόσκλησή σου στον/στην {name}': 'Your invite to {name}',
+    '{name} σε καλεί για βόλτα': '{name} invites you for a walk',
+    'Σε ποιον;': 'Who for?',
+    'Σε όλους τους Walking Buddies': 'All my Walking Buddies',
+    'Τη βλέπει μόνο {name}. Η συζήτησή σας ανοίγει αμέσως, χωρίς να περιμένετε απάντηση.': 'Only {name} sees it. Your chat opens at once, no need to wait for an answer.',
+    'Πρόσκληση στον/στην {name}': 'Invite to {name}',
+    'Σε καλεί για βόλτα': 'Invites you for a walk',
 };

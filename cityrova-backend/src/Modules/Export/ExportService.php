@@ -203,7 +203,8 @@ final class ExportService
                 'SELECT c.name, c.slug, m.role, m.status, m.joined_at FROM walking_club_members m JOIN walking_clubs c ON c.id = m.club_id WHERE m.user_id = :u',
                 $u
             ),
-            'walk_pings' => Database::fetchAll('SELECT message, area_label, status, created_at, expires_at FROM walk_pings WHERE user_id = :u ORDER BY id', $u),
+            'walk_pings' => Database::fetchAll('SELECT p.message, p.area_label, p.status, p.created_at, p.expires_at, i.username AS invited_username
+                 FROM walk_pings p LEFT JOIN user_profiles i ON i.user_id = p.invitee_user_id WHERE p.user_id = :u ORDER BY p.id', $u),
             'walk_ping_messages' => Database::fetchAll('SELECT ping_id, body, created_at FROM walk_ping_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'walk_events_organized' => Database::fetchAll(
                 'SELECT id, title, description, visibility, status, meeting_point_label, meeting_lat, meeting_lng, starts_at, ends_at,

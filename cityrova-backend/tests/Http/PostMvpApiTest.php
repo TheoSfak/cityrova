@@ -115,7 +115,7 @@ T::test('API direct messages: profile button, open, send, poll, read, unread bad
     check_same([$cid, 1, 1], [$inbox['json']['data'][0]['id'], $inbox['json']['data'][0]['unread_count'], $inbox['json']['meta']['unread_count']]);
 
     $thread = http('GET', "$base/api/v1/conversations/$cid/messages", null, pa_auth($tb));
-    check_same(['Βόλτα στις 7;', 5000, true], [$thread['json']['data'][0]['body'], $thread['json']['meta']['poll_after_ms'], $thread['json']['meta']['can_send']]);
+    check_same(['Βόλτα στις 7;', 2000, true], [$thread['json']['data'][0]['body'], $thread['json']['meta']['poll_after_ms'], $thread['json']['meta']['can_send']]);
     $last = $thread['json']['meta']['last_id'];
     check_same(0, http('GET', "$base/api/v1/conversations/unread-count", null, pa_auth($tb))['json']['data']['unread_count']);
     $poll = http('GET', "$base/api/v1/conversations/$cid/messages?after_id=$last", null, pa_auth($ta));

@@ -30,7 +30,7 @@ use Cityrova\Support\Cursor;
  */
 final class DirectMessageService
 {
-    public const POLL_MS = 5000;
+    public const POLL_MS = 2000;
     private const PUSH_DELAY_SECONDS = 5;
     private const ACTIVE_SECONDS = 15;
     private const NEW_CONVERSATIONS_PER_DAY = 30;

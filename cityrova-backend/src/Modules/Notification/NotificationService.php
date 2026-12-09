@@ -19,7 +19,7 @@ final class NotificationService
 {
     public const TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'post_reaction', 'post_comment', 'comment_reply',
-        'club_join_request', 'club_join_approved', 'walk_ping', 'ping_response', 'ping_cancelled', 'export_ready',
+        'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled', 'export_ready',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
@@ -28,7 +28,7 @@ final class NotificationService
 
     public const PUSH_TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'post_comment', 'comment_reply',
-        'club_join_request', 'club_join_approved', 'walk_ping', 'ping_response', 'ping_cancelled',
+        'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',

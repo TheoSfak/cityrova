@@ -238,6 +238,11 @@ function render(view, arg, tab) {
     bootDone();
 }
 
+/** Swaps the current screen for another without leaving it below (a form that opens what it made). */
+function replace(view, arg) {
+    render(view, arg, TAB_OF[view] ?? currentTab);
+}
+
 /** A "‹ Back" button's action: the screen below, else the given tab. */
 const goBack = (fallback = 'home') => back() || show(fallback);
 
@@ -248,6 +253,8 @@ function onLeave(fn) {
 }
 
 const isCurrent = (view) => current === view;
+/** Whether the screen on show is this view with this argument (a push about the chat already open). */
+const isShowing = (view, arg) => current === view && sameArg(currentArg, arg);
 
 tabs.querySelectorAll('[data-tab] .tab__label').forEach((s) => { s.textContent = tr(s.textContent.trim()); });
 document.documentElement.lang = locale;
@@ -767,7 +774,7 @@ function viewHome() {
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
     myProfile().then((me) => {
         const h = app.querySelector('#hello-name');
-        if (me && h && current === 'home') h.textContent = name(me);
+        if (me && h && current === 'home') h.textContent = name(me.profile);
     });
     walkDays().then((days) => {
         const n = streakOf(days);
@@ -1663,7 +1670,103 @@ async function leafletMap(el) {
     window.L.control.zoom({ position: 'bottomright' }).addTo(map);
     const prev = cleanup;
     cleanup = () => { prev?.(); map.remove(); };
+    locateMe(map);
     return map;
+}
+
+/** Whether the phone (or the browser) already lets the app read the location, without asking. */
+async function locationAllowed() {
+    if (Recorder) return (await Recorder.checkPermissions().catch(() => null))?.location === 'granted';
+    const p = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+    return p?.state === 'granted';
+}
+
+/**
+ * "Where am I" on a map: a button over the zoom buttons, and a blue dot with the accuracy around it and, when
+ * the phone has a compass, a cone the way it faces. It follows the phone while the map is open. The position
+ * stays on the phone: nothing is sent. It starts by itself when location is already allowed; the button asks.
+ * The first tap (or the first fix after it) centres the map on the dot.
+ */
+function locateMe(map) {
+    if (!navigator.geolocation) return;
+    const L = window.L;
+    let watch = null, dot = null, ring = null, fix = null, centre = false;
+    const control = L.control({ position: 'bottomright' });
+    control.onAdd = () => {
+        const box = L.DomUtil.create('div', 'leaflet-bar locate');
+        box.innerHTML = `<button type="button" aria-pressed="false" title="${tr('Πού είμαι')}" aria-label="${tr('Πού είμαι')}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8" fill="none"/></svg></button>`;
+        L.DomEvent.disableClickPropagation(box);
+        return box;
+    };
+    control.addTo(map);
+    const button = control.getContainer().querySelector('button');
+    const note = (text) => {
+        map.getContainer().querySelector('.locate-note')?.remove();
+        if (!text) return;
+        const p = document.createElement('p');
+        p.className = 'locate-note';
+        p.setAttribute('role', 'status');
+        p.textContent = text;
+        map.getContainer().append(p);
+        setTimeout(() => p.remove(), 6000);
+    };
+    // The compass: deviceorientationabsolute gives alpha against north; the cone turns the other way.
+    const facing = (e) => {
+        const cone = dot?.getElement()?.querySelector('.me-dot__cone');
+        if (!cone || e.alpha === null || e.alpha === undefined) return;
+        cone.hidden = false;
+        cone.style.transform = `rotate(${Math.round((360 - e.alpha) % 360)}deg)`;
+    };
+    const place = (pos) => {
+        const at = [pos.coords.latitude, pos.coords.longitude];
+        fix = at;
+        if (!dot) {
+            ring = L.circle(at, { radius: pos.coords.accuracy, className: 'me-acc', interactive: false }).addTo(map);
+            dot = L.marker(at, {
+                icon: L.divIcon({ className: 'me-dot', html: '<i class="me-dot__cone" hidden></i><i class="me-dot__core"></i>', iconSize: [22, 22] }),
+                interactive: false, keyboard: false, zIndexOffset: 1000,
+            }).addTo(map);
+            window.addEventListener('deviceorientationabsolute', facing);
+        } else {
+            dot.setLatLng(at);
+            ring.setLatLng(at).setRadius(pos.coords.accuracy);
+        }
+        // Without a compass, the direction of travel when walking.
+        const h = pos.coords.heading;
+        if (h !== null && h !== undefined && !Number.isNaN(h) && (pos.coords.speed ?? 0) > 0.5) facing({ alpha: 360 - h });
+        button.setAttribute('aria-pressed', 'true');
+        if (centre) {
+            centre = false;
+            map.setView(at, Math.max(map.getZoom() || 0, 16));
+        }
+    };
+    const failed = (e) => {
+        button.setAttribute('aria-pressed', 'false');
+        if (centre) note(e.code === 1
+            ? tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.')
+            : tr('Δεν βρέθηκε η θέση σου. Έλεγξε ότι η τοποθεσία είναι ανοιχτή και δοκίμασε ξανά.'));
+        centre = false;
+    };
+    const start = () => {
+        if (watch !== null) return;
+        watch = navigator.geolocation.watchPosition(place, failed, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    };
+    button.addEventListener('click', async () => {
+        if (fix) { map.setView(fix, Math.max(map.getZoom() || 0, 16)); return; }
+        centre = true;
+        if (Recorder && !(await locationAllowed())) {
+            const perm = await Recorder.requestPermissions({ permissions: ['location'] }).catch(() => null);
+            if (perm?.location !== 'granted') { failed({ code: 1 }); return; }
+        }
+        if (watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; }
+        start();
+    });
+    locationAllowed().then((yes) => { if (yes && map.getContainer().isConnected) start(); });
+    onLeave(() => {
+        if (watch !== null) navigator.geolocation.clearWatch(watch);
+        window.removeEventListener('deviceorientationabsolute', facing);
+    });
 }
 
 function addCells(map, cells, levelOf, bounds) {
@@ -2286,8 +2389,8 @@ function viewSettings() {
 // ------------------------------------------------------------------ for social.js
 
 export {
-    app, api, esc, name, cityName, show, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
-    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps,
+    app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
+    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing,
 };
 
 // ------------------------------------------------------------------ boot

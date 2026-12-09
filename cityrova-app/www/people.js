@@ -168,6 +168,7 @@ export async function viewUser(id, view = 'user', web = null) {
         <p class="error" id="err" role="alert"></p>
         <div class="row">
             <button class="button${rel.following === 'accepted' || rel.following === 'pending' ? ' button--quiet' : ' button--route'}" data-follow>${followLabel(rel.following || 'none', isPrivate)}</button>
+            ${rel.is_buddy ? `<button class="button button--route" data-walk>🚶 ${tr('Πάμε βόλτα;')}</button>` : ''}
             ${u.can_message ? `<button class="button" data-message>💬 ${tr('Μήνυμα')}</button>` : ''}
             ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
         </div>
@@ -201,6 +202,9 @@ export async function viewUser(id, view = 'user', web = null) {
         }
         ev.target.disabled = false;
     });
+    app.querySelector('[data-walk]')?.addEventListener('click', () => show('pingNew', {
+        to: { id: u.id, username: u.username, display_name: u.display_name, avatar: u.avatar },
+    }));
     app.querySelector('[data-message]')?.addEventListener('click', (ev) => {
         ev.target.disabled = true;
         openConversation(u.id).catch((e) => { err.textContent = e.message; ev.target.disabled = false; });

@@ -19,6 +19,7 @@ use Cityrova\Workers\Jobs\EventChatPushJob;
 use Cityrova\Workers\Jobs\HeatmapCityJob;
 use Cityrova\Workers\Jobs\DirectMessagePushJob;
 use Cityrova\Workers\Jobs\OgRenderJob;
+use Cityrova\Workers\Jobs\PingChatPushJob;
 use Cityrova\Workers\Jobs\Job;
 use Cityrova\Workers\Jobs\MediaProcessJob;
 use Cityrova\Workers\Jobs\PushNotificationsJob;
@@ -42,6 +43,7 @@ final class Worker
         'heatmap.city' => HeatmapCityJob::class,
         'og.render' => OgRenderJob::class,
         'dm.push' => DirectMessagePushJob::class,
+        'ping.chat_push' => PingChatPushJob::class,
     ];
 
     private bool $stop = false;

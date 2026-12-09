@@ -8,6 +8,7 @@ declare(strict_types=1);
  * clubs, walk pings, reports + moderation, notifications, data export and account deletion purge.
  */
 
+use Cityrova\Core\Config;
 use Cityrova\Core\Database;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\ValidationException;
@@ -402,6 +403,93 @@ T::test('walk pings: pings from a muted buddy stay out of the list and the notif
     check(in_array($ping['id'], array_column(PingService::list($other), 'id'), true), 'the other buddy does');
     GraphService::unmute($muter, $host);
     check(in_array($ping['id'], array_column(PingService::list($muter), 'id'), true), 'unmuting brings it back');
+});
+
+T::test('walk invites to one buddy: only the two see it, chat at once, one open per pair', function () {
+    $host = make_user('invhost');
+    $friend = make_user('invfriend');
+    $other = make_user('invother');
+    $stranger = make_user('invstranger');
+    foreach ([$friend, $other] as $u) {
+        GraphService::follow($u, $host);
+        GraphService::follow($host, $u);
+    }
+
+    $e = check_throws(fn () => PingService::create($host, ['message' => 'Βόλτα;', 'invitee_user_id' => $stranger]), ValidationException::class);
+    check(isset($e->fields['invitee_user_id']), 'only a Walking Buddy can be invited');
+    check_throws(fn () => PingService::create($host, ['message' => 'Βόλτα;', 'invitee_user_id' => $host]), ValidationException::class, 'not yourself');
+
+    $broadcast = PingService::create($host, ['message' => 'Βόλτα για όλους;']);
+    $invite = PingService::create($host, ['message' => 'Πάμε οι δυο μας στο λιμάνι;', 'area_label' => 'Λιμάνι', 'invitee_user_id' => $friend]);
+    check_same($friend, $invite['invitee']['id'], 'the invite names its invitee');
+    check_same(true, $invite['can_chat']);
+    $e = check_throws(fn () => PingService::create($host, ['message' => 'κι άλλη', 'invitee_user_id' => $friend]), HttpException::class);
+    check_same(409, $e->status, 'one open invite per pair');
+    PingService::create($host, ['message' => 'κι εσύ;', 'invitee_user_id' => $other]); // another buddy is fine, next to the broadcast
+
+    check_same([$friend], array_map('intval', array_column(Database::fetchAll(
+        "SELECT user_id FROM notifications WHERE event_type = 'walk_invite' AND actor_user_id = :h AND payload_json LIKE :p",
+        ['h' => $host, 'p' => '%"ping_id":' . $invite['id'] . '%']), 'user_id')), 'only the invitee is notified');
+
+    $friendList = PingService::list($friend);
+    check_same($invite['id'], $friendList[0]['id'], 'the invite comes first for its invitee');
+    check(in_array($broadcast['id'], array_column($friendList, 'id'), true), 'the broadcast still shows');
+    check(!in_array($invite['id'], array_column(PingService::list($other), 'id'), true), 'another buddy never sees it');
+    check_throws(fn () => PingService::show($other, $invite['id']), HttpException::class, 'nor opens it');
+    check_throws(fn () => PingService::messages($other, $invite['id'], 0), HttpException::class);
+
+    $seen = PingService::show($friend, $invite['id']);
+    check_same([null, true], [$seen['my_response'], $seen['can_chat']], 'the invitee may chat without answering');
+    check_same(false, PingService::show($other, $broadcast['id'])['can_chat'], 'a broadcast still needs an answer');
+    PingService::postMessage($friend, $invite['id'], ['body' => 'Ναι! Στις 7 στο Κούλε;']);
+    [$msgs, $meta] = PingService::messagesWithMeta($host, $invite['id'], 0);
+    check_same([1, 2000], [count($msgs), $meta['poll_after_ms']], 'the chat polls every 2 s');
+
+    PingService::cancel($host, $invite['id']);
+    check(in_array($friend, array_map('intval', array_column(Database::fetchAll(
+        "SELECT user_id FROM notifications WHERE event_type = 'ping_cancelled' AND actor_user_id = :h", ['h' => $host]), 'user_id')), true),
+        'the invitee hears it was cancelled, even without answering');
+    check_same(true, (bool) PingService::create($host, ['message' => 'Ξανά;', 'invitee_user_id' => $friend])['id'], 'a new invite after the old one ended');
+});
+
+T::test('walk invite chat push: the people off the chat screen only, bursts coalesced, no message text', function () {
+    Config::set('push.driver', 'log');
+    $log = CITYROVA_ROOT . '/storage/push/push.log';
+    $logBefore = is_file($log) ? (string) file_get_contents($log) : null;
+    $host = make_user('icphost');
+    $friend = make_user('icpfriend');
+    GraphService::follow($friend, $host);
+    GraphService::follow($host, $friend);
+    foreach ([$host, $friend] as $u) {
+        NotificationService::registerDevice($u, ['token' => 'e2e-token-' . $u . '-' . bin2hex(random_bytes(8)), 'platform' => 'android']);
+    }
+    $invite = PingService::create($host, ['message' => 'Βόλτα;', 'invitee_user_id' => $friend]);
+    $m1 = PingService::postMessage($host, $invite['id'], ['body' => 'Μυστικό σημείο']);
+    $m2 = PingService::postMessage($host, $invite['id'], ['body' => 'Δεύτερο']);
+    check((bool) Database::fetchValue("SELECT 1 FROM jobs WHERE job = 'ping.chat_push' AND queue = 'push' AND payload_json LIKE :p", ['p' => '%"message_id":' . $m2['id'] . '%']), 'push job queued');
+
+    $lines = static function (int $from) use ($log): array {
+        clearstatcache();
+        return is_file($log) ? array_values(array_map(static fn ($l) => json_decode($l, true), array_filter(explode("\n", substr((string) file_get_contents($log), $from))))) : [];
+    };
+    clearstatcache();
+    $offset = is_file($log) ? filesize($log) : 0;
+    PingService::deliverPush($invite['id'], $m1['id']);
+    check_same([], $lines($offset), 'an older message in a burst does not push');
+    PingService::deliverPush($invite['id'], $m2['id']);
+    $sent = $lines($offset);
+    check_same([$friend], array_column($sent, 'user_id'), 'the invitee, not the sender');
+    check(!str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Μυστικό'), 'no message text');
+    check_same(['ping_message', (string) $invite['id']], [$sent[0]['data']['type'], $sent[0]['data']['ping_id']]);
+
+    PingService::messages($friend, $invite['id'], 0); // the friend opens the chat
+    $m3 = PingService::postMessage($host, $invite['id'], ['body' => 'Τρίτο']);
+    clearstatcache();
+    $offset = filesize($log);
+    PingService::deliverPush($invite['id'], $m3['id']);
+    check_same([], $lines($offset), 'no push to someone on the chat screen');
+    Database::execute("DELETE FROM jobs WHERE job = 'ping.chat_push'");
+    $logBefore === null ? @unlink($log) : file_put_contents($log, $logBefore);
 });
 
 T::test('reports: dedupe, auto-flag at three reporters, moderation removes content', function () use ($visibleIds) {

@@ -4,7 +4,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, ago } from './app.js';
+import { app, api, esc, name, show, goBack, isCurrent, isShowing, ago } from './app.js';
 import { avatar } from './profile.js';
 import { ACHIEVEMENTS } from './points.js';
 
@@ -36,6 +36,8 @@ function describe(type, data, actor) {
         case 'club_join_request': return ['👥', tr('{name} θέλει να μπει στο club σου.', p), num(data.club_id) && ['clubMembers', num(data.club_id)]];
         case 'club_join_approved': return ['👥', tr('Έγινες μέλος του club.', p), num(data.club_id) && ['club', num(data.club_id)]];
         case 'walk_ping': return ['🚶', tr('{name} ρωτά: Πάμε μια βόλτα;', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
+        case 'walk_invite': return ['🚶', tr('{name} σε καλεί για βόλτα. Πάμε;', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
+        case 'ping_message': return ['💬', tr('{name} έγραψε στη συζήτηση για τη βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_response': return ['🚶', tr('{name} απάντησε {answer} στην πρόσκλησή σου για βόλτα.', { ...p, answer: PING_ANSWER[data.status] || '' }),
             num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_cancelled': return ['🚶', tr('{name} ακύρωσε την πρόσκληση για βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
@@ -210,13 +212,47 @@ export function setUpPush(plugin, { platform, signedIn }) {
         if (signedIn()) api('/devices/push-token', { method: 'POST', body: { token: value, platform } }).catch(() => {});
     });
     Push.addListener('registrationError', () => { /* no token: the in-app list still works */ });
-    Push.addListener('pushNotificationReceived', () => { if (isCurrent('home')) loadNoteBadge(); });
+    Push.addListener('pushNotificationReceived', (n) => {
+        if (isCurrent('home')) loadNoteBadge();
+        if (signedIn()) toast(n);
+    });
     Push.addListener('pushNotificationActionPerformed', ({ notification }) => openPush(notification?.data || {}, signedIn));
     // Its own channel, private on the lock screen: names and walk titles show only once the phone is unlocked.
     Push.createChannel({
         id: 'social', name: tr('Κοινωνικά'), description: tr('Ακόλουθοι, σχόλια, βόλτες και προσκλήσεις'),
         importance: 4, visibility: 0,
     }).catch(() => {});
+}
+
+/** Pushes that say someone is waiting on you: shown in the app too, as a banner that opens them. */
+const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message']);
+
+/** A push that arrives while the app is open: a banner on top, unless its screen is already showing. */
+function toast(n) {
+    const data = n?.data || {};
+    if (!TOAST_TYPES.has(data.type) || !n.body) return;
+    const [icon, , target] = describe(data.type, data, null);
+    if (!target || isShowing(target[0], target[1])) return;
+    document.querySelector('.toast')?.remove();
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast';
+    b.setAttribute('role', 'status');
+    const i = document.createElement('span');
+    i.className = 'toast__icon';
+    i.setAttribute('aria-hidden', 'true');
+    i.textContent = icon;
+    const t = document.createElement('span');
+    t.textContent = n.body;
+    b.append(i, t);
+    const gone = setTimeout(() => b.remove(), 7000);
+    b.addEventListener('click', () => {
+        clearTimeout(gone);
+        b.remove();
+        if (num(data.notification_id)) api('/notifications/read', { method: 'POST', body: { ids: [num(data.notification_id)] } }).catch(() => {});
+        openFromPush(target);
+    });
+    document.body.append(b);
 }
 
 /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Modules\Ping;
 
 use Cityrova\Core\Database;
+use Cityrova\Core\Queue;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
@@ -16,13 +17,19 @@ use Cityrova\Modules\Social\UserCards;
 
 /**
  * «Πάμε μια βόλτα;» – a short-lived invitation that only Walking Buddies see.
- * It carries an area label, never coordinates. One active ping per user.
- * The mini chat is open to the creator and responders until expiry, readable for 24h after.
+ * It carries an area label, never coordinates. One active ping to all buddies per user.
+ * A ping can also go to one buddy (invitee_user_id): only the two of them see it, the invitee may
+ * chat at once, and there is one active invite per pair.
+ * The mini chat is open to the creator, the invitee and responders until expiry, readable for 24h after.
+ * The app polls the chat every 2 s while it is open; a push goes to the others who are not looking.
  */
 final class PingService
 {
     private const DEFAULT_TTL_MIN = 120;
     private const CHAT_READ_GRACE = 86400;
+    public const POLL_MS = 2000;
+    private const PUSH_DELAY_SECONDS = 5;
+    private const ACTIVE_SECONDS = 15;
 
     public static function create(int $userId, array $input): array
     {
@@ -31,22 +38,43 @@ final class PingService
             'area_label' => 'nullable|string|max:80',
             'city_id' => 'nullable|int',
             'duration_minutes' => 'int',
+            'invitee_user_id' => 'nullable|int',
         ]);
+        $inviteeId = !empty($data['invitee_user_id']) ? (int) $data['invitee_user_id'] : null;
+        if ($inviteeId !== null && ($inviteeId === $userId || !GraphService::areBuddies($userId, $inviteeId)
+            || !Database::fetchValue("SELECT 1 FROM users WHERE id = :id AND status = 'active'", ['id' => $inviteeId]))) {
+            throw new \Cityrova\Core\Http\ValidationException(['invitee_user_id' => __('pings.buddies_only')]);
+        }
         if (!empty($data['city_id']) && !CityService::isActive($data['city_id'])) {
             throw new \Cityrova\Core\Http\ValidationException(['city_id' => __('validation.city')]);
         }
         $minutes = max(30, min(240, (int) ($data['duration_minutes'] ?? self::DEFAULT_TTL_MIN)));
-        if (self::activeFor($userId)) {
+        if ($inviteeId === null && self::activeFor($userId)) {
             throw new HttpException(409, 'PING_ACTIVE', __('pings.already_active'));
         }
-        RateLimiter::enforce('ping-create:' . $userId, 10, 86400);
+        if ($inviteeId !== null && self::activeInvite($userId, $inviteeId)) {
+            throw new HttpException(409, 'INVITE_ACTIVE', __('pings.invite_active'));
+        }
+        RateLimiter::enforce(($inviteeId === null ? 'ping-create:' : 'ping-invite:') . $userId, $inviteeId === null ? 10 : 30, 86400);
         $cityId = $data['city_id'] ?? Database::fetchValue('SELECT city_id FROM user_profiles WHERE user_id = :u', ['u' => $userId]);
 
         $pingId = Database::insert(
-            'INSERT INTO walk_pings (user_id, city_id, area_label, message, expires_at, status, created_at)
-             VALUES (:u, :c, :a, :m, UTC_TIMESTAMP() + INTERVAL :t MINUTE, \'active\', UTC_TIMESTAMP())',
-            ['u' => $userId, 'c' => $cityId !== null ? (int) $cityId : null, 'a' => $data['area_label'] ?? null, 'm' => $data['message'], 't' => $minutes]
+            'INSERT INTO walk_pings (user_id, invitee_user_id, city_id, area_label, message, expires_at, status, created_at)
+             VALUES (:u, :i, :c, :a, :m, UTC_TIMESTAMP() + INTERVAL :t MINUTE, \'active\', UTC_TIMESTAMP())',
+            ['u' => $userId, 'i' => $inviteeId, 'c' => $cityId !== null ? (int) $cityId : null, 'a' => $data['area_label'] ?? null, 'm' => $data['message'], 't' => $minutes]
         );
+        if ($inviteeId !== null) {
+            // The invitee hears about it unless they turned walk invitations off or muted the author.
+            $wants = Database::fetchValue(
+                'SELECT 1 FROM user_privacy_settings s WHERE s.user_id = :i AND s.allow_walk_pings = 1
+                   AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :i2 AND m.muted_user_id = :u)',
+                ['i' => $inviteeId, 'i2' => $inviteeId, 'u' => $userId]
+            );
+            if ($wants) {
+                NotificationService::notify($inviteeId, 'walk_invite', $userId, ['ping_id' => $pingId]);
+            }
+            return self::show($userId, $pingId);
+        }
         // Fan-out to buddies who accept pings, in one statement.
         Database::execute(
             "INSERT INTO notifications (user_id, event_type, actor_user_id, payload_json, created_at)
@@ -66,26 +94,40 @@ final class PingService
         return self::show($userId, $pingId);
     }
 
+    /** The person's active ping to all their buddies (invites to one person are not counted). */
     public static function activeFor(int $userId): ?array
     {
         return Database::fetch(
-            'SELECT * FROM walk_pings WHERE user_id = :u AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
+            'SELECT * FROM walk_pings WHERE user_id = :u AND invitee_user_id IS NULL AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
             ['u' => $userId]
         );
     }
 
-    /** Active pings from my buddies (who still have me as a buddy, and whom I have not muted) plus my own. */
+    /** The person's active invite to this one buddy, if any. */
+    public static function activeInvite(int $userId, int $inviteeId): ?array
+    {
+        return Database::fetch(
+            'SELECT * FROM walk_pings WHERE user_id = :u AND invitee_user_id = :i AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
+            ['u' => $userId, 'i' => $inviteeId]
+        );
+    }
+
+    /**
+     * Active pings from my buddies (who still have me as a buddy, and whom I have not muted) plus my own:
+     * mine first, then invites to me alone, then the rest. An invite to someone else never shows.
+     */
     public static function list(int $viewerId): array
     {
         $rows = Database::fetchAll(
             "SELECT p.* FROM walk_pings p JOIN users u ON u.id = p.user_id AND u.status = 'active'
              WHERE p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
                AND (p.user_id = :v1 OR (
-                    EXISTS (SELECT 1 FROM user_follows a WHERE a.follower_user_id = :v2 AND a.followed_user_id = p.user_id AND a.status = 'accepted')
+                    (p.invitee_user_id IS NULL OR p.invitee_user_id = :v6)
+                AND EXISTS (SELECT 1 FROM user_follows a WHERE a.follower_user_id = :v2 AND a.followed_user_id = p.user_id AND a.status = 'accepted')
                 AND EXISTS (SELECT 1 FROM user_follows b WHERE b.follower_user_id = p.user_id AND b.followed_user_id = :v3 AND b.status = 'accepted')
                 AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :v5 AND m.muted_user_id = p.user_id)))
-             ORDER BY (p.user_id = :v4) DESC, p.id DESC LIMIT 50",
-            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId, 'v5' => $viewerId]
+             ORDER BY (p.user_id = :v4) DESC, (p.invitee_user_id <=> :v7) DESC, p.id DESC LIMIT 50",
+            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId, 'v5' => $viewerId, 'v6' => $viewerId, 'v7' => $viewerId]
         );
         return self::hydrate($rows, $viewerId);
     }
@@ -133,9 +175,14 @@ final class PingService
         if ($updated === 0) {
             throw HttpException::notFound(__('pings.not_found'));
         }
-        // Whoever said they are coming hears that it is off.
-        foreach (Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]) as $r) {
-            NotificationService::notify((int) $r['user_id'], 'ping_cancelled', $userId, ['ping_id' => $pingId]);
+        // Whoever said they are coming hears that it is off, and so does the person it was for.
+        $told = array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]), 'user_id'));
+        $invitee = Database::fetchValue('SELECT invitee_user_id FROM walk_pings WHERE id = :p', ['p' => $pingId]);
+        if ($invitee !== null) {
+            $told[] = (int) $invitee;
+        }
+        foreach (array_unique($told) as $who) {
+            NotificationService::notify($who, 'ping_cancelled', $userId, ['ping_id' => $pingId]);
         }
     }
 
@@ -171,12 +218,13 @@ final class PingService
             'SELECT id FROM walk_ping_messages WHERE ping_id = :p AND id <= :a AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 200',
             ['p' => $pingId, 'a' => $afterId]
         ), 'id')) : [];
+        self::markRead($pingId, $viewerId, $items ? end($items)['id'] : 0);
         $open = self::isOpen($ping);
         return [$items, [
             'chat_open' => $open,
             'last_id' => $items ? end($items)['id'] : null,
             'deleted_ids' => $deleted,
-            'poll_after_ms' => $open ? 5000 : null,
+            'poll_after_ms' => $open ? self::POLL_MS : null,
         ]];
     }
 
@@ -212,7 +260,64 @@ final class PingService
             'INSERT INTO walk_ping_messages (ping_id, sender_user_id, body, created_at) VALUES (:p, :u, :b, UTC_TIMESTAMP())',
             ['p' => $pingId, 'u' => $viewerId, 'b' => $data['body']]
         );
+        Queue::push('ping.chat_push', ['ping_id' => $pingId, 'message_id' => $id], 'push', self::PUSH_DELAY_SECONDS);
         return self::messages($viewerId, $pingId, $id - 1)[0];
+    }
+
+    /** Remembers that the viewer is on the chat screen now and has read up to messageId. */
+    private static function markRead(int $pingId, int $userId, int $messageId): void
+    {
+        Database::execute(
+            'INSERT INTO walk_ping_reads (ping_id, user_id, last_read_message_id, last_polled_at) VALUES (:p, :u, :m, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE last_read_message_id = GREATEST(last_read_message_id, VALUES(last_read_message_id)), last_polled_at = UTC_TIMESTAMP()',
+            ['p' => $pingId, 'u' => $userId, 'm' => $messageId]
+        );
+    }
+
+    /**
+     * Worker (ping.chat_push): push the chat's other people who are not looking at it. A burst is one
+     * push: the job fires only if its message is still the newest a few seconds later. The text names
+     * the sender, never the message.
+     */
+    public static function deliverPush(int $pingId, int $messageId): void
+    {
+        $ping = Database::fetch('SELECT * FROM walk_pings WHERE id = :id', ['id' => $pingId]);
+        if (!$ping || !self::isOpen($ping)) {
+            return;
+        }
+        $latest = (int) Database::fetchValue('SELECT MAX(id) FROM walk_ping_messages WHERE ping_id = :p AND deleted_at IS NULL', ['p' => $pingId]);
+        if ($latest !== $messageId) {
+            return;
+        }
+        $senderId = (int) Database::fetchValue('SELECT sender_user_id FROM walk_ping_messages WHERE id = :id', ['id' => $messageId]);
+        $people = array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]), 'user_id'));
+        $people[] = (int) $ping['user_id'];
+        if ($ping['invitee_user_id'] !== null) {
+            $people[] = (int) $ping['invitee_user_id'];
+        }
+        $people = array_values(array_diff(array_unique($people), [$senderId]));
+        if (!$people) {
+            return;
+        }
+        [$in, $params] = Database::in($people, 'pp');
+        $recipients = array_map('intval', array_column(Database::fetchAll(
+            "SELECT u.id FROM users u LEFT JOIN walk_ping_reads r ON r.ping_id = :p AND r.user_id = u.id
+             WHERE u.id IN ({$in}) AND u.status = 'active'
+               AND (r.user_id IS NULL OR (r.last_read_message_id < :m
+                    AND (r.last_polled_at IS NULL OR r.last_polled_at < UTC_TIMESTAMP() - INTERVAL :w SECOND)))"
+            . GraphService::notBlockedSql('u.id', $senderId),
+            $params + ['p' => $pingId, 'm' => $messageId, 'w' => self::ACTIVE_SECONDS] + GraphService::notBlockedParams($senderId)
+        ), 'id'));
+        if (!$recipients) {
+            return;
+        }
+        $sender = UserCards::one($senderId);
+        PushService::sendLocalized(
+            $recipients,
+            static fn (): string => __('push.ping_message', ['name' => $sender['display_name'] ?? 'CITYROVA']),
+            ['type' => 'ping_message', 'ping_id' => (string) $pingId, 'message_id' => (string) $messageId, 'actor_id' => (string) $senderId],
+            'ping-' . $pingId . '-chat'
+        );
     }
 
     /** Worker housekeeping: close expired pings, drop chats older than 7 days. */
@@ -222,6 +327,9 @@ final class PingService
         Database::execute(
             'DELETE m FROM walk_ping_messages m JOIN walk_pings p ON p.id = m.ping_id WHERE p.expires_at < UTC_TIMESTAMP() - INTERVAL 7 DAY'
         );
+        Database::execute(
+            'DELETE r FROM walk_ping_reads r JOIN walk_pings p ON p.id = r.ping_id WHERE p.expires_at < UTC_TIMESTAMP() - INTERVAL 7 DAY'
+        );
     }
 
     private static function isOpen(array $ping): bool
@@ -229,7 +337,7 @@ final class PingService
         return $ping['status'] === 'active' && strtotime($ping['expires_at'] . ' UTC') > time();
     }
 
-    /** Creator, or a current buddy of the creator (blocked users are never buddies). */
+    /** Creator, or a current buddy of the creator (blocked users are never buddies); an invite only its invitee. */
     private static function requireVisible(int $viewerId, int $pingId): array
     {
         $ping = Database::fetch(
@@ -237,7 +345,9 @@ final class PingService
              WHERE p.id = :id AND p.status <> 'removed'",
             ['id' => $pingId]
         );
-        if (!$ping || ((int) $ping['user_id'] !== $viewerId && !GraphService::areBuddies($viewerId, (int) $ping['user_id']))) {
+        if (!$ping || ((int) $ping['user_id'] !== $viewerId && (
+            ($ping['invitee_user_id'] !== null && (int) $ping['invitee_user_id'] !== $viewerId)
+            || !GraphService::areBuddies($viewerId, (int) $ping['user_id'])))) {
             throw HttpException::notFound(__('pings.not_found'));
         }
         return $ping;
@@ -246,7 +356,8 @@ final class PingService
     private static function requireChatAccess(int $viewerId, int $pingId): array
     {
         $ping = self::requireVisible($viewerId, $pingId);
-        if ((int) $ping['user_id'] !== $viewerId && !Database::fetchValue(
+        $isInvitee = $ping['invitee_user_id'] !== null && (int) $ping['invitee_user_id'] === $viewerId;
+        if ((int) $ping['user_id'] !== $viewerId && !$isInvitee && !Database::fetchValue(
             'SELECT 1 FROM walk_ping_responses WHERE ping_id = :p AND user_id = :u',
             ['p' => $pingId, 'u' => $viewerId]
         )) {
@@ -267,6 +378,11 @@ final class PingService
             $responses[(int) $r['ping_id']][] = $r;
         }
         $userIds = array_map(static fn ($r) => (int) $r['user_id'], $rows);
+        foreach ($rows as $r) {
+            if ($r['invitee_user_id'] !== null) {
+                $userIds[] = (int) $r['invitee_user_id'];
+            }
+        }
         foreach ($responses as $list) {
             foreach ($list as $r) {
                 $userIds[] = (int) $r['user_id'];
@@ -302,6 +418,9 @@ final class PingService
                 'expires_at' => iso8601($p['expires_at']),
                 'created_at' => iso8601($p['created_at']),
                 'is_mine' => $isMine,
+                // An invite to one person: who it is for (only its two people ever see it).
+                'invitee' => $p['invitee_user_id'] !== null ? ($cards[(int) $p['invitee_user_id']] ?? UserCards::unknown((int) $p['invitee_user_id'])) : null,
+                'can_chat' => $isMine || $mine !== null || ($p['invitee_user_id'] !== null && (int) $p['invitee_user_id'] === $viewerId),
                 'counts' => $counts,
                 'my_response' => $mine,
                 // Only the creator sees who answered.
