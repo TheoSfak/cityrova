@@ -55,6 +55,9 @@ function describe(type, data, actor) {
         case 'cowalk_accepted': return ['👣', tr('{name} επιβεβαίωσε ότι περπατήσατε μαζί.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'walk_cheer': return [CHEER[data.cheer_type] || '👏', tr('{name} σου έστειλε ένα cheer.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'live_location_shared': return ['📍', tr('{name} σου δείχνει πού περπατά τώρα.', p), ['home']];
+        case 'location_shared': return num(data.ping_id)
+            ? ['📍', tr('{name} σου δείχνει πού είναι για να βρεθείτε.', p), ['ping', num(data.ping_id)]]
+            : ['📍', tr('{name} σου δείχνει πού είναι τώρα.', p), ['friends']];
         case 'challenge_invite': return ['🏁', tr('{name} σε προσκαλεί στην πρόκληση «{title}».', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'challenge_completed': return ['🏁', tr('Ολοκλήρωσες την πρόκληση «{title}»!', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'achievement_unlocked': {
@@ -225,7 +228,7 @@ export function setUpPush(plugin, { platform, signedIn }) {
 }
 
 /** Pushes that say someone is waiting on you: shown in the app too, as a banner that opens them. */
-const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message']);
+const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared']);
 
 /** A push that arrives while the app is open: a banner on top, unless its screen is already showing. */
 function toast(n) {

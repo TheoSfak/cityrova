@@ -117,6 +117,11 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 |---|---|---|---|---|---|
 | M1 | Map → My areas, The city and Curated. Pan and zoom each. | The map draws sharply, with no white lines, and panning and pinch zoom stay smooth; the areas and routes stay on the streets they belong to. Place and street names are in the app's language (Greek names in Greek, Latin ones in English). The city map shows only areas, with no numbers and no walks' start or end. | ☐ | ☐ | |
 | M2 | The map on mobile data, not Wi-Fi. | It draws within a few seconds. Note if OpenFreeMap is slow. If the phone has no WebGL2, the older picture map appears instead: note the phone's model. | ☐ | ☐ | |
+| M3 | Outdoors, open any map and tap "Where am I" (the target button over the zoom). Walk a few steps, turn around. | A blue dot at your spot with a light circle for its accuracy, a cone the way the phone faces, and the dot follows you. The first tap asks for location if it was not allowed. | ☐ | ☐ | |
+| M4 | Two phones, two accounts that follow each other. On phone 1: Map → 📍 Friends → "Show friends where I am", pick the other, 1 hour. | Phone 2 gets a notification and a card on its Feed. Its Friends map shows phone 1's face where it is, with the distance and walking minutes, and it moves every ~10 s while phone 1 has the app open. | ☐ | ☐ | |
+| M5 | Phone 1 locks its screen for 2 minutes, then starts recording a walk with the screen locked. | While locked and not recording, phone 2 sees "Last position … min ago" (expected). Once recording, the position moves again even with phone 1 locked. | ☐ | ☐ | |
+| M6 | On phone 1, inside a privacy zone, then tap Stop on the Feed. | Inside the zone phone 2 sees "In a privacy zone". After Stop, phone 1 disappears from phone 2's map within ~10 s. | ☐ | ☐ | |
+| M7 | Phone 1 invites phone 2 for a walk (profile → "Walk with me?"). Both tap "Show where I am until we meet" in the invite, then walk towards each other. | Each sees the other on the invite's small map with the distance falling. Within ~40 m both get "You met …!" and the sharing in the invite stops by itself. | ☐ | ☐ | |
 
 ## H. Account and stability
 

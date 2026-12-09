@@ -206,7 +206,23 @@ T::test('API clubs and walk pings', function () use ($base, $auth, &$s) {
     check_same(2000, http('GET', "$base/api/v1/pings/$inviteId/messages", null, $auth('ana'))['json']['meta']['poll_after_ms']);
     check_same(404, http('GET', "$base/api/v1/pings/$inviteId", null, $auth('kim'))['status'], 'nobody else sees it');
     check_same(422, http('POST', "$base/api/v1/pings", ['message' => 'Βόλτα;', 'invitee_user_id' => $s['kim']], $auth('ana'))['status'], 'buddies only');
+
+    // Meeting up: ana shows bob where she is; kim, outside the invite, gets nothing.
+    check_same(201, http('POST', "$base/api/v1/pings/$inviteId/meet", null, $auth('ana'))['status']);
+    check_same(true, http('POST', "$base/api/v1/me/position", ['lat' => 35.3387, 'lng' => 25.1342, 'accuracy' => 8], $auth('ana'))['json']['data']['sharing']);
+    $meet = http('GET', "$base/api/v1/pings/$inviteId/meet", null, $auth('bob'))['json']['data'];
+    check_same([$s['ana'], 'live', 35.3387], [$meet['people'][0]['user']['id'] ?? null, $meet['people'][0]['state'] ?? null, $meet['people'][0]['position']['lat'] ?? null]);
+    check(in_array(http('GET', "$base/api/v1/pings/$inviteId/meet", null, $auth('kim'))['status'], [403, 404], true), 'kim cannot see the meet-up');
     check_same(200, http('DELETE', "$base/api/v1/pings/$inviteId", null, $auth('ana'))['status']);
+    check_same(false, http('POST', "$base/api/v1/me/position", ['lat' => 35.3387, 'lng' => 25.1342], $auth('ana'))['json']['data']['sharing'], 'cancelling the invite stops it');
+
+    // Sharing with friends for a while: buddies only.
+    check_same(422, http('PUT', "$base/api/v1/location-shares", ['viewer_ids' => [$s['kim']], 'minutes' => 60], $auth('ana'))['status'], 'buddies only');
+    check_same(true, http('PUT', "$base/api/v1/location-shares", ['viewer_ids' => [$s['bob']], 'minutes' => 60], $auth('ana'))['json']['data']['sharing']);
+    $shared = http('GET', "$base/api/v1/shared-locations", null, $auth('bob'));
+    check_same([$s['ana'], 10000], [$shared['json']['data'][0]['user']['id'] ?? null, $shared['json']['meta']['poll_after_ms'] ?? null]);
+    check_same([], http('GET', "$base/api/v1/shared-locations", null, $auth('kim'))['json']['data']);
+    check_same(false, http('DELETE', "$base/api/v1/location-shares", null, $auth('ana'))['json']['data']['sharing'], 'stop all');
     Database::execute("DELETE FROM jobs WHERE job = 'ping.chat_push'");
 });
 

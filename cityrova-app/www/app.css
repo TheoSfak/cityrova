@@ -874,3 +874,65 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
     .toast { animation: toast-in 0.35s ease-out; }
     @keyframes toast-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* ------------------------------------------------------------------ Stage B: where I am, for friends and meet-ups */
+
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.chip-button {
+    font: inherit; font-size: 0.9rem; font-weight: 700; border: 0; border-radius: 999px; padding: 0.45rem 0.9rem;
+    background: var(--paper); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; flex: none;
+}
+.button--small { font-size: 0.85rem; padding: 0.4rem 0.8rem; }
+.label-like { font-weight: 600; margin: 0; }
+.notice--good { border-left-color: var(--sea); }
+.share-me { width: 100%; margin-top: 0.9rem; }
+
+/* "You show where you are": always in view while a share is on, with a way to stop it. */
+.sharing-on {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-top: 0.9rem;
+    background: var(--tint-aqua, #E3F4F2); border-radius: 16px; padding: 0.7rem 0.9rem; font-size: 0.92rem;
+}
+.sharing-on > span:nth-child(2) { flex: 1 1 12rem; }
+.sharing-on__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sea); flex: none; }
+.sharing-on__acts { display: flex; gap: 0.9rem; margin-left: auto; }
+.sharing-on .link { color: var(--ink); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+    .sharing-on__dot { animation: me-pulse 2.4s ease-out infinite; }
+}
+
+/* A friend on the map: their face in a ring, the name under it. */
+.friend-pin { position: relative; }
+.friend-pin__face {
+    position: absolute; inset: 0; width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
+    display: grid; place-items: center; background: var(--bougainvillea); color: #fff; font-weight: 700; font-size: 1.1rem;
+    border: 3px solid #fff; box-shadow: 0 2px 8px rgba(20, 50, 74, 0.35);
+}
+.friend-pin__name {
+    position: absolute; top: 46px; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(255, 255, 255, 0.95); color: var(--ink); font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 0.05rem 0.45rem;
+    box-shadow: 0 1px 3px rgba(20, 50, 74, 0.25);
+}
+.friend-pin--stale .friend-pin__face { filter: grayscale(1); opacity: 0.7; }
+
+.out-list { margin-top: 0.9rem; }
+.out-item { flex-wrap: wrap; }
+.out-item__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; width: 100%; }
+.people li .out-item__acts button { margin-left: 0; }
+
+/* The Feed's "out now": a friend showing where they are, with the map and "I'm coming too". */
+.out-card { flex-wrap: wrap; cursor: default; background: linear-gradient(135deg, var(--sea), #2A9AA8); }
+.out-card > span:nth-child(2) { flex: 1 1 10rem; }
+.out-card__acts { display: flex; gap: 0.5rem; margin-left: auto; }
+.out-card__acts button {
+    font: inherit; font-size: 0.88rem; font-weight: 700; border: 0; border-radius: 999px; padding: 0.4rem 0.8rem; cursor: pointer;
+}
+.out-card__go { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.out-card__join { background: #fff; color: var(--ink); }
+.live-card__join {
+    margin-top: 0.8rem; font: inherit; font-weight: 700; font-size: 0.92rem; border: 0; border-radius: 999px;
+    padding: 0.5rem 1rem; background: var(--lemon); color: var(--ink); cursor: pointer;
+}
+
+.meet { margin-top: 1.2rem; }
+.meet .people { margin-top: 0.7rem; }
+.out-card .mini-avatar { background: var(--bougainvillea); box-shadow: 0 0 0 2px #fff; }

@@ -72,7 +72,7 @@ gradlew.bat bundleRelease
 
 | Data | Collected | Shared | Purpose | Optional | Notes |
 |---|---|---|---|---|---|
-| Precise location | Yes | No | App functionality (walk recording, routes, live location sharing) | Yes (only when you record a walk) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out. Live location sharing (0.8) is off by default, per walk, to chosen Walking Buddies only: their latest point rounded to ~11 m, nothing inside privacy zones, ends with the walk |
+| Precise location | Yes | No | App functionality (walk recording, routes, live location sharing, "Show where I am") | Yes (only when you record a walk or choose to show friends where you are) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out. Live location sharing (0.8) is off by default, per walk, to chosen Walking Buddies only: their latest point rounded to ~11 m, nothing inside privacy zones, ends with the walk. "Show where I am" (0.9.3) is off by default, to chosen Walking Buddies for a set time or to a walk invite's people until they meet; only the latest position is kept, while sharing, and deleted when it stops |
 | Email address | Yes | No | Account management, communications | No | |
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |

@@ -10,7 +10,7 @@ function bindBack(view) {
 }
 
 /** A sheet over the screen: returns it with close(). */
-function sheet(html) {
+export function sheet(html) {
     document.querySelector('.sheet')?.remove();
     const el = document.createElement('div');
     el.className = 'sheet';

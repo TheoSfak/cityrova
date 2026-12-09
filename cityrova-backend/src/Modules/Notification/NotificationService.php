@@ -23,7 +23,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
-        'live_location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
+        'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
     ];
 
     public const PUSH_TYPES = [
@@ -32,7 +32,7 @@ final class NotificationService
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
-        'live_location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
+        'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void

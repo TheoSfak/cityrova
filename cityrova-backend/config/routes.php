@@ -11,6 +11,7 @@ use Cityrova\Api\V1\EventController;
 use Cityrova\Api\V1\MapController;
 use Cityrova\Api\V1\MediaController as ApiMediaController;
 use Cityrova\Api\V1\LiveLocationController;
+use Cityrova\Api\V1\LocationShareController;
 use Cityrova\Api\V1\MessageController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
@@ -223,6 +224,17 @@ return static function (Router $r): void {
             $r->get('/live-locations', [LiveLocationController::class, 'index']);
             $r->get('/live-locations/{id:\d+}', [LiveLocationController::class, 'show']);
             $r->delete('/live-locations/{id:\d+}', [LiveLocationController::class, 'dismiss']);
+
+            // "Show where I am" outside a walk (Stage B): to friends for a while, or to an invite's people until they meet
+            $r->get('/location-shares', [LocationShareController::class, 'mine']);
+            $r->put('/location-shares', [LocationShareController::class, 'share']);
+            $r->delete('/location-shares', [LocationShareController::class, 'stopAll']);
+            $r->post('/me/position', [LocationShareController::class, 'report']);
+            $r->get('/shared-locations', [LocationShareController::class, 'index']);
+            $r->delete('/shared-locations/{userId:\d+}', [LocationShareController::class, 'dismiss']);
+            $r->get('/pings/{id:\d+}/meet', [LocationShareController::class, 'meet']);
+            $r->post('/pings/{id:\d+}/meet', [LocationShareController::class, 'startMeet']);
+            $r->delete('/pings/{id:\d+}/meet', [LocationShareController::class, 'stopMeet']);
 
             // Challenges (Phase 8)
             $r->get('/challenges', [ChallengeController::class, 'index']);

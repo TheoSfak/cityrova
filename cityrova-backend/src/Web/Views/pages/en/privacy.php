@@ -5,10 +5,10 @@ $privacyEmail = config('app.privacy_email');
 $grace = (int) config('auth.deletion_grace_days', 14);
 ?>
 <h1>Privacy Policy</h1>
-<p class="lede">CITYROVA is a social network for walking. To work it needs some of your personal data, including your location while you record a walk. Here we explain what we collect, why, who sees it and how you delete it.</p>
+<p class="lede">CITYROVA is a social network for walking. To work it needs some of your personal data, including your location while you record a walk, or while you choose to show friends where you are. Here we explain what we collect, why, who sees it and how you delete it.</p>
 
 <div class="callout">
-    <p><strong>In short:</strong> your exact real-time location is never public; only the buddies you pick see it, on a walk where you turn it on. Your routes stay private until you choose to publish them. The start and end of every route are hidden automatically. We do not sell your data.</p>
+    <p><strong>In short:</strong> your exact real-time location is never public; only the buddies you pick see it, and only when you turn it on, for a walk or for a set time. Your routes stay private until you choose to publish them. The start and end of every route are hidden automatically. We do not sell your data.</p>
 </div>
 
 <h2>1. Who is responsible</h2>
@@ -21,7 +21,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <tr><td>Account</td><td>Email, password (only as an encrypted hash), Google identifier if you sign in with Google</td><td>Signing in and account security</td></tr>
     <tr><td>Profile</td><td>Username, display name, bio, city, profile photo</td><td>So your friends can find and recognise you</td></tr>
     <tr><td>Date of birth</td><td>Only to confirm you are 18+. Never shown to anyone</td><td>The service's age limit</td></tr>
-    <tr><td>Location (GPS)</td><td>GPS points only while you record a walk you started</td><td>Recording the route, distance, pace, personal map</td></tr>
+    <tr><td>Location (GPS)</td><td>GPS points only while you record a walk you started; your latest position only while you show friends where you are</td><td>Recording the route, distance, pace, personal map; showing the people you picked where you are</td></tr>
     <tr><td>Social content</td><td>Posts, comments, reactions, photos, group walk chat messages, direct messages</td><td>Running the social network</td></tr>
     <tr><td>Challenges</td><td>Which challenges you take part in and your progress (distance, walks, minutes or days), worked out from your walks</td><td>Running challenges and their leaderboards</td></tr>
     <tr><td>Technical data</td><td>IP address, device type, notification token, app language</td><td>Security, preventing abuse, sending notifications</td></tr>
@@ -31,9 +31,10 @@ $grace = (int) config('auth.deletion_grace_days', 14);
 
 <h2>3. How we protect your location</h2>
 <ul>
-    <li>GPS runs only during a walk you started, with a visible notification on your phone. It stops as soon as you press "Finish" or "Cancel".</li>
+    <li>GPS runs only during a walk you started, with a visible notification on your phone. It stops as soon as you press "Finish" or "Cancel". While the app is open it also reads your position to show it on its maps; that stays on your phone, unless you are showing friends where you are (below).</li>
     <li>There is no public live location. Live Cheers show your buddies only that you are walking and how far you have gone.</li>
     <li><strong>Live location sharing</strong> is off by default. You turn it on for one walk, for the Walking Buddies you pick. They see your latest position, rounded to about 10 metres, not your route. While you are inside a privacy zone they see nothing. Sharing stops when you turn it off or the walk ends, and we keep no separate copy of your position.</li>
+    <li><strong>"Show where I am"</strong> is off by default too. You pick Walking Buddies and a time, from 15 minutes to the end of the day, or, in a walk invite, you show its people where you are for an hour or until you meet. Your phone sends its position only while you share and only while the app is open or you record a walk. We keep only your latest position, show it rounded to about 10 metres, show nothing while you are inside a privacy zone, and delete it as soon as you share with nobody. Sharing stops when you stop it, when the time runs out, when you meet, when the invite ends, or if either of you blocks the other.</li>
     <li>Every route is private by default. It becomes visible only if you publish it, and only to the audience you choose.</li>
     <li>Before anything is published we automatically remove the start and end of the route, and the parts inside your privacy zones (for example home or work).</li>
     <li>The city activity map is aggregated: it shows only areas where at least 5 different people walked, at least 24 hours later, and nobody can see individual routes.</li>

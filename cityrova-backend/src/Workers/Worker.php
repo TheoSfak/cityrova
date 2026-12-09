@@ -101,6 +101,7 @@ final class Worker
         EventService::housekeeping();
         WalkSessionService::housekeeping();
         \Cityrova\Modules\Walk\LiveLocationService::housekeeping();
+        \Cityrova\Modules\Walk\LocationShareService::housekeeping();
         \Cityrova\Modules\Challenge\ChallengeService::housekeeping();
         ExportService::purge();
         \Cityrova\Modules\Notification\NotificationService::housekeeping();

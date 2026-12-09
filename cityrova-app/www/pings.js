@@ -9,6 +9,7 @@ import { tr } from './i18n.js';
 import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions } from './app.js';
 import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
+import { meetSection } from './whereabouts.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = () => app.querySelector('[data-back]')?.addEventListener('click', () => goBack('home'));
@@ -200,12 +201,13 @@ export async function viewPing(id) {
     if (!isCurrent('ping')) return;
     app.innerHTML = `${backButton}
         <div id="head"></div>
+        <div id="meet"></div>
         <h2 class="section-title">${tr('Συζήτηση')}</h2>
         <div id="chat"></div>
         <p class="error" id="err" role="alert"></p>`;
     back();
     const err = app.querySelector('#err');
-    const state = { chatTimer: null, headTimer: null, chatShown: null, closeChat: null };
+    const state = { chatTimer: null, headTimer: null, chatShown: null, closeChat: null, meet: null };
     onLeave(() => { clearTimeout(state.chatTimer); clearTimeout(state.headTimer); });
 
     const drawHead = () => {
@@ -277,6 +279,8 @@ export async function viewPing(id) {
     // The chat is for the author, the invitee and those who answered; it is redrawn only when that changes.
     const drawChat = () => {
         const can = p.can_chat ?? (p.is_mine || !!p.my_response);
+        // The meet-up map is for the same people as the chat.
+        if (can && !state.meet) state.meet = meetSection(app.querySelector('#meet'), id);
         if (can && state.chatShown) {
             if (!isOpen(p)) state.closeChat?.();
             return;

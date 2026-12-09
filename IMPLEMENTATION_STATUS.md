@@ -2640,3 +2640,34 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Not on a real phone. Push (and so the in-app banner) was not seen arriving: the local server has no Firebase credentials and no worker running.
 - No "is typing" indicator; no invite button inside a direct-message thread.
 - The release build was not rebuilt; the next Play upload needs a new versionCode.
+
+## After launch: Stage B, "Show where I am" to friends and to meet up ✅ (server tested; seen on the Android emulator; not yet on a real phone)
+
+**Why:** the second stage of the owner's plan to make the app livelier: seeing each other on the map to meet up, showing chosen friends where you are for a while, and seeing who is out now.
+
+**What changed**
+- **Location shares outside a walk.** New `location_shares` (owner, viewer, optional `ping_id`, `expires_at`, `ended_reason`) and `user_positions` (one row per person, the latest position only), migration `0020_location_shares.sql`. `LocationShareService`:
+  - **To friends:** `PUT /location-shares {viewer_ids, minutes}` (Walking Buddies only, up to 10, 15 minutes to 12 hours; `[]` stops), `GET /location-shares` (what I share), `DELETE /location-shares` (stop everything). Viewers: `GET /shared-locations`, and `DELETE /shared-locations/{userId}` to hide one.
+  - **To meet up in a walk invite:** `GET|POST|DELETE /pings/{id}/meet`. Open to the invite's chat people; shares go to its other people who are buddies, for an hour. People who answer later are added. When two people sharing with each other in the same invite are within 40 m (both fixes fresh and within 50 m accuracy), both shares end as `met`, and the invite says "You met …!".
+  - **The position:** `POST /me/position {lat, lng, accuracy}`, every 10 s while sharing. It is stored only while the person shares with someone, and deleted when they stop, when the last share ends, or by housekeeping. Viewers get the freshest of it and a recorded walk's latest point, rounded to 4 decimals, nothing over 75 m accuracy, nothing inside a privacy zone, and "last seen" after 3 minutes.
+  - **Endings:** stop, hide, time up, met, invite cancelled or ended, answer taken back, a block either way (also forgets the position), no longer buddies (nothing shown). Account deletion removes them; the export lists them (with whom, when, how it ended) with no positions.
+  - New notification `location_shared` (pushed): "{name} is showing you where they are now" opens Friends on the map; for a meet-up it opens the invite.
+- **App** (`whereabouts.js`):
+  - **Sending:** while sharing and on screen, the phone watches its position and sends it every 10 s (and resends a recent fix while standing still). It stops when the app leaves the screen, when the server says sharing is over, and on sign-out. A recorded walk keeps the position fresh in the background, since its points are used too.
+  - **Friends on the map** (Map → 📍 Friends): my share (with Edit and Stop) or "Show friends where I am"; the map with each friend's face and name; a list with "Now · 760 m · ~10 min on foot", "🙋 I'm coming too" (opens an invite to them), Message and Hide. Friends sharing a walk show there too.
+  - **The sheet:** pick buddies and 15 minutes, 1 hour, 3 hours or until tonight; asks for location if needed.
+  - **Feed:** a reminder while I share (with Stop), cards for friends showing where they are (Map, I'm coming too), and "I'm coming too" on the walking-now cheer cards.
+  - **Invite screen:** a "Meeting up" part: "Show where I am until we meet", then a small map with the others, how far they are, and "You met …!" at the end. A banner says so on any screen when your own phone notices.
+  - "Where am I" on a map now tells the screen its position, so these screens show distances from you (computed on the phone).
+- **Privacy policy** (both languages): the GPS row, the summary and a new "Show where I am" item. Play's Data safety notes and five phone-test rows (M3–M7) are updated.
+
+**Checks**
+- Full server suite: 204 passed, 0 failed. `npm run check` passes. New `LocationSharesTest` (4 tests): buddies only, durations, rounding, nothing stored unless sharing, zones, stale, hide, expiry and housekeeping, a recorded walk's newer point, unfollow and block, the meet-up both ways and "met" at 20 m (not at 200 m), cancel, a broadcast with later answers and taken-back answers, export without positions, account deletion. Over HTTP: the meet-up, an outsider refused, cancelling stops it, friends sharing buddies only. The access audit covers the new routes.
+- Emulator (Pixel 8, debug build, English, two `[DEV]` buddies made by the test helper and removed after): the share sheet; the phone sending its position (one stored row); the other's pin and "760 m · ~10 min on foot"; the Feed cards; "I'm coming too" opening an invite to that person; the invite's meet-up map at 250 m and "You met" at ~20 m with both shares ended; Stop removing the stored position and the phone no longer sending; both notifications opening the right screen.
+- The XAMPP copy is deployed and migrated.
+
+**Not done / known gaps**
+- Not on a real phone; push for `location_shared` not seen arriving (no Firebase locally).
+- With the app closed and no walk recording, the position is not sent, so friends see "last seen". Sharing in the background without a walk would need its own foreground service and a new Play declaration.
+- "Who's walking now" still shows only walks with Live Cheers on, as before, now with "I'm coming too".
+- The release build was not rebuilt; the next Play upload needs versionCode 12.

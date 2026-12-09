@@ -18,6 +18,7 @@ import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubC
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock } from './points.js';
+import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 
 const VERSION = '0.9';
 
@@ -147,6 +148,7 @@ async function refresh() {
 function signOut(arg) {
     store.tokens = null;
     forgetMe();
+    stopSending();
     Recorder?.setToken({ token: null });
     show('login', arg);
 }
@@ -168,7 +170,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile',
-    messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
+    friends: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
 /**
@@ -232,7 +234,7 @@ function render(view, arg, tab) {
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
-        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements,
+        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, friends: viewFriends,
     })[view](arg);
     window.scrollTo(0, 0);
     bootDone();
@@ -382,6 +384,7 @@ async function signedIn(tokens) {
 /** The first screen once signed in: a link waiting to open, else Feed. */
 /** After signing in or at launch: a tapped push first, then a shared link, else the Feed. */
 async function openStart() {
+    loadSharing();
     if (await startPush()) return;
     if (!openPendingLink()) show('home');
 }
@@ -765,6 +768,7 @@ function viewHome() {
             <button type="button" data-go="events"><span class="quick__icon quick__icon--aegean">${ICON.group}</span>${tr('Ομαδικές')}</button>
         </nav>
         <section id="pings" class="pings"></section>
+        <section id="out" class="following" aria-label="${tr('Σου δείχνουν πού είναι')}"></section>
         <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
         <section id="live" class="live" aria-label="${tr('Περπατούν τώρα')}"></section>
         <section id="tags" aria-label="${tr('Προσκλήσεις συνοδοιπόρου')}"></section>
@@ -786,10 +790,11 @@ function viewHome() {
     let timer = null;
     const pollLive = async () => {
         try {
-            const [r, shared] = await Promise.all([api('/live-walks'), api('/live-locations').catch(() => null)]);
+            const [r, shared, out] = await Promise.all([api('/live-walks'), api('/live-locations').catch(() => null), api('/shared-locations').catch(() => null)]);
             if (current !== 'home') return;
             renderLive(r.data);
             if (shared) renderFollowing(shared.data);
+            if (out) renderOut(out.data);
             loadNoteBadge();
             timer = setTimeout(pollLive, r.meta?.poll_after_ms || 30000);
         } catch { if (current === 'home') timer = setTimeout(pollLive, 60000); }
@@ -815,7 +820,12 @@ function renderLive(walks) {
                     `<button type="button" data-cheer="${type}" ${w.can_cheer ? '' : 'disabled'} aria-label="${label}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
             </div>
             ${w.can_cheer ? '' : `<p class="muted small">${w.my_cheers ? tr('Το cheer σου στάλθηκε.') : ''}</p>`}
+            <button type="button" class="live-card__join" data-join>🙋 ${tr('Έρχομαι κι εγώ')}</button>
         </article>`).join('');
+    box.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => {
+        const w = walks.find((x) => x.session_id === Number(b.closest('[data-session]').dataset.session));
+        if (w) show('pingNew', { to: w.walker });
+    }));
     box.querySelectorAll('[data-cheer]').forEach((b) => b.addEventListener('click', async () => {
         const card = b.closest('[data-session]');
         card.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; });
@@ -1681,6 +1691,14 @@ async function locationAllowed() {
     return p?.state === 'granted';
 }
 
+/** Asks for the location when it is not allowed yet (the phone's own prompt); true once it is. */
+async function askLocation() {
+    if (await locationAllowed()) return true;
+    if (Recorder) return (await Recorder.requestPermissions({ permissions: ['location'] }).catch(() => null))?.location === 'granted';
+    if (!navigator.geolocation) return false;
+    return new Promise((ok) => navigator.geolocation.getCurrentPosition(() => ok(true), (e) => ok(e.code !== 1), { timeout: 15000 }));
+}
+
 /**
  * "Where am I" on a map: a button over the zoom buttons, and a blue dot with the accuracy around it and, when
  * the phone has a compass, a cone the way it faces. It follows the phone while the map is open. The position
@@ -1736,6 +1754,8 @@ function locateMe(map) {
         const h = pos.coords.heading;
         if (h !== null && h !== undefined && !Number.isNaN(h) && (pos.coords.speed ?? 0) > 0.5) facing({ alpha: 360 - h });
         button.setAttribute('aria-pressed', 'true');
+        // Screens that show how far others are listen for this.
+        map.fire('locatefix', { fix: { lat: at[0], lng: at[1] } });
         if (centre) {
             centre = false;
             map.setView(at, Math.max(map.getZoom() || 0, 16));
@@ -1807,7 +1827,8 @@ function fitTo(map, bounds, center) {
 async function viewMap() {
     const seg = mapState.seg;
     app.innerHTML = `
-        <h1>${tr('Χάρτης')}</h1>
+        <div class="title-row"><h1>${tr('Χάρτης')}</h1>
+            <button type="button" class="chip-button" data-friends>📍 ${tr('Φίλοι')}</button></div>
         <div class="segments" role="tablist">
             ${[['me', tr('Οι περιοχές μου')], ['city', tr('Η πόλη')], ['curated', tr('Επιλεγμένες')]].map(([k, t]) =>
                 `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === seg}">${t}</button>`).join('')}
@@ -1816,6 +1837,7 @@ async function viewMap() {
         <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
         <div id="map-body"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
     app.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => { mapState.seg = b.dataset.seg; show('map'); }));
+    app.querySelector('[data-friends]').addEventListener('click', () => show('friends'));
     try {
         if (seg !== 'me') {
             cities ??= (await api('/cities')).data;
@@ -2390,7 +2412,7 @@ function viewSettings() {
 
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
-    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing,
+    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
 };
 
 // ------------------------------------------------------------------ boot

@@ -205,6 +205,9 @@ final class ExportService
             ),
             'walk_pings' => Database::fetchAll('SELECT p.message, p.area_label, p.status, p.created_at, p.expires_at, i.username AS invited_username
                  FROM walk_pings p LEFT JOIN user_profiles i ON i.user_id = p.invitee_user_id WHERE p.user_id = :u ORDER BY p.id', $u),
+            // "Show where I am" shares: with whom and when. Positions are not kept, so there are none to export.
+            'location_shares' => Database::fetchAll('SELECT v.username AS shared_with, l.ping_id, l.created_at, l.expires_at, l.ended_at, l.ended_reason
+                 FROM location_shares l LEFT JOIN user_profiles v ON v.user_id = l.viewer_user_id WHERE l.owner_user_id = :u ORDER BY l.id', $u),
             'walk_ping_messages' => Database::fetchAll('SELECT ping_id, body, created_at FROM walk_ping_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'walk_events_organized' => Database::fetchAll(
                 'SELECT id, title, description, visibility, status, meeting_point_label, meeting_lat, meeting_lng, starts_at, ends_at,

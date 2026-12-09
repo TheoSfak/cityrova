@@ -73,6 +73,7 @@ const AUDIT_ALLOW = [
     'GET /api/v1/clubs/{id}' => 'a club card is public (private clubs hide posts and members, tested here)',
     'POST /api/v1/clubs/{id}/join' => 'joining is the public action; a private club turns it into a request',
     'DELETE /api/v1/clubs/{id}/membership' => "the caller's own membership",
+    'DELETE /api/v1/shared-locations/{userId}' => "ends only shares to the caller (no-op for anyone else)",
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
@@ -173,6 +174,9 @@ function audit_matrix(array $o): array
         ['B', 'GET', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', null],
         ['B', 'POST', '/api/v1/pings/{id}/messages', '/api/v1/pings/' . $v('G') . '/messages', ['body' => 'x']],
         ['B', 'DELETE', '/api/v1/pings/{id}/messages/{messageId}', '/api/v1/pings/' . $v('G') . '/messages/' . $v('GM'), null],
+        ['B', 'GET', '/api/v1/pings/{id}/meet', '/api/v1/pings/' . $v('G') . '/meet', null],
+        ['B', 'POST', '/api/v1/pings/{id}/meet', '/api/v1/pings/' . $v('G') . '/meet', null],
+        ['B', 'DELETE', '/api/v1/pings/{id}/meet', '/api/v1/pings/' . $v('G') . '/meet', null],
         // Private group walk.
         ['B', 'GET', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), null],
         ['B', 'PATCH', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), ['title' => 'hacked walk']],
@@ -388,6 +392,7 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     // The allowlisted DELETEs answer for anyone but touch only the caller's own rows (fingerprint below).
     $mark = audit_fingerprint($o);
     http('DELETE', "$base/api/v1/live-locations/{$o['LS']}", null, ['Authorization' => 'Bearer ' . $tok['B']]);
+    http('DELETE', "$base/api/v1/shared-locations/{$o['A']}", null, ['Authorization' => 'Bearer ' . $tok['B']]);
     http('DELETE', "$base/api/v1/challenges/{$o['CH']}/participation", null, ['Authorization' => 'Bearer ' . $tok['B']]);
     check_same($mark, audit_fingerprint($o), 'own-row DELETEs by a stranger change nothing of A\'s');
 });

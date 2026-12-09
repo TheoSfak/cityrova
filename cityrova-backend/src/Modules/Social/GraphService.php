@@ -161,6 +161,7 @@ final class GraphService
         CompanionService::forgetBetween($userId, $targetId);
         // So does any live location either was sharing with the other.
         \Cityrova\Modules\Walk\LiveLocationService::endBetween($userId, $targetId);
+        \Cityrova\Modules\Walk\LocationShareService::endBetween($userId, $targetId);
     }
 
     public static function unblock(int $userId, int $targetId): void

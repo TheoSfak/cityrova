@@ -184,6 +184,7 @@ final class AccountDeletionService
         // Phase 8: conversations (with both sides' photos), live location shares and challenges.
         \Cityrova\Modules\Message\DirectMessageService::purgeUser($userId);
         Database::execute('DELETE FROM live_location_shares WHERE owner_user_id = :u1 OR viewer_user_id = :u2', ['u1' => $userId, 'u2' => $userId]);
+        \Cityrova\Modules\Walk\LocationShareService::purgeUser($userId);
         \Cityrova\Modules\Challenge\ChallengeService::purgeUser($userId);
         // Points ledger and achievements: the only deletion the append-only ledger allows.
         \Cityrova\Modules\Points\PointsService::purgeUser($userId);

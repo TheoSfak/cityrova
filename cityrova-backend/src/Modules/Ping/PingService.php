@@ -6,6 +6,7 @@ namespace Cityrova\Modules\Ping;
 
 use Cityrova\Core\Database;
 use Cityrova\Core\Queue;
+use Cityrova\Modules\Walk\LocationShareService;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
@@ -152,6 +153,10 @@ final class PingService
         }
         if ($status === 'none') {
             Database::execute('DELETE FROM walk_ping_responses WHERE ping_id = :p AND user_id = :u', ['p' => $pingId, 'u' => $viewerId]);
+            // Leaving the invite also ends any "where I am" shares with its people.
+            if ($ping['invitee_user_id'] === null || (int) $ping['invitee_user_id'] !== $viewerId) {
+                LocationShareService::endForPingUser($pingId, $viewerId);
+            }
         } else {
             $changed = Database::execute(
                 'INSERT INTO walk_ping_responses (ping_id, user_id, status, created_at, updated_at)
@@ -175,6 +180,7 @@ final class PingService
         if ($updated === 0) {
             throw HttpException::notFound(__('pings.not_found'));
         }
+        LocationShareService::endForPing($pingId);
         // Whoever said they are coming hears that it is off, and so does the person it was for.
         $told = array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]), 'user_id'));
         $invitee = Database::fetchValue('SELECT invitee_user_id FROM walk_pings WHERE id = :p', ['p' => $pingId]);
@@ -290,12 +296,7 @@ final class PingService
             return;
         }
         $senderId = (int) Database::fetchValue('SELECT sender_user_id FROM walk_ping_messages WHERE id = :id', ['id' => $messageId]);
-        $people = array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => $pingId]), 'user_id'));
-        $people[] = (int) $ping['user_id'];
-        if ($ping['invitee_user_id'] !== null) {
-            $people[] = (int) $ping['invitee_user_id'];
-        }
-        $people = array_values(array_diff(array_unique($people), [$senderId]));
+        $people = array_values(array_diff(self::people($ping), [$senderId]));
         if (!$people) {
             return;
         }
@@ -330,6 +331,27 @@ final class PingService
         Database::execute(
             'DELETE r FROM walk_ping_reads r JOIN walk_pings p ON p.id = r.ping_id WHERE p.expires_at < UTC_TIMESTAMP() - INTERVAL 7 DAY'
         );
+    }
+
+    /**
+     * For the meet-up map: the ping (403/404 unless the viewer may use its chat), whether it is still open,
+     * and its people: the author, the invitee and whoever answered.
+     */
+    public static function meetContext(int $viewerId, int $pingId): array
+    {
+        $ping = self::requireChatAccess($viewerId, $pingId);
+        return [$ping, self::isOpen($ping), self::people($ping)];
+    }
+
+    /** The author, the invitee (if any) and everyone who answered. */
+    private static function people(array $ping): array
+    {
+        $people = array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM walk_ping_responses WHERE ping_id = :p', ['p' => (int) $ping['id']]), 'user_id'));
+        $people[] = (int) $ping['user_id'];
+        if ($ping['invitee_user_id'] !== null) {
+            $people[] = (int) $ping['invitee_user_id'];
+        }
+        return array_values(array_unique($people));
     }
 
     private static function isOpen(array $ping): bool
