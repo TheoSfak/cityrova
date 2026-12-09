@@ -2831,3 +2831,14 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - Maria's own profile showed "My tours" with "New tour".
 - The local web page showed the list.
 - Released as 0.9.7 (versionCode 16) to Play internal testing on 2026-12-09.
+
+## After launch: Help page and Google Analytics ✅ (server tested; banner checked in a local browser)
+- **Help** (`/help`, el/en): new sections for walking tours, drawn routes and achievements. The "Who sees where I am" answer now covers "Show friends where I am".
+- **Google Analytics 4, website only, with consent:**
+  - The measurement ID is saved in Admin → Settings → "Στατιστικά επισκεψιμότητας" (`Analytics`, `app_settings` `analytics.ga_id`, G- IDs only). Empty turns it off.
+  - With an ID set, public pages show a cookie banner with equal Accept/Reject buttons, plus "Cookie settings" in the footer.
+  - `analytics.js` loads gtag only after Accept. It reports the address without its query string (only `?lang=` is kept), with Google signals and ad personalisation off. Reject after Accept removes the `_ga` cookies.
+  - The tag is never on `/admin`, `/reset-password`, `/verify-email` or `/account-deletion`. The CSP admits the Google hosts only on pages that may load it.
+  - The privacy policy (el/en) gains "Website statistics", consent as the legal basis, and 14 months' retention.
+- **GA4 property** "CITYROVA" (id 568642180) in the "ready2play" account, web stream cityrova.gr, measurement ID G-FYKVGE9QQ1. Event retention is 14 months; Google signals is off.
+- **Checks:** `AnalyticsTest` (4 tests), full suite 220/220.

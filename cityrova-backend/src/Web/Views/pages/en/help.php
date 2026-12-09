@@ -10,7 +10,10 @@ $support = config('app.support_email');
             <ul class="topic-chips" aria-label="Topics">
                 <li><a href="#start"><span aria-hidden="true">🚀</span> Getting started</a></li>
                 <li><a href="#walks"><span aria-hidden="true">🚶</span> Walks</a></li>
+                <li><a href="#tours"><span aria-hidden="true">🎧</span> Walking tours</a></li>
+                <li><a href="#routes"><span aria-hidden="true">✏️</span> Routes</a></li>
                 <li><a href="#people"><span aria-hidden="true">🤝</span> People</a></li>
+                <li><a href="#achievements"><span aria-hidden="true">🏅</span> Achievements</a></li>
                 <li><a href="#account"><span aria-hidden="true">⚙️</span> Your account</a></li>
             </ul>
         </div>
@@ -75,11 +78,57 @@ $support = config('app.support_email');
             </details>
             <details>
                 <summary>Who sees where I am right now?</summary>
-                <p>Nobody, unless you turn on live location during a walk. Then only the buddies you pick see you, and sharing stops when the walk ends.</p>
+                <p>Nobody, unless you turn it on. On the Map, “Friends on the map” → “Show friends where I am” shows where you are, rounded, only to the Walking Buddies you pick and for as long as you choose: 15 minutes, 1 hour, 3 hours or until tonight. Inside your privacy zones you are not shown. You can stop sharing whenever you like. Live location during a walk stops when the walk ends.</p>
             </details>
             <details>
                 <summary>How do I join a group walk?</summary>
                 <p>Find it in Discover, open it and tap “Join”. If the organiser approves requests, you are in once they accept. Then you see the exact meeting point and the walk’s chat.</p>
+            </details>
+            </div>
+        </section>
+        <section class="qa-group" id="tours" aria-labelledby="tours-title">
+            <div class="qa-group__head">
+                <span class="tile__icon" aria-hidden="true">🎧</span>
+                <h2 id="tours-title">Walking tours</h2>
+                <p>Walks with stops by verified guides.</p>
+            </div>
+            <div class="faq">
+            <details>
+                <summary>What are walking tours?</summary>
+                <p>Routes with stops put together by a verified guide. Each stop has a story with text, photos or audio. Find them on Discover, under “Walking tours”, and on each guide’s profile.</p>
+            </details>
+            <details>
+                <summary>How do I walk a tour?</summary>
+                <p>Open it and tap to start. The app records your walk, and each stop opens as soon as you get there, within about 30 metres. The next stop always shows at the top of the screen.</p>
+            </details>
+            <details>
+                <summary>How do I become a guide?</summary>
+                <p>Guides are verified by the CITYROVA team. Write to us at <a href="mailto:<?= e($support) ?>"><?= e($support) ?></a> with a few words about yourself and your city. Once verified, your profile shows the “Verified guide” badge.</p>
+            </details>
+            <details>
+                <summary>How do I make a tour?</summary>
+                <p>As a guide, tap “＋ New tour” on your profile and pick a route you have drawn. Tap on the route to add stops and write their stories. Until you publish it, it stays a draft that only you can see. Your published tours show on your profile and on your page at cityrova.gr.</p>
+            </details>
+            </div>
+        </section>
+        <section class="qa-group" id="routes" aria-labelledby="routes-title">
+            <div class="qa-group__head">
+                <span class="tile__icon" aria-hidden="true">✏️</span>
+                <h2 id="routes-title">Routes</h2>
+                <p>Draw, share and walk routes.</p>
+            </div>
+            <div class="faq">
+            <details>
+                <summary>How do I draw a route?</summary>
+                <p>On the Map, tap “Routes”, then “Draw a route”. Tap the points on the map you want to pass through. You see the distance and how long it will take.</p>
+            </details>
+            <details>
+                <summary>What does “Walk it” do?</summary>
+                <p>It starts a walk along the route, with its line on the map. When you finish, your time goes on the route’s leaderboard. You can take your time off the leaderboard whenever you like.</p>
+            </details>
+            <details>
+                <summary>How do I challenge friends?</summary>
+                <p>Open the route and tap “Challenge”. The friends you pick get the route, and whoever walks it goes on the leaderboard.</p>
             </details>
             </div>
         </section>
@@ -101,6 +150,27 @@ $support = config('app.support_email');
             <details>
                 <summary>Someone is bothering me. What can I do?</summary>
                 <p>Block them, and they can no longer see your profile, posts or walks or send you anything. Use “Report” on the profile, post or message, and the moderation team will review it. In danger, call 112.</p>
+            </details>
+            </div>
+        </section>
+        <section class="qa-group" id="achievements" aria-labelledby="achievements-title">
+            <div class="qa-group__head">
+                <span class="tile__icon" aria-hidden="true">🏅</span>
+                <h2 id="achievements-title">Achievements and points</h2>
+                <p>Badges, tiers and what shows on your profile.</p>
+            </div>
+            <div class="faq">
+            <details>
+                <summary>How do I earn achievements?</summary>
+                <p>By walking: walks, group walks, routes, tours and buddies. Many have tiers, Bronze, Silver and Gold. Some are secret and only show once you unlock them. They are all under Profile → “Achievements and points”.</p>
+            </details>
+            <details>
+                <summary>Who sees my achievements and points?</summary>
+                <p>Your achievements are seen by anyone who can see your profile. Nobody else sees your points.</p>
+            </details>
+            <details>
+                <summary>Can I choose which show first?</summary>
+                <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>
             </div>
         </section>
