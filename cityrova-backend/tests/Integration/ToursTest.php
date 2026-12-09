@@ -281,5 +281,34 @@ T::test('links, the web page, export and deletion', function () {
     check_same(0, (int) Database::fetchValue('SELECT COUNT(*) FROM tours WHERE user_id = :u', ['u' => $g]));
 });
 
+T::test('QR codes: a printable sheet for a published tour, and a stop’s code says where you are', function () {
+    [$g, $route] = tu_guide('tuqrguide');
+    $tour = T2::create($g, ['route_id' => $route['id'], 'title' => 'Με QR', 'intro' => 'Εισαγωγή']);
+    tu_stops($g, $tour['id'], [25.1350, 25.1365, 25.1380]);
+    PlannedRouteService::update($g, $route['id'], ['shared' => true]);
+    $base = rtrim((string) (getenv('TEST_BASE_URL') ?: config('app.url')), '/');
+    $page = $base . '/r/' . $route['slug'];
+    check_same(404, http('GET', $page . '/qr', null, ['Accept' => 'text/html'])['status'], 'a draft tour has no QR sheet');
+
+    T2::update($g, $tour['id'], ['published' => true]);
+    $sheet = http('GET', $page . '/qr', null, ['Accept' => 'text/html']);
+    check_same(200, $sheet['status']);
+    check_same(4, substr_count($sheet['body'], '<article class="qr-card'), 'the start and three stops');
+    check_same(4, substr_count($sheet['body'], '<div class="qr-card__code"><svg'), 'a code on each card');
+    check(str_contains($sheet['body'], 'noindex') && str_contains(strtolower(json_encode($sheet['headers'])), 'noindex'), 'not indexed');
+    check(!str_contains($sheet['body'], 'Ιστορία'), 'no stories on the sheet');
+    check(!str_contains($sheet['body'], 'analytics.js'), 'no analytics on the sheet');
+
+    $at2 = http('GET', $page . '?stop=2', null, ['Accept' => 'text/html']);
+    check_same(200, $at2['status']);
+    check(str_contains($at2['body'], 'class="tour-here"') && str_contains($at2['body'], 'aria-current="location"'), 'stop 2 is marked');
+    foreach (['?stop=9', '?stop=abc', '?stop=0', ''] as $q) {
+        check(!str_contains(http('GET', $page . $q, null, ['Accept' => 'text/html'])['body'], 'class="tour-here"'), 'no notice for ' . ($q ?: 'the plain page'));
+    }
+    check_same(404, http('GET', $base . '/r/nosuchslug123/qr', null, ['Accept' => 'text/html'])['status']);
+    T2::update($g, $tour['id'], ['published' => false]);
+    check_same(404, http('GET', $page . '/qr', null, ['Accept' => 'text/html'])['status'], 'unpublished again: gone');
+});
+
 Config::set('push.driver', $tuPush);
 cleanup_test_users();

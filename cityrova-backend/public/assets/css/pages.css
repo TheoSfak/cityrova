@@ -805,6 +805,12 @@
 .tour-stops h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
 .tour-stops ol { margin: 0; padding-left: 1.4rem; display: grid; gap: .35rem; font-weight: 700; }
 .tour-stops p { margin: .7rem 0 0; font-size: .92rem; opacity: .8; }
+.tour-stops li.is-here { background: var(--pop); border-radius: 10px; padding: .15rem .5rem; margin-left: -.5rem; }
+/* Scanned a stop's QR code: where you are, on top of the tour's page. */
+.tour-here { margin: 1rem 0 0; padding: .9rem 1.1rem; background: var(--pop); border: var(--outline); border-radius: 20px; box-shadow: 4px 4px 0 var(--ink); }
+.tour-here p { margin: 0; line-height: 1.45; font-weight: 600; }
+.tour-here__kicker { font-weight: 900 !important; text-transform: uppercase; letter-spacing: .04em; font-size: .9rem; }
+.tour-here__title { font-size: 1.35rem; font-weight: 900 !important; margin: .15rem 0 .4rem !important; }
 
 /* a guide's tours on their public profile */
 .profile__guide { display: inline-block; margin: .5rem 0 0; padding: .2rem .8rem; border-radius: 999px; background: #DCE8FA; color: #2C6FB7; font-weight: 800; font-size: .9rem; }

@@ -167,6 +167,7 @@ export async function viewTour(id) {
             ${t.route && !t.mine ? `<button class="button button--route" data-start>${walking ? '▶ ' + tr('Συνέχισε την ξενάγηση') : p.reached && !p.completed_at ? '▶ ' + tr('Συνέχισε την ξενάγηση') : '▶ ' + tr('Ξεκίνα την ξενάγηση')}</button>` : ''}
             ${t.web_url ? `<button class="button button--quiet" data-share>🔗 ${tr('Μοιράσου')}</button>` : ''}
             ${t.mine ? `<button class="button button--route" data-edit>✏️ ${tr('Επεξεργασία')}</button>` : ''}
+            ${t.mine && t.web_url && t.status === 'published' ? `<button class="button button--quiet" data-qr>🖨️ ${tr('QR codes για τις στάσεις')}</button>` : ''}
         </div>
         <p class="error" id="err" role="alert"></p>
         <section class="block"><h2>📍 ${tr('Στάσεις')}</h2>
@@ -199,6 +200,8 @@ export async function viewTour(id) {
         show('record');
     });
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('tourEdit', { id: t.id }));
+    // A printable page on the website: a QR code for the start and one per stop, each opening the tour's page.
+    app.querySelector('[data-qr]')?.addEventListener('click', () => window.open(t.web_url + '/qr', '_blank'));
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('tour', t.id));
     app.querySelector('[data-share]')?.addEventListener('click', async () => {
         const text = [t.title, tourFacts(t)].join(' · ');

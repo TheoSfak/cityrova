@@ -100,7 +100,7 @@ final class PublicProfileController
     {
         $route = RouteService::publicBySlug((string) $request->param('slug'));
         if ($route === null) {
-            return $this->curatedRoute((string) $request->param('slug'));
+            return $this->curatedRoute((string) $request->param('slug'), self::stopParam($request));
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $name = $route['author']['display_name'] ?? '';
@@ -117,11 +117,11 @@ final class PublicProfileController
     }
 
     /** A curated route drawn by the CITYROVA team (no walk, no author): the whole path is public. */
-    private function curatedRoute(string $slug): Response
+    private function curatedRoute(string $slug, ?int $stop = null): Response
     {
         $route = CuratedRouteService::publicTeamBySlug($slug);
         if ($route === null) {
-            return $this->plannedRoute($slug);
+            return $this->plannedRoute($slug, $stop);
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $city = (city_name($route['city'] ?? null) ?: 'CITYROVA');
@@ -138,7 +138,7 @@ final class PublicProfileController
     }
 
     /** A route someone drew on the map and shared: the line as drawn, its length, time and climbs; no times. */
-    private function plannedRoute(string $slug): Response
+    private function plannedRoute(string $slug, ?int $stop = null): Response
     {
         $route = PlannedRouteService::publicBySlug($slug);
         if ($route === null) {
@@ -157,7 +157,47 @@ final class PublicProfileController
             'showAppBanner' => true,
             'route' => $route,
             'tour' => $tour,
+            // ?stop=N from a QR code at that stop: the page says where you are.
+            'here' => $tour && $stop !== null ? (array_values(array_filter($tour['stops'], static fn (array $s): bool => $s['position'] === $stop))[0] ?? null) : null,
         ] + ($tour ? self::app('tour', $tour['id']) : self::app('plan', $route['id'])) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /**
+     * GET /r/{slug}/qr: a printable sheet of QR codes for a published walking tour, one for its start and one per
+     * stop. Each code opens the tour's page (a stop's with ?stop=N, which says "you are at stop N"). Only what the
+     * tour's page already shows; not indexed.
+     */
+    public function tourQr(Request $request): Response
+    {
+        $route = PlannedRouteService::publicBySlug((string) $request->param('slug'));
+        $tour = $route ? \Cityrova\Modules\Walk\TourService::publicForRoute((int) $route['id']) : null;
+        if ($tour === null) {
+            throw HttpException::notFound();
+        }
+        $base = (string) $route['web_url'];
+        $codes = [['kind' => 'start', 'title' => $tour['title'], 'url' => $base . '?from=qr', 'n' => null]];
+        foreach ($tour['stops'] as $s) {
+            $codes[] = ['kind' => 'stop', 'title' => $s['title'], 'url' => $base . '?stop=' . $s['position'], 'n' => $s['position']];
+        }
+        foreach ($codes as &$c) {
+            $c['svg'] = QrCode::svg($c['url'], '#14324A', 2, $c['kind'] === 'start' ? __('qr.start') : __('qr.stop', ['n' => $c['n']]));
+        }
+        unset($c);
+        return Response::html(View::render('public/tour-qr', [
+            'title' => __('qr.title', ['title' => $tour['title']]),
+            'tour' => $tour,
+            'route' => $route,
+            'codes' => $codes,
+        ], 'layouts/print'))
+            ->withHeader('Cache-Control', 'public, max-age=300')
+            ->withHeader('X-Robots-Tag', 'noindex');
+    }
+
+    /** ?stop=N (1–99) on a tour's page, or null. */
+    private static function stopParam(Request $request): ?int
+    {
+        $stop = $request->input('stop');
+        return is_string($stop) && preg_match('/^[1-9]\d?$/', $stop) ? (int) $stop : null;
     }
 
     /** The app link (with an install referrer for this page) and its QR code for the closing download panel. */

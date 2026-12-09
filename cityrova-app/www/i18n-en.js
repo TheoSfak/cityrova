@@ -1205,4 +1205,6 @@ export const EN = {
     'Μοιράσου τον μήνα σου': 'Share your month',
     'Αυτή τη σελίδα τη βλέπεις μόνο εσύ. Μετρούν οι βόλτες που πέρασαν τον έλεγχο. Στην κάρτα μπαίνουν μόνο οι αριθμοί, ποτέ η διαδρομή σου.': 'Only you see this page. Checked walks count. The card shows only the numbers, never your route.',
     'Ο μήνας σου: {km} km σε {walks} βόλτες. Δες τον και μοιράσου τον!': 'Your month: {km} km in {walks} walks. Take a look and share it!',
+    // Tour QR codes
+    'QR codes για τις στάσεις': 'QR codes for the stops',
 };

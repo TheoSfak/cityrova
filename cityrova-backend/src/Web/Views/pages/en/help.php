@@ -109,6 +109,10 @@ $support = config('app.support_email');
                 <summary>How do I make a tour?</summary>
                 <p>As a guide, tap “＋ New tour” on your profile and pick a route you have drawn. Tap on the route to add stops and write their stories. Until you publish it, it stays a draft that only you can see. Your published tours show on your profile and on your page at cityrova.gr.</p>
             </details>
+            <details>
+                <summary>How do I put QR codes at the stops?</summary>
+                <p>Once your tour is published and its route has a link, open it in the app and tap “🖨️ QR codes for the stops”. A page to print opens, with one card for the start and one for each stop, two to an A4 page. Whoever scans a stop’s card sees the tour’s page with “You are at stop 3”. The stop’s story always opens in the app, once they are there. Put the cards up only where the place allows it.</p>
+            </details>
             </div>
         </section>
         <section class="qa-group" id="routes" aria-labelledby="routes-title">

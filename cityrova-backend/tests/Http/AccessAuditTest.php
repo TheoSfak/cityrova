@@ -85,6 +85,7 @@ const AUDIT_ALLOW = [
     'GET /clubs/{slug}' => 'public club page (SocialApiTest)',
     'GET /walks/{slug}' => 'public walks only; private walks 404 (GroupWalksApiTest)',
     'GET /r/{slug}' => 'public routes of public profiles only (SocialWalksApiTest, ExploreApiTest)',
+    'GET /r/{slug}/qr' => 'QR sheet of a published tour on a shared route only, 404 otherwise (ToursTest)',
     'GET /explore/{slug}' => 'aggregated, anonymous city page (ExploreApiTest)',
     'GET /explore/country/{code}' => 'public list of a country\'s cities, no user data',
     'GET /api/v1/cities/{id}' => 'public city reference data, no user data',

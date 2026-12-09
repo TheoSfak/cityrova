@@ -2873,3 +2873,14 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **Off switch:** Settings, `user_privacy_settings.monthly_recap` (migration 0025, on by default).
 - **Help:** a "What is My month?" entry (el/en).
 - **Checks:** `MonthTest` (3).
+
+## After launch: QR codes at tour stops ✅ (server tested; checked in the browser)
+- **Printable sheet** `/r/{slug}/qr` (`PublicProfileController::tourQr`, view `public/tour-qr`, layout `layouts/print`, `css/print-qr.css`, `js/print.js`):
+  - Only for a published tour on a shared route; otherwise 404.
+  - Shows one card for the start (`/r/{slug}?from=qr`) and one per stop (`/r/{slug}?stop=N`), two to an A4 page when printed, with a Print button.
+  - Holds only what the tour's page shows, never the stories. No site chrome or analytics; `noindex` (meta and `X-Robots-Tag`).
+- **Tour page:** `?stop=N` shows "📍 You are at stop N" with the stop's name and how its story opens in the app, and marks that stop in the list.
+- **Analytics:** unchanged. The privacy policy says addresses are sent without parameters, so `?stop` is not reported.
+- **App:** a guide's own published tour (with a link) has "🖨️ QR codes for the stops", which opens the sheet in the browser.
+- **Help:** "How do I put QR codes at the stops?" (el/en).
+- **Checks:** a `ToursTest` case covering the sheet, the 404s and the stop notice.

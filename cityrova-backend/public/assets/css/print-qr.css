@@ -1,0 +1,40 @@
+/* A tour's QR codes: cards to print and put at each stop, two to an A4 page. */
+:root { --ink: #14324A; --pink: #C2306F; --sun: #F2C230; --paper: #FFFDF8; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 1.5rem; font-family: "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif; color: var(--ink); background: #F3EEE6; }
+.qr-sheet__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; max-width: 60rem; margin: 0 auto 1.5rem; }
+.qr-sheet__head h1 { margin: 0.4rem 0; font-size: clamp(1.5rem, 1rem + 2vw, 2.2rem); letter-spacing: -0.02em; }
+.qr-sheet__head p { margin: 0; max-width: 40rem; line-height: 1.5; font-weight: 500; }
+.qr-sheet__kicker { margin: 0; font-weight: 900; letter-spacing: .3em; color: var(--pink); }
+.qr-sheet__actions { display: flex; gap: 0.8rem; align-items: center; }
+.qr-sheet__actions button { font: inherit; font-weight: 800; padding: 0.7rem 1.3rem; border: 3px solid var(--ink); border-radius: 999px; background: var(--sun); color: var(--ink); cursor: pointer; box-shadow: 3px 3px 0 var(--ink); }
+.qr-sheet__actions a { color: var(--pink); font-weight: 700; }
+.qr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1.2rem; max-width: 60rem; margin: 0 auto; }
+.qr-card {
+    display: grid; justify-items: center; align-content: start; gap: 0.5rem; padding: 1.4rem 1.4rem 1rem; text-align: center;
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 6px 6px 0 var(--pink);
+}
+.qr-card--start { box-shadow: 6px 6px 0 var(--sun); }
+.qr-card__kicker { margin: 0; padding: 0.25rem 0.9rem; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800; font-size: 0.95rem; }
+.qr-card h2 { margin: 0.2rem 0 0; font-size: 1.35rem; line-height: 1.2; }
+.qr-card__code { width: min(100%, 15rem); }
+.qr-card__code svg { display: block; width: 100%; height: auto; }
+.qr-card__scan { margin: 0; font-weight: 700; line-height: 1.35; }
+.qr-card__foot { display: flex; justify-content: space-between; gap: 1rem; width: 100%; margin: 0.4rem 0 0; padding-top: 0.6rem; border-top: 2px dashed #C9C1B4; font-size: 0.85rem; font-weight: 600; opacity: 0.8; }
+
+@media print {
+    @page { size: A4; margin: 12mm; }
+    body { padding: 0; background: #fff; }
+    .qr-sheet__head { display: none; }
+    .qr-cards { display: block; max-width: none; }
+    .qr-card {
+        height: 128mm; margin: 0 0 10mm; padding: 10mm 12mm 6mm; box-shadow: none; border: 1.5mm solid var(--ink); border-radius: 8mm;
+        break-inside: avoid; page-break-inside: avoid; align-content: center;
+    }
+    .qr-card:nth-child(2n) { break-after: page; page-break-after: always; margin-bottom: 0; }
+    .qr-card h2 { font-size: 20pt; }
+    .qr-card__kicker { font-size: 13pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qr-card__code { width: 70mm; }
+    .qr-card__scan { font-size: 13pt; }
+    .qr-card__foot { font-size: 10pt; }
+}
