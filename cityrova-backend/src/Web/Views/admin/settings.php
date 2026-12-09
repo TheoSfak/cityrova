@@ -1,6 +1,7 @@
 <?php
 /** @var array $mail MailSettings::current() without the password */
 /** @var array $routing RoutingService::status() */
+/** @var ?string $gaId Analytics::id() */
 /** @var array $admin */
 /** @var array $old */
 /** @var array $errors */
@@ -101,6 +102,27 @@ $encryptions = ['ssl' => 'SSL (θύρα 465)', 'tls' => 'STARTTLS (θύρα 587)
         <?php if ($routing['source'] === 'saved'): ?>
             <label class="check"><input type="checkbox" name="clear_key" value="1"> Διαγραφή του αποθηκευμένου κλειδιού</label>
         <?php endif; ?>
+        <div class="actions"><button class="btn" type="submit">Αποθήκευση</button></div>
+    </form>
+</section>
+
+<section class="card" id="analytics">
+    <h2>Στατιστικά επισκεψιμότητας (Google Analytics)</h2>
+    <p class="muted">Το αναγνωριστικό μέτρησης (Measurement ID) της ροής ιστού στο Google Analytics 4: Διαχείριση → Ροές δεδομένων → cityrova.gr, μοιάζει με <code>G-XXXXXXXXXX</code>.
+        Ο ιστότοπος δείχνει σε κάθε επισκέπτη μήνυμα για cookies και φορτώνει το Google Analytics μόνο αν πατήσει «Αποδοχή».
+        Δεν φορτώνεται ποτέ στο admin, στην επαναφορά κωδικού, στην επιβεβαίωση email και στη διαγραφή λογαριασμού, και η εφαρμογή δεν το χρησιμοποιεί.
+        Κατάσταση τώρα:
+        <?php if ($gaId): ?>
+            <span class="badge badge--active">ενεργό (<?= e($gaId) ?>)</span>
+        <?php else: ?>
+            <span class="badge badge--suspended">ανενεργό</span>
+        <?php endif; ?>
+    </p>
+    <form method="post" action="<?= e(url('/admin/settings/analytics')) ?>" class="stack" autocomplete="off">
+        <?= \Cityrova\Core\Csrf::field() ?>
+        <label>Αναγνωριστικό μέτρησης <span class="muted">αφήστε το κενό για να το απενεργοποιήσετε</span>
+            <input type="text" name="ga_id" value="<?= e((string) $v('ga_id', $gaId ?? '')) ?>" maxlength="30" placeholder="G-XXXXXXXXXX" spellcheck="false" autocapitalize="characters"><?= $err('ga_id') ?>
+        </label>
         <div class="actions"><button class="btn" type="submit">Αποθήκευση</button></div>
     </form>
 </section>

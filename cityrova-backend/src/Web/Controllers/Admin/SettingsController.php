@@ -11,9 +11,10 @@ use Cityrova\Core\Session;
 use Cityrova\Core\View;
 use Cityrova\Modules\Admin\AuditLog;
 use Cityrova\Modules\Mail\MailSettings;
+use Cityrova\Modules\Settings\Analytics;
 use Cityrova\Modules\Walk\RoutingService;
 
-/** /admin/settings — site settings kept in the database: how email is sent (SMTP), and the routing key. */
+/** /admin/settings — site settings kept in the database: how email is sent (SMTP), the routing key, and Google Analytics. */
 final class SettingsController
 {
     public function index(Request $request): Response
@@ -26,6 +27,7 @@ final class SettingsController
             'admin' => $request->attributes['admin'],
             'mail' => $mail,
             'routing' => RoutingService::status(),
+            'gaId' => Analytics::id(),
             'old' => $old,
             'errors' => Session::pullFlash('settings_errors') ?? [],
             'flash' => Session::pullFlash('admin_flash'),
@@ -71,6 +73,26 @@ final class SettingsController
             ? 'Το κλειδί δρομολόγησης διαγράφηκε.'
             : ($what === 'changed' ? 'Το κλειδί δρομολόγησης αποθηκεύτηκε: οι νέες διαδρομές ακολουθούν τους δρόμους.' : 'Τίποτα δεν άλλαξε.'));
         return Response::redirect(url('/admin/settings'), 303);
+    }
+
+    /** The Google Analytics 4 measurement ID for the public website (loaded only with each visitor's consent). */
+    public function saveAnalytics(Request $request): Response
+    {
+        $adminId = (int) $request->attributes['admin']['id'];
+        try {
+            $what = Analytics::save($request->body, $adminId);
+        } catch (ValidationException $e) {
+            Session::flash('settings_errors', $e->fields);
+            Session::flash('settings_old', ['ga_id' => (string) ($request->body['ga_id'] ?? '')]);
+            return Response::redirect(url('/admin/settings') . '#analytics', 303);
+        }
+        AuditLog::record($adminId, 'settings.analytics', 'settings', null, ['ga_id' => Analytics::id(), 'change' => $what], $request->ip());
+        Session::flash('admin_flash', match ($what) {
+            'changed' => 'Το Google Analytics είναι ενεργό: ο ιστότοπος ζητά συγκατάθεση από κάθε επισκέπτη και μετρά όσους αποδεχτούν.',
+            'cleared' => 'Το Google Analytics απενεργοποιήθηκε: ο ιστότοπος δεν φορτώνει πια τίποτα από την Google.',
+            default => 'Τίποτα δεν άλλαξε.',
+        });
+        return Response::redirect(url('/admin/settings') . '#analytics', 303);
     }
 
     public function testMail(Request $request): Response

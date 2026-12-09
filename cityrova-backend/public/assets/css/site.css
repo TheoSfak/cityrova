@@ -409,6 +409,27 @@ p { margin: 0 0 1em; }
 .site-footer__cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .site-footer__cols a { text-decoration: none; overflow-wrap: anywhere; }
 .site-footer__cols a:hover { text-decoration: underline; color: var(--ink); }
+.site-footer__link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.site-footer__link:hover { text-decoration: underline; color: var(--ink); }
+
+/* Cookie consent for Google Analytics (analytics.js): Accept and Reject side by side, equally easy. */
+.consent {
+    position: fixed; z-index: 50; left: 1rem; right: 1rem; bottom: 1rem;
+    max-width: 34rem; margin-left: auto;
+    background: var(--paper); color: var(--ink);
+    border: 2px solid var(--ink); border-radius: var(--radius-m);
+    box-shadow: 0 10px 30px rgba(20, 50, 74, .18);
+    padding: 1rem 1.1rem; font-size: var(--step--1);
+}
+.consent[hidden] { display: none; }
+.consent__text { margin: 0 0 .8rem; line-height: 1.45; }
+.consent__actions { display: flex; gap: .6rem; }
+.consent__button {
+    flex: 1; font: inherit; font-weight: 700; cursor: pointer;
+    padding: .6rem 1rem; border-radius: 999px;
+    border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+}
+.consent__button:hover, .consent__button:focus-visible { background: var(--ink); color: #fff; }
 .site-footer__legal { grid-column: 1 / -1; margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 @media (max-width: 820px) {
     .site-footer__inner { grid-template-columns: 1fr; }

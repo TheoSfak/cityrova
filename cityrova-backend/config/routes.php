@@ -351,6 +351,7 @@ return static function (Router $r): void {
             $r->post('/settings/mail', [SettingsController::class, 'saveMail'], [new AdminAuth('settings.manage')]);
             $r->post('/settings/mail/test', [SettingsController::class, 'testMail'], [new AdminAuth('settings.manage')]);
             $r->post('/settings/routing', [SettingsController::class, 'saveRouting'], [new AdminAuth('settings.manage')]);
+            $r->post('/settings/analytics', [SettingsController::class, 'saveAnalytics'], [new AdminAuth('settings.manage')]);
             $r->post('/jobs/{id:\d+}/retry', [JobController::class, 'retry'], [new AdminAuth('jobs.manage')]);
             $r->get('/curated', [CuratedController::class, 'index'], [new AdminAuth('routes.curate')]);
             $r->get('/curated/new', [CuratedController::class, 'create'], [new AdminAuth('routes.curate')]);

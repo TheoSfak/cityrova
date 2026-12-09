@@ -94,16 +94,18 @@ final class App
 
         $type = $response->headers['Content-Type'] ?? '';
         if (str_starts_with($type, 'text/html')) {
+            $ga = $request !== null && \Cityrova\Modules\Settings\Analytics::enabledFor($request->path)
+                ? \Cityrova\Modules\Settings\Analytics::cspSources() : ['script' => '', 'connect' => '', 'img' => ''];
             $response->withHeader('Content-Language', Lang::locale())
                 ->withHeader('Vary', 'Accept-Language, Cookie')
                 ->withHeader('X-Frame-Options', 'DENY')
                 ->withHeader('Content-Security-Policy', implode('; ', [
                     "default-src 'self'",
-                    "img-src 'self' data:" . MapTiles::origin((string) config('maps.tile_url')),
+                    "img-src 'self' data:" . MapTiles::origin((string) config('maps.tile_url')) . $ga['img'],
                     "style-src 'self'",
-                    "script-src 'self'",
+                    "script-src 'self'" . $ga['script'],
                     "font-src 'self'",
-                    "connect-src 'self'" . MapTiles::origin(MapTiles::styleUrl()),
+                    "connect-src 'self'" . MapTiles::origin(MapTiles::styleUrl()) . $ga['connect'],
                     "form-action 'self'",
                     "frame-ancestors 'none'",
                     "base-uri 'self'",

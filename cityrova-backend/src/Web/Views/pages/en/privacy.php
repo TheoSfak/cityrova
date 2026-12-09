@@ -42,7 +42,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
 </ul>
 
 <h2>4. Legal basis</h2>
-<p>We process your data to perform our contract with you, that is to provide the service (GDPR Article 6(1)(b)). For security and abuse prevention we rely on our legitimate interest (Article 6(1)(f)). For push notifications and the phone's location permission we ask for your consent, which you can withdraw at any time in your phone's settings.</p>
+<p>We process your data to perform our contract with you, that is to provide the service (GDPR Article 6(1)(b)). For security and abuse prevention we rely on our legitimate interest (Article 6(1)(f)). For push notifications and the phone's location permission we ask for your consent, which you can withdraw at any time in your phone's settings. For the website statistics we rely on your consent (Article 6(1)(a)), which you withdraw from “Cookie settings” at the bottom of every page.</p>
 
 <h2>5. Who sees what</h2>
 <ul>
@@ -55,6 +55,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <li><strong>Maps:</strong> the map background comes from OpenFreeMap (openfreemap.org), a free map service built on OpenStreetMap data. When a map opens, your browser or phone asks it for the pieces of the map, so it sees your IP address, as any website does. We send it nothing about you or your walks. On the few devices that cannot draw that map, the background comes the same way from OpenStreetMap's own map server.</li>
     <li><strong>Routes you draw:</strong> when you draw a route, the points you tap on the map are sent from our server, with nothing else about you, to openrouteservice (run by HeiGIT gGmbH in Germany), to find the line along streets and footpaths. If that service is off, the points are joined with straight lines and never leave us. A route you draw stays yours until you share it by link; then anyone with the link sees it, with the times of those who walked it. Your time goes on its leaderboard only if you walk the route with "Walk it", and you can take it off whenever you like.</li>
     <li><strong>Walking tours:</strong> when you walk a tour, the app checks on your phone how near you are to its next stop. Only when you get there does it send your position at that moment, so we can check you are within a few dozen metres; we keep which stops you reached and when, your answers to its questions and your rating, not that position. The guide sees how many people finished the tour and the average rating, not who rated what. A guide's tour, its stops, stories and photos are public once published.</li>
+    <li id="analytics"><strong>Website statistics:</strong> on the cityrova.gr website, and only if you tap “Accept” on the cookie message, we use Google Analytics, from Google Ireland Limited, to count how many people visit and which pages they read. It sets cookies (_ga) and receives your IP address, your browser and device, the page you read without the parameters in its address, and the page you came from. We do not load it in the admin area, on password reset, email confirmation or account deletion. We do not tell it who you are, and the app does not use it. Advertising features and Google signals are off. Google may also process the data in the USA, under the EU-US Data Privacy Framework. Change your mind whenever you like from “Cookie settings” at the bottom of every page.</li>
 </ul>
 <p>We do not sell personal data and do not use it for targeted advertising.</p>
 
@@ -64,6 +65,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <li>Raw GPS points are deleted periodically, once the route has been worked out.</li>
     <li>Notifications in the app are deleted 90 days after they arrive once you have seen them, and after 180 days if you never did.</li>
     <li>Security records (such as sign-ins) are kept for a limited time.</li>
+    <li>Website statistics are deleted from Google Analytics after 14 months. Its cookies expire after 2 years, or when you withdraw your consent.</li>
     <li>After account deletion your personal data is deleted or anonymised, and the city map is recalculated without it.</li>
 </ul>
 

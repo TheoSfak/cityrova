@@ -11,6 +11,8 @@ $otherLocale = $locale === 'el' ? 'en' : 'el';
 $here = $canonical ?? absolute_url(strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/');
 // This page's path as url() writes it (with the base path), to mark the current menu entry.
 $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
+// Google Analytics, when an ID is saved in Admin → Settings: analytics.js loads it only after the visitor accepts.
+$gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\Modules\Settings\Analytics::id() : null;
 ?><!DOCTYPE html>
 <html lang="<?= e(\Cityrova\Core\Lang::locale()) ?>">
 <head>
@@ -38,6 +40,8 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
     <?php foreach ($styles ?? [] as $style): ?><link rel="stylesheet" href="<?= e(asset($style)) ?>"><?php endforeach; ?>
     <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
     <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+    <?php if ($gaId): ?><meta name="cityrova-ga" content="<?= e($gaId) ?>">
+    <script src="<?= e(asset('js/analytics.js')) ?>" defer></script><?php endif; ?>
     <?php foreach ($scripts ?? [] as $script): ?><script src="<?= e(asset($script)) ?>" defer></script><?php endforeach; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
@@ -108,6 +112,7 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
                     <li><a href="<?= e(url('/about')) ?>"><?= e(__('site.nav_about')) ?></a></li>
                     <li><a href="<?= e(url('/privacy')) ?>"><?= e(__('site.nav_privacy')) ?></a></li>
                     <li><a href="<?= e(url('/terms')) ?>"><?= e(__('site.nav_terms')) ?></a></li>
+                    <?php if ($gaId): ?><li><button type="button" class="site-footer__link" data-consent-open><?= e(__('site.consent_settings')) ?></button></li><?php endif; ?>
                     <li><a class="site-footer__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>">🌐 <?= $otherLocale === 'en' ? 'English' : 'Ελληνικά' ?></a></li>
                 </ul>
             </div>
@@ -115,5 +120,14 @@ $herePath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
         <p class="site-footer__legal">© <?= gmdate('Y') ?> <?= e(config('app.legal_entity')) ?>. <?= e(__('site.footer_age')) ?></p>
     </div>
 </footer>
+<?php if ($gaId): ?>
+<aside class="consent" data-consent role="region" aria-label="<?= e(__('site.consent_label')) ?>" hidden>
+    <p class="consent__text"><?= e(__('site.consent_text')) ?> <a href="<?= e(url('/privacy')) ?>#analytics"><?= e(__('site.consent_more')) ?></a></p>
+    <div class="consent__actions">
+        <button type="button" class="consent__button" data-consent-choice="no"><?= e(__('site.consent_no')) ?></button>
+        <button type="button" class="consent__button" data-consent-choice="yes"><?= e(__('site.consent_yes')) ?></button>
+    </div>
+</aside>
+<?php endif; ?>
 </body>
 </html>
