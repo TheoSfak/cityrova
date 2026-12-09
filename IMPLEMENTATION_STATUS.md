@@ -2747,3 +2747,4 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 **Not done / known gaps**
 - Not tried on a real phone. The Instagram story hand-off is untested.
 - There are no seasonal limited-time badges yet, only "four seasons". Badges for walking tours or club territories will come with those features.
+- Released as 0.9.5 (versionCode 14), tagged v0.9.5, on 2026-12-09.
