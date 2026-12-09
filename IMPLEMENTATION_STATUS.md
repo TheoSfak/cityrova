@@ -2810,5 +2810,23 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Not tried on a real phone or iPhone. On iOS, `lastFix` comes from the same `status()` call, but it is untested.
 - A new stop goes to the end of the list. The guide orders stops with ↑/↓; they are not placed along the line automatically.
 - No audio and no paid live tours yet. There is no guide application form: the team marks guides in the admin panel.
-- The guide's tours are not listed on their public profile yet.
 - Released as 0.9.6 (versionCode 15) to Play internal testing on 2026-12-09.
+
+## After launch: a guide's tours on their profile ✅ (server tested; seen on the Android emulator and in the browser; not yet on a real phone)
+
+**What changed**
+- **API:** `GET /tours?user={id}` lists one guide's published, visible tours in every city, with blocks respected both ways.
+- **App** (`profileTours` in `tours.js`):
+  - On a guide's profile, others see a "🎧 Walking tours" section with the published tours; it is hidden when there are none.
+  - Guides see "🎧 My tours" on their own profile, drafts included, with "＋ New tour".
+- **Web:** `/@username` shows a "Verified guide" badge and a "Walking tours" list. Each tour links to its `/r/{slug}` page and shows the city, km, stops and rating.
+
+**Checks**
+- `ToursTest` (4 tests) also covers:
+  - `?user=`: only that guide's published tours, in any city; another guide's are separate; a blocked user sees none.
+  - The web profile lists the tour with its link.
+- `SocialApiTest`, `AccessAuditTest` and `ReleaseUnitTest` pass. `npm run check` passes.
+- On the emulator (debug build, `[DEV]` users, removed afterwards):
+  - Maria's profile seen by Nikos had the section.
+  - Maria's own profile showed "My tours" with "New tour".
+- The local web page showed the list.

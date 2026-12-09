@@ -24,6 +24,7 @@ use Cityrova\Modules\Walk\PlannedRouteService;
 use Cityrova\Modules\Walk\TourService as T2;
 
 require_once dirname(__DIR__) . '/Support/fixtures.php';
+require_once dirname(__DIR__) . '/Support/http.php';
 
 if (config('app.env') !== 'development') {
     echo "  (skipped: integration tests run only with APP_ENV=development)\n";
@@ -145,6 +146,18 @@ T::test('who sees a tour: the city list, blocks, suspended guides, reports', fun
     check(!in_array($tour['id'], array_column(T2::list($blocked, ['city' => (string) $city]), 'id'), true));
     check_same(404, tu_status(fn () => T2::show($blocked, $tour['id']))->status);
 
+    // A guide's profile: ?user= lists only their published tours, in every city.
+    [$g2, $route2] = tu_guide('tulist2');
+    $other = T2::create($g2, ['route_id' => $route2['id'], 'title' => 'Άλλου']);
+    tu_stops($g2, $other['id'], [25.1350, 25.1365, 25.1380]);
+    T2::update($g2, $other['id'], ['published' => true]);
+    $draft = T2::create($g, ['route_id' => PlannedRouteService::create($g, ['title' => 'Δεύτερη', 'waypoints' => [[TU_LAT, 25.1342], [TU_LAT, 25.1386]],
+        'polyline' => Geo::encode([[TU_LAT, 25.1342], [TU_LAT, 25.1386]])])['id'], 'title' => 'Πρόχειρη']);
+    check_same([$tour['id']], array_column(T2::list($viewer, ['user' => (string) $g, 'city' => '99999']), 'id'), 'only the guide’s published tours, any city');
+    check_same([$other['id']], array_column(T2::list($viewer, ['user' => (string) $g2]), 'id'));
+    check(in_array($draft['id'], array_column(T2::mine($g), 'id'), true), 'the draft stays in mine');
+    check_same([], T2::list($blocked, ['user' => (string) $g]), 'blocked: none');
+
     // A report, then a moderator removes the tour and restores it.
     check_same('open', ReportService::create($viewer, ['target_type' => 'tour', 'target_id' => $tour['id'], 'reason' => 'spam'])['status']);
     ReportService::resolve($g, 'tour', $tour['id'], 'remove_content', null, null);
@@ -235,6 +248,12 @@ T::test('links, the web page, export and deletion', function () {
     check_same(['Με link', 'Εισαγωγή', [['position' => 1, 'title' => 'Στάση 1'], ['position' => 2, 'title' => 'Στάση 2'], ['position' => 3, 'title' => 'Στάση 3']]],
         [$web['title'], $web['intro'], $web['stops']]);
     check(!str_contains(json_encode($web, JSON_UNESCAPED_UNICODE), 'Ιστορία'), 'no stories on the web');
+
+    // The guide's public web profile lists the published tour, linking to its page.
+    $base = rtrim((string) (getenv('TEST_BASE_URL') ?: config('app.url')), '/');
+    $page = http('GET', $base . '/@' . Database::fetchValue('SELECT username FROM user_profiles WHERE user_id = :u', ['u' => $g]), null, ['Accept' => 'text/html']);
+    check_same(200, $page['status']);
+    check(str_contains($page['body'], 'profile-tours') && str_contains($page['body'], 'Με link') && str_contains($page['body'], '/r/' . $route['slug']), 'the tour on the profile page');
 
     // Export: the tours written and walked.
     $session = tu_recording($friend);

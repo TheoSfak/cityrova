@@ -7,6 +7,7 @@ import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawP
 import { reportSheet, blockUser, openConversation, myId } from './social.js';
 import { avatar } from './profile.js';
 import { bindPosts } from './posts.js';
+import { profileTours } from './tours.js';
 
 /** What the follow button says: following, asked and waiting, or not yet (a private profile is asked). */
 function followLabel(state, isPrivate) {
@@ -179,6 +180,7 @@ export async function viewUser(id, view = 'user', web = null) {
         </div>
         ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}
         ${u.achievements?.length ? `<h2 class="section-title">${tr('Επιτεύγματα')}</h2>${achievementBadges(u.achievements)}` : ''}
+        <section id="user-tours" hidden></section>
         <h2 class="section-title" id="user-posts-title">${tr('Αναρτήσεις')}</h2>
         ${can ? `<div id="user-posts" class="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
             <div class="row" hidden><button class="button button--quiet" type="button" data-more-posts>${tr('Περισσότερες')}</button></div>`
@@ -187,6 +189,7 @@ export async function viewUser(id, view = 'user', web = null) {
             : tr('Ιδιωτικό προφίλ. Τις αναρτήσεις τις βλέπουν όσοι εγκρίνει να τον/την ακολουθούν.')}</p>`}`;
 
     const err = app.querySelector('#err');
+    if (u.guide) profileTours(app.querySelector('#user-tours'), u.id);
     const redraw = () => { if (alive()) viewUser(id, view, web); };
     app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
     app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));

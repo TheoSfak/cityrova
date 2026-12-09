@@ -805,3 +805,14 @@
 .tour-stops h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
 .tour-stops ol { margin: 0; padding-left: 1.4rem; display: grid; gap: .35rem; font-weight: 700; }
 .tour-stops p { margin: .7rem 0 0; font-size: .92rem; opacity: .8; }
+
+/* a guide's tours on their public profile */
+.profile__guide { display: inline-block; margin: .5rem 0 0; padding: .2rem .8rem; border-radius: 999px; background: #DCE8FA; color: #2C6FB7; font-weight: 800; font-size: .9rem; }
+.profile-tours { list-style: none; margin: 0 0 2rem; padding: 0; display: grid; gap: .8rem; }
+.profile-tours a { display: flex; align-items: center; gap: .9rem; padding: .7rem; background: #fff; color: var(--ink); text-decoration: none; border: var(--outline); border-radius: 20px; box-shadow: 4px 4px 0 var(--pop); }
+.profile-tours a:hover { translate: -1px -1px; }
+.profile-tours img, .profile-tours__ph { flex: none; width: 4.5rem; height: 4.5rem; border-radius: 14px; object-fit: cover; }
+.profile-tours__ph { display: grid; place-items: center; font-size: 2rem; background: #DCE8FA; }
+.profile-tours span { display: grid; gap: .2rem; min-width: 0; }
+.profile-tours strong { font-size: 1.1rem; }
+.profile-tours small { opacity: .75; }

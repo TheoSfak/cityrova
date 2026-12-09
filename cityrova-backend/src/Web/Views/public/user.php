@@ -1,6 +1,7 @@
 <?php
 /** @var array $profile */
 /** @var array $posts */
+/** @var array $tours */
 /** @var string $playUrl */
 $initial = mb_strtoupper(mb_substr((string) $profile['display_name'], 0, 1));
 $stickers = array_values(array_filter([$profile["city"] ? ["📍", city_name($profile["city"]), "pink"] : null, ["👟", __("public.sticker_walked"), "sky"]]));
@@ -17,6 +18,7 @@ $stickers = array_values(array_filter([$profile["city"] ? ["📍", city_name($pr
         <?php endif; ?>
         <h1 class="profile__name"><?= e($profile['display_name']) ?></h1>
         <p class="profile__handle">@<?= e($profile['username']) ?><?= $profile['city'] ? ' · ' . e(city_name($profile['city'])) : '' ?></p>
+        <?php if ($profile['guide']): ?><p class="profile__guide">🎧 <?= e(__('public.verified_guide')) ?></p><?php endif; ?>
         <?php if ($profile['bio']): ?><p class="profile__bio"><?= nl2br(e($profile['bio'])) ?></p><?php endif; ?>
         <dl class="profile__counts">
             <div><dt><?= e(__('public.followers')) ?></dt><dd><?= (int) $profile['counts']['followers'] ?></dd></div>
@@ -29,6 +31,23 @@ $stickers = array_values(array_filter([$profile["city"] ? ["📍", city_name($pr
         </a>
     </div>
     <div class="profile__feed">
+        <?php if (!empty($tours)): ?>
+            <h2><?= e(__('public.profile_tours')) ?></h2>
+            <ul class="profile-tours">
+                <?php foreach ($tours as $t): ?>
+                    <li><a href="<?= e($t['web_url']) ?>">
+                        <?php if ($t['cover']['thumb_url'] ?? null): ?><img src="<?= e($t['cover']['thumb_url']) ?>" alt="" width="72" height="72" loading="lazy"><?php else: ?><span class="profile-tours__ph" aria-hidden="true">🎧</span><?php endif; ?>
+                        <span><strong><?= e($t['title']) ?></strong>
+                            <small><?= e(implode(' · ', array_filter([
+                                $t['city'] ? city_name($t['city']) : null,
+                                $t['route'] ? number_format($t['route']['distance_meters'] / 1000, 1, ',', '') . ' km' : null,
+                                __('public.tour_stop_count', ['n' => $t['stop_count']]),
+                                $t['rating']['average'] ? '★ ' . str_replace('.', ',', (string) $t['rating']['average']) : null,
+                            ]))) ?></small></span>
+                    </a></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
         <h2><?= e(__('public.recent_posts')) ?></h2>
         <?php if (!$posts): ?>
             <?= \Cityrova\Core\View::partial('public/_empty', ['emoji' => '👟', 'text' => __('public.no_public_posts', ['name' => $profile['display_name']])]) ?>

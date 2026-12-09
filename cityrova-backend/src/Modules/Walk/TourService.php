@@ -232,18 +232,20 @@ final class TourService
      */
     public static function list(int $viewerId, array $input): array
     {
+        // ?user=ID: one guide's published tours, for their profile (every city).
+        $authorId = isset($input['user']) && ctype_digit((string) $input['user']) ? (int) $input['user'] : null;
         $cityId = isset($input['city']) && ctype_digit((string) $input['city']) ? (int) $input['city'] : null;
-        if ($cityId === null && !isset($input['city'])) {
+        if ($authorId === null && $cityId === null && !isset($input['city'])) {
             $own = Database::fetchValue('SELECT city_id FROM user_profiles WHERE user_id = :u', ['u' => $viewerId]);
             $cityId = $own !== null ? (int) $own : null;
         }
-        $where = $cityId !== null ? ' AND t.city_id = :city' : '';
+        $where = $authorId !== null ? ' AND t.user_id = :author' : ($cityId !== null ? ' AND t.city_id = :city' : '');
         $rows = Database::fetchAll(
             "SELECT t.* FROM tours t JOIN users u ON u.id = t.user_id AND u.status = 'active'
              WHERE t.status = 'published' AND t.moderation_status = 'visible'{$where}" .
             ($viewerId > 0 ? GraphService::notBlockedSql('t.user_id', $viewerId) : '') .
             ' ORDER BY (SELECT COUNT(*) FROM tour_progress p WHERE p.tour_id = t.id AND p.completed_at IS NOT NULL) DESC, t.published_at DESC LIMIT 50',
-            ($cityId !== null ? ['city' => $cityId] : []) + ($viewerId > 0 ? GraphService::notBlockedParams($viewerId) : [])
+            ($authorId !== null ? ['author' => $authorId] : ($cityId !== null ? ['city' => $cityId] : [])) + ($viewerId > 0 ? GraphService::notBlockedParams($viewerId) : [])
         );
         return array_map(static fn (array $t): array => self::toApi($t, $viewerId, false), $rows);
     }

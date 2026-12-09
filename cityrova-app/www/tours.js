@@ -37,13 +37,13 @@ export function tourFacts(t) {
         tr('{n} στάσεις', { n: t.stop_count }), ratingText(t.rating)].filter(Boolean).join(' · ');
 }
 
-export function tourCard(t) {
+export function tourCard(t, { author = true } = {}) {
     const done = t.progress.completed_at;
     return `<li><button type="button" class="tour-card" data-tour="${t.id}">
         ${t.cover?.thumb_url ? `<img src="${esc(t.cover.thumb_url)}" alt="" loading="lazy">` : '<span class="tour-card__ph" aria-hidden="true">🎧</span>'}
         <span class="tour-card__body"><strong>${esc(t.title)}</strong>
             <span class="muted small">${esc(tourFacts(t))}</span>
-            <span class="small">${esc(name(t.author))} ${guideChip(t.author)}
+            <span class="small">${author ? `${esc(name(t.author))} ${guideChip(t.author)}` : ''}
                 ${done ? ' · ✓ ' + tr('Ολοκληρώθηκε') : t.progress.reached ? ' · ' + tr('{n} από {all} στάσεις', { n: t.progress.reached, all: t.stop_count }) : ''}
                 ${t.mine && t.status !== 'published' ? ' · ' + tr('Πρόχειρη') : ''}${t.removed ? ' · ' + tr('Αφαιρέθηκε') : ''}</span>
         </span></button></li>`;
@@ -63,6 +63,23 @@ export async function loadTours(box, section) {
         box.innerHTML = `<ul class="tour-cards">${list.slice(0, 4).map(tourCard).join('')}</ul>`;
         bindTourCards(box);
     } catch { section.hidden = true; }
+}
+
+/**
+ * A guide's tours on a profile: others see the published ones (nothing when there are none);
+ * the guide sees their own with drafts, and can start a new one.
+ */
+export function profileTours(section, userId, { mine = false } = {}) {
+    api(mine ? '/tours/mine' : '/tours?user=' + userId).then((r) => {
+        if (!section.isConnected || (!r.data.length && !mine)) return;
+        section.hidden = false;
+        section.innerHTML = `<h2 class="section-title">🎧 ${mine ? tr('Οι ξεναγήσεις μου') : tr('Ξεναγήσεις')}</h2>
+            ${r.data.length ? `<ul class="tour-cards">${r.data.map((t) => tourCard(t, { author: false })).join('')}</ul>`
+                : `<p class="muted small">${tr('Μια ξενάγηση ξεκινά από μια διαδρομή που σχεδίασες: πάτα «Νέα ξενάγηση».')}</p>`}
+            ${mine ? `<div class="row"><button class="button button--quiet" type="button" data-new-tour>＋ ${tr('Νέα ξενάγηση')}</button></div>` : ''}`;
+        bindTourCards(section);
+        section.querySelector('[data-new-tour]')?.addEventListener('click', pickRoute);
+    }).catch(() => {});
 }
 
 // ====================================================================== the list

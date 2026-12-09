@@ -20,7 +20,7 @@ import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } fro
 import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
-import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours } from './tours.js';
+import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
 
 const VERSION = '0.9';
 
@@ -2175,6 +2175,7 @@ async function viewProfile() {
         <div class="row"><button class="button button--quiet" type="button" data-go="editProfile">${tr('Επεξεργασία προφίλ')}</button></div>
         <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
         ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
+        <section id="my-tours" hidden></section>
         <nav class="menu" aria-label="${tr('Προφίλ')}">
             <button type="button" data-go="achievements"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="walks"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🚶</i><span>${tr('Όλες οι βόλτες μου')}</span></span><span aria-hidden="true">›</span></button>
@@ -2193,6 +2194,7 @@ async function viewProfile() {
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
     achievementSummary(app.querySelector('#ach-sum'));
+    if (u.guide) profileTours(app.querySelector('#my-tours'), u.id, { mine: true });
     walkDays().then((days) => {
         const box = app.querySelector('#week');
         if (current !== 'profile' || !box) return;

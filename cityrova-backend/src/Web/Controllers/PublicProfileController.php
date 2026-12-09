@@ -44,6 +44,11 @@ final class PublicProfileController
             'showAppBanner' => true,
             'profile' => $profile,
             'posts' => $posts,
+            // A guide's published tours, each opening its route's page.
+            'tours' => $profile['guide'] ? array_values(array_filter(
+                \Cityrova\Modules\Walk\TourService::list(0, ['user' => (string) $profile['id']]),
+                static fn (array $t): bool => $t['web_url'] !== null,
+            )) : [],
         ] + self::app('user', $profile['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
