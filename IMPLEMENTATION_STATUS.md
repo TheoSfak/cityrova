@@ -2811,3 +2811,4 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - A new stop goes to the end of the list. The guide orders stops with ↑/↓; they are not placed along the line automatically.
 - No audio and no paid live tours yet. There is no guide application form: the team marks guides in the admin panel.
 - The guide's tours are not listed on their public profile yet.
+- Released as 0.9.6 (versionCode 15) to Play internal testing on 2026-12-09.

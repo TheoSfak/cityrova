@@ -1,0 +1,1 @@
+Walking tours: routes with stops by verified guides. Each stop’s story opens when you get there, with questions for points, ratings and new badges.
