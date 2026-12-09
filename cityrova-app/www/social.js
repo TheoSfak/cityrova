@@ -582,16 +582,21 @@ const REPORT_TITLES = {
     ping_message: tr('Αναφορά μηνύματος'),
 };
 
-let myIdPromise = null;
-/** The signed-in person's id (to hide Report and Block on their own things). */
-export function myId() {
-    myIdPromise ??= api('/profile/me').then((r) => r.data.id, () => { myIdPromise = null; return null; });
-    return myIdPromise;
+let mePromise = null;
+/** The signed-in person's own profile (id, name), asked once; null when it cannot be had now. */
+export function myProfile() {
+    mePromise ??= api('/profile/me').then((r) => r.data, () => { mePromise = null; return null; });
+    return mePromise;
 }
 
-/** Forgets the cached id (signing out, or into another account). */
+/** The signed-in person's id (to hide Report and Block on their own things). */
+export function myId() {
+    return myProfile().then((me) => me?.id ?? null);
+}
+
+/** Forgets the cached profile (signing out, into another account, or after editing it). */
 export function forgetMe() {
-    myIdPromise = null;
+    mePromise = null;
 }
 
 /**

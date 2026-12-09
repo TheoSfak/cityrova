@@ -3,4 +3,7 @@
     <!-- Harbour navy, as on the website. -->
     <color name="ic_launcher_background">#14324A</color>
     <color name="cityrova_notification">#C2306F</color>
+    <!-- The launch screen: bougainvillea, with the mark on its navy disc. www/index.html (#boot) starts on exactly this
+         picture and blooms from it, so the hand-off from the native screen to the web one does not show. -->
+    <color name="splash_background">#C2306F</color>
 </resources>

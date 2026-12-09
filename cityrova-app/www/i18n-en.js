@@ -2,6 +2,20 @@
 // scripts/i18n-check.mjs fails when a text is missing here, unused, or has other placeholders.
 
 export const EN = {
+    // loading screen (index.html)
+    'Βόλτες με παρέα, στην πόλη σου': 'Walks with company, all over your city',
+    // redesign: Feed greeting and quick actions, streaks, the Profile's week
+    'Καλημέρα': 'Good morning',
+    'Καλησπέρα': 'Good evening',
+    'Ανάρτηση': 'Post',
+    'Πάμε βόλτα;': 'Walk with me?',
+    'Ομαδικές': 'Group walks',
+    '{n} μέρες στη σειρά': '{n}-day streak',
+    'Η εβδομάδα σου': 'Your week',
+    '{n} από 7 μέρες': '{n} of 7 days',
+    'βόλτα': 'walked',
+    'χωρίς βόλτα': 'no walk',
+
     // tabs (index.html)
     'Βόλτα': 'Walk',
     'Χάρτης': 'Map',

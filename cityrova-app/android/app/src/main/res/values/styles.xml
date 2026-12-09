@@ -16,10 +16,13 @@
     </style>
 
 
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
-        <!-- Android 12+ draws its own launch screen from these: the same navy and mark. -->
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+    <!-- The launch screen, on every Android version: bougainvillea with the mark on a 160dp navy disc in the middle
+         (Android 12+ draws it from these; older versions get the same picture from the library's window background).
+         www/index.html (#boot) draws the same picture at the same size first, then animates from it. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

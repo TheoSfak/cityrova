@@ -2,7 +2,7 @@
 // the walk's chat and its after-walk album. A shared link to a walk reaches the same screen through "link".
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
-import { tr } from './i18n.js';
+import { tr, intl } from './i18n.js';
 import {
     app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
 } from './app.js';
@@ -40,11 +40,17 @@ export function eventCard(e) {
     const state = myState(e);
     const going = e.max_participants ? tr('{n} από {max}', { n: e.participant_count, max: e.max_participants })
         : e.participant_count === 1 ? tr('1 συμμετέχει') : tr('{n} συμμετέχουν', { n: e.participant_count ?? 0 });
-    return `<li><button type="button" data-event="${e.id}">
+    const d = new Date(e.starts_at);
+    const full = e.max_participants ? Math.min(100, Math.round(((e.participant_count ?? 0) / e.max_participants) * 100)) : null;
+    return `<li><button type="button" data-event="${e.id}" class="event-card${e.phase === 'live' ? ' event-card--live' : ''}">
+        <span class="event-card__date" aria-hidden="true"><small>${esc(d.toLocaleDateString(intl, { weekday: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(intl, { month: 'short' }))}</small></span>
+        <span class="event-card__body">
         <strong>${esc(e.title)}</strong>
         <span class="muted small">${esc(when(e.starts_at))}${e.phase === 'live' ? ' · ' + tr('τώρα') : ''}</span>
         <span class="muted small">📍 ${esc(e.meeting_point?.label ?? e.meeting_point_label ?? '')}${e.pace ? ' · ' + esc(PACE[e.pace] || '') : ''} · ${going}</span>
+        ${full !== null ? `<span class="progress" aria-hidden="true"><i style="width:${full}%"></i></span>` : ''}
         ${state || e.chat?.unread_count ? `<span class="small">${state ? `<span class="tag">${esc(state)}</span>` : ''}${e.chat?.unread_count ? ` 💬 ${tr('{n} νέα', { n: e.chat.unread_count })}` : ''}</span>` : ''}
+        </span>
     </button></li>`;
 }
 

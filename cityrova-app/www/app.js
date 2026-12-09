@@ -8,7 +8,7 @@ import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
 import {
     viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
     loadBadge, renderFollowing, liveShare, liveShareLabel, liveShareSheet,
-    reportSheet, blockUser, myId, forgetMe,
+    reportSheet, blockUser, myId, myProfile, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
@@ -235,6 +235,7 @@ function render(view, arg, tab) {
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements,
     })[view](arg);
     window.scrollTo(0, 0);
+    bootDone();
 }
 
 /** A "‹ Back" button's action: the screen below, else the given tab. */
@@ -250,6 +251,30 @@ const isCurrent = (view) => current === view;
 
 tabs.querySelectorAll('[data-tab] .tab__label').forEach((s) => { s.textContent = tr(s.textContent.trim()); });
 document.documentElement.lang = locale;
+
+// ------------------------------------------------------------------ loading screen
+
+// The loading screen (index.html #boot) stays until the first screen is drawn, and at least until its opening
+// (the mark rising, the name and the tagline) has played, so it never flashes by; then it fades out.
+const boot = document.getElementById('boot');
+// Counted from when its animation started, not from page start: a slow phone loads the page late, and the opening
+// would otherwise be cut short. Without motion there is no opening to wait for.
+const BOOT_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1600;
+let booted = false;
+const bootTagline = boot?.querySelector('.boot__tag');
+if (bootTagline) bootTagline.textContent = tr('Βόλτες με παρέα, στην πόλη σου');
+function bootDone() {
+    if (booted || !boot) return;
+    booted = true;
+    const started = boot.querySelector('.boot__logo')?.getAnimations?.()[0]?.startTime ?? performance.now();
+    setTimeout(() => {
+        boot.classList.add('boot--out');
+        boot.addEventListener('animationend', (e) => { if (e.target === boot) boot.remove(); });
+        setTimeout(() => boot.remove(), 900); // in case the animation never ends (a hidden WebView)
+    }, Math.max(0, BOOT_MIN_MS - (performance.now() - started)));
+}
+// If the boot stalls on something unexpected, the screen under it is still reachable.
+setTimeout(bootDone, 15000);
 
 tabs.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
@@ -674,16 +699,63 @@ function viewForgot(arg = {}) {
     });
 }
 
+// ------------------------------------------------------------------ icons and walking days
+
+/** Line icons for the app's own buttons (currentColor, so each button colours its own). */
+export const ICON = {
+    bell: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+    plus: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    walk: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2-6 3 3v3M9 11l3-3 3 3 3 1M12 8l-1 5-3 2"/></svg>',
+    chat: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    group: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.5-3 3-5 6-5s5.5 2 6 5M15 14.5c3 0 5 1.5 5.5 4.5"/></svg>',
+    flame: '<svg class="icon-svg icon-svg--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-9.5z"/></svg>',
+};
+
+const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+/**
+ * The days (on this phone's calendar) of the person's recent walks that count: completed and valid, as for the
+ * achievements. The newest 50 walks are enough for any streak worth showing.
+ */
+async function walkDays() {
+    const r = await api('/walk-sessions?limit=50');
+    return new Set(r.data.filter((w) => w.status === 'completed' && w.validation_status === 'valid').map((w) => dayKey(new Date(w.started_at))));
+}
+
+/** Days in a row with a walk, up to today (or up to yesterday, while today has none yet). */
+function streakOf(days) {
+    const d = new Date();
+    if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+}
+
+/** The last seven days, oldest first, each with whether a walk counted on it: the Profile's week strip. */
+function lastWeek(days) {
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        out.push({ label: d.toLocaleDateString(intl, { weekday: 'narrow' }), full: d.toLocaleDateString(intl, { weekday: 'long' }), walked: days.has(dayKey(d)), today: i === 0 });
+    }
+    return out;
+}
+
 // ------------------------------------------------------------------ home: live cheers, co-walk tags, feed
 
 function viewHome() {
     app.innerHTML = `
-        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span>
-            <button type="button" class="bell" data-go="notifications" aria-label="${tr('Ειδοποιήσεις')}"><span aria-hidden="true">🔔</span><b class="badge" id="note-badge" hidden></b></button></div>
-        <nav class="chips home-chips" aria-label="${tr('Συντομεύσεις')}">
-            <button type="button" data-go="compose">✏️ ${tr('Νέα ανάρτηση')}</button>
-            <button type="button" data-go="pingNew">🚶 ${tr('Πάμε μια βόλτα;')}</button>
-            <button type="button" data-go="messages">💬 ${tr('Μηνύματα')} <b class="badge" id="dm-badge" hidden></b></button>
+        <header class="hero">
+            <div class="hero__hello"><span>${new Date().getHours() < 12 ? tr('Καλημέρα') : tr('Καλησπέρα')}</span><h1 id="hello-name">&nbsp;</h1></div>
+            <span class="streak" id="streak" hidden></span>
+            <button type="button" class="bell" data-go="notifications" aria-label="${tr('Ειδοποιήσεις')}">${ICON.bell}<b class="badge" id="note-badge" hidden></b></button>
+        </header>
+        <nav class="quick" aria-label="${tr('Συντομεύσεις')}">
+            <button type="button" data-go="compose"><span class="quick__icon quick__icon--coral">${ICON.plus}</span>${tr('Ανάρτηση')}</button>
+            <button type="button" data-go="pingNew"><span class="quick__icon quick__icon--lemon">${ICON.walk}</span>${tr('Πάμε βόλτα;')}</button>
+            <button type="button" data-go="messages"><span class="quick__icon quick__icon--sea">${ICON.chat}</span>${tr('Μηνύματα')}<b class="badge" id="dm-badge" hidden></b></button>
+            <button type="button" data-go="events"><span class="quick__icon quick__icon--aegean">${ICON.group}</span>${tr('Ομαδικές')}</button>
         </nav>
         <section id="pings" class="pings"></section>
         <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
@@ -693,6 +765,17 @@ function viewHome() {
         <div id="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <p class="error" id="err" role="alert"></p>`;
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+    myProfile().then((me) => {
+        const h = app.querySelector('#hello-name');
+        if (me && h && current === 'home') h.textContent = name(me);
+    });
+    walkDays().then((days) => {
+        const n = streakOf(days);
+        const el = app.querySelector('#streak');
+        if (!el || current !== 'home' || n < 2) return;
+        el.innerHTML = `${ICON.flame}${tr('{n} μέρες στη σειρά', { n })}`;
+        el.hidden = false;
+    }).catch(() => { /* no streak shown offline */ });
     let timer = null;
     const pollLive = async () => {
         try {
@@ -933,7 +1016,8 @@ function renderRecorder() {
                     <div><strong>${s.points || 0}</strong><span>${tr('σημεία GPS')}</span></div>
                 </div>
                 <svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? '#C2306F' : '#C9D5CF'}" stroke-width="5" stroke-linecap="round"/>
+                    <defs><linearGradient id="wave" x1="0" x2="1"><stop offset="0" stop-color="#F47A5E"/><stop offset="0.55" stop-color="#E0457E"/><stop offset="1" stop-color="#F2C230"/></linearGradient></defs>
+                    <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? 'url(#wave)' : 'rgba(255,255,255,0.22)'}" stroke-width="5" stroke-linecap="round"/>
                 </svg>
             </div>
             ${active ? `
@@ -1927,12 +2011,13 @@ async function viewProfile() {
     }
     if (current !== 'profile') return;
     app.innerHTML = `
-        <header class="me">
+        <header class="me me--cover">
             ${avatar(u)}
             <div><h1>${esc(name(u))}</h1>
                 <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}</p></div>
         </header>
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
+        <section class="week" id="week" aria-label="${tr('Η εβδομάδα σου')}" hidden></section>
         <div class="stats stats--links">
             <button type="button" data-jump><strong>${u.counts.posts ?? 0}</strong><span>${u.counts.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></button>
             <button type="button" data-people="followers"><strong>${u.counts.followers ?? 0}</strong><span>${u.counts.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
@@ -1944,12 +2029,12 @@ async function viewProfile() {
         <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
         ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
         <nav class="menu" aria-label="${tr('Προφίλ')}">
-            <button type="button" data-go="achievements"><span>🏅 ${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="walks"><span>🚶 ${tr('Όλες οι βόλτες μου')}</span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="saved"><span>🔖 ${tr('Αποθηκευμένα')}</span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="messages"><span>💬 ${tr('Μηνύματα')}</span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="safety"><span>🛡️ ${tr('Κέντρο Ασφάλειας')}</span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="settings"><span>⚙️ ${tr('Ρυθμίσεις')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="achievements"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="walks"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🚶</i><span>${tr('Όλες οι βόλτες μου')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="saved"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🔖</i><span>${tr('Αποθηκευμένα')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="messages"><span class="menu__main"><i class="menu__ico" aria-hidden="true">💬</i><span>${tr('Μηνύματα')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="safety"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="settings"><span class="menu__main"><i class="menu__ico" aria-hidden="true">⚙️</i><span>${tr('Ρυθμίσεις')}</span></span><span aria-hidden="true">›</span></button>
         </nav>
         <h2 class="section-title">Walking Clubs</h2>
         <div id="my-clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -1961,6 +2046,20 @@ async function viewProfile() {
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
     achievementSummary(app.querySelector('#ach-sum'));
+    walkDays().then((days) => {
+        const box = app.querySelector('#week');
+        if (current !== 'profile' || !box) return;
+        const week = lastWeek(days);
+        const n = streakOf(days);
+        const walked = week.filter((d) => d.walked).length;
+        box.innerHTML = `<div class="week__head"><strong>${tr('Η εβδομάδα σου')}</strong>
+            ${n >= 2 ? `<span class="week__streak">${ICON.flame}${tr('{n} μέρες στη σειρά', { n })}</span>`
+                : `<span class="muted small">${tr('{n} από 7 μέρες', { n: walked })}</span>`}</div>
+            <ol class="week__days">${week.map((d) => `<li class="${d.walked ? 'week__on' : ''}${d.today ? ' week__today' : ''}">
+                <i></i><span aria-hidden="true">${esc(d.label)}</span>
+                <span class="visually-hidden">${esc(d.full)}: ${d.walked ? tr('βόλτα') : tr('χωρίς βόλτα')}</span></li>`).join('')}</ol>`;
+        box.hidden = false;
+    }).catch(() => { /* the week stays hidden offline */ });
 
     api('/me/follow-requests?limit=100').then((r) => {
         if (current !== 'profile' || !r.data.length) return;
@@ -2026,7 +2125,7 @@ async function viewDiscover() {
         <div class="section-head"><h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
             <button type="button" class="linkish" data-go="events">${tr('Όλες')} ›</button></div>
         <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <div class="row"><button type="button" class="button button--quiet" data-new-walk>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
+        <div class="row"><button type="button" class="button button--route" data-new-walk>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
         <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
             <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
         <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -2034,7 +2133,7 @@ async function viewDiscover() {
             <button type="button" class="linkish" data-curated>${tr('Στον χάρτη')} ›</button></div>
         <div id="curated"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <nav class="menu" style="margin-top:1.2rem">
-            <button type="button" data-go="challenges"><span>🏅 ${tr('Προκλήσεις')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="challenges"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Προκλήσεις')}</span></span><span aria-hidden="true">›</span></button>
         </nav>`;
     app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
@@ -2104,7 +2203,7 @@ function viewSettings() {
                 <option value="en" lang="en">English</option>
             </select></label>
         <nav class="menu" style="margin-top:1.8rem">
-            <button type="button" data-safety><span>🛡️ ${tr('Κέντρο Ασφάλειας')}</span><span aria-hidden="true">›</span></button>
+            <button type="button" data-safety><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
         </nav>
         <p class="muted small" style="margin-top:0.4rem">${tr('Ζώνες απορρήτου, σίγαση και αποκλεισμοί, τα δεδομένα σου και διαγραφή λογαριασμού.')}</p>
         <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>

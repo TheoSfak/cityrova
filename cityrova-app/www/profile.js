@@ -7,7 +7,7 @@ import {
     app, api, esc, name, cityName, show, goBack, onLeave, isCurrent, mediaUrl, leafletMap,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly,
 } from './app.js';
-import { renderBlocked } from './social.js';
+import { renderBlocked, forgetMe } from './social.js';
 
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -285,6 +285,7 @@ export async function viewEditProfile() {
             }
             btn.textContent = tr('Αποθήκευση…');
             await api('/profile/me', { method: 'PATCH', body });
+            forgetMe(); // the Feed's greeting uses the name
             if (!isCurrent('editProfile')) return;
             goBack('profile');
             if (slow) setTimeout(() => alert(tr('Η νέα φωτογραφία ετοιμάζεται και θα φανεί σε λίγο.')), 50);

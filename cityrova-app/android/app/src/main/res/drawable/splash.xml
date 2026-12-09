@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The launch screen until the app's own screen draws: navy with the mark, like the icon. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><color android:color="@color/ic_launcher_background"/></item>
-    <item android:drawable="@drawable/ic_launcher_foreground" android:width="160dp" android:height="160dp" android:gravity="center"/>
-</layer-list>

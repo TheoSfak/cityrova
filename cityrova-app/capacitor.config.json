@@ -7,9 +7,13 @@
     "androidScheme": "http"
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "backgroundColor": "#C2306F"
   },
   "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    },
     "CapacitorHttp": {
       "enabled": false
     }
