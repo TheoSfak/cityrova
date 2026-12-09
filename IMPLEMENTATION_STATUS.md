@@ -2670,4 +2670,4 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Not on a real phone; push for `location_shared` not seen arriving (no Firebase locally).
 - With the app closed and no walk recording, the position is not sent, so friends see "last seen". Sharing in the background without a walk would need its own foreground service and a new Play declaration.
 - "Who's walking now" still shows only walks with Live Cheers on, as before, now with "I'm coming too".
-- The release build was not rebuilt; the next Play upload needs versionCode 12.
+- Released as 0.9.3 (versionCode 12) to Play internal testing on 2026-12-09.
