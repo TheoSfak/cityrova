@@ -1,0 +1,1 @@
+New: “My month” in Profile, with kilometres, walks, the days you walked and a card for stories. At the start of each month a notification brings the month just gone; turn it off in Settings.
