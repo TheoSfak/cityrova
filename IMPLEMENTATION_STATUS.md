@@ -2696,3 +2696,4 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **The openrouteservice key is the owner's step:** sign up at openrouteservice.org, create a free key, and paste it in Admin → Settings. Until then routes are drawn with straight lines.
 - A walk started and finished entirely offline is not tied to its route (the server learns about it only after it has ended).
 - Not on a real phone; the pushes not seen arriving (no Firebase locally).
+- Released as 0.9.4 (versionCode 13) to Play internal testing on 2026-12-09.
