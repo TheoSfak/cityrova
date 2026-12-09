@@ -19,6 +19,7 @@ import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
 import { rankingCard, rankingSheet } from './leaderboard.js';
+import { viewMonth } from './month.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
 import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
@@ -172,7 +173,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
  */
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
-    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile',
+    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile', month: 'profile',
     tours: 'discover', tour: 'discover', tourEdit: 'discover',
     friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
@@ -238,7 +239,7 @@ function render(view, arg, tab) {
         messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
-        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, friends: viewFriends,
+        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, month: viewMonth, friends: viewFriends,
         plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
     })[view](arg);
     window.scrollTo(0, 0);
@@ -2179,6 +2180,7 @@ async function viewProfile() {
         <section id="my-tours" hidden></section>
         <nav class="menu" aria-label="${tr('Προφίλ')}">
             <button type="button" data-go="achievements"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="month"><span class="menu__main"><i class="menu__ico" aria-hidden="true">📅</i><span>${tr('Ο μήνας μου')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="walks"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🚶</i><span>${tr('Όλες οι βόλτες μου')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="saved"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🔖</i><span>${tr('Αποθηκευμένα')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="messages"><span class="menu__main"><i class="menu__ico" aria-hidden="true">💬</i><span>${tr('Μηνύματα')}</span></span><span aria-hidden="true">›</span></button>
@@ -2347,6 +2349,8 @@ function viewSettings() {
         <nav class="menu" style="margin-top:1.2rem">
             <button type="button" data-ranking><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏆</i><span>${tr('Κατάταξη της πόλης')}</span></span><span aria-hidden="true">›</span></button>
         </nav>
+        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="recap-on" disabled>
+            <span>${tr('Ειδοποίηση στην αρχή κάθε μήνα με τον μήνα μου')}</span></label>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
             <span>${tr('Ειδοποίηση όταν ένας Walking Buddy ρωτά «Πάμε μια βόλτα;»')}</span></label>
         <label style="margin-top:1.5rem">${tr('Ποιοι μου στέλνουν μηνύματα')}
@@ -2373,6 +2377,18 @@ function viewSettings() {
     const contribute = app.querySelector('#contribute');
     const dmFrom = app.querySelector('#dm-from');
     const pingsOn = app.querySelector('#pings-on');
+    const recapOn = app.querySelector('#recap-on');
+    recapOn.addEventListener('change', async () => {
+        recapOn.disabled = true;
+        try {
+            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { monthly_recap: recapOn.checked } });
+            recapOn.checked = r.data.privacy?.monthly_recap !== false;
+        } catch {
+            recapOn.checked = !recapOn.checked;
+        } finally {
+            recapOn.disabled = false;
+        }
+    });
     const lang = app.querySelector('#lang');
     lang.value = languageChoice();
     app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
@@ -2385,6 +2401,8 @@ function viewSettings() {
         dmFrom.disabled = false;
         pingsOn.checked = r.data.privacy?.allow_walk_pings !== false;
         pingsOn.disabled = false;
+        recapOn.checked = r.data.privacy?.monthly_recap !== false;
+        recapOn.disabled = false;
     }).catch(() => {});
     pingsOn.addEventListener('change', async () => {
         pingsOn.disabled = true;

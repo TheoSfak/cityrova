@@ -144,7 +144,7 @@ final class UserService
                     p.avatar_media_id, p.cover_media_id, p.profile_visibility, p.guide_since,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
                     s.allow_live_cheers, s.allow_messages_from, s.contribute_city_heatmap, s.show_achievements,
-                    s.leaderboard_opt_in, s.leaderboard_name
+                    s.leaderboard_opt_in, s.leaderboard_name, s.monthly_recap
              FROM users u
              JOIN user_profiles p ON p.user_id = u.id
              JOIN user_privacy_settings s ON s.user_id = u.id
@@ -197,6 +197,7 @@ final class UserService
                 'show_achievements' => (bool) $row['show_achievements'],
                 'leaderboard_opt_in' => (bool) $row['leaderboard_opt_in'],
                 'leaderboard_name' => $row['leaderboard_name'],
+                'monthly_recap' => (bool) $row['monthly_recap'],
             ],
         ];
     }
@@ -269,6 +270,7 @@ final class UserService
             'allow_messages_from' => 'in:buddies,following,nobody',
             'contribute_city_heatmap' => 'bool',
             'show_achievements' => 'bool',
+            'monthly_recap' => 'bool',
         ]);
         // The city ranking: a checked pseudonym, and joining only with one.
         $data += \Cityrova\Modules\City\LeaderboardService::validate($userId, $input);

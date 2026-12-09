@@ -24,7 +24,7 @@ final class NotificationService
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
-        'route_challenge', 'route_walked', 'tour_completed',
+        'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
     ];
 
     public const PUSH_TYPES = [
@@ -34,7 +34,7 @@ final class NotificationService
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
-        'route_challenge', 'route_walked', 'tour_completed',
+        'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void
@@ -79,7 +79,7 @@ final class NotificationService
                 'name' => $actor['display_name'] ?? 'CITYROVA',
                 // An achievement's name in the recipient's language.
                 'title' => (string) ($payload['title'] ?? (isset($payload['achievement']) ? __('achievement.' . $payload['achievement']) : '')),
-            ]));
+            ] + self::monthParams($payload)));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
             // Who it is about, so a tap on a follow can open that profile.
             if ($n['actor_user_id'] !== null) {
@@ -97,6 +97,20 @@ final class NotificationService
             PushService::send([(int) $n['user_id']], 'CITYROVA', $body, $data, $collapse);
             Database::execute('UPDATE notifications SET pushed_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => (int) $n['id']]);
         }
+    }
+
+    /** The month recap's numbers, in the recipient's language (called inside Lang::using). */
+    private static function monthParams(array $payload): array
+    {
+        if (!isset($payload['month']) || !preg_match('/^\d{4}-(\d{2})$/', (string) $payload['month'], $m)) {
+            return [];
+        }
+        $el = \Cityrova\Core\Lang::locale() === 'el';
+        return [
+            'month' => __('month.' . (int) $m[1]),
+            'km' => number_format((float) ($payload['km'] ?? 0), 1, $el ? ',' : '.', $el ? '.' : ','),
+            'walks' => (int) ($payload['walks'] ?? 0),
+        ];
     }
 
     /** @return array{0:list<array>,1:?string} */

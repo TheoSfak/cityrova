@@ -173,6 +173,10 @@ $support = config('app.support_email');
                 <p>Each city’s page at cityrova.gr shows the 20 walkers with the most kilometres this month, and an all-time ranking. You are in only if you want to be, from the app: Discover → 🏆 Ranking. You appear under a pseudonym you pick, with the month’s kilometres, walks and points. Your name, profile and routes never show. The ranking appears once at least 5 walkers of the city have joined. Each month’s top three get the “City ambassador” badge. Leave whenever you like, from the same place.</p>
             </details>
             <details>
+                <summary>What is “My month”?</summary>
+                <p>In Profile → 📅 My month you see your kilometres, walks, the days you walked, your longest walk, new achievements and, if you are in the city ranking, where you stand. You can go back to earlier months. Only you see this page. “Share your month” makes a card for stories with the numbers, never your route. At the start of each month you get a notification with the month just gone. Turn it off in Settings.</p>
+            </details>
+            <details>
                 <summary>Can I choose which show first?</summary>
                 <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>

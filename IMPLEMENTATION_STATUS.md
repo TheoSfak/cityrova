@@ -2859,3 +2859,17 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **App:** Discover has a "🏆 Ranking · {city}" card (my rank/km, "See the ranking ↗" opens the city page, join/settings sheet). Settings has a "City ranking" row. The points text says the month's points show only with the ranking.
 - **Texts:** the privacy policy gets a "City ranking" bullet, Help a "What is the city ranking?" entry (el/en).
 - **Checks:** `LeaderboardTest` (4), `AchievementsTest` updated.
+
+## After launch: "My month" and the monthly notification ✅ (server tested; app checked on the emulator)
+- **My month** (`MonthService::recap`, `GET /me/month?month=YYYY-MM`): the person's own month in their city's time zone. Only validated walks count. It shows:
+  - walks, km, active time, the days walked (a calendar), the longest walk and the best day;
+  - cities, group walks, points and achievements unlocked that month;
+  - the rank in the city ranking, only when they are in it and it was published;
+  - the month before, for comparison.
+  
+  Months run from 2024-01 to now, never a future one. Nobody else sees it.
+- **App:** Profile → "📅 My month", with ‹ › between months. "Share your month" draws a 1080×1920 story card: numbers and the calendar, never a route or place.
+- **Notification:** worker housekeeping runs `MonthService::sendRecaps()` once a month, from 10:00 on the 1st (Athens), after the ranking winners are recorded. It sends a `month_recap` notification and push ("Your month, November: 42.5 km in 12 walks…", month name and numbers in the recipient's language) to everyone who walked last month. Once per person and month; a tap opens that month.
+- **Off switch:** Settings, `user_privacy_settings.monthly_recap` (migration 0025, on by default).
+- **Help:** a "What is My month?" entry (el/en).
+- **Checks:** `MonthTest` (3).

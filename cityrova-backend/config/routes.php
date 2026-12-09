@@ -20,6 +20,7 @@ use Cityrova\Api\V1\NotificationController;
 use Cityrova\Api\V1\PingController;
 use Cityrova\Api\V1\PointsController;
 use Cityrova\Api\V1\LeaderboardController;
+use Cityrova\Api\V1\MonthController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
@@ -283,6 +284,7 @@ return static function (Router $r): void {
             $r->post('/achievements/seen', [PointsController::class, 'seen']);
             $r->put('/achievements/pins', [PointsController::class, 'pin']);
             $r->get('/leaderboard', [LeaderboardController::class, 'show']);
+            $r->get('/me/month', [MonthController::class, 'show']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);

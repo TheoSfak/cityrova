@@ -254,6 +254,22 @@ final class LeaderboardService
         return array_values(array_unique($winners));
     }
 
+    /** Someone's rank in a city's month, when they are in the ranking and it was published (MIN_WALKERS). */
+    public static function rankOf(array $city, string $month, int $userId): ?int
+    {
+        [$from, $to] = self::monthRange($city, $month);
+        $rows = self::rows((int) $city['id'], $from, $to);
+        if (count($rows) < self::MIN_WALKERS) {
+            return null;
+        }
+        foreach ($rows as $r) {
+            if ($r['user_id'] === $userId) {
+                return $r['rank'];
+            }
+        }
+        return null;
+    }
+
     /** Times someone finished a month in a city's top 3 (the "City ambassador" achievement). */
     public static function podiums(int $userId): int
     {

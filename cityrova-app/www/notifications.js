@@ -3,7 +3,7 @@
 // a push is tapped. Push is on only in builds made with the owner's Firebase file (Links.config().push).
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
-import { tr } from './i18n.js';
+import { tr, intl } from './i18n.js';
 import { app, api, esc, name, show, goBack, isCurrent, isShowing, ago, clock } from './app.js';
 import { avatar } from './profile.js';
 import { ACHIEVEMENTS } from './points.js';
@@ -70,6 +70,12 @@ function describe(type, data, actor) {
         case 'achievement_unlocked': {
             const a = ACHIEVEMENTS[data.achievement];
             return [a ? a[0] : '🏅', a ? tr('Νέο επίτευγμα: {title}!', { title: `<strong>${esc(a[1])}</strong>` }) : tr('Νέο επίτευγμα!'), ['achievements']];
+        }
+        case 'month_recap': {
+            const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(data.month || '')) ? String(data.month) : null;
+            return ['📅', tr('Ο μήνας σου: {km} km σε {walks} βόλτες. Δες τον και μοιράσου τον!', {
+                km: esc(Number(data.km || 0).toLocaleString(intl, { maximumFractionDigits: 1 })), walks: esc(String(Number(data.walks) || 0)),
+            }), month && ['month', month]];
         }
         case 'dm_message': return ['💬', tr('Νέο μήνυμα.', p), num(data.conversation_id) && ['thread', num(data.conversation_id)]];
         default: return ['🔔', tr('Νέα ειδοποίηση.', p), null];

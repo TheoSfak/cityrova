@@ -1081,3 +1081,21 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .ranking-card p { margin: 0 0 0.8rem; line-height: 1.45; }
 .ranking-card__rank { font-size: 1.6rem; font-weight: 900; margin-right: 0.2rem; }
 .ranking-card .row { margin-top: 0; }
+
+/* My month */
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.4rem 0 1rem; }
+.month-nav strong { font-size: 1.15rem; }
+.month-nav .button { min-width: 3rem; padding-inline: 0; font-size: 1.3rem; }
+.month-hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.5rem; padding: 1.1rem 1.2rem; border-radius: 22px; background: var(--grad); color: #fff; box-shadow: var(--shadow); }
+.month-hero strong { font-size: 3.4rem; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.month-hero span { font-size: 1.4rem; font-weight: 800; }
+.month-hero__delta { flex-basis: 100%; font-weight: 700; opacity: 0.9; }
+.month-cal { list-style: none; margin: 1.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; text-align: center; }
+.month-cal li { display: grid; place-items: center; }
+.month-cal__head { font-size: 0.75rem; font-weight: 800; color: var(--ink-soft); }
+.month-cal i { width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); background: var(--land); }
+.month-cal__on i { background: var(--grad); color: #fff; box-shadow: 0 4px 10px rgba(194, 48, 111, 0.25); }
+.month-facts { list-style: none; margin: 1.2rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.month-facts li { padding: 0.7rem 0.9rem; border-radius: 14px; background: var(--paper); font-weight: 600; }
+.month-badges { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.month-badges li { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 999px; background: var(--tint-lemon, var(--paper)); font-weight: 700; }
