@@ -19,6 +19,7 @@ import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock } from './points.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
+import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
 
 const VERSION = '0.9';
 
@@ -170,7 +171,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile',
-    friends: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
+    friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
 /**
@@ -235,6 +236,7 @@ function render(view, arg, tab) {
         events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, friends: viewFriends,
+        plans: viewPlans, plan: viewPlan, planner: viewPlanner,
     })[view](arg);
     window.scrollTo(0, 0);
     bootDone();
@@ -967,6 +969,7 @@ let liveAt = Date.now();
 function setLive(s) {
     live = { ...live, ...s };
     liveAt = Date.now();
+    followTick(live);
     if (current === 'record') renderRecorder();
 }
 
@@ -994,7 +997,7 @@ function viewRecord() {
         if (current === 'record') poll = setTimeout(pollCheers, 20000);
     };
     pollCheers();
-    cleanup = () => { clearInterval(t); clearTimeout(poll); };
+    onLeave(() => { clearInterval(t); clearTimeout(poll); });
 }
 
 function renderCheers() {
@@ -1037,6 +1040,7 @@ function renderRecorder() {
                     <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? 'url(#wave)' : 'rgba(255,255,255,0.22)'}" stroke-width="5" stroke-linecap="round"/>
                 </svg>
             </div>
+            ${active ? '' : followBanner(false)}
             ${active ? `
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
@@ -1049,7 +1053,8 @@ function renderRecorder() {
                     <button class="button button--danger wide" data-act="cancel">${tr('Ακύρωση βόλτας')}</button>
                 </div>
                 <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
-                    <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>`
+                    <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
+                ${followBanner(true)}`
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
                <button class="button button--route start" data-act="start">${tr('Ξεκίνα βόλτα')}</button>
@@ -1064,6 +1069,7 @@ function renderRecorder() {
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
+    bindFollow(app, renderRecorder);
     if (active) renderCheers();
     if (lastResult) renderResult(lastResult);
 }
@@ -1224,6 +1230,7 @@ async function viewWalk(id) {
             <div><strong>${clock(w.active_duration_seconds * 1000)}</strong><span>${tr('χρόνος')}</span></div>
             <div><strong>${pace(w.average_pace_sec_per_km)}</strong><span>${tr('ρυθμός /km')}</span></div>
         </div>
+        ${walkRouteResult(w)}
         ${w.cheer_count ? `<section class="block"><h2>👏 ${w.cheer_count} ${tr('cheers στη βόλτα')}</h2>
             <ul class="people">${(w.cheers || []).map((c) => `<li><span aria-hidden="true">${CHEERS[c.type][0]}</span> ${esc(name(c.sender))} <span class="muted small">${esc(time(c.created_at))}</span></li>`).join('')}</ul></section>` : ''}
         ${route ? `<section class="block"><h2>${tr('Στιγμές')}</h2>
@@ -1282,6 +1289,7 @@ async function viewWalk(id) {
     });
     on('[data-tag]', async () => companionPicker(id, companions));
     app.querySelectorAll('.people [data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+    app.querySelector('[data-open-plan]')?.addEventListener('click', (e) => show('plan', Number(e.target.dataset.openPlan)));
     app.querySelector('#publish')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
@@ -1828,7 +1836,8 @@ async function viewMap() {
     const seg = mapState.seg;
     app.innerHTML = `
         <div class="title-row"><h1>${tr('Χάρτης')}</h1>
-            <button type="button" class="chip-button" data-friends>📍 ${tr('Φίλοι')}</button></div>
+            <span class="chip-row"><button type="button" class="chip-button" data-plans>✏️ ${tr('Διαδρομές')}</button>
+            <button type="button" class="chip-button" data-friends>📍 ${tr('Φίλοι')}</button></span></div>
         <div class="segments" role="tablist">
             ${[['me', tr('Οι περιοχές μου')], ['city', tr('Η πόλη')], ['curated', tr('Επιλεγμένες')]].map(([k, t]) =>
                 `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === seg}">${t}</button>`).join('')}
@@ -1838,6 +1847,7 @@ async function viewMap() {
         <div id="map-body"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
     app.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => { mapState.seg = b.dataset.seg; show('map'); }));
     app.querySelector('[data-friends]').addEventListener('click', () => show('friends'));
+    app.querySelector('[data-plans]').addEventListener('click', () => show('plans'));
     try {
         if (seg !== 'me') {
             cities ??= (await api('/cities')).data;
@@ -1994,7 +2004,7 @@ async function curatedDetail(route) {
 
 const PENDING = 'crv.pendingLink';
 const REFERRER_CHECKED = 'crv.referrerChecked';
-const LINK_TYPES = /^(route|walk|club|user|city):[1-9]\d{0,17}$/;
+const LINK_TYPES = /^(route|walk|club|user|city|plan):[1-9]\d{0,17}$/;
 
 /** What to ask the server about: an App Link's path, or a Play referrer "type:id"; null for anything else. */
 function linkTarget(value) {
@@ -2044,6 +2054,7 @@ async function viewLink(target) {
         Object.assign(mapState, { seg: 'city', city: link.slug });
         return show('map');
     }
+    if (link.type === 'plan') return replace('plan', link.id);
     try {
         await ({ route: linkRoute, walk: linkWalk, club: linkClub, user: linkUser })[link.type](link);
     } catch (e) {
@@ -2413,6 +2424,7 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
+    decode, clock, drawLine, Share,
 };
 
 // ------------------------------------------------------------------ boot

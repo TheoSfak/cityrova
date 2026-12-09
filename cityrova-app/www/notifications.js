@@ -4,7 +4,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, isShowing, ago } from './app.js';
+import { app, api, esc, name, show, goBack, isCurrent, isShowing, ago, clock } from './app.js';
 import { avatar } from './profile.js';
 import { ACHIEVEMENTS } from './points.js';
 
@@ -58,6 +58,12 @@ function describe(type, data, actor) {
         case 'location_shared': return num(data.ping_id)
             ? ['📍', tr('{name} σου δείχνει πού είναι για να βρεθείτε.', p), ['ping', num(data.ping_id)]]
             : ['📍', tr('{name} σου δείχνει πού είναι τώρα.', p), ['friends']];
+        case 'route_challenge': return ['🏁', Number(data.seconds) > 0
+            ? tr('{name} περπάτησε τη διαδρομή «{title}» σε {time}. Μπορείς πιο γρήγορα;', { ...p, time: clock(Number(data.seconds) * 1000) })
+            : tr('{name} σε προκαλεί να περπατήσεις τη διαδρομή «{title}».', p), num(data.route_id) && ['plan', num(data.route_id)]];
+        case 'route_walked': return ['🧭', Number(data.seconds) > 0
+            ? tr('{name} περπάτησε τη διαδρομή σου «{title}» σε {time}.', { ...p, time: clock(Number(data.seconds) * 1000) })
+            : tr('{name} περπάτησε τη διαδρομή σου «{title}».', p), num(data.route_id) && ['plan', num(data.route_id)]];
         case 'challenge_invite': return ['🏁', tr('{name} σε προσκαλεί στην πρόκληση «{title}».', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'challenge_completed': return ['🏁', tr('Ολοκλήρωσες την πρόκληση «{title}»!', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'achievement_unlocked': {
@@ -228,7 +234,7 @@ export function setUpPush(plugin, { platform, signedIn }) {
 }
 
 /** Pushes that say someone is waiting on you: shown in the app too, as a banner that opens them. */
-const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared']);
+const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared', 'route_challenge']);
 
 /** A push that arrives while the app is open: a banner on top, unless its screen is already showing. */
 function toast(n) {

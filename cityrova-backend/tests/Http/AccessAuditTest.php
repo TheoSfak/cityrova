@@ -30,6 +30,7 @@ use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\LiveLocationService;
 use Cityrova\Modules\Walk\MomentService;
+use Cityrova\Modules\Walk\PlannedRouteService;
 use Cityrova\Modules\Walk\PrivacyZoneService;
 use Cityrova\Modules\Walk\WalkProcessor;
 use Cityrova\Modules\Walk\WalkSessionService;
@@ -76,6 +77,7 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/shared-locations/{userId}' => "ends only shares to the caller (no-op for anyone else)",
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
+    'DELETE /api/v1/planned-route-attempts/{id}' => "deletes only the caller's own time (404 for anyone else's)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
     'GET /account/export/{token}' => 'random 256-bit token, expiring (tested in SocialApiTest)',
@@ -244,6 +246,14 @@ function audit_matrix(array $o): array
         // Phase 9: A's unlocked achievement cannot be shared by anyone else (each person's own list only).
         ['B', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public', 'text' => 'hacked']],
         ['C', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public']],
+        // Stage C: A's private drawn route (PR) is A's alone; the shared one (PRS) is hidden from blocked C.
+        ['B', 'GET', '/api/v1/planned-routes/{id}', '/api/v1/planned-routes/' . $v('PR'), null],
+        ['B', 'PATCH', '/api/v1/planned-routes/{id}', '/api/v1/planned-routes/' . $v('PRS'), ['title' => 'hacked', 'shared' => false]],
+        ['B', 'DELETE', '/api/v1/planned-routes/{id}', '/api/v1/planned-routes/' . $v('PRS'), null],
+        ['B', 'POST', '/api/v1/planned-routes/{id}/challenge', '/api/v1/planned-routes/' . $v('PR') . '/challenge', ['user_ids' => [(int) $v('B')]]],
+        ['C', 'GET', '/api/v1/planned-routes/{id}', '/api/v1/planned-routes/' . $v('PRS'), null],
+        ['C', 'POST', '/api/v1/planned-routes/{id}/challenge', '/api/v1/planned-routes/' . $v('PRS') . '/challenge', ['user_ids' => [(int) $v('C')]]],
+        ['B', 'PUT', '/api/v1/walk-sessions/{id}/planned-route', '/api/v1/walk-sessions/' . $v('LS') . '/planned-route', ['route_id' => (int) $v('PRS')]],
         // Share images exist only while there is a public page.
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/user/' . $v('PRIV') . '.png', null],
         ['anon', 'GET', '/og/{type}/{id}.png', '/og/walk/' . $v('E') . '.png', null],
@@ -288,6 +298,9 @@ function audit_fingerprint(array $o): string
         $q('SELECT id, reason_code, points_delta, idempotency_key FROM points_ledger WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
         $q('SELECT code, unlocked_at, post_id FROM user_achievements WHERE user_id = :a ORDER BY code', ['a' => $o['A']]),
         $q('SELECT show_achievements, default_post_visibility FROM user_privacy_settings WHERE user_id = :a', ['a' => $o['A']]),
+        // Stage C: A's drawn routes and the route A's open walk follows.
+        $q('SELECT id, title, polyline, shared_at, updated_at FROM planned_routes WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
+        $q('SELECT id, planned_route_id FROM walking_sessions WHERE id = :s', ['s' => $o['LS']]),
     ], JSON_UNESCAPED_UNICODE));
 }
 
@@ -348,6 +361,9 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
         'kind' => 'buddies', 'title' => 'E2E 20 km', 'metric' => 'distance', 'goal_value' => 20000,
         'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600), 'ends_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 7 * 86400), 'invite_ids' => [$o['X']],
     ])['id'];
+    $plan = ['waypoints' => [[35.34, 25.13], [35.342, 25.133]], 'polyline' => \Cityrova\Modules\Walk\Geo::encode([[35.34, 25.13], [35.342, 25.133]])];
+    $o['PR'] = PlannedRouteService::create($o['A'], ['title' => 'E2E ιδιωτική διαδρομή'] + $plan)['id'];
+    $o['PRS'] = PlannedRouteService::create($o['A'], ['title' => 'E2E κοινή διαδρομή', 'shared' => true] + $plan)['id'];
     $gpx = '<gpx><trk><trkseg><trkpt lat="35.3400" lon="25.1300"/><trkpt lat="35.3420" lon="25.1330"/><trkpt lat="35.3440" lon="25.1360"/></trkseg></trk></gpx>';
     $o['CR'] = CuratedRouteService::createTeam($o['A'], ['title' => 'E2E draft', 'city_id' => 1, 'difficulty' => 'easy', 'status' => 'draft'], $gpx);
 

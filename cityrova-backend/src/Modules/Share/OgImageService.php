@@ -13,6 +13,7 @@ use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\Geo;
+use Cityrova\Modules\Walk\PlannedRouteService;
 use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Support\Dates;
 
@@ -28,7 +29,7 @@ use Cityrova\Support\Dates;
  */
 final class OgImageService
 {
-    public const TYPES = ['route', 'walk', 'club', 'user', 'city'];
+    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan'];
     public const WIDTH = 1200;
     public const HEIGHT = 630;
     private const VERSION = 3; // bump to redraw every image after a design change
@@ -58,6 +59,21 @@ final class OgImageService
             'title' => (string) ($route['title'] ?: (!empty($route['city']) ? __('og.walk_in', ['city' => city_name($route['city'])]) : __('og.walk'))),
             'lines' => array_values(array_filter([implode(' · ', $facts), $by])),
             'pieces' => array_values($route['polyline_shareable'] ?? $route['polyline'] ?? []),
+        ];
+    }
+
+    /** A shared drawn route (PlannedRouteService::publicBySlug): the line as drawn, its length and time. */
+    public static function planSpec(array $route): array
+    {
+        $facts = array_filter([
+            self::number($route['distance_meters'] / 1000) . ' km',
+            __('og.minutes', ['n' => max(1, (int) round($route['estimated_seconds'] / 60))]),
+            $route['ascent_meters'] ? '↑ ' . $route['ascent_meters'] . ' m' : null,
+        ]);
+        return [
+            'type' => 'plan', 'id' => (int) $route['id'], 'locale' => Lang::locale(), 'title' => (string) $route['title'],
+            'lines' => array_values(array_filter([implode(' · ', $facts), isset($route['author']['display_name']) ? __('og.by', ['name' => $route['author']['display_name']]) : null])),
+            'pieces' => [$route['polyline']],
         ];
     }
 
@@ -124,6 +140,9 @@ final class OgImageService
                     return null;
                 }
                 return $c['source'] === 'team' ? self::routeSpec($c) : null;
+            case 'plan':
+                $p = PlannedRouteService::publicById($id);
+                return $p ? self::planSpec($p) : null;
             case 'walk':
                 $e = Database::fetch("SELECT * FROM walk_events WHERE id = :id AND visibility = 'public' AND status <> 'removed'", ['id' => $id]);
                 return $e ? self::walkSpec($e) : null;
@@ -321,11 +340,13 @@ final class OgImageService
         // Right panel: the picture of the thing (route line, date, avatar, city cells).
         [$px, $py, $pw, $ph] = [650 * $s, 64 * $s, 486 * $s, 502 * $s];
         self::roundRect($im, $px, $py, $pw, $ph, 32 * $s, self::color($im, self::LAND));
-        if (($spec['type'] === 'route' && $spec['pieces']) || ($spec['type'] === 'city' && ($spec['cells'] || $spec['routes']))) {
+        if ((in_array($spec['type'], ['route', 'plan'], true) && $spec['pieces']) || ($spec['type'] === 'city' && ($spec['cells'] || $spec['routes']))) {
             self::drawGrid($im, [$px, $py, $pw, $ph]);
         }
         match ($spec['type']) {
             'route' => self::drawLines($im, [$px, $py, $pw, $ph], $spec['pieces'], true),
+            // A drawn route: the line as drawn, in the sea colour, so it reads as a plan, not a walk.
+            'plan' => self::drawLines($im, [$px, $py, $pw, $ph], $spec['pieces'], true, self::SEA),
             'walk' => self::drawDate($im, [$px, $py, $pw, $ph], $spec['date'], $bold, $regular),
             'club', 'user' => self::drawAvatar($im, [$px, $py, $pw, $ph], $spec['avatar'] ?? null, $spec['initials'] ?? 'C', $bold),
             'city' => self::drawCity($im, [$px, $py, $pw, $ph], $spec['cells'], $spec['routes']),

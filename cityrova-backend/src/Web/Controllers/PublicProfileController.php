@@ -14,6 +14,7 @@ use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Social\ProfileViewService;
 use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Modules\Walk\PlannedRouteService;
 use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Support\Dates;
 use Cityrova\Support\PlayStore;
@@ -115,7 +116,7 @@ final class PublicProfileController
     {
         $route = CuratedRouteService::publicTeamBySlug($slug);
         if ($route === null) {
-            throw HttpException::notFound();
+            return $this->plannedRoute($slug);
         }
         $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
         $city = (city_name($route['city'] ?? null) ?: 'CITYROVA');
@@ -129,6 +130,24 @@ final class PublicProfileController
             'showAppBanner' => true,
             'route' => $route,
         ] + self::app('route', $route['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /** A route someone drew on the map and shared: the line as drawn, its length, time and climbs; no times. */
+    private function plannedRoute(string $slug): Response
+    {
+        $route = PlannedRouteService::publicBySlug($slug);
+        if ($route === null) {
+            throw HttpException::notFound();
+        }
+        $km = number_format($route['distance_meters'] / 1000, 1, ',', '.');
+        return Response::html(View::render('public/planned-route', [
+            'title' => $route['title'],
+            'description' => __('public.plan_description', ['name' => $route['author']['display_name'] ?? '', 'km' => $km]),
+            'canonical' => $route['web_url'],
+            'ogImage' => OgImageService::url(OgImageService::planSpec($route)),
+            'showAppBanner' => true,
+            'route' => $route,
+        ] + self::app('plan', $route['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
     }
 
     /** The app link (with an install referrer for this page) and its QR code for the closing download panel. */

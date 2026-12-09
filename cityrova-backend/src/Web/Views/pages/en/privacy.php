@@ -53,6 +53,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <li><strong>Challenge participants:</strong> your name and progress on the leaderboard, unless you choose not to appear. Never your routes.</li>
     <li><strong>Processors:</strong> our hosting provider, email provider and Google (Sign-In, and Firebase Cloud Messaging for notifications). They receive only what they need to do their job.</li>
     <li><strong>Maps:</strong> the map background comes from OpenFreeMap (openfreemap.org), a free map service built on OpenStreetMap data. When a map opens, your browser or phone asks it for the pieces of the map, so it sees your IP address, as any website does. We send it nothing about you or your walks. On the few devices that cannot draw that map, the background comes the same way from OpenStreetMap's own map server.</li>
+    <li><strong>Routes you draw:</strong> when you draw a route, the points you tap on the map are sent from our server, with nothing else about you, to openrouteservice (run by HeiGIT gGmbH in Germany), to find the line along streets and footpaths. If that service is off, the points are joined with straight lines and never leave us. A route you draw stays yours until you share it by link; then anyone with the link sees it, with the times of those who walked it. Your time goes on its leaderboard only if you walk the route with "Walk it", and you can take it off whenever you like.</li>
 </ul>
 <p>We do not sell personal data and do not use it for targeted advertising.</p>
 

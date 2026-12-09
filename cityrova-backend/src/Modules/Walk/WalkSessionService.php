@@ -354,6 +354,7 @@ final class WalkSessionService
             'validation_status' => $s['validation_status'],
             'visibility' => $s['visibility'],
             'live_cheers_enabled' => (bool) $s['live_cheers_enabled'],
+            'planned_route_id' => isset($s['planned_route_id']) ? (int) $s['planned_route_id'] : null,
             'live_distance_meters' => (int) $s['live_distance_meters'],
             'cheer_count' => (int) $s['cheer_count'],
             'city' => $s['city_id'] !== null && ($c = CityService::find((int) $s['city_id'])) ? CityService::toApi($c) : null,
@@ -364,6 +365,7 @@ final class WalkSessionService
         if ($withRoute) {
             $out['cheers'] = CheerService::recent((int) $s['user_id'], (int) $s['id']);
             $out['post_id'] = WalkPostService::postIdFor((int) $s['id']);
+            $out['planned_route'] = PlannedRouteService::forSession((int) $s['user_id'], (int) $s['id'], isset($s['planned_route_id']) ? (int) $s['planned_route_id'] : null);
         }
         return $out;
     }

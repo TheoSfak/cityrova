@@ -122,6 +122,10 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M5 | Phone 1 locks its screen for 2 minutes, then starts recording a walk with the screen locked. | While locked and not recording, phone 2 sees "Last position … min ago" (expected). Once recording, the position moves again even with phone 1 locked. | ☐ | ☐ | |
 | M6 | On phone 1, inside a privacy zone, then tap Stop on the Feed. | Inside the zone phone 2 sees "In a privacy zone". After Stop, phone 1 disappears from phone 2's map within ~10 s. | ☐ | ☐ | |
 | M7 | Phone 1 invites phone 2 for a walk (profile → "Walk with me?"). Both tap "Show where I am until we meet" in the invite, then walk towards each other. | Each sees the other on the invite's small map with the distance falling. Within ~40 m both get "You met …!" and the sharing in the invite stops by itself. | ☐ | ☐ | |
+| M8 | Map → ✏️ Routes → New. Tap 4–5 points along streets, drag one, tap one to remove it, then Loop. Save with a name. | The line goes along streets and footpaths (or straight, with a note saying why), with km, ~minutes and ↑ climb. The route opens with its map, numbers and an empty leaderboard. | ☐ | ☐ | |
+| M9 | On the route: Share, then open the link on a computer. | The web page shows the route's line, km and minutes, "Drawn by …" and a button to the app; a chat preview shows the route's picture. | ☐ | ☐ | |
+| M10 | On the route: Walk it, then Start walk and walk the whole route outdoors. Finish. | The Walk screen shows the route on a small map with your dot and "~… km to go". After finishing, the walk shows "You finished the route in …" with your place, and your time is on the route's leaderboard. | ☐ | ☐ | |
+| M11 | Challenge the second phone's account (a Walking Buddy) to the route. It walks it the other way round. | Phone 2 gets "… walked the route … in …. Can you beat it?", which opens the route. After its walk, phone 2's time is on the leaderboard and phone 1 gets "… walked your route …". | ☐ | ☐ | |
 
 ## H. Account and stability
 

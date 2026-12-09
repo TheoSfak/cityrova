@@ -2671,3 +2671,28 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - With the app closed and no walk recording, the position is not sent, so friends see "last seen". Sharing in the background without a walk would need its own foreground service and a new Play declaration.
 - "Who's walking now" still shows only walks with Live Cheers on, as before, now with "I'm coming too".
 - Released as 0.9.3 (versionCode 12) to Play internal testing on 2026-12-09.
+
+## After launch: Stage C, drawn routes, "Walk it" and route challenges ✅ (server tested; seen on the Android emulator; not yet on a real phone)
+
+**Why:** the third stage of the owner's plan: draw a route on the map before walking it, share it as a link and a picture, walk it with the route in front of you, and challenge friends to beat your time.
+
+**What changed**
+- **Routing.** `RoutingService` and `POST /routes/plan {points, follow_streets}`: 2–30 tapped points (up to 60 km), joined along streets and footpaths by openrouteservice (foot-walking, with climbs), else with straight lines. Only the points are sent, from the server, never anything about the person. No key, the service down or the day's budget (`ORS_DAILY_LIMIT`, 1,900 of the free 2,000) spent: straight lines, with a notice saying which. A point with no footpath near it is a clear 422. The key is set in **Admin → Ρυθμίσεις → «Σχεδίαση διαδρομών (openrouteservice)»**, stored encrypted, or in `.env` as `ORS_API_KEY`.
+- **Drawn routes.** New `planned_routes` and `planned_route_attempts`, and `walking_sessions.planned_route_id` (migration `0021_planned_routes.sql`). `PlannedRouteService`:
+  - `GET|POST /planned-routes`, `GET|PATCH|DELETE /planned-routes/{id}`, `GET /planned-routes/walked`. The saved line must pass through the tapped points. Private until shared; shared ones open for anyone with the link (`/r/{slug}`, the same space as walked routes), never for blocked people, and only while the author's account is active. Only the author gets the tapped points. Redrawing clears the times. Up to 200 routes each.
+  - **Walk it:** `PUT /walk-sessions/{id}/planned-route` ties a walk being recorded to a route. When the walk is processed, it is matched to the line (both directions, 35 m from it, 90% of it covered); the time runs from leaving the start to reaching the finish. Too fast to be walking: no time. The author gets `route_walked`.
+  - **Leaderboard:** each walker's best, fastest first, without blocked people; `DELETE /planned-route-attempts/{id}` takes your own time off.
+  - **Challenge:** `POST /planned-routes/{id}/challenge {user_ids}`: up to 10 Walking Buddies, shares the route, sends `route_challenge` with the sender's best time.
+  - Web page `/r/{slug}` for a shared drawn route, and its share picture (`/og/plan/{id}.png`); the Play store button keeps `plan:{id}` for after install. Account deletion removes the routes and their times; the export lists them.
+- **App** (`routes.js`): Map → ✏️ Routes (my routes and others' I walked); the planner (tap, drag, tap to remove, undo, loop, clear, streets on/off, live km · ~min · ↑ m); the route page (map, numbers, Walk it, Share, Challenge, leaderboard, settings); the recorder shows the route on a small map with "~… km to go"; the walk screen says the time and place; both notifications open the route.
+- **Privacy policy** (both languages): a "Routes you draw" item naming openrouteservice. Play notes and four phone-test rows (M8–M11).
+
+**Checks**
+- Full server suite: 208 passed, 0 failed. `npm run check` passes. New `PlannedRoutesTest` (4 tests): routing with and without a key, a fake openrouteservice answer, no route, service down, the day's budget; saving checks, privacy, sharing, blocks, a suspended author, links and the web; matching (a half walk, the other way round, a loop), times, the leaderboard, removing a time, redrawing; challenges, export and deletion. The access audit covers the new routes.
+- Emulator (Pixel 8, debug build, English, two `[DEV]` buddies, removed after): drew a route (straight lines, no key locally), saved it, challenged the buddy (the notification opened the route), walked it with simulated GPS (the walk was tied to the route, the small map and "km to go" followed), and the walk got 3:17 and first place. The web page and its picture were checked in a browser.
+- The XAMPP copy is deployed and migrated.
+
+**Not done / known gaps**
+- **The openrouteservice key is the owner's step:** sign up at openrouteservice.org, create a free key, and paste it in Admin → Settings. Until then routes are drawn with straight lines.
+- A walk started and finished entirely offline is not tied to its route (the server learns about it only after it has ended).
+- Not on a real phone; the pushes not seen arriving (no Firebase locally).

@@ -46,6 +46,8 @@ final class WalkProcessor
         WalkPostService::sync($sessionId);
         // Points and achievements for the walk, its confirmed buddies and group walks it was part of.
         \Cityrova\Modules\Points\PointsService::walkProcessed($sessionId);
+        // A walk that followed a drawn route ("Walk it") gets its time on that route.
+        PlannedRouteService::recordAttempt($sessionId);
     }
 
     /** Worker entry point for 'walk.remask': privacy zones changed, rebuild the shareable paths. */
@@ -329,7 +331,7 @@ final class WalkProcessor
     }
 
     /** Nearest active city centre within CITY_RADIUS_M of where the walk started, else the profile city. */
-    private static function cityFor(array $pieces, int $userId): ?int
+    public static function cityFor(array $pieces, int $userId): ?int
     {
         if ($pieces) {
             [$lat, $lng] = $pieces[0][0];

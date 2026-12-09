@@ -12,6 +12,7 @@ use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
 use Cityrova\Modules\Walk\CuratedRouteService;
+use Cityrova\Modules\Walk\PlannedRouteService;
 use Cityrova\Modules\Walk\RouteService;
 
 /**
@@ -24,7 +25,7 @@ use Cityrova\Modules\Walk\RouteService;
  */
 final class DeepLinkService
 {
-    public const TYPES = ['route', 'walk', 'club', 'user', 'city'];
+    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan'];
     /** The path prefixes the apps open (Android manifest, iOS Universal Links); the rest stays on the web. */
     public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@'];
     private const MAX_LENGTH = 500;
@@ -69,7 +70,7 @@ final class DeepLinkService
             throw new ValidationException(['target' => __('links.invalid')]);
         }
         return match (true) {
-            (bool) preg_match('#^/r/([a-z0-9]{8,40})$#', $path, $m) => self::route($viewerId, RouteService::publicBySlug($m[1]), CuratedRouteService::publicTeamBySlug($m[1])),
+            (bool) preg_match('#^/r/([a-z0-9]{8,40})$#', $path, $m) => self::route($viewerId, RouteService::publicBySlug($m[1]), CuratedRouteService::publicTeamBySlug($m[1]), $m[1]),
             (bool) preg_match('#^/walks/([a-z0-9-]{3,100})$#', $path, $m) => self::walk($viewerId, EventService::findVisibleBySlug($viewerId, $m[1])),
             (bool) preg_match('#^/clubs/([a-z0-9-]{1,90})$#', $path, $m) => self::club($viewerId, ClubService::findBySlug($m[1])),
             (bool) preg_match('#^/@([a-z0-9._]{3,30})$#', $path, $m) => self::user(ProfileViewService::byUsername($viewerId, $m[1])),
@@ -91,7 +92,7 @@ final class DeepLinkService
             $value = is_string($q['referrer'] ?? null) ? $q['referrer'] : '';
         }
         $value = rawurldecode($value);
-        if (preg_match('/^(route|walk|club|user|city):([1-9]\d{0,17})$/', $value, $m)) {
+        if (preg_match('/^(route|walk|club|user|city|plan):([1-9]\d{0,17})$/', $value, $m)) {
             return [$m[1], (int) $m[2]];
         }
         return null;
@@ -136,6 +137,7 @@ final class DeepLinkService
             'club' => self::club($viewerId, ClubService::find($id)),
             'user' => self::user(ProfileViewService::byId($viewerId, $id)),
             'city' => self::city(($c = CityService::find($id)) && (int) $c['is_active'] === 1 ? $c : null),
+            'plan' => self::plan(PlannedRouteService::forLinkId($viewerId, $id)),
         };
     }
 
@@ -150,7 +152,7 @@ final class DeepLinkService
         return ['type' => 'route', 'id' => $curated['id'], 'title' => (string) $curated['title'], 'web_url' => $curated['web_url'], 'curated' => true];
     }
 
-    private static function route(int $viewerId, ?array $public, ?array $team): array
+    private static function route(int $viewerId, ?array $public, ?array $team, ?string $slug = null): array
     {
         if ($public) {
             $authorId = (int) ($public['author']['id'] ?? 0);
@@ -165,7 +167,16 @@ final class DeepLinkService
         if ($team) {
             return ['type' => 'route', 'id' => $team['id'], 'title' => (string) $team['title'], 'web_url' => $team['web_url'], 'curated' => true];
         }
-        throw HttpException::notFound(__('links.not_found'));
+        // A route someone drew on the map and shared (or the viewer's own).
+        return self::plan($slug !== null ? PlannedRouteService::forLink($viewerId, $slug) : null);
+    }
+
+    private static function plan(?array $plan): array
+    {
+        if (!$plan) {
+            throw HttpException::notFound(__('links.not_found'));
+        }
+        return ['type' => 'plan', 'id' => $plan['id'], 'title' => (string) $plan['title'], 'web_url' => $plan['web_url']];
     }
 
     private static function walk(int $viewerId, ?array $row): array

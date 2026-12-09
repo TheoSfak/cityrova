@@ -10,7 +10,7 @@ namespace Cityrova\Support;
  */
 final class PlayStore
 {
-    private const TARGET_TYPES = ['route', 'walk', 'club', 'user', 'city'];
+    private const TARGET_TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan'];
 
     public static function url(?string $targetType = null, int|string|null $targetId = null): string
     {

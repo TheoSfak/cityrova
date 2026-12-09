@@ -1,5 +1,6 @@
 <?php
 /** @var array $mail MailSettings::current() without the password */
+/** @var array $routing RoutingService::status() */
 /** @var array $admin */
 /** @var array $old */
 /** @var array $errors */
@@ -75,5 +76,31 @@ $encryptions = ['ssl' => 'SSL (θύρα 465)', 'tls' => 'STARTTLS (θύρα 587)
         <?= \Cityrova\Core\Csrf::field() ?>
         <label>Προς <input type="email" name="test_to" value="<?= e((string) ($admin['email'] ?? '')) ?>" maxlength="255" required></label>
         <div class="actions"><button class="btn btn--quiet" type="submit">Αποστολή δοκιμαστικού</button></div>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Σχεδίαση διαδρομών (openrouteservice)</h2>
+    <p class="muted">Με κλειδί, οι διαδρομές που σχεδιάζουν οι χρήστες ακολουθούν δρόμους και μονοπάτια και δείχνουν τις ανηφόρες.
+        Χωρίς κλειδί, τα σημεία ενώνονται με ευθείες. Κλειδί δωρεάν στο <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a> (2.000 διαδρομές τη μέρα· η εφαρμογή σταματά στις <?= (int) $routing['daily_limit'] ?>).
+        Κατάσταση τώρα:
+        <?php if ($routing['enabled']): ?>
+            <span class="badge badge--active">ακολουθούν δρόμους</span> (κλειδί <?= $routing['source'] === 'saved' ? 'αποθηκευμένο εδώ' : 'από το <code>.env</code>' ?>)
+        <?php else: ?>
+            <span class="badge badge--suspended">ευθείες γραμμές</span>
+        <?php endif; ?>
+    </p>
+    <?php if ($routing['unreadable']): ?>
+        <p class="alert alert--error" role="alert">Το αποθηκευμένο κλειδί δεν διαβάζεται πια (άλλαξε το JWT_SECRET). Γράψτε το ξανά.</p>
+    <?php endif; ?>
+    <form method="post" action="<?= e(url('/admin/settings/routing')) ?>" class="stack" autocomplete="off">
+        <?= \Cityrova\Core\Csrf::field() ?>
+        <label>Κλειδί API <span class="muted"><?= $routing['source'] === 'saved' ? 'Υπάρχει αποθηκευμένο κλειδί· αφήστε το κενό για να το κρατήσετε.' : 'Αποθηκεύεται κρυπτογραφημένο και δεν εμφανίζεται ξανά.' ?></span>
+            <input type="password" name="ors_key" value="" maxlength="200" autocomplete="off" spellcheck="false"><?= $err('ors_key') ?>
+        </label>
+        <?php if ($routing['source'] === 'saved'): ?>
+            <label class="check"><input type="checkbox" name="clear_key" value="1"> Διαγραφή του αποθηκευμένου κλειδιού</label>
+        <?php endif; ?>
+        <div class="actions"><button class="btn" type="submit">Αποθήκευση</button></div>
     </form>
 </section>

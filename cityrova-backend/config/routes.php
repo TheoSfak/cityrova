@@ -12,6 +12,7 @@ use Cityrova\Api\V1\MapController;
 use Cityrova\Api\V1\MediaController as ApiMediaController;
 use Cityrova\Api\V1\LiveLocationController;
 use Cityrova\Api\V1\LocationShareController;
+use Cityrova\Api\V1\PlannedRouteController;
 use Cityrova\Api\V1\MessageController;
 use Cityrova\Api\V1\MetaController;
 use Cityrova\Api\V1\NotificationController;
@@ -235,6 +236,17 @@ return static function (Router $r): void {
             $r->get('/pings/{id:\d+}/meet', [LocationShareController::class, 'meet']);
             $r->post('/pings/{id:\d+}/meet', [LocationShareController::class, 'startMeet']);
             $r->delete('/pings/{id:\d+}/meet', [LocationShareController::class, 'stopMeet']);
+            // Stage C: drawn routes, walking them, times and challenges.
+            $r->post('/routes/plan', [PlannedRouteController::class, 'plan']);
+            $r->get('/planned-routes', [PlannedRouteController::class, 'index']);
+            $r->post('/planned-routes', [PlannedRouteController::class, 'create']);
+            $r->get('/planned-routes/walked', [PlannedRouteController::class, 'walked']);
+            $r->get('/planned-routes/{id:\d+}', [PlannedRouteController::class, 'show']);
+            $r->patch('/planned-routes/{id:\d+}', [PlannedRouteController::class, 'update']);
+            $r->delete('/planned-routes/{id:\d+}', [PlannedRouteController::class, 'delete']);
+            $r->post('/planned-routes/{id:\d+}/challenge', [PlannedRouteController::class, 'challenge']);
+            $r->put('/walk-sessions/{id:\d+}/planned-route', [PlannedRouteController::class, 'follow']);
+            $r->delete('/planned-route-attempts/{id:\d+}', [PlannedRouteController::class, 'removeAttempt']);
 
             // Challenges (Phase 8)
             $r->get('/challenges', [ChallengeController::class, 'index']);
@@ -288,7 +300,7 @@ return static function (Router $r): void {
     $r->get('/explore/country/{code:[a-z]{2}}', [ExploreController::class, 'country']);
     $r->get('/explore/{slug:[a-z0-9-]{2,80}}', [ExploreController::class, 'city']);
     $r->get('/sitemap.xml', [ExploreController::class, 'sitemap']);
-    $r->get('/og/{type:route|walk|club|user|city}/{id:\d+}.png', [OgImageController::class, 'show']);
+    $r->get('/og/{type:route|walk|club|user|city|plan}/{id:\d+}.png', [OgImageController::class, 'show']);
 
     $r->group('', [new VerifyCsrf()], static function (Router $r): void {
         $r->get('/account-deletion', [AccountDeletionController::class, 'show']);
@@ -319,6 +331,7 @@ return static function (Router $r): void {
             $r->get('/settings', [SettingsController::class, 'index'], [new AdminAuth('settings.manage')]);
             $r->post('/settings/mail', [SettingsController::class, 'saveMail'], [new AdminAuth('settings.manage')]);
             $r->post('/settings/mail/test', [SettingsController::class, 'testMail'], [new AdminAuth('settings.manage')]);
+            $r->post('/settings/routing', [SettingsController::class, 'saveRouting'], [new AdminAuth('settings.manage')]);
             $r->post('/jobs/{id:\d+}/retry', [JobController::class, 'retry'], [new AdminAuth('jobs.manage')]);
             $r->get('/curated', [CuratedController::class, 'index'], [new AdminAuth('routes.curate')]);
             $r->get('/curated/new', [CuratedController::class, 'create'], [new AdminAuth('routes.curate')]);

@@ -527,6 +527,7 @@ p { margin: 0 0 1em; }
 .route-map__land { fill: var(--land); }
 .route-map__casing { fill: none; stroke: var(--paper); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
 .route-map__line { fill: none; stroke: var(--bougainvillea); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.route-map__line--plan { stroke: var(--sea); }
 .route-map__end { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
 .route-map__end--finish { fill: var(--ink); }
 .route-map__pin circle { fill: var(--lemon); stroke: var(--ink); stroke-width: 2.5; }

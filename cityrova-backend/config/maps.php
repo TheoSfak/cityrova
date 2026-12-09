@@ -24,4 +24,12 @@ return [
     'heatmap_delay_hours' => max(24, (int) env('HEATMAP_DELAY_HOURS', 24)),
     // Local hour (Europe/Athens) after which the daily rebuild is queued.
     'heatmap_rebuild_hour' => (int) env('HEATMAP_REBUILD_HOUR', 3),
+
+    // Drawing a route (Stage C): openrouteservice's foot-walking directions make the line follow streets
+    // and paths and give the climbs. Free plan: 2,000 requests a day. Without a key (here or saved in
+    // Admin → Settings) the planner joins the tapped points with straight lines.
+    'ors_key' => (string) env('ORS_API_KEY', ''),
+    'ors_url' => (string) env('ORS_URL', 'https://api.openrouteservice.org/v2/directions/foot-walking/geojson'),
+    // Requests a day the whole app may send, kept under the plan's limit; past it, straight lines.
+    'ors_daily_limit' => (int) env('ORS_DAILY_LIMIT', 1900),
 ];

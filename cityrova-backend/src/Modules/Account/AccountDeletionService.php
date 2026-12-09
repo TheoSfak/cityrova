@@ -185,6 +185,7 @@ final class AccountDeletionService
         \Cityrova\Modules\Message\DirectMessageService::purgeUser($userId);
         Database::execute('DELETE FROM live_location_shares WHERE owner_user_id = :u1 OR viewer_user_id = :u2', ['u1' => $userId, 'u2' => $userId]);
         \Cityrova\Modules\Walk\LocationShareService::purgeUser($userId);
+        \Cityrova\Modules\Walk\PlannedRouteService::purgeUser($userId); // before the walks: times point at them
         \Cityrova\Modules\Challenge\ChallengeService::purgeUser($userId);
         // Points ledger and achievements: the only deletion the append-only ledger allows.
         \Cityrova\Modules\Points\PointsService::purgeUser($userId);

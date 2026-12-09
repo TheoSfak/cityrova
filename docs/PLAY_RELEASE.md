@@ -85,6 +85,7 @@ gradlew.bat bundleRelease
 - Users can request deletion: **yes**, in the app (Profile → Safety Center, since 0.9) and on the web.
 - Data is not sold.
 - Sharing with other users that the person starts (a message, a live location share) is not "sharing" in Play's Data safety sense, which covers transfers to third parties.
+- **Drawn routes (Stage C).** The points tapped on the planner map go from our server to openrouteservice (HeiGIT gGmbH) to follow the streets. They are points on a map, not the phone's location, and nothing else about the person is sent; openrouteservice acts as a service provider for the app, which Play does not count as "sharing". If Play's reviewers ask, answer: Location → "Approximate/Precise location" is unchanged, and the route points are user-generated content (the route). The privacy policy names openrouteservice.
 - **User-generated content.** Play's UGC policy asks for in-app reporting of content and blocking of users. The app has both:
   - "Report" on other people's posts (in the "⋯" menu), comments, profiles, clubs, group walks, «Πάμε μια βόλτα;» pings, routes, Walking Buddies challenges and direct messages, with a reason and optional details;
   - "Block" on profiles, in the post menu and in a message thread, and Safety Center → Blocked people to undo it. "Mute" hides someone's posts and pings without telling them.
