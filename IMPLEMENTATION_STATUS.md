@@ -2830,3 +2830,4 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - Maria's profile seen by Nikos had the section.
   - Maria's own profile showed "My tours" with "New tour".
 - The local web page showed the list.
+- Released as 0.9.7 (versionCode 16) to Play internal testing on 2026-12-09.

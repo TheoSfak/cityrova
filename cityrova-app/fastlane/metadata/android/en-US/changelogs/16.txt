@@ -1,0 +1,1 @@
+A guide’s walking tours now show on their profile, and your own profile has “My tours”, drafts included, with a button for a new one.
