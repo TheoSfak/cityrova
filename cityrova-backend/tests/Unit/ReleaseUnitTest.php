@@ -33,7 +33,7 @@ T::test('preflight: each development setting fails its own check', function () u
         'SECURE_COOKIES is on (secure session cookie + HSTS)' => ['secure_cookies' => false],
         'JWT_SECRET is long and random' => ['jwt_secret' => str_repeat('a', 80)],
         'Play app signing: ANDROID_SHA256_FINGERPRINTS' => ['android_fingerprints' => []],
-        'Mail: MAIL_DRIVER=smtp and SMTP_HOST' => ['mail_driver' => 'log'],
+        'Mail: SMTP (Admin → Settings → Email, or MAIL_DRIVER=smtp and SMTP_HOST)' => ['mail_driver' => 'log'],
         'No development admin in .env' => ['dev_admin_password' => 'x'],
         'Map tiles over https' => ['tile_url' => 'http://tiles.example/{z}/{x}/{y}.png'],
         'Vector map style over https' => ['style_url' => 'http://tiles.example/style.json'],

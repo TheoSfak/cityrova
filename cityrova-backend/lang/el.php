@@ -130,6 +130,7 @@ return [
     'admin.users' => 'Χρήστες',
     'admin.audit' => 'Ιστορικό ελέγχου',
     'admin.jobs' => 'Ουρά εργασιών',
+    'admin.settings' => 'Ρυθμίσεις',
     'admin.saved' => 'Οι αλλαγές αποθηκεύτηκαν.',
     'admin.sessions_revoked' => 'Ο χρήστης αποσυνδέθηκε από όλες τις συσκευές.',
     'admin.last_super_admin' => 'Δεν μπορείς να αφαιρέσεις τον τελευταίο super_admin.',

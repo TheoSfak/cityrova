@@ -35,6 +35,7 @@ use Cityrova\Web\Controllers\Admin\CuratedController;
 use Cityrova\Web\Controllers\Admin\DashboardController;
 use Cityrova\Web\Controllers\Admin\JobController;
 use Cityrova\Web\Controllers\Admin\ModerationController;
+use Cityrova\Web\Controllers\Admin\SettingsController;
 use Cityrova\Web\Controllers\Admin\UserController;
 use Cityrova\Web\Controllers\AuthPagesController;
 use Cityrova\Web\Controllers\ExploreController;
@@ -303,6 +304,9 @@ return static function (Router $r): void {
             $r->post('/users/{id:\d+}/roles', [UserController::class, 'setRole'], [new AdminAuth('roles.manage')]);
             $r->get('/audit', [AuditController::class, 'index'], [new AdminAuth('audit.view')]);
             $r->get('/jobs', [JobController::class, 'index'], [new AdminAuth('jobs.manage')]);
+            $r->get('/settings', [SettingsController::class, 'index'], [new AdminAuth('settings.manage')]);
+            $r->post('/settings/mail', [SettingsController::class, 'saveMail'], [new AdminAuth('settings.manage')]);
+            $r->post('/settings/mail/test', [SettingsController::class, 'testMail'], [new AdminAuth('settings.manage')]);
             $r->post('/jobs/{id:\d+}/retry', [JobController::class, 'retry'], [new AdminAuth('jobs.manage')]);
             $r->get('/curated', [CuratedController::class, 'index'], [new AdminAuth('routes.curate')]);
             $r->get('/curated/new', [CuratedController::class, 'create'], [new AdminAuth('routes.curate')]);

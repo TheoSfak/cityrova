@@ -35,9 +35,10 @@ final class Mailer
     /** Synchronous delivery, called by the worker. */
     public static function deliver(string $to, string $subject, string $html): void
     {
-        $driver = (string) config('mail.driver', 'log');
-        $from = (string) config('mail.from_address');
-        $fromName = (string) config('mail.from_name');
+        $settings = MailSettings::current(); // Admin → Settings over .env
+        $driver = $settings['driver'];
+        $from = $settings['from_address'];
+        $fromName = $settings['from_name'];
         $message = self::buildMessage($from, $fromName, $to, $subject, $html);
 
         if ($driver === 'log') {
@@ -50,7 +51,7 @@ final class Mailer
             return;
         }
         if ($driver === 'smtp') {
-            self::sendSmtp($from, $to, $message);
+            self::sendSmtp($settings, $from, $to, $message);
             return;
         }
         throw new RuntimeException('Unknown mail driver: ' . $driver);
@@ -77,11 +78,18 @@ final class Mailer
         return implode("\r\n", $headers) . "\r\n\r\n" . $body;
     }
 
-    private static function sendSmtp(string $from, string $to, string $message): void
+    /** @param array{host:string, port:int, encryption:string, username:string, password:string, password_unreadable:bool} $settings */
+    private static function sendSmtp(array $settings, string $from, string $to, string $message): void
     {
-        $host = (string) config('mail.smtp.host');
-        $port = (int) config('mail.smtp.port', 587);
-        $encryption = (string) config('mail.smtp.encryption', 'tls');
+        $host = $settings['host'];
+        $port = $settings['port'] ?: 587;
+        $encryption = $settings['encryption'];
+        if ($host === '') {
+            throw new RuntimeException('SMTP host is not set (Admin → Settings → Email)');
+        }
+        if ($settings['password_unreadable']) {
+            throw new RuntimeException('The saved SMTP password cannot be read (JWT_SECRET changed): enter it again in Admin → Settings → Email');
+        }
         $remote = ($encryption === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
         $socket = @stream_socket_client($remote, $errno, $errstr, 15);
         if (!$socket) {
@@ -115,10 +123,10 @@ final class Mailer
             }
             $send('EHLO ' . $helo, [250]);
         }
-        if ((string) config('mail.smtp.username') !== '') {
+        if ($settings['username'] !== '') {
             $send('AUTH LOGIN', [334]);
-            $send(base64_encode((string) config('mail.smtp.username')), [334]);
-            $send(base64_encode((string) config('mail.smtp.password')), [235]);
+            $send(base64_encode($settings['username']), [334]);
+            $send(base64_encode($settings['password']), [235]);
         }
         $send('MAIL FROM:<' . $from . '>', [250]);
         $send('RCPT TO:<' . $to . '>', [250, 251]);

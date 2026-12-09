@@ -73,7 +73,7 @@ final class Preflight
         // Mail: sign-up confirmations, password resets and account mail.
         $smtp = ($s['mail_driver'] ?? 'log') === 'smtp';
         $smtpHost = trim((string) ($s['smtp_host'] ?? ''));
-        $account('Mail: MAIL_DRIVER=smtp and SMTP_HOST', match (true) {
+        $account('Mail: SMTP (Admin → Settings → Email, or MAIL_DRIVER=smtp and SMTP_HOST)', match (true) {
             !$smtp => 'missing', $smtpHost === '' => 'wrong', default => 'set',
         }, match (true) {
             !$smtp => 'MAIL_DRIVER=' . ($s['mail_driver'] ?? '') . ': no one can confirm an account',
@@ -173,11 +173,12 @@ final class Preflight
         foreach ($dirs as $d) {
             $writable = $writable && is_dir(CITYROVA_ROOT . '/' . $d) && is_writable(CITYROVA_ROOT . '/' . $d);
         }
+        $mail = \Cityrova\Modules\Mail\MailSettings::current(); // Admin → Settings over .env
         return [[
             'env' => config('app.env'), 'debug' => config('app.debug'), 'url' => config('app.url'), 'base_path' => config('app.base_path'),
             'secure_cookies' => config('app.secure_cookies'), 'jwt_secret' => config('auth.jwt_secret'),
             'android_fingerprints' => config('app.android_cert_fingerprints', []), 'ios_app_ids' => config('app.ios_app_ids', []),
-            'mail_driver' => config('mail.driver'), 'smtp_host' => config('mail.smtp.host', ''),
+            'mail_driver' => $mail['driver'], 'smtp_host' => $mail['host'],
             'push_driver' => config('push.driver'), 'fcm_project_id' => config('push.fcm_project_id'),
             'google_client_ids' => config('auth.google_client_ids', []),
             'dev_admin_email' => (string) env('DEV_ADMIN_EMAIL', ''), 'dev_admin_password' => (string) env('DEV_ADMIN_PASSWORD', ''),

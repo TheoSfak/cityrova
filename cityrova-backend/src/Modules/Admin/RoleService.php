@@ -26,6 +26,7 @@ final class RoleService
         'moderation.manage' => ['super_admin', 'admin', 'moderator'],
         'routes.curate' => ['super_admin', 'admin'],
         'challenges.manage' => ['super_admin', 'admin'],
+        'settings.manage' => ['super_admin'], // holds the SMTP password
     ];
 
     /** @return list<string> */

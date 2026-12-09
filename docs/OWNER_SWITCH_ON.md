@@ -30,7 +30,7 @@ A `wrong` item always blocks the launch. A `missing` item blocks it only for the
 | Upload key (`.jks`) | you make it with `keytool` | outside the repository, named in `cityrova-app/android/keystore.properties` | **yes**: the file and its password |
 | App signing key fingerprints (SHA-256, SHA-1) | Play Console, App signing | `ANDROID_SHA256_FINGERPRINTS` (server); the SHA-1 goes to the Android OAuth client | no |
 | Upload key fingerprints | `npm run release-check` | the same two places, for test builds | no |
-| SMTP login | your mail provider | `SMTP_*` (server) | **yes**: the password |
+| SMTP login | your mail provider | Admin → Settings → Email, or `SMTP_*` (server) | **yes**: the password |
 | `google-services.json` | Firebase, Android app | `cityrova-app/android/app/` (git-ignored) | no, but keep it out of the public repository |
 | Firebase service-account key (`.json`) | Firebase, Service accounts | `/etc/cityrova/fcm.json`, named by `FCM_CREDENTIALS` (server) | **yes**: it can send push to every user |
 | Firebase project id | Firebase, Project settings | `FCM_PROJECT_ID` (server) | no |
@@ -74,7 +74,12 @@ Google signs the app for the phones (the **app signing key**, which Google keeps
 Sign-up confirmations, password resets and account messages go by email. Without mail, no one can finish signing up.
 
 1. **Get an SMTP login** that may send as `no-reply@cityrova.gr`, from the domain's mail provider or a sending service in the EU.
-2. **Server `.env`:**
+2. **Admin → Settings → Email (SMTP)** (super admin only): tick "send through SMTP", then fill in:
+   - the sender address and name;
+   - the server, encryption and port (Hostinger: `smtp.hostinger.com`, SSL, 465);
+   - the mailbox login and password.
+
+   Save, then use "send test email" on the same page: it sends at once and shows the server's error if it fails. The password is stored encrypted with a key derived from `JWT_SECRET`; if that secret changes, type the password again. What you save there replaces these `.env` lines, which still work on their own:
    ```
    MAIL_DRIVER=smtp
    SMTP_HOST=…

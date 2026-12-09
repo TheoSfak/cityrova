@@ -124,6 +124,7 @@ return [
     'admin.users' => 'Users',
     'admin.audit' => 'Audit log',
     'admin.jobs' => 'Job queue',
+    'admin.settings' => 'Settings',
     'admin.saved' => 'Changes saved.',
     'admin.sessions_revoked' => 'The user was signed out on all devices.',
     'admin.last_super_admin' => 'You cannot remove the last super_admin.',
