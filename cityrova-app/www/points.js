@@ -1,25 +1,69 @@
-// Points and achievements (Phase 9 step 9). Points are the person's own: nobody else ever sees them. Achievements
-// show on the profile to others only when the person turns that on, and each can be shared once as a post.
+// Points and achievements. Points are the person's own: nobody else ever sees them. Achievements show on the
+// profile to others only when the person turns that on.
+// Achievements 2.0: 33 badges in tiers (bronze, silver, gold, platinum) and groups, three secret ones, up to three
+// pinned to the front of the profile, a celebration the first time the app sees a new one, and a story card
+// (1080×1920) or a Feed post to share it.
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, show, goBack, isCurrent, km, dateOnly, onLeave } from './app.js';
+import { app, api, esc, name, show, goBack, isCurrent, km, dateOnly, onLeave, Share, Files } from './app.js';
 import { POST_VISIBILITY } from './posts.js';
+import { myProfile } from './social.js';
 
 /** code => [icon, name, what it takes]. The order and goals match the server's list. */
 export const ACHIEVEMENTS = {
     first_walk: ['👟', tr('Πρώτη βόλτα'), tr('Κατέγραψε μια βόλτα.')],
     walks_10: ['🥾', tr('10 βόλτες'), tr('Κατέγραψε 10 βόλτες.')],
     walks_50: ['🗺️', tr('50 βόλτες'), tr('Κατέγραψε 50 βόλτες.')],
+    walks_100: ['🏆', tr('100 βόλτες'), tr('Κατέγραψε 100 βόλτες.')],
     km_10: ['🛣️', tr('10 χιλιόμετρα'), tr('Περπάτησε συνολικά 10 χιλιόμετρα.')],
     km_50: ['🏞️', tr('50 χιλιόμετρα'), tr('Περπάτησε συνολικά 50 χιλιόμετρα.')],
     km_100: ['💯', tr('100 χιλιόμετρα'), tr('Περπάτησε συνολικά 100 χιλιόμετρα.')],
+    km_500: ['🌍', tr('500 χιλιόμετρα'), tr('Περπάτησε συνολικά 500 χιλιόμετρα.')],
+    long_10: ['🎒', tr('Μεγάλη βόλτα: 10 km'), tr('Περπάτησε 10 χιλιόμετρα σε μία βόλτα.')],
+    half_marathon: ['🏅', tr('Μισός μαραθώνιος με τα πόδια'), tr('Περπάτησε 21,1 χιλιόμετρα σε μία βόλτα.')],
+    streak_3: ['✨', tr('3 μέρες στη σειρά'), tr('Περπάτησε 3 μέρες στη σειρά.')],
     streak_7: ['🔥', tr('7 μέρες στη σειρά'), tr('Περπάτησε 7 μέρες στη σειρά.')],
+    streak_30: ['☄️', tr('30 μέρες στη σειρά'), tr('Περπάτησε 30 μέρες στη σειρά.')],
     first_co_walk: ['👣', tr('Πρώτη βόλτα με παρέα'), tr('Περπάτησε με έναν Walking Buddy που επιβεβαίωσε ότι ήσασταν μαζί.')],
+    co_walks_10: ['🤝', tr('10 βόλτες με παρέα'), tr('Περπάτησε 10 φορές με Walking Buddies που το επιβεβαίωσαν.')],
+    buddies_5: ['🫶', tr('5 διαφορετικοί συνοδοιπόροι'), tr('Περπάτησε με 5 διαφορετικούς ανθρώπους.')],
+    cheers_given_10: ['🙌', tr('Εμψυχωτής: 10 cheers'), tr('Στείλε 10 cheers σε φίλους που περπατούν.')],
+    cheers_got_25: ['🎉', tr('25 cheers για σένα'), tr('Μάζεψε 25 cheers στις βόλτες σου.')],
     first_group_walk: ['👥', tr('Πρώτη ομαδική βόλτα'), tr('Πήγαινε σε μια ομαδική βόλτα και κατέγραψέ τη.')],
+    group_walks_10: ['👯', tr('10 ομαδικές βόλτες'), tr('Περπάτησε σε 10 ομαδικές βόλτες.')],
     first_hosted: ['📣', tr('Πρώτη διοργάνωση βόλτας'), tr('Οργάνωσε μια ομαδική βόλτα που περπάτησε κι άλλος μαζί σου.')],
+    hosted_5: ['🎪', tr('5 βόλτες που οργάνωσες'), tr('Οργάνωσε 5 ομαδικές βόλτες που περπάτησαν κι άλλοι.')],
     first_challenge: ['🏁', tr('Πρώτη πρόκληση'), tr('Ολοκλήρωσε μια πρόκληση.')],
+    challenges_5: ['🎯', tr('5 προκλήσεις'), tr('Ολοκλήρωσε 5 προκλήσεις.')],
+    first_plan: ['✏️', tr('Πρώτη διαδρομή στον χάρτη'), tr('Σχεδίασε μια διαδρομή στον χάρτη.')],
+    first_route_done: ['🧭', tr('Ακολούθησες μια διαδρομή'), tr('Περπάτησε ολόκληρη μια διαδρομή με «Περπάτησέ την».')],
+    routes_done_5: ['🛤️', tr('5 διαδρομές'), tr('Περπάτησε 5 διαφορετικές διαδρομές.')],
+    route_first: ['👑', tr('Πρώτος στην κατάταξη'), tr('Γίνε ο πιο γρήγορος σε διαδρομή άλλου, με τουλάχιστον 3 στην κατάταξη.')],
+    cities_3: ['🏙️', tr('3 πόλεις'), tr('Περπάτησε σε 3 διαφορετικές πόλεις.')],
+    four_seasons: ['🍂', tr('Τέσσερις εποχές'), tr('Περπάτησε χειμώνα, άνοιξη, καλοκαίρι και φθινόπωρο.')],
+    early_bird: ['🌅', tr('Πρωινός τύπος'), tr('Μια βόλτα τουλάχιστον 1 km που ξεκίνησε 5 με 7 το πρωί.')],
+    night_owl: ['🦉', tr('Νυχτοπούλι'), tr('Μια βόλτα τουλάχιστον 1 km που ξεκίνησε 10 το βράδυ με 2 τα ξημερώματα.')],
+    new_year: ['🎆', tr('Πρωτοχρονιάτικη βόλτα'), tr('Περπάτησε την 1η Ιανουαρίου.')],
 };
+
+export const TIERS = { bronze: tr('Χάλκινο'), silver: tr('Ασημένιο'), gold: tr('Χρυσό'), platinum: tr('Πλατινένιο') };
+const GROUPS = {
+    walking: tr('Βόλτες'), distance: tr('Απόσταση'), streaks: tr('Σερί'), company: tr('Παρέα'), groups: tr('Ομαδικές βόλτες'),
+    challenges: tr('Προκλήσεις'), routes: tr('Διαδρομές'), explorer: tr('Εξερεύνηση'), secret: tr('Μυστικά'),
+};
+const TIER_COLOURS = { bronze: ['#C98A5B', '#8A5530'], silver: ['#C9D3DA', '#7D8B96'], gold: ['#F2C230', '#C98A12'], platinum: ['#9FE3E0', '#5A7BB7'] };
+const MAX_PINS = 3;
+
+/** A round badge in its tier's colours; a locked one is grey, a locked secret one a question mark. */
+export function badge(code, tier, { locked = false, secret = false, size = '' } = {}) {
+    const icon = locked && secret ? '❔' : ACHIEVEMENTS[code]?.[0] ?? '🏅';
+    return `<span class="badge-disc badge-disc--${esc(tier || 'bronze')}${locked ? ' badge-disc--locked' : ''}${size ? ' badge-disc--' + size : ''}" aria-hidden="true">${icon}</span>`;
+}
+
+/** The name, or "???" for a secret one still locked. */
+const titleOf = (a) => (a.secret && !a.unlocked_at ? tr('Μυστικό επίτευγμα') : ACHIEVEMENTS[a.code][1]);
+const howOf = (a) => (a.secret && !a.unlocked_at ? tr('Συνέχισε να περπατάς για να το ανακαλύψεις.') : ACHIEVEMENTS[a.code][2]);
 
 const REASONS = {
     walk_completed: tr('Βόλτα'),
@@ -33,19 +77,21 @@ const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
 const pointsText = (n) => (n === 1 ? tr('1 πόντος') : tr('{n} πόντοι', { n }));
 
-/** "3 / 10", "4,20 / 10,00 km" or "2 / 7 μέρες". */
+/** "3 από 10", "4,20 από 10,00 km" or "2 από 7 μέρες". */
 function amount(a) {
-    if (a.metric === 'distance') return tr('{done} από {goal} km', { done: km(a.progress), goal: km(a.goal) });
+    if (a.metric === 'distance' || a.metric === 'longest') return tr('{done} από {goal} km', { done: km(a.progress), goal: km(a.goal) });
     if (a.metric === 'streak_days') return tr('{done} από {goal} μέρες', { done: a.progress, goal: a.goal });
     return tr('{done} από {goal}', { done: a.progress, goal: a.goal });
 }
 
-/** Unlocked achievements as small badges (a profile). */
+/** A profile's achievements: the pinned ones as a shelf of big badges, the rest as small chips. */
 export function achievementBadges(list) {
-    return `<ul class="achips">${list.filter((a) => ACHIEVEMENTS[a.code]).map((a) => {
-        const [icon, title] = ACHIEVEMENTS[a.code];
-        return `<li><span aria-hidden="true">${icon}</span> ${esc(title)}</li>`;
-    }).join('')}</ul>`;
+    const known = list.filter((a) => ACHIEVEMENTS[a.code]);
+    const pinned = known.filter((a) => a.pinned);
+    const rest = known.filter((a) => !a.pinned);
+    return `${pinned.length ? `<ul class="shelf">${pinned.map((a) => `<li>${badge(a.code, a.tier, { size: 'big' })}
+            <strong>${esc(ACHIEVEMENTS[a.code][1])}</strong><span class="muted small">${esc(TIERS[a.tier] || '')}</span></li>`).join('')}</ul>` : ''}
+        ${rest.length ? `<ul class="achips">${rest.map((a) => `<li class="achip--${esc(a.tier || 'bronze')}"><span aria-hidden="true">${ACHIEVEMENTS[a.code][0]}</span> ${esc(ACHIEVEMENTS[a.code][1])}</li>`).join('')}</ul>` : ''}`;
 }
 
 /** An Achievement post's badge (the feed card). */
@@ -56,14 +102,23 @@ export function achievementBlock(code) {
         <span><strong>${esc(a[1])}</strong><span class="muted small">${tr('Νέο επίτευγμα')}</span></span></div>`;
 }
 
-/** The Profile menu line: "3 από 11 · 120 πόντοι". */
+/** The Profile menu line: "12 από 33 · 120 πόντοι · Επόμενο: 50 χιλιόμετρα (76%)". */
 export async function achievementSummary(el) {
     try {
         const [a, p] = await Promise.all([api('/achievements'), api('/points?limit=1')]);
         if (!el.isConnected) return;
-        const done = a.data.items.filter((i) => i.unlocked_at).length;
-        el.textContent = `${tr('{done} από {all}', { done, all: a.data.items.length })} · ${pointsText(p.data.total)}`;
+        const items = a.data.items.filter((i) => ACHIEVEMENTS[i.code]);
+        const done = items.filter((i) => i.unlocked_at).length;
+        const next = nextUp(items);
+        el.textContent = [tr('{done} από {all}', { done, all: items.length }), pointsText(p.data.total),
+            next ? tr('Επόμενο: {name} ({pct}%)', { name: ACHIEVEMENTS[next.code][1], pct: Math.floor((next.progress / next.goal) * 100) }) : null].filter(Boolean).join(' · ');
     } catch { /* the line still opens the screen */ }
+}
+
+/** The locked, not secret one closest to done (by share of the goal). */
+function nextUp(items) {
+    return items.filter((i) => !i.unlocked_at && !i.secret && i.goal && i.progress > 0)
+        .sort((x, y) => y.progress / y.goal - x.progress / x.goal)[0] || null;
 }
 
 export async function viewAchievements() {
@@ -81,8 +136,29 @@ export async function viewAchievements() {
     if (!isCurrent('achievements')) return;
     const items = list.items.filter((a) => ACHIEVEMENTS[a.code]);
     const done = items.filter((a) => a.unlocked_at).length;
+    const pinned = items.filter((a) => a.pinned).sort((x, y) => x.pinned - y.pinned);
+    const next = nextUp(items);
+    const groups = Object.keys(GROUPS).map((g) => [g, items.filter((a) => a.group === g)]).filter(([, l]) => l.length);
     app.innerHTML = `${backButton}
         <h1>${tr('Επιτεύγματα και πόντοι')}</h1>
+        <section class="trophy" aria-label="${tr('Επιτεύγματα')}">
+            <p class="trophy__count"><strong>${done}</strong> ${tr('από {all} επιτεύγματα', { all: items.length })}</p>
+            ${bar(Math.round((done / items.length) * 100))}
+            ${next ? `<p class="small">${tr('Επόμενο')}: ${badge(next.code, next.tier, { size: 'tiny' })} <strong>${esc(ACHIEVEMENTS[next.code][1])}</strong> · ${esc(amount(next))}</p>` : ''}
+            <h2 class="trophy__title">📌 ${tr('Στο προφίλ μου')}</h2>
+            ${pinned.length ? `<ul class="shelf">${pinned.map((a) => `<li><button type="button" data-ach="${a.code}">${badge(a.code, a.tier, { size: 'big' })}
+                <strong>${esc(ACHIEVEMENTS[a.code][1])}</strong></button></li>`).join('')}</ul>`
+                : `<p class="muted small">${tr('Καρφίτσωσε έως 3 επιτεύγματα για να φαίνονται πρώτα στο προφίλ σου: πάτα ένα που έχεις ξεκλειδώσει.')}</p>`}
+            <label class="switch" style="margin-top:0.6rem"><input type="checkbox" id="show-ach" ${list.show_on_profile ? 'checked' : ''}> <span>${tr('Να φαίνονται στο προφίλ μου')}</span></label>
+            <p class="muted small">${tr('Τα βλέπουν όσοι μπορούν να δουν το προφίλ σου. Τους πόντους δεν τους βλέπει κανείς άλλος.')}</p>
+            <p class="error" id="ach-err" role="alert"></p>
+        </section>
+        ${groups.map(([g, list]) => `<h2 class="section-title">${esc(GROUPS[g])} <span class="muted small">${list.filter((a) => a.unlocked_at).length}/${list.length}</span></h2>
+            <ul class="badges">${list.map((a) => `<li><button type="button" class="badge-tile${a.unlocked_at ? '' : ' badge-tile--locked'}${a.new ? ' badge-tile--new' : ''}" data-ach="${a.code}">
+                ${badge(a.code, a.tier, { locked: !a.unlocked_at, secret: a.secret })}
+                <span class="badge-tile__name">${esc(titleOf(a))}</span>
+                ${a.unlocked_at ? '' : a.goal ? bar(Math.round((a.progress / a.goal) * 100)) : ''}
+            </button></li>`).join('')}</ul>`).join('')}
         <section class="points" aria-label="${tr('Οι πόντοι σου')}">
             <p class="points__total"><strong>${points.data.total}</strong> <span>${points.data.total === 1 ? tr('πόντος') : tr('πόντοι')}</span></p>
             <p class="muted small">${points.data.today ? tr('Σήμερα: +{n}', { n: points.data.today }) + ' · ' : ''}${tr('Τους πόντους σου τους βλέπεις μόνο εσύ.')}</p>
@@ -97,31 +173,14 @@ export async function viewAchievements() {
                 <p class="muted small">${tr('Μετράνε μόνο οι βόλτες που πέρασαν τον έλεγχο της καταγραφής. Ό,τι κέρδισες δεν χάνεται, ούτε αν διαγράψεις μια βόλτα.')}</p>
             </details>
         </section>
-        <h2 class="section-title">${tr('Επιτεύγματα: {done} από {all}', { done, all: items.length })}</h2>
-        <label class="switch" style="margin-top:0.5rem"><input type="checkbox" id="show-ach" ${list.show_on_profile ? 'checked' : ''}> <span>${tr('Να φαίνονται στο προφίλ μου')}</span></label>
-        <p class="muted small">${tr('Τα βλέπουν όσοι μπορούν να δουν το προφίλ σου. Τους πόντους δεν τους βλέπει κανείς άλλος.')}</p>
-        <p class="error" id="ach-err" role="alert"></p>
-        <ul class="achs">${items.map((a) => {
-            const [icon, title, how] = ACHIEVEMENTS[a.code];
-            const pct = Math.round((a.progress / a.goal) * 100);
-            return `<li class="ach${a.unlocked_at ? '' : ' ach--locked'}">
-                <span class="ach__icon" aria-hidden="true">${icon}</span>
-                <div class="ach__body">
-                    <strong>${esc(title)}</strong>
-                    <span class="muted small">${esc(how)}</span>
-                    ${a.unlocked_at
-                        ? `<span class="small">✓ ${esc(dateOnly(a.unlocked_at))}</span>
-                           ${a.post_id ? `<button type="button" class="linkish" data-post="${a.post_id}">${tr('Δες την ανάρτηση')}</button>`
-                                : `<button type="button" class="linkish" data-share="${a.code}">${tr('Κοινοποίηση σε ανάρτηση')}</button>`}`
-                        : `${bar(pct)}<span class="small">${esc(amount(a))}</span>`}
-                </div></li>`;
-        }).join('')}</ul>
         <h2 class="section-title">${tr('Ιστορικό πόντων')}</h2>
         <ul class="ledger" id="ledger"></ul>
         <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερα')}</button></div>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
-    app.querySelectorAll('[data-post]').forEach((b) => b.addEventListener('click', () => show('post', Number(b.dataset.post))));
-    app.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => shareSheet(b.dataset.share)));
+    const byCode = Object.fromEntries(items.map((a) => [a.code, a]));
+    app.querySelectorAll('[data-ach]').forEach((b) => b.addEventListener('click', () => detailSheet(byCode[b.dataset.ach], items)));
+    // Opening the list is seeing them: the celebration will not show these again.
+    if (items.some((a) => a.new)) api('/achievements/seen', { method: 'POST', body: {} }).catch(() => {});
 
     const toggle = app.querySelector('#show-ach');
     toggle.addEventListener('change', async () => {
@@ -211,4 +270,182 @@ function shareSheet(code) {
             btn.disabled = false;
         }
     });
+}
+
+/** One achievement: the big badge, what it takes, and (unlocked) pin, story card and post. */
+function detailSheet(a, items) {
+    const open = !!a.unlocked_at;
+    const pins = items.filter((i) => i.pinned).sort((x, y) => x.pinned - y.pinned).map((i) => i.code);
+    const el = sheetOf(`<div class="ach-detail">
+            ${badge(a.code, a.tier, { locked: !open, secret: a.secret, size: 'huge' })}
+            <p class="ach-detail__tier">${esc(TIERS[a.tier] || '')}${a.secret ? ' · ' + tr('Μυστικό') : ''}</p>
+            <h2>${esc(titleOf(a))}</h2>
+            <p class="muted">${esc(howOf(a))}</p>
+            ${open ? `<p class="small">✓ ${esc(dateOnly(a.unlocked_at))}</p>` : a.goal ? `${bar(Math.round((a.progress / a.goal) * 100))}<p class="small">${esc(amount(a))}</p>` : ''}
+        </div>
+        <p class="error" role="alert"></p>
+        ${open ? `<div class="ach-actions">
+            <button class="button button--route" data-story>📸 ${tr('Story')}</button>
+            ${a.post_id ? `<button class="button button--quiet" data-post>${tr('Δες την ανάρτηση')}</button>`
+                : `<button class="button button--quiet" data-share>📝 ${tr('Στη ροή')}</button>`}
+            <button class="button button--quiet" data-pin>${a.pinned ? tr('Ξεκαρφίτσωμα') : '📌 ' + tr('Καρφίτσωμα')}</button>
+        </div>` : ''}
+        <div class="row"><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
+    const out = el.querySelector('.error');
+    el.querySelector('[data-story]')?.addEventListener('click', (e) => storyCard(a.code, a.tier, a.unlocked_at, e.target, out));
+    el.querySelector('[data-post]')?.addEventListener('click', () => { el.remove(); show('post', a.post_id); });
+    el.querySelector('[data-share]')?.addEventListener('click', () => shareSheet(a.code));
+    el.querySelector('[data-pin]')?.addEventListener('click', async (e) => {
+        const codes = a.pinned ? pins.filter((c) => c !== a.code) : [...pins, a.code];
+        if (codes.length > MAX_PINS) { out.textContent = tr('Έως 3 καρφιτσωμένα. Ξεκαρφίτσωσε πρώτα ένα άλλο.'); return; }
+        e.target.disabled = true;
+        try {
+            await api('/achievements/pins', { method: 'PUT', body: { codes } });
+            el.remove();
+            show('achievements');
+        } catch (x) {
+            out.textContent = Object.values(x.fields || {})[0] || x.message;
+            e.target.disabled = false;
+        }
+    });
+}
+
+function sheetOf(html) {
+    document.querySelector('.sheet')?.remove();
+    const el = document.createElement('div');
+    el.className = 'sheet';
+    el.innerHTML = `<div class="sheet__body" role="dialog">${html}</div>`;
+    document.body.append(el);
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+    onLeave(() => el.remove());
+    return el;
+}
+
+/**
+ * New achievements the app has not celebrated yet: a sheet with confetti, then they count as seen.
+ * Called on the Feed and when a walk's result comes in; does nothing while another sheet is open.
+ */
+let celebrating = false;
+export async function celebrate() {
+    if (celebrating || document.querySelector('.sheet')) return;
+    celebrating = true;
+    try {
+        // The highest tier first: that one gets the big badge and the share buttons.
+        const rank = Object.keys(TIERS);
+        const fresh = (await api('/achievements/new')).data.filter((a) => ACHIEVEMENTS[a.code])
+            .sort((x, y) => rank.indexOf(y.tier) - rank.indexOf(x.tier));
+        if (!fresh.length || document.querySelector('.sheet')) return;
+        api('/achievements/seen', { method: 'POST', body: { codes: fresh.map((a) => a.code) } }).catch(() => {});
+        navigator.vibrate?.([40, 60, 40, 60, 120]);
+        const one = fresh[0];
+        const el = sheetOf(`<div class="celebrate">
+                <div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
+                <p class="celebrate__kicker">${fresh.length === 1 ? tr('Νέο επίτευγμα!') : tr('{n} νέα επιτεύγματα!', { n: fresh.length })}</p>
+                ${badge(one.code, one.tier, { size: 'huge' })}
+                <h2>${esc(ACHIEVEMENTS[one.code][1])}</h2>
+                <p class="muted">${esc(ACHIEVEMENTS[one.code][2])}</p>
+                ${fresh.length > 1 ? `<ul class="celebrate__more">${fresh.slice(1).map((a) => `<li>${badge(a.code, a.tier, { size: 'tiny' })} ${esc(ACHIEVEMENTS[a.code][1])}</li>`).join('')}</ul>` : ''}
+            </div>
+            <p class="error" role="alert"></p>
+            <div class="ach-actions">
+                <button class="button button--route" data-story>📸 ${tr('Story')}</button>
+                <button class="button button--quiet" data-share>📝 ${tr('Στη ροή')}</button>
+                <button class="button button--quiet" data-all>${tr('Όλα τα επιτεύγματα')}</button>
+            </div>
+            <div class="row"><button class="button button--quiet" data-close>${tr('Αργότερα')}</button></div>`);
+        el.querySelector('[data-story]').addEventListener('click', (e) => storyCard(one.code, one.tier, one.unlocked_at, e.target, el.querySelector('.error')));
+        el.querySelector('[data-share]').addEventListener('click', () => shareSheet(one.code));
+        el.querySelector('[data-all]').addEventListener('click', () => { el.remove(); show('achievements'); });
+    } catch { /* offline: next time */ } finally {
+        celebrating = false;
+    }
+}
+
+const TIER_KICKER = { bronze: '🥉', silver: '🥈', gold: '🥇', platinum: '💎' };
+
+/** A 1080×1920 card for stories: the badge in its tier's colours, its name, the person and the day. Shared as a PNG. */
+async function storyCard(code, tier, unlockedAt, button, out) {
+    const [icon, title, how] = ACHIEVEMENTS[code];
+    const [light, dark] = TIER_COLOURS[tier] || TIER_COLOURS.bronze;
+    button.disabled = true;
+    try {
+        const me = await myProfile();
+        const c = document.createElement('canvas');
+        c.width = 1080; c.height = 1920;
+        const ctx = c.getContext('2d');
+        const font = (size, weight = 700) => `${weight} ${size}px "Segoe UI", Roboto, "Noto Sans", sans-serif`;
+        const bg = ctx.createLinearGradient(0, 0, 1080, 1920);
+        bg.addColorStop(0, '#14324A'); bg.addColorStop(0.6, '#1E4A66'); bg.addColorStop(1, '#C2306F');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1920);
+        // Confetti.
+        const colours = ['#F47A5E', '#F2C230', '#6FD0C4', '#E0457E', '#FFFFFF'];
+        for (let i = 0; i < 90; i++) {
+            const x = (i * 263) % 1080, y = (i * 577) % 1150 + 80, w = 10 + (i % 4) * 5;
+            ctx.save(); ctx.translate(x, y); ctx.rotate((i * 37) % 180 * Math.PI / 180);
+            ctx.globalAlpha = 0.55; ctx.fillStyle = colours[i % colours.length]; ctx.fillRect(-w / 2, -4, w, 8); ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = font(44, 800);
+        ctx.letterSpacing = '10px';
+        ctx.fillText('CITYROVA', 540, 160);
+        ctx.letterSpacing = '0px';
+        ctx.fillStyle = '#F2C230';
+        ctx.font = font(52, 800);
+        ctx.fillText(tr('Νέο επίτευγμα!'), 540, 420);
+        // The badge: a ring in the tier's colours, the icon inside.
+        const ring = ctx.createLinearGradient(290, 520, 790, 1020);
+        ring.addColorStop(0, light); ring.addColorStop(1, dark);
+        ctx.beginPath(); ctx.arc(540, 770, 260, 0, Math.PI * 2); ctx.fillStyle = ring; ctx.fill();
+        ctx.beginPath(); ctx.arc(540, 770, 215, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+        ctx.font = font(230, 400);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(icon, 540, 785);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = font(30, 800);
+        ctx.fillText(`${TIER_KICKER[tier] || ''} ${(TIERS[tier] || '').toUpperCase()}`, 540, 1100);
+        ctx.font = font(84, 800);
+        wrap(ctx, title, 540, 1220, 940, 96, 2);
+        ctx.fillStyle = '#DCE5E0';
+        ctx.font = font(40, 500);
+        wrap(ctx, how, 540, 1420, 900, 54, 3);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = font(44, 700);
+        ctx.fillText([me?.profile ? name(me.profile) : null, unlockedAt ? dateOnly(unlockedAt) : null].filter(Boolean).join(' · '), 540, 1700);
+        ctx.fillStyle = '#B8C7CF';
+        ctx.font = font(34, 600);
+        ctx.fillText('cityrova.gr', 540, 1850);
+
+        const data = c.toDataURL('image/png');
+        if (!Share || !Files) {
+            const w = window.open();
+            if (w) w.document.write(`<img src="${data}" style="max-width:100%">`);
+            return;
+        }
+        const file = await Files.writeFile({ path: 'cityrova-achievement-' + code + '.png', data: data.split(',')[1], directory: 'CACHE' });
+        await Share.share({ title: 'CITYROVA', files: [file.uri], dialogTitle: tr('Μοιράσου το επίτευγμα') }).catch((e) => {
+            if (!/cancel/i.test(e.message || '')) throw e;
+        });
+    } catch (e) {
+        out.textContent = e.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/** Centred text over at most `lines` lines, the last one cut with "…". */
+function wrap(ctx, text, x, y, width, lineHeight, lines) {
+    const words = String(text).split(/\s+/);
+    const out = [];
+    let line = '';
+    for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > width && line) { out.push(line); line = w; } else line = test;
+    }
+    if (line) out.push(line);
+    const shown = out.slice(0, lines);
+    if (out.length > lines) shown[lines - 1] = shown[lines - 1].replace(/\s*\S*$/, '') + '…';
+    shown.forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
 }

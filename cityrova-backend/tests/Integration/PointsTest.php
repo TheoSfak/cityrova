@@ -77,9 +77,15 @@ function pa_buddies(int $a, int $b): void
     GraphService::follow($b, $a);
 }
 
+/** Unlocked codes, without the hour-of-day ones (these walks start at whatever hour the test runs). */
 function pa_codes(int $userId): array
 {
-    return array_column(Database::fetchAll('SELECT code FROM user_achievements WHERE user_id = :u ORDER BY code', ['u' => $userId]), 'code');
+    return pa_untimed(array_column(Database::fetchAll('SELECT code FROM user_achievements WHERE user_id = :u ORDER BY code', ['u' => $userId]), 'code'));
+}
+
+function pa_untimed(array $codes): array
+{
+    return array_values(array_diff($codes, ['early_bird', 'night_owl', 'new_year']));
 }
 
 T::test('points: walk points, once per walk, daily cap written as 0, too short earns nothing, history', function () {
@@ -247,10 +253,13 @@ T::test('achievements: unlock once with a notice and push in the reader\'s langu
     for ($d = 10; $d >= 1; $d--) {
         pa_walk($u, 1100, $d * 86400);
     }
-    check_same(['walks_10', 'km_10', 'streak_7'], AchievementService::check($u), 'in catalogue order');
-    check_same(['first_walk', 'km_10', 'streak_7', 'walks_10'], pa_codes($u));
+    check_same(['walks_10', 'km_10', 'streak_3', 'streak_7'], pa_untimed(AchievementService::check($u)), 'in catalogue order');
+    check_same(['first_walk', 'km_10', 'streak_3', 'streak_7', 'walks_10'], pa_codes($u));
     check_same([], AchievementService::check($u), 'once');
-    check_same(4, (int) Database::fetchValue("SELECT COUNT(*) FROM notifications WHERE user_id = :u AND event_type = 'achievement_unlocked'", ['u' => $u]));
+    check_same(5, count(pa_untimed(array_map(
+        static fn ($r) => json_decode($r['payload_json'], true)['achievement'],
+        Database::fetchAll("SELECT payload_json FROM notifications WHERE user_id = :u AND event_type = 'achievement_unlocked'", ['u' => $u])
+    ))));
 
     $list = AchievementService::list($u);
     check_same(array_keys(AchievementService::CATALOG), array_column($list['items'], 'code'));
@@ -266,7 +275,7 @@ T::test('achievements: unlock once with a notice and push in the reader\'s langu
         WalkSessionService::delete($u, (int) $w['id']);
     }
     $by = array_column(AchievementService::list($u)['items'], null, 'code');
-    check_same(['first_walk', 'km_10', 'streak_7', 'walks_10'], pa_codes($u));
+    check_same(['first_walk', 'km_10', 'streak_3', 'streak_7', 'walks_10'], pa_codes($u));
     check_same([10, 10, 0], [$by['walks_10']['progress'], $by['walks_10']['goal'], $by['walks_50']['progress']]);
 
     // Walks from before achievements existed count when the list is opened, without a notice.
@@ -281,11 +290,11 @@ T::test('achievements on a profile: the owner always; others only when shown and
     $o = make_user('paown');
     $x = make_user('pastr');
     PointsService::walkProcessed(pa_walk($o, 1500));
-    check_same([['first_walk']], [array_column(ProfileViewService::byId($o, $o)['achievements'], 'code')]);
+    check_same([['first_walk']], [pa_untimed(array_column(ProfileViewService::byId($o, $o)['achievements'], 'code'))]);
     check_same(null, ProfileViewService::byId($x, $o)['achievements'], 'hidden by default');
     UserService::updatePrivacy($o, ['show_achievements' => true]);
     check_same(true, UserService::me($o)['privacy']['show_achievements']);
-    check_same(['first_walk'], array_column(ProfileViewService::byId($x, $o)['achievements'], 'code'));
+    check_same(['first_walk'], pa_untimed(array_column(ProfileViewService::byId($x, $o)['achievements'], 'code')));
     check(!str_contains(json_encode(ProfileViewService::byId($x, $o)), 'points'), 'no points on a profile');
 
     // A private profile shows them only to approved followers.
@@ -293,7 +302,7 @@ T::test('achievements on a profile: the owner always; others only when shown and
     check_same(null, ProfileViewService::byId($x, $o)['achievements']);
     GraphService::follow($x, $o);
     GraphService::acceptRequest($o, $x);
-    check_same(['first_walk'], array_column(ProfileViewService::byId($x, $o)['achievements'], 'code'));
+    check_same(['first_walk'], pa_untimed(array_column(ProfileViewService::byId($x, $o)['achievements'], 'code')));
     UserService::updatePrivacy($o, ['show_achievements' => false]);
     check_same(null, ProfileViewService::byId($x, $o)['achievements']);
 });
@@ -326,7 +335,7 @@ T::test('points and achievements: export, and erased with the account', function
     $u = make_user('padel');
     PointsService::walkProcessed(pa_walk($u, 2000));
     check_same([['reason' => 'walk_completed', 'points' => 14]], array_map(static fn ($r) => ['reason' => $r['reason'], 'points' => $r['points']], PointsService::export($u)));
-    check_same(['first_walk'], array_column(AchievementService::export($u), 'code'));
+    check_same(['first_walk'], pa_untimed(array_column(AchievementService::export($u), 'code')));
     check(str_contains((string) file_get_contents(CITYROVA_ROOT . '/src/Modules/Export/ExportService.php'), "'points' => \\Cityrova\\Modules\\Points\\PointsService::export"));
     AccountDeletionService::purgeContent($u);
     check_same([0, 0], [

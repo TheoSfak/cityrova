@@ -971,3 +971,48 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .follow__line small { color: var(--ink-soft); }
 .follow__map { margin-top: 0.6rem; }
 .follow-result { border-left: 4px solid var(--sea); }
+
+/* ---------------------------------------------------------------- Achievements 2.0 (points.js) */
+.badge-disc { --ring1: #C98A5B; --ring2: #8A5530; display: inline-grid; place-items: center; flex: none; width: 3.2rem; height: 3.2rem; border-radius: 50%;
+    font-size: 1.6rem; line-height: 1; background: #fff; box-shadow: inset 0 0 0 0.28rem var(--ring1), 0 0 0 0.12rem var(--ring2), 0 3px 10px rgba(20, 50, 74, 0.18); }
+.badge-disc--silver { --ring1: #C9D3DA; --ring2: #7D8B96; }
+.badge-disc--gold { --ring1: #F2C230; --ring2: #C98A12; }
+.badge-disc--platinum { --ring1: #9FE3E0; --ring2: #5A7BB7; background: linear-gradient(135deg, #fff, #EAF7F6); }
+.badge-disc--locked { --ring1: var(--line); --ring2: var(--line); background: var(--land); box-shadow: inset 0 0 0 0.28rem var(--line); filter: grayscale(1); opacity: 0.7; }
+.badge-disc--tiny { width: 1.6rem; height: 1.6rem; font-size: 0.85rem; vertical-align: middle; box-shadow: inset 0 0 0 0.16rem var(--ring1); }
+.badge-disc--big { width: 4.6rem; height: 4.6rem; font-size: 2.3rem; }
+.badge-disc--huge { width: 7.5rem; height: 7.5rem; font-size: 3.8rem; box-shadow: inset 0 0 0 0.5rem var(--ring1), 0 0 0 0.2rem var(--ring2), 0 8px 24px rgba(20, 50, 74, 0.25); }
+.trophy { margin-top: 1rem; padding: 1rem; border-radius: 20px; background: var(--paper); box-shadow: var(--shadow); }
+.trophy__count { margin: 0; font-size: 1.05rem; }
+.trophy__count strong { font-size: 2rem; }
+.trophy__title { font-size: 1rem; margin: 1rem 0 0.2rem; }
+.shelf { list-style: none; margin: 0.6rem 0 0.4rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.shelf li, .shelf button { display: grid; justify-items: center; gap: 0.3rem; text-align: center; font-size: 0.82rem; }
+.shelf button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.badges { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.5rem; }
+.badge-tile { position: relative; display: grid; justify-items: center; gap: 0.35rem; width: 100%; height: 100%; padding: 0.8rem 0.4rem 0.6rem; border: 0;
+    border-radius: 16px; background: var(--paper); color: var(--ink); font: inherit; text-align: center; cursor: pointer; box-shadow: var(--shadow); }
+.badge-tile__name { font-size: 0.8rem; font-weight: 700; line-height: 1.2; }
+.badge-tile--locked .badge-tile__name { color: var(--ink-soft); font-weight: 600; }
+.badge-tile .progress { width: 80%; height: 0.3rem; margin: 0; }
+.badge-tile--new::after { content: ""; position: absolute; top: 0.5rem; right: 0.5rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--bougainvillea); }
+.achips li { display: inline-flex; gap: 0.3rem; align-items: center; }
+.achip--silver { box-shadow: inset 0 0 0 2px #C9D3DA; }
+.achip--gold { box-shadow: inset 0 0 0 2px #F2C230; }
+.achip--platinum { box-shadow: inset 0 0 0 2px #9FE3E0; }
+.ach-detail, .celebrate { position: relative; display: grid; justify-items: center; text-align: center; gap: 0.35rem; padding-top: 0.5rem; }
+.ach-detail h2, .celebrate h2 { margin: 0.3rem 0 0; }
+.ach-detail p, .celebrate p { margin: 0; }
+.ach-detail .progress { width: 70%; }
+.ach-detail__tier { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.ach-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin-top: 1rem; }
+.celebrate { overflow: hidden; padding-bottom: 0.5rem; }
+.celebrate__kicker { font-size: 1.2rem; font-weight: 800; color: var(--bougainvillea); }
+.celebrate .badge-disc { animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.celebrate__more { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.3rem; font-weight: 600; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -10%; left: calc(var(--i) * 3.6%); width: 0.5rem; height: 0.9rem; border-radius: 2px;
+    background: hsl(calc(var(--i) * 47), 85%, 60%); animation: fall 2.4s calc(var(--i) * 0.05s) ease-in forwards; opacity: 0; }
+@keyframes pop { from { transform: scale(0.2) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(26rem) rotate(540deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .celebrate .badge-disc, .confetti i { animation: none; } .confetti { display: none; } }

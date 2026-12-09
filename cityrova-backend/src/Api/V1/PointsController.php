@@ -25,6 +25,21 @@ final class PointsController
         return Response::ok(AchievementService::list($r->userId()));
     }
 
+    public function fresh(Request $r): Response
+    {
+        return Response::ok(AchievementService::fresh($r->userId()));
+    }
+
+    public function seen(Request $r): Response
+    {
+        return Response::ok(AchievementService::markSeen($r->userId(), $r->body));
+    }
+
+    public function pin(Request $r): Response
+    {
+        return Response::ok(AchievementService::pin($r->userId(), $r->body));
+    }
+
     public function share(Request $r): Response
     {
         return Response::ok(AchievementService::share($r->userId(), (string) $r->param('code'), $r->body), 201);

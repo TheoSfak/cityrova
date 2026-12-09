@@ -17,7 +17,7 @@ import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, e
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
-import { viewAchievements, achievementSummary, achievementBlock } from './points.js';
+import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
 
@@ -806,6 +806,8 @@ function viewHome() {
     loadPings(app.querySelector('#pings'));
     loadTags();
     loadFeed();
+    // New badges unlocked since the app last looked (a confirmed co-walk, older walks counted now…).
+    setTimeout(() => { if (current === 'home') celebrate(); }, 1200);
     cleanup = () => clearTimeout(timer);
 }
 
@@ -1144,6 +1146,8 @@ async function awaitProcessed(before) {
                 if (w.status !== 'processing') {
                     lastResult = { state: 'done', walk: w };
                     renderResult(lastResult);
+                    // Badges the walk unlocked (the worker checks them while processing it).
+                    setTimeout(() => { if (current === 'record') celebrate(); }, 1500);
                     return;
                 }
             } catch { /* retry */ }
@@ -2424,7 +2428,7 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
-    decode, clock, drawLine, Share,
+    decode, clock, drawLine, Share, Files,
 };
 
 // ------------------------------------------------------------------ boot

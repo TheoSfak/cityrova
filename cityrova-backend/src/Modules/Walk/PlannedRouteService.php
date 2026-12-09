@@ -11,6 +11,7 @@ use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Notification\NotificationService;
+use Cityrova\Modules\Points\AchievementService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\UserCards;
 use Cityrova\Support\Cursor;
@@ -58,6 +59,7 @@ final class PlannedRouteService
                 'sh' => !empty($data['shared']) ? now_utc() : null,
             ]
         );
+        AchievementService::check($userId);
         return self::show($userId, $id);
     }
 
@@ -243,6 +245,7 @@ final class PlannedRouteService
                 'route_id' => (int) $route['id'], 'title' => (string) $route['title'], 'seconds' => $seconds,
             ]);
         }
+        AchievementService::check($userId);
     }
 
     /** DELETE /planned-route-attempts/{id}: walkers take their own time off a leaderboard. */

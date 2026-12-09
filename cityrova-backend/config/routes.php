@@ -263,6 +263,9 @@ return static function (Router $r): void {
             $r->get('/points', [PointsController::class, 'points']);
             $r->get('/achievements', [PointsController::class, 'achievements']);
             $r->post('/achievements/{code:[a-z0-9_]+}/post', [PointsController::class, 'share']);
+            $r->get('/achievements/new', [PointsController::class, 'fresh']);
+            $r->post('/achievements/seen', [PointsController::class, 'seen']);
+            $r->put('/achievements/pins', [PointsController::class, 'pin']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);

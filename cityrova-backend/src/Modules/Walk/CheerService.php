@@ -9,6 +9,7 @@ use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\ValidationException;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Notification\NotificationService;
+use Cityrova\Modules\Points\AchievementService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\UserCards;
 
@@ -115,6 +116,8 @@ final class CheerService
         if (!$unread) {
             NotificationService::notify((int) $session['user_id'], 'walk_cheer', $senderId, ['session_id' => $sessionId, 'cheer_type' => $type]);
         }
+        // The sender's cheers count now; the walker's own count once the walk is processed (no badges mid-walk).
+        AchievementService::check($senderId);
         return ['sent' => true, 'cheer_count' => (int) Database::fetchValue('SELECT cheer_count FROM walking_sessions WHERE id = :id', ['id' => $sessionId])];
     }
 

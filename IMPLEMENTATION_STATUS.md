@@ -2697,3 +2697,53 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - A walk started and finished entirely offline is not tied to its route (the server learns about it only after it has ended).
 - Not on a real phone; the pushes not seen arriving (no Firebase locally).
 - Released as 0.9.4 (versionCode 13) to Play internal testing on 2026-12-09.
+
+## After launch: Achievements 2.0, tiers, secret badges, pins and a celebration ✅ (server tested; seen on the Android emulator; not yet on a real phone)
+
+**Why:** to make the app more playful and social: more to unlock, and a reason to show it off.
+
+**What changed**
+- **Catalogue** (`AchievementService::CATALOG`): 33 achievements, up from 11. Each has a tier (bronze, silver, gold, platinum) and a group: walks, distance, streaks, company, group walks, challenges, routes, exploring and secret.
+  - New measures:
+    - the longest single walk (10 km, a half marathon);
+    - 3 and 30 days in a row;
+    - 500 km and 100 walks;
+    - 5 different people walked with;
+    - cheers given and received;
+    - drawn routes: drawing one, following 1 and 5, and the top of someone else's leaderboard with at least 3 walkers;
+    - 3 cities;
+    - four seasons.
+  - Three secret ones, counted in the city's time zone:
+    - Early bird: a walk of at least 1 km that starts 05:00–06:59.
+    - Night owl: at least 1 km, starting 22:00–01:59.
+    - New Year's walk.
+  - A secret one shows nothing about itself until it is unlocked.
+  - Checks also run when someone saves a drawn route, finishes a route, or sends a cheer.
+- **Migration `0022_achievements_v2.sql`:** adds `user_achievements.seen_at` and `pinned_rank`. Existing unlocks are marked as seen, so nobody gets a celebration for old ones.
+- **API:**
+  - `GET /achievements/new` lists the unseen ones.
+  - `POST /achievements/seen {codes?}` marks them seen.
+  - `PUT /achievements/pins {codes}` pins up to 3 unlocked ones, in order.
+  - Profiles list the pinned ones first, with their tier.
+  - The export includes pins.
+- **App** (`points.js`):
+  - Profile → Achievements shows the count, a "Next: …" line with the closest badge, a "📌 On my profile" shelf, and a grid of round badges in tier colours, grouped, with progress bars.
+  - Tapping a badge opens a sheet with what it takes, 📸 Story, 📝 To the Feed (the existing Achievement post) and Pin/Unpin.
+  - **Celebration:** on the Feed and after a walk's result, new badges show once, with confetti and a short vibration, the highest tier first.
+  - **Story card:** a 1080×1920 PNG drawn on the phone (badge, tier, name, your name, the day) and shared with the system share sheet. It is not sent to the server.
+  - Other people's profiles show the pinned badges as a shelf, then the rest as chips.
+- Phone-test rows M12–M14. The privacy policy needs no change: it is the same data, and the card is made on the phone.
+
+**Checks**
+- Full server suite: 212 passed, 0 failed. New `AchievementsTest` (4 tests): the catalogue, names in both languages, and hidden secret ones; hours, the 1 km floor, New Year's Day and seasons in the city's zone; the new measures (the longest walk, cities, people walked with, cheers, routes and the route crown); pins and "new"/seen. `PointsTest` now ignores the time-of-day badges, which depend on the hour the test runs. `npm run check` passes.
+- On the emulator (Pixel 8, debug build, English, `[DEV]` users, removed afterwards), all of the following worked:
+  - The celebration showed 5 new badges.
+  - Story opened Android's share sheet with the card.
+  - The grid, the "Next" line and the locked secret badge looked right.
+  - Two pins appeared on the shelf.
+  - The buddy saw the shelf on the profile.
+- The XAMPP copy is deployed and migrated.
+
+**Not done / known gaps**
+- Not tried on a real phone. The Instagram story hand-off is untested.
+- There are no seasonal limited-time badges yet, only "four seasons". Badges for walking tours or club territories will come with those features.

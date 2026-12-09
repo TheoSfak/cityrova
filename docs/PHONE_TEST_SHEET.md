@@ -126,6 +126,9 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M9 | On the route: Share, then open the link on a computer. | The web page shows the route's line, km and minutes, "Drawn by …" and a button to the app; a chat preview shows the route's picture. | ☐ | ☐ | |
 | M10 | On the route: Walk it, then Start walk and walk the whole route outdoors. Finish. | The Walk screen shows the route on a small map with your dot and "~… km to go". After finishing, the walk shows "You finished the route in …" with your place, and your time is on the route's leaderboard. | ☐ | ☐ | |
 | M11 | Challenge the second phone's account (a Walking Buddy) to the route. It walks it the other way round. | Phone 2 gets "… walked the route … in …. Can you beat it?", which opens the route. After its walk, phone 2's time is on the leaderboard and phone 1 gets "… walked your route …". | ☐ | ☐ | |
+| M12 | Finish a walk of at least 1 km (or open the Feed after one). | A sheet celebrates the new achievements with confetti and a short buzz: the highest tier one big, the others listed. It does not come back for the same ones. | ☐ | ☐ | |
+| M13 | In that sheet (or on an unlocked badge in Profile → Achievements): 📸 Story, then pick Instagram. Then 📝 To the Feed. | Instagram opens a 1080×1920 card with the badge in its tier's colours, its name, your name and the day. The Feed post appears once. | ☐ | ☐ | |
+| M14 | Profile → Achievements: pin three unlocked badges, try a fourth, then open your profile from the second phone. | A fourth is refused ("Up to 3 pinned"). The other phone sees the three big badges first, in order, then the rest as chips. Locked secret badges show "❔ Secret achievement". | ☐ | ☐ | |
 
 ## H. Account and stability
 
