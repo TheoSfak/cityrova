@@ -1075,3 +1075,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .quiz-edit { display: flex; align-items: center; gap: 0.5rem; }
 .quiz-edit input[type="radio"] { flex: none; width: 1.2rem; height: 1.2rem; }
 .quiz-edit input:not([type]) { flex: 1; }
+
+/* City ranking card on Discover */
+.ranking-card { margin-top: 0.6rem; padding: 1rem 1.1rem; border-radius: 18px; background: var(--tint-lemon, var(--paper)); box-shadow: var(--shadow); }
+.ranking-card p { margin: 0 0 0.8rem; line-height: 1.45; }
+.ranking-card__rank { font-size: 1.6rem; font-weight: 900; margin-right: 0.2rem; }
+.ranking-card .row { margin-top: 0; }

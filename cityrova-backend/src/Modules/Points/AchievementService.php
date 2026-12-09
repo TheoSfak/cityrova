@@ -62,6 +62,7 @@ final class AchievementService
         'route_first' => ['route_first', 1, 'gold', 'routes', false],
         'cities_3' => ['cities', 3, 'silver', 'explorer', false],
         'four_seasons' => ['seasons', 4, 'gold', 'explorer', false],
+        'city_ambassador' => ['ambassador', 1, 'gold', 'explorer', false],
         'first_tour' => ['tours_completed', 1, 'bronze', 'tours', false],
         'tours_5' => ['tours_completed', 5, 'gold', 'tours', false],
         'quiz_10' => ['tour_quiz', 10, 'silver', 'tours', false],
@@ -337,6 +338,8 @@ final class AchievementService
                    AND NOT EXISTS (SELECT 1 FROM planned_route_attempts c WHERE c.route_id = m.route_id AND c.user_id <> :u3 AND c.seconds < m.best)",
                 ['u1' => $userId, 'u2' => $userId, 'u3' => $userId, 'min' => self::ROUTE_FIRST_MIN_WALKERS]
             ),
+            // Months finished in a city's top 3 of the public ranking.
+            'ambassador' => \Cityrova\Modules\City\LeaderboardService::podiums($userId),
         ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + PointsService::counts($userId);
     }
 

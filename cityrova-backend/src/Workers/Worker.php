@@ -106,6 +106,7 @@ final class Worker
         ExportService::purge();
         \Cityrova\Modules\Notification\NotificationService::housekeeping();
         HeatmapService::schedule();
+        \Cityrova\Modules\City\LeaderboardService::recordWinners();
         \Cityrova\Modules\Share\OgImageService::sweep();
     }
 

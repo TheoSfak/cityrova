@@ -2842,3 +2842,20 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - The privacy policy (el/en) gains "Website statistics", consent as the legal basis, and 14 months' retention.
 - **GA4 property** "CITYROVA" (id 568642180) in the "ready2play" account, web stream cityrova.gr, measurement ID G-FYKVGE9QQ1. Event retention is 14 months; Google signals is off.
 - **Checks:** `AnalyticsTest` (4 tests), full suite 220/220.
+
+## After launch: city ranking and a livelier city page ✅ (server tested; app checked on the emulator)
+- **Ranking** (`LeaderboardService`, migration 0024):
+  - Opt-in only (`user_privacy_settings.leaderboard_opt_in`), under a pseudonym (`leaderboard_name`: 3–20 characters, unique in any case, never someone else's username). Clearing the pseudonym leaves the ranking.
+  - Shows the month's (city time zone) or all-time km of validated walks *in that city*, with walks and the month's points.
+  - Published only with ≥ 5 walkers. Suspended accounts drop out; equal distances share a rank.
+  - API: `GET /leaderboard?city_id=` gives the ranking plus my rank and km. `PATCH /profile/me/privacy` takes `leaderboard_opt_in`/`leaderboard_name`.
+- **Monthly winners:** worker housekeeping records each city's top 3 of the month just ended in `city_leaderboard_winners`. This unlocks the new gold achievement `city_ambassador` (catalogue now 38).
+- **City page** `/explore/{city}`, sections:
+  - "This month": km and walkers (≥ 5 walkers) plus public group walks.
+  - The ranking, top 20, with a month / all-time tab (`?board=all`).
+  - Tours, with "tour of the month" (most completions, ≥ 3).
+  - The next public group walks.
+  - The heat map stays at the top.
+- **App:** Discover has a "🏆 Ranking · {city}" card (my rank/km, "See the ranking ↗" opens the city page, join/settings sheet). Settings has a "City ranking" row. The points text says the month's points show only with the ranking.
+- **Texts:** the privacy policy gets a "City ranking" bullet, Help a "What is the city ranking?" entry (el/en).
+- **Checks:** `LeaderboardTest` (4), `AchievementsTest` updated.

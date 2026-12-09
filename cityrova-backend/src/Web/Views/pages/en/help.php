@@ -166,7 +166,11 @@ $support = config('app.support_email');
             </details>
             <details>
                 <summary>Who sees my achievements and points?</summary>
-                <p>Your achievements are seen by anyone who can see your profile. Nobody else sees your points.</p>
+                <p>Your achievements are seen by anyone who can see your profile. Nobody else sees your points, except the month’s points if you join the city ranking.</p>
+            </details>
+            <details>
+                <summary>What is the city ranking?</summary>
+                <p>Each city’s page at cityrova.gr shows the 20 walkers with the most kilometres this month, and an all-time ranking. You are in only if you want to be, from the app: Discover → 🏆 Ranking. You appear under a pseudonym you pick, with the month’s kilometres, walks and points. Your name, profile and routes never show. The ranking appears once at least 5 walkers of the city have joined. Each month’s top three get the “City ambassador” badge. Leave whenever you like, from the same place.</p>
             </details>
             <details>
                 <summary>Can I choose which show first?</summary>

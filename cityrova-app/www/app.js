@@ -18,6 +18,7 @@ import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubC
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
+import { rankingCard, rankingSheet } from './leaderboard.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
 import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
@@ -2275,6 +2276,7 @@ async function viewDiscover() {
             <button type="button" class="linkish" data-go="events">${tr('Όλες')} ›</button></div>
         <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <div class="row"><button type="button" class="button button--route" data-new-walk>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
+        <section id="ranking-box" hidden></section>
         <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
             <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
         <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -2295,6 +2297,7 @@ async function viewDiscover() {
     onLeave(bindPeopleSearch(app.querySelector('#people-q'), app.querySelector('#people'), returning));
     peopleSuggestions(app.querySelector('#suggest'), app.querySelector('#suggest-box'));
     loadTours(app.querySelector('#tours'), app.querySelector('#tours-box'));
+    rankingCard(app.querySelector('#ranking-box'));
 
     const fill = (id, html) => {
         if (current !== 'discover') return null;
@@ -2341,6 +2344,9 @@ function viewSettings() {
         </form>` : ''}
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="contribute" disabled>
             <span>${tr('Συμμετοχή στον χάρτη της πόλης. Οι βόλτες σου μετρούν ανώνυμα, μόνο σε περιοχές με τουλάχιστον 5 περιπατητές και χωρίς την αρχή ή το τέλος τους.')}</span></label>
+        <nav class="menu" style="margin-top:1.2rem">
+            <button type="button" data-ranking><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏆</i><span>${tr('Κατάταξη της πόλης')}</span></span><span aria-hidden="true">›</span></button>
+        </nav>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
             <span>${tr('Ειδοποίηση όταν ένας Walking Buddy ρωτά «Πάμε μια βόλτα;»')}</span></label>
         <label style="margin-top:1.5rem">${tr('Ποιοι μου στέλνουν μηνύματα')}
@@ -2370,6 +2376,7 @@ function viewSettings() {
     const lang = app.querySelector('#lang');
     lang.value = languageChoice();
     app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
+    app.querySelector('[data-ranking]').addEventListener('click', () => rankingSheet());
     lang.addEventListener('change', () => setLanguage(lang.value));
     api('/profile/me').then((r) => {
         contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;

@@ -11,6 +11,9 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Core\Lang;
 use Cityrova\Core\View;
 use Cityrova\Modules\City\CityService;
+use Cityrova\Modules\City\LeaderboardService;
+use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Walk\TourService;
 use Cityrova\Modules\Heatmap\HeatmapService;
 use Cityrova\Modules\Share\OgImageService;
 use Cityrova\Modules\Walk\CuratedRouteService;
@@ -106,6 +109,9 @@ final class ExploreController
             ], $routes),
             'labels' => ['open' => __('explore.open_route')],
         ];
+        // The city now: this month's numbers, the ranking (?board=all for all time), tours and public group walks.
+        $board = $request->input('board') === 'all' ? 'all' : 'month';
+        $tours = array_values(array_filter(TourService::list(0, ['city' => (string) $city['id']]), static fn (array $t): bool => $t['web_url'] !== null));
         return Response::html(View::render('public/explore', [
             'title' => __('explore.city_title', ['city' => city_name($city)]),
             'description' => __('explore.city_description', ['city' => city_name($city)]),
@@ -117,6 +123,10 @@ final class ExploreController
             'heatmap' => $heatmap,
             'routes' => $routes,
             'mapData' => $mapData,
+            'month' => LeaderboardService::cityMonth($city),
+            'ranking' => LeaderboardService::city($city, $board),
+            'tours' => array_slice($tours, 0, 6),
+            'events' => array_slice(EventService::list(0, ['city_id' => (string) $city['id'], 'limit' => 4])[0], 0, 4),
         ] + self::app('city', (int) $city['id']) + PageController::playful(['vendor/leaflet/leaflet.css']), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 

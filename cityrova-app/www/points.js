@@ -42,6 +42,7 @@ export const ACHIEVEMENTS = {
     route_first: ['👑', tr('Πρώτος στην κατάταξη'), tr('Γίνε ο πιο γρήγορος σε διαδρομή άλλου, με τουλάχιστον 3 στην κατάταξη.')],
     cities_3: ['🏙️', tr('3 πόλεις'), tr('Περπάτησε σε 3 διαφορετικές πόλεις.')],
     four_seasons: ['🍂', tr('Τέσσερις εποχές'), tr('Περπάτησε χειμώνα, άνοιξη, καλοκαίρι και φθινόπωρο.')],
+    city_ambassador: ['🏆', tr('Πρέσβης της πόλης'), tr('Τελείωσε έναν μήνα στους τρεις πρώτους της κατάταξης μιας πόλης.')],
     first_tour: ['🎧', tr('Πρώτη ξενάγηση'), tr('Ολοκλήρωσε μια ξενάγηση: φτάσε σε όλες τις στάσεις της.')],
     tours_5: ['📜', tr('5 ξεναγήσεις'), tr('Ολοκλήρωσε 5 διαφορετικές ξεναγήσεις.')],
     quiz_10: ['🧠', tr('10 σωστές απαντήσεις'), tr('Απάντησε σωστά σε 10 ερωτήσεις στις στάσεις των ξεναγήσεων.')],
@@ -156,7 +157,7 @@ export async function viewAchievements() {
                 <strong>${esc(ACHIEVEMENTS[a.code][1])}</strong></button></li>`).join('')}</ul>`
                 : `<p class="muted small">${tr('Καρφίτσωσε έως 3 επιτεύγματα για να φαίνονται πρώτα στο προφίλ σου: πάτα ένα που έχεις ξεκλειδώσει.')}</p>`}
             <label class="switch" style="margin-top:0.6rem"><input type="checkbox" id="show-ach" ${list.show_on_profile ? 'checked' : ''}> <span>${tr('Να φαίνονται στο προφίλ μου')}</span></label>
-            <p class="muted small">${tr('Τα βλέπουν όσοι μπορούν να δουν το προφίλ σου. Τους πόντους δεν τους βλέπει κανείς άλλος.')}</p>
+            <p class="muted small">${tr('Τα βλέπουν όσοι μπορούν να δουν το προφίλ σου. Τους πόντους σου δεν τους βλέπει κανείς άλλος, εκτός από τους πόντους του μήνα αν μπεις στην κατάταξη της πόλης.')}</p>
             <p class="error" id="ach-err" role="alert"></p>
         </section>
         ${groups.map(([g, list]) => `<h2 class="section-title">${esc(GROUPS[g])} <span class="muted small">${list.filter((a) => a.unlocked_at).length}/${list.length}</span></h2>

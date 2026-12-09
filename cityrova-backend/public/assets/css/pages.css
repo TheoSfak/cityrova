@@ -816,3 +816,40 @@
 .profile-tours span { display: grid; gap: .2rem; min-width: 0; }
 .profile-tours strong { font-size: 1.1rem; }
 .profile-tours small { opacity: .75; }
+
+/* city page: this month, the ranking, tours, group walks (sections between the map and the curated routes) */
+.city-month, .city-ranking, .city-tours, .city-events { margin-bottom: clamp(2.5rem, 5vw, 3.5rem); }
+.city-stats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+.city-stats li {
+    display: grid; gap: .1rem; min-width: 9rem; padding: .9rem 1.2rem; background: #fff;
+    border: var(--outline); border-radius: 22px; box-shadow: 5px 5px 0 var(--accent, var(--pop)); font-weight: 700;
+}
+.city-stats li:nth-child(2) { --accent: var(--bougainvillea-bright); }
+.city-stats li:nth-child(3) { --accent: var(--sea); }
+.city-stats strong { font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
+.city-note { margin: 1rem 0 0; max-width: 62ch; font-weight: 600; color: var(--ink); }
+.city-ranking__tabs { display: flex; gap: .5rem; margin: 0 0 1.2rem; }
+.city-ranking__tabs a {
+    padding: .4rem 1rem; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
+    color: var(--ink); font-weight: 800; text-decoration: none;
+}
+.city-ranking__tabs a[aria-current="page"] { background: var(--ink); color: #fff; }
+.city-ranking__table { overflow-x: auto; background: #fff; border: var(--outline); border-radius: 24px; box-shadow: 8px 8px 0 var(--pop); }
+.city-ranking table { width: 100%; border-collapse: collapse; font-weight: 600; }
+.city-ranking th, .city-ranking td { padding: .65rem .9rem; text-align: left; border-bottom: 1px solid var(--line); }
+.city-ranking th { font-size: var(--step--1); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.city-ranking tbody tr:last-child td { border-bottom: 0; }
+.city-ranking .num { text-align: right; font-variant-numeric: tabular-nums; }
+.city-ranking__rank { width: 3rem; font-weight: 900; }
+.city-ranking .is-podium td { font-weight: 800; }
+.city-tours__label { margin: 0 0 .6rem; font-weight: 900; }
+.city-tours__best a { box-shadow: 6px 6px 0 var(--bougainvillea-bright); }
+.city-events__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+.city-events__list a {
+    display: grid; gap: .25rem; height: 100%; padding: 1rem 1.1rem; background: #fff; color: var(--ink); text-decoration: none;
+    border: var(--outline); border-radius: 22px; box-shadow: 5px 5px 0 var(--sea);
+}
+.city-events__list a:hover { translate: -2px -2px; box-shadow: 7px 7px 0 var(--bougainvillea-bright); }
+.city-events__list time { font-size: var(--step--1); font-weight: 800; color: var(--deep-pink, var(--bougainvillea)); }
+.city-events__list strong { font-size: 1.15rem; }
+.city-events__list small { opacity: .75; }
