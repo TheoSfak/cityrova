@@ -1,0 +1,1 @@
+The opening animation now stays on screen a little longer when you open the app.
