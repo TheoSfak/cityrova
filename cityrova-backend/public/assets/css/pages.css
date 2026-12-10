@@ -609,7 +609,6 @@
 .legal-hero__stage { position: relative; width: 100%; max-width: 21rem; justify-self: center; padding-left: 8%; }
 .legal-hero__stage .snap { aspect-ratio: 4 / 4.6; rotate: 2deg; }
 .legal-hero__stage .legal-hero__emoji { position: absolute; left: 0; right: auto; top: 48%; bottom: auto; translate: none; margin: 0; width: clamp(5rem, 3rem + 4vw, 7rem); font-size: clamp(2.4rem, 1.4rem + 2.4vw, 3.6rem); border-radius: 24px; rotate: -8deg; }
-.legal-hero__credit { width: fit-content; margin: 1.2rem auto 0; padding: .3rem .8rem; border-radius: 12px; background: rgba(255, 255, 255, .9); font-size: var(--step--1); color: var(--ink-soft); text-align: center; }
 @media (max-width: 720px) { .legal-hero__stage { max-width: 19rem; justify-self: start; } .legal-hero__stage .legal-hero__emoji { top: 40%; } }
 
 /* ------------------------------------------------------------------ forms: account deletion, password reset, email check */
@@ -683,7 +682,6 @@
 .error-hero .split { align-items: center; }
 .error-hero__photo { max-width: 24rem; }
 .error-hero__photo .sticker--a { top: 8%; left: -8%; rotate: -8deg; }
-.error-hero__credit { position: relative; width: fit-content; margin: 1.4rem auto 0; padding: .3rem .8rem; border-radius: 12px; background: rgba(255, 255, 255, .9); font-size: var(--step--1); color: var(--ink-soft); text-align: center; }
 @media (max-width: 900px) { .error-hero__photo { max-width: 18rem; margin-inline: 0 auto; } .error-hero__photo .sticker--a { left: 0; } }
 
 /* ------------------------------------------------------------------ shared pages: a profile, a club, a group walk, a route */

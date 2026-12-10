@@ -251,6 +251,5 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                 <figcaption>Open your phone’s camera and scan the code.</figcaption>
             </figure>
         </div>
-        <p class="download__credit">Photos from Pexels. The people in them are not CITYROVA users.</p>
     </div>
 </section>

@@ -158,4 +158,4 @@ $pid = $placePhoto('city:' . $city['slug']);
     </section>
 </div>
 </section>
-<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg]) ?>

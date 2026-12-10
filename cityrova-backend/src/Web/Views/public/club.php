@@ -42,4 +42,4 @@ $stickers = array_values(array_filter([["👥", (int) $club["member_count"] === 
 </section>
 </div>
 </div>
-<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg]) ?>

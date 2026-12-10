@@ -61,4 +61,4 @@ $stickers = [['🗺️', __('public.km', ['n' => number_format($route['distance_
 </section>
 </div>
 </div>
-<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>
+<?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg]) ?>

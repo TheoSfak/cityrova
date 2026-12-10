@@ -109,7 +109,6 @@ return [
     'site.dl_text' => 'Download CITYROVA, follow your friends and send your first “Up for a walk?”.',
     'site.dl_get_it' => 'Get it on',
     'site.dl_scan' => 'Open your phone’s camera and scan the code.',
-    'site.photo_credit' => 'Photos from Pexels. The people in them are not CITYROVA users.',
     'site.more_title' => 'Where to next?',
     'site.more_how' => 'From “shall we?” to the group photo, step by step.',
     'site.more_organisers' => 'Group walks and Walking Clubs, for the people who lead.',
@@ -119,7 +118,6 @@ return [
     'site.more_safety' => 'The tools that keep your location yours.',
     'site.back_home' => 'Back to home',
     'site.error_sticker' => '🧭 Wrong turn?',
-    'site.photo_credit_one' => 'Photo from Pexels. The people in it are not CITYROVA users.',
 
     'admin.login_title' => 'Admin sign-in',
     'admin.login_failed' => 'Wrong credentials or no admin access.',

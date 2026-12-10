@@ -16,7 +16,6 @@ require __DIR__ . '/../site/_home_media.php';
         <div class="collage collage--solo error-hero__photo">
             <figure class="snap snap--arch"><?= $photo('4557303', __('explore.photo_4557303'), false, '(max-width: 900px) 80vw, 420px') ?></figure>
             <p class="sticker sticker--pink sticker--a" aria-hidden="true"><?= e(__('site.error_sticker')) ?></p>
-            <p class="error-hero__credit"><?= e(__('site.photo_credit_one')) ?></p>
         </div>
     </div>
 </section>

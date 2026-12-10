@@ -44,7 +44,6 @@ $links = [
         <div class="legal-hero__stage">
             <figure class="snap snap--arch"><?= $photo($shot, __('explore.photo_' . $shot), false, '(max-width: 720px) 70vw, 360px') ?></figure>
             <span class="legal-hero__emoji" aria-hidden="true"><?= $look[1] ?></span>
-            <p class="legal-hero__credit"><?= e(__('site.photo_credit_one')) ?></p>
         </div>
     </div>
 </section>

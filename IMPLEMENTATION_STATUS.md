@@ -2985,3 +2985,7 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **Fix on the way:** a later `.board li` shadow rule hid `.board--me`, so your own row on any board (challenges, drawn routes, tours) was not marked. `.board li.board--me` now keeps the outline.
 - **Help and privacy:** "What is the battle of the cities?" (el/en); the privacy bullet on city totals says cities are compared by them. Phone test sheet row M44.
 - **Checks:** `CityRankingTest` (3): 5 walkers to take part; only this month's validated walks by active accounts; both orders; a shared rank; one country; last month's winner; `/leaderboard`; the page, its orders and countries, the explore teaser, the city page line, the sitemap and the API. The access audit lists `GET /cities/ranking` as public. Full server suite: 255 passed, 0 failed. `npm run check` passes.
+
+## After launch: no photo credit lines ✅ (site checked in the browser)
+- At the owner's request, the site no longer names Pexels anywhere a visitor reads: the "Photos from Pexels…" lines are gone from the explore, country and city pages, the home page, the download panel on the info pages, the Privacy and Terms heroes and the error page (keys `explore.photo_note`, `site.photo_credit`, `site.photo_credit_one` and the `_download` partial's `credit` option removed, with their styles).
+- Pexels does not require credit. The photos and their Pexels IDs stay listed above as the record of where they came from; the GeoNames credit (CC BY 4.0) stays on the explore pages.

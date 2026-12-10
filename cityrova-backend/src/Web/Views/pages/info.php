@@ -8,4 +8,4 @@ use Cityrova\Core\View;
 
 echo $body;
 echo View::partial('site/_more_pages', ['page' => $page]);
-echo View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => $credit ?? true]);
+echo View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg]);

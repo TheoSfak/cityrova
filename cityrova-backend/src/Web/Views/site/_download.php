@@ -19,6 +19,5 @@ require __DIR__ . '/_home_media.php';
                 <figcaption><?= e(__('site.dl_scan')) ?></figcaption>
             </figure>
         </div>
-        <?php if (!empty($credit)): ?><p class="download__credit"><?= e(__('site.photo_credit')) ?></p><?php endif; ?>
     </div>
 </section>

@@ -251,6 +251,5 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                 <figcaption>Άνοιξε την κάμερα του κινητού σου και σκάναρε τον κωδικό.</figcaption>
             </figure>
         </div>
-        <p class="download__credit">Οι φωτογραφίες είναι από το Pexels. Τα πρόσωπα σε αυτές δεν είναι χρήστες του CITYROVA.</p>
     </div>
 </section>
