@@ -84,6 +84,15 @@ function describe(type, data, actor) {
             : tr('Η παρέα «{title}» έπιασε τον στόχο της εβδομάδας!', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
         case 'squad_nudge': return ['👋', tr('{name}: Πάμε; Η παρέα «{title}» περιμένει μια βόλτα σου αυτή την εβδομάδα.', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
         case 'bingo_full': return ['🎉', tr('Μπίνγκο! Γέμισες την κάρτα της εβδομάδας.', p), ['bingo']];
+        case 'turf_taken': {
+            const area = `<strong>${esc(data.area_name || '')}</strong>`;
+            const more = Number(data.count) > 1 ? ' ' + tr('(και {n} ακόμη)', { n: esc(String(Number(data.count) - 1)) }) : '';
+            return ['👑', tr('Κατέκτησες τη γειτονιά {area}!', { area }) + more, ['fog', String(data.city || '')]];
+        }
+        case 'turf_lost': return ['🏳️', tr('Κάποιος σου πήρε τη γειτονιά {area}. Μια βόλτα εκεί και την ξαναπαίρνεις!', { area: `<strong>${esc(data.area_name || '')}</strong>` }), ['fog', String(data.city || '')]];
+        case 'turf_month': return ['🏰', Number(data.count) > 1
+            ? tr('Κράτησες {n} γειτονιές ως το τέλος του μήνα. Πήρες τους πόντους σου!', { n: esc(String(Number(data.count))) })
+            : tr('Κράτησες τη γειτονιά {area} ως το τέλος του μήνα. Πήρες τους πόντους σου!', { area: `<strong>${esc(data.area_name || '')}</strong>` }), ['fog', String(data.city || '')]];
         case 'dm_message': return ['💬', tr('Νέο μήνυμα.', p), num(data.conversation_id) && ['thread', num(data.conversation_id)]];
         default: return ['🔔', tr('Νέα ειδοποίηση.', p), null];
     }

@@ -62,6 +62,11 @@ final class AchievementService
         'bingo_first_line' => ['bingo_line', 1, 'bronze', 'bingo', false],
         'bingo_full' => ['bingo_card', 1, 'silver', 'bingo', false],
         'bingo_full_4' => ['bingo_card', 4, 'gold', 'bingo', false],
+        'explore_5' => ['explored_pct', 5, 'bronze', 'fog', false],
+        'explore_15' => ['explored_pct', 15, 'silver', 'fog', false],
+        'explore_30' => ['explored_pct', 30, 'gold', 'fog', false],
+        'turf_first' => ['turf_months', 1, 'silver', 'fog', false],
+        'turf_5' => ['turf_months', 5, 'gold', 'fog', false],
         'first_plan' => ['plans_drawn', 1, 'bronze', 'routes', false],
         'first_route_done' => ['routes_done', 1, 'bronze', 'routes', false],
         'routes_done_5' => ['routes_done', 5, 'silver', 'routes', false],
@@ -353,6 +358,7 @@ final class AchievementService
             // Months finished in a city's top 3 of the public ranking.
             'ambassador' => \Cityrova\Modules\City\LeaderboardService::podiums($userId),
         ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + \Cityrova\Modules\Squad\SquadService::stats($userId)
+            + \Cityrova\Modules\Explore\ExploreService::stats($userId)
             + PointsService::counts($userId);
     }
 

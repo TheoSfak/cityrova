@@ -293,6 +293,10 @@ final class UserService
         if (($data['contribute_city_heatmap'] ?? null) === false) {
             HeatmapService::queueRebuild();
         }
+        // Joining or leaving the city ranking also joins or leaves neighbourhood turf.
+        if (array_key_exists('leaderboard_opt_in', $data) || array_key_exists('leaderboard_name', $data)) {
+            \Cityrova\Modules\Explore\ExploreService::userChanged($userId);
+        }
     }
 
     public static function setStatus(int $userId, string $status): void

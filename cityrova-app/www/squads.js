@@ -8,6 +8,7 @@ import { app, api, esc, name, show, goBack, isCurrent, km } from './app.js';
 import { sheet, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { bingoMini } from './bingo.js';
+import { fogMini } from './fog.js';
 
 /** The squad signs the server accepts (SquadService::EMOJIS). */
 const EMOJIS = ['🦁', '🐢', '🦊', '🐬', '🦉', '🌵', '🍋', '🔥', '⚡', '🌊', '🌻', '🚀'];
@@ -75,20 +76,23 @@ function bindSquadCards(box, onChange) {
 
 // ====================================================================== the Feed's "This week"
 
-/** The Feed's box: the bingo card at a glance, squad invitations and each squad's week. */
+/** The Feed's box: the bingo card at a glance, the city explored, squad invitations and each squad's week. */
 export async function weekBox(box) {
     if (!box) return;
-    const [bingo, squads] = await Promise.all([
+    const [bingo, squads, fog] = await Promise.all([
         api('/bingo?brief=1').then((r) => r.data, () => null),
         api('/squads').then((r) => r.data, () => null),
+        api('/explore/brief').then((r) => r.data, () => null),
     ]);
     if (!box.isConnected || (!bingo && !squads)) return;
     box.innerHTML = `<div class="section-head"><h2 class="section-title">${tr('Αυτή την εβδομάδα')}</h2>
             <button type="button" class="linkish" data-squads>${tr('Παρέες')} ›</button></div>
         ${bingo ? bingoMini(bingo) : ''}
+        ${fog?.city ? fogMini(fog) : ''}
         ${(squads || []).map(squadCard).join('')}
         ${squads && !squads.length ? `<button type="button" class="notice notice--button" data-new-squad>👯 ${tr('Φτιάξε μια παρέα με Walking Buddies: ένας κοινός στόχος κάθε εβδομάδα.')}</button>` : ''}`;
     box.querySelector('[data-bingo]')?.addEventListener('click', () => show('bingo'));
+    box.querySelector('[data-fog]')?.addEventListener('click', () => show('fog'));
     box.querySelector('[data-squads]').addEventListener('click', () => show('squads'));
     box.querySelector('[data-new-squad]')?.addEventListener('click', () => squadSheet());
     bindSquadCards(box, () => weekBox(box));

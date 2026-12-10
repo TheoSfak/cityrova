@@ -669,4 +669,23 @@ return [
     'achievement.bingo_first_line' => 'Πρώτη γραμμή στο μπίνγκο',
     'achievement.bingo_full' => 'Μπίνγκο!',
     'achievement.bingo_full_4' => '4 γεμάτες κάρτες',
+
+    // Fog of war and neighbourhood turf
+    'explore.dir.c' => 'Κέντρο',
+    'explore.dir.n' => 'Βόρεια',
+    'explore.dir.ne' => 'Βορειοανατολικά',
+    'explore.dir.e' => 'Ανατολικά',
+    'explore.dir.se' => 'Νοτιοανατολικά',
+    'explore.dir.s' => 'Νότια',
+    'explore.dir.sw' => 'Νοτιοδυτικά',
+    'explore.dir.w' => 'Δυτικά',
+    'explore.dir.nw' => 'Βορειοδυτικά',
+    'push.turf_taken' => 'Κατέκτησες μια γειτονιά! 👑 Είναι δική σου αυτόν τον μήνα.',
+    'push.turf_lost' => 'Κάποιος σου πήρε μια γειτονιά. Μια βόλτα εκεί και την ξαναπαίρνεις!',
+    'push.turf_month' => 'Κράτησες γειτονιές ως το τέλος του μήνα (:month). 👑 Πήρες τους πόντους σου!',
+    'achievement.explore_5' => 'Εξερευνητής της πόλης',
+    'achievement.explore_15' => 'Χαρτογράφος',
+    'achievement.explore_30' => 'Ξέρει κάθε γωνιά',
+    'achievement.turf_first' => 'Πρώτο στέμμα',
+    'achievement.turf_5' => 'Πέντε στέμματα',
 ];

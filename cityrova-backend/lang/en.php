@@ -663,4 +663,23 @@ return [
     'achievement.bingo_first_line' => 'First bingo line',
     'achievement.bingo_full' => 'Bingo!',
     'achievement.bingo_full_4' => '4 full cards',
+
+    // Fog of war and neighbourhood turf
+    'explore.dir.c' => 'Centre',
+    'explore.dir.n' => 'North',
+    'explore.dir.ne' => 'North-east',
+    'explore.dir.e' => 'East',
+    'explore.dir.se' => 'South-east',
+    'explore.dir.s' => 'South',
+    'explore.dir.sw' => 'South-west',
+    'explore.dir.w' => 'West',
+    'explore.dir.nw' => 'North-west',
+    'push.turf_taken' => 'You took a neighbourhood! 👑 It is yours this month.',
+    'push.turf_lost' => 'Someone took one of your neighbourhoods. One walk there and it is yours again!',
+    'push.turf_month' => 'You held neighbourhoods to the end of :month. 👑 Your points are in!',
+    'achievement.explore_5' => 'City explorer',
+    'achievement.explore_15' => 'Mapmaker',
+    'achievement.explore_30' => 'Knows every corner',
+    'achievement.turf_first' => 'First crown',
+    'achievement.turf_5' => 'Five crowns',
 ];

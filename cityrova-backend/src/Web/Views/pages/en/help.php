@@ -189,6 +189,11 @@ $support = config('app.support_email');
                 <p>Every Monday a new 3×3 card comes out, the same for everyone: a walk in the centre and small missions around it, like a morning walk, 3 cheers, a Moment or a neighbourhood you have never walked. Squares fill in by themselves from what you do in the app. Each line, across, down or diagonal, gives 10 points and a full card 50 plus the season’s stamp. Your Walking Buddies see only how many squares and lines you have, never which ones, and you can turn that off on the bingo screen.</p>
             </details>
             <details>
+                <summary>What are the fog and the neighbourhoods?</summary>
+                <p>In “Explore the city” your city is covered in fog, and every walk clears it from the streets you walk, in hexagons of about 70 metres. You see how much of the city and of each neighbourhood you have explored, and a walk with 25 new hexagons gives 5 points. Your fog is private: only you see where you walked.</p>
+                <p>If you are in the city ranking, you also compete for neighbourhoods: whoever walks a neighbourhood most in the month holds it (each hexagon counts once per walk, with at least 15). At the end of the month each neighbourhood you hold gives 20 points. Others see only your pseudonym and how much you walked there, never your routes, and privacy zones never count. Neighbourhood names come from OpenStreetMap.</p>
+            </details>
+            <details>
                 <summary>Can I choose which show first?</summary>
                 <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>

@@ -26,6 +26,7 @@ final class NotificationService
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
         'squad_invite', 'squad_joined', 'squad_week_met', 'squad_nudge', 'bingo_full',
+        'turf_taken', 'turf_lost', 'turf_month',
     ];
 
     public const PUSH_TYPES = [
@@ -37,6 +38,7 @@ final class NotificationService
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
         'squad_invite', 'squad_week_met', 'squad_nudge', 'bingo_full',
+        'turf_taken', 'turf_lost', 'turf_month',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void

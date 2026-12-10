@@ -60,6 +60,7 @@ export async function rankingSheet(onDone) {
             <label>${tr('Ψευδώνυμο')}
                 <input name="leaderboard_name" maxlength="20" autocomplete="off" value="${esc(p.leaderboard_name || '')}" placeholder="${tr('π.χ. Γάτα των στενών')}"></label>
             <p class="muted small">${tr('Από 3 έως 20 χαρακτήρες. Διάλεξε κάτι που δεν σε προδίδει. Οι τρεις πρώτοι κάθε μήνα παίρνουν το σήμα «Πρέσβης της πόλης».')}</p>
+            <p class="muted small">👑 ${tr('Με το ίδιο ψευδώνυμο παίζεις και στις γειτονιές: όποιος περπατήσει περισσότερο σε μια γειτονιά μέσα στον μήνα την κρατάει. Οι άλλοι βλέπουν μόνο το ψευδώνυμο και πόσο περπάτησες εκεί, ποτέ τις διαδρομές σου, και οι ζώνες ιδιωτικότητας δεν μετράνε.')}</p>
             <div class="row"><button class="button button--route" type="submit">${tr('Αποθήκευση')}</button>
                 <button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
         </form>`);

@@ -132,21 +132,22 @@ final class HeatmapService
         $date = (new \DateTimeImmutable($session['started_at'], new \DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d');
         $rows = [];
         foreach ($cells as $cell => $passes) {
-            $rows[] = [$cell, H3::cellToParent($cell, self::CITY_RES), min(65535, $passes), isset($public[$cell]) ? 1 : 0];
+            $parent = H3::cellToParent($cell, self::CITY_RES);
+            $rows[] = [$cell, $parent, \Cityrova\Modules\Explore\ExploreService::areaOf($cell), min(65535, $passes), isset($public[$cell]) ? 1 : 0];
         }
         $userId = (int) $session['user_id'];
         foreach (array_chunk($rows, 250) as $chunk) {
             $values = [];
             $params = [];
-            foreach ($chunk as $i => [$cell, $parent, $passes, $isPublic]) {
-                $values[] = "(:u{$i}, :s{$i}, :c{$i}, :p{$i}, :d{$i}, :n{$i}, :x{$i})";
+            foreach ($chunk as $i => [$cell, $parent, $area, $passes, $isPublic]) {
+                $values[] = "(:u{$i}, :s{$i}, :c{$i}, :p{$i}, :a{$i}, :d{$i}, :n{$i}, :x{$i})";
                 $params += [
-                    "u{$i}" => $userId, "s{$i}" => $sessionId, "c{$i}" => $cell, "p{$i}" => $parent,
+                    "u{$i}" => $userId, "s{$i}" => $sessionId, "c{$i}" => $cell, "p{$i}" => $parent, "a{$i}" => $area,
                     "d{$i}" => $date, "n{$i}" => $passes, "x{$i}" => $isPublic,
                 ];
             }
             Database::execute(
-                'INSERT INTO user_heatmap_visits (user_id, session_id, h3_cell_id, city_cell_id, visit_date, visit_count, is_shareable) VALUES '
+                'INSERT INTO user_heatmap_visits (user_id, session_id, h3_cell_id, city_cell_id, area_cell_id, visit_date, visit_count, is_shareable) VALUES '
                 . implode(', ', $values),
                 $params
             );

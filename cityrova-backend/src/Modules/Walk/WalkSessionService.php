@@ -285,6 +285,7 @@ final class WalkSessionService
         self::purge([$sessionId]);
         \Cityrova\Modules\Challenge\ChallengeService::recomputeForUser($userId);
         \Cityrova\Modules\Squad\SquadService::walkChanged($userId);
+        \Cityrova\Modules\Explore\ExploreService::userChanged($userId);
     }
 
     /** Deletes sessions with their points (no FK on the partitioned table) and routes (FK cascade). */

@@ -2914,3 +2914,25 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
   - `AchievementsTest` counts 44.
   - Phone test sheet rows M19–M23.
 
+## After launch: fog of war and neighbourhood turf ✅ (server tested; app checked on the emulator; not yet on a real phone)
+- **The fog** (`ExploreService`, `FogController`, migrations 0027 and 0028):
+  - The city is covered until the person walks it. The holes are their own resolution-10 cells (about 70 m) from `user_heatmap_visits`, every walk ever, private to them like the personal heatmap. Up to 6,000 cells are sent, the newest first.
+  - Each visited cell now records its neighbourhood (`area_cell_id`, the resolution-7 cell its centre lies in, so a walk always counts where it shows on the map). 0028 fills it in for older walks.
+  - "Explored" is the share of the neighbourhoods' resolution-10 cells walked (343 each), for the city and each neighbourhood. A walk that clears 25 cells never walked before pays `explore_new` (5, 20 a day).
+- **Neighbourhoods** (`city_districts`, `explore_cities`):
+  - A city's resolution-7 cells (about 5 km²) whose centre is within a radius of its centre: 2 km under 30,000 people, up to 8 km over a million. Made the first time they are needed.
+  - One Overpass API call per city (job `explore.names`, only the city's box and the neighbourhoods' outlines are sent; `OVERPASS_URL` empty turns it off): neighbourhoods with fewer than 15 streets and paths are dropped (sea, a port, empty land), the rest are named after OpenStreetMap's suburb, quarter or neighbourhood label inside them. The centre is always "Centre"; others without a label are named by direction ("North", "North-east 2"). Heraklion: 11 made, 3 at sea dropped, 4 named.
+- **Turf** (`turf_holds`):
+  - Each month the walker who walked a neighbourhood most holds it: the most cells walked there that month, counted once per walk, at least 15 (about a kilometre). Only people in the city ranking take part (`leaderboard_opt_in` with a pseudonym), shown only by that pseudonym; someone blocked either way is shown as nobody named. Only the privacy-masked path counts. A tie leaves it with whoever held it.
+  - Worked out after each processed walk (`turf_taken` push to the new holder, `turf_lost` to the one who lost it, at most one a day), quietly after a deleted walk, new privacy zones or joining or leaving the ranking.
+  - From 12:00 on the 1st (Athens) the month just ended is settled once with its late walks: each neighbourhood held pays `turf_month` (20, 100 a day) and its holder gets one `turf_month` push.
+  - Export lists the neighbourhoods held; account deletion removes them.
+  - API: `GET /explore?city=` (the person's map: explored share, new cells this month, each neighbourhood with its outline, explored share, the person's score and the holder; their own cells as outlines), `GET /explore/brief` (the Feed's line).
+- **Achievements:** five new ones in a "fog" group (49 in all): 5%, 15% and 30% of a city explored, a neighbourhood held at a month's end once and 5 times.
+- **App:**
+  - `fog.js`: the city under a fog with the walked cells cut out, neighbourhood outlines (pink with 👑 when yours) and names, the explored share, the neighbourhoods list with each holder and the score to beat, each one's sheet, and joining the ranking from there.
+  - Reached from the Map tab's "🌫️ Fog" button, Profile and Discover ("Explore the city"), the Feed's "This week" box and turf notifications. The ranking sheet says the pseudonym also plays for neighbourhoods.
+- **Help and privacy:** "What are the fog and the neighbourhoods?" (el/en); a privacy policy bullet, including the Overpass call.
+- **Checks:**
+  - `FogTest` (5): neighbourhoods and names (stubbed Overpass), the fog and points, turf (ranking only, pseudonym, masked path, minimum, ties, notices, a deleted walk, leaving the ranking), closing a month once, achievements, export and deletion, HTTP.
+  - `AchievementsTest` counts 49. Phone test sheet rows M24–M27.

@@ -42,6 +42,11 @@ export const ACHIEVEMENTS = {
     bingo_first_line: ['🎲', tr('Πρώτη γραμμή στο μπίνγκο'), tr('Κάνε μια γραμμή στο μπίνγκο της εβδομάδας.')],
     bingo_full: ['🧩', tr('Μπίνγκο!'), tr('Γέμισε ολόκληρη την κάρτα του μπίνγκο μιας εβδομάδας.')],
     bingo_full_4: ['🏵️', tr('4 γεμάτες κάρτες'), tr('Γέμισε την κάρτα του μπίνγκο 4 εβδομάδες.')],
+    explore_5: ['🌫️', tr('Εξερευνητής της πόλης'), tr('Διώξε την ομίχλη από το 5% μιας πόλης.')],
+    explore_15: ['🗺️', tr('Χαρτογράφος'), tr('Διώξε την ομίχλη από το 15% μιας πόλης.')],
+    explore_30: ['🧭', tr('Ξέρει κάθε γωνιά'), tr('Διώξε την ομίχλη από το 30% μιας πόλης.')],
+    turf_first: ['👑', tr('Πρώτο στέμμα'), tr('Κράτα μια γειτονιά ως το τέλος του μήνα.')],
+    turf_5: ['🏰', tr('Πέντε στέμματα'), tr('Κράτα γειτονιές ως το τέλος του μήνα 5 φορές.')],
     first_plan: ['✏️', tr('Πρώτη διαδρομή στον χάρτη'), tr('Σχεδίασε μια διαδρομή στον χάρτη.')],
     first_route_done: ['🧭', tr('Ακολούθησες μια διαδρομή'), tr('Περπάτησε ολόκληρη μια διαδρομή με «Περπάτησέ την».')],
     routes_done_5: ['🛤️', tr('5 διαδρομές'), tr('Περπάτησε 5 διαφορετικές διαδρομές.')],
@@ -61,7 +66,7 @@ export const ACHIEVEMENTS = {
 export const TIERS = { bronze: tr('Χάλκινο'), silver: tr('Ασημένιο'), gold: tr('Χρυσό'), platinum: tr('Πλατινένιο') };
 const GROUPS = {
     walking: tr('Βόλτες'), distance: tr('Απόσταση'), streaks: tr('Σερί'), company: tr('Παρέα'), groups: tr('Ομαδικές βόλτες'),
-    challenges: tr('Προκλήσεις'), squads: tr('Παρέες'), bingo: tr('Μπίνγκο'), routes: tr('Διαδρομές'), explorer: tr('Εξερεύνηση'), tours: tr('Ξεναγήσεις'), secret: tr('Μυστικά'),
+    challenges: tr('Προκλήσεις'), squads: tr('Παρέες'), bingo: tr('Μπίνγκο'), fog: tr('Ομίχλη και γειτονιές'), routes: tr('Διαδρομές'), explorer: tr('Εξερεύνηση'), tours: tr('Ξεναγήσεις'), secret: tr('Μυστικά'),
 };
 const TIER_COLOURS = { bronze: ['#C98A5B', '#8A5530'], silver: ['#C9D3DA', '#7D8B96'], gold: ['#F2C230', '#C98A12'], platinum: ['#9FE3E0', '#5A7BB7'] };
 const MAX_PINS = 3;
@@ -87,6 +92,8 @@ const REASONS = {
     squad_week: tr('Η παρέα έπιασε τον στόχο'),
     bingo_line: tr('Γραμμή στο μπίνγκο'),
     bingo_card: tr('Γεμάτη κάρτα μπίνγκο'),
+    explore_new: tr('Νέοι δρόμοι χωρίς ομίχλη'),
+    turf_month: tr('Γειτονιά δική σου ως το τέλος του μήνα'),
 };
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -187,6 +194,8 @@ export async function viewAchievements() {
                     <li>${tr('Ολοκληρωμένη πρόκληση: 25 (έως 50 τη μέρα).')}</li>
                     <li>${tr('Η παρέα σου έπιασε τον στόχο της εβδομάδας και περπάτησες κι εσύ: 15 (έως 30 τη μέρα).')}</li>
                     <li>${tr('Μπίνγκο της εβδομάδας: 10 για κάθε γραμμή, 50 για γεμάτη κάρτα.')}</li>
+                    <li>${tr('Βόλτα που έδιωξε την ομίχλη από 25 νέα εξάγωνα: 5 (έως 20 τη μέρα).')}</li>
+                    <li>${tr('Γειτονιά που κράτησες ως το τέλος του μήνα: 20 (έως 100).')}</li>
                 </ul>
                 <p class="muted small">${tr('Μετράνε μόνο οι βόλτες που πέρασαν τον έλεγχο της καταγραφής. Ό,τι κέρδισες δεν χάνεται, ούτε αν διαγράψεις μια βόλτα.')}</p>
             </details>
@@ -219,8 +228,8 @@ export async function viewAchievements() {
     const moreBtn = app.querySelector('[data-more]');
     const addRows = (rows) => {
         box.insertAdjacentHTML('beforeend', rows.map((r) => {
-            const target = { walk_session: 'walk', walk_event: 'event', challenge: 'challenge', squad: 'squad', bingo: 'bingo' }[r.source_type] || null;
-            return `<li><button type="button" ${target && (r.source_id || target === 'bingo') ? `data-open="${target}:${r.source_id || ''}"` : 'disabled'}>
+            const target = { walk_session: 'walk', walk_event: 'event', challenge: 'challenge', squad: 'squad', bingo: 'bingo', neighbourhood: 'fog' }[r.source_type] || null;
+            return `<li><button type="button" ${target && (r.source_id || target === 'bingo' || target === 'fog') ? `data-open="${target}:${r.source_id || ''}"` : 'disabled'}>
                 <span>${esc(REASONS[r.reason] || tr('Πόντοι'))}<span class="muted small"> · ${esc(dateOnly(r.created_at))}</span></span>
                 <span class="ledger__pts">${r.points > 0 ? '+' + r.points : `<span class="muted small">${tr('+0, όριο ημέρας')}</span>`}</span>
             </button></li>`;

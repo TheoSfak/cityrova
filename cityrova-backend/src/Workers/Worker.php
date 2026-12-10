@@ -16,6 +16,7 @@ use Cityrova\Modules\Walk\WalkSessionService;
 use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
+use Cityrova\Workers\Jobs\ExploreNamesJob;
 use Cityrova\Workers\Jobs\HeatmapCityJob;
 use Cityrova\Workers\Jobs\DirectMessagePushJob;
 use Cityrova\Workers\Jobs\OgRenderJob;
@@ -41,6 +42,7 @@ final class Worker
         'walk.process' => WalkProcessJob::class,
         'walk.remask' => WalkRemaskJob::class,
         'heatmap.city' => HeatmapCityJob::class,
+        'explore.names' => ExploreNamesJob::class,
         'og.render' => OgRenderJob::class,
         'dm.push' => DirectMessagePushJob::class,
         'ping.chat_push' => PingChatPushJob::class,
@@ -104,6 +106,7 @@ final class Worker
         \Cityrova\Modules\Walk\LocationShareService::housekeeping();
         \Cityrova\Modules\Challenge\ChallengeService::housekeeping();
         \Cityrova\Modules\Squad\SquadService::housekeeping(); // closes last week, with its late walks counted
+        \Cityrova\Modules\Explore\ExploreService::housekeeping(); // settles last month's neighbourhood turf
         ExportService::purge();
         \Cityrova\Modules\Notification\NotificationService::housekeeping();
         HeatmapService::schedule();

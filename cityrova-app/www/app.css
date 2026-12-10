@@ -1177,3 +1177,26 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .stamp--summer { background: var(--tint-lemon); }
 .stamp--autumn { background: var(--tint-coral); }
 @media (prefers-reduced-motion: reduce) { .bingo__big { animation: none; } }
+
+/* Fog of war and neighbourhood turf */
+.lmap--fog { height: 48vh; }
+.leaflet-container path.fog { fill: #D9D3E6; fill-opacity: 0.9; stroke: none; filter: blur(3px); }
+.leaflet-container path.turf { fill: transparent; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; stroke-opacity: 0.95; cursor: pointer; }
+.leaflet-container path.turf--mine { fill: #E0457E; fill-opacity: 0.12; stroke: #E0457E; stroke-dasharray: none; stroke-width: 2.5; }
+.leaflet-container path.turf--taken { stroke: var(--ink); stroke-opacity: 0.55; }
+.turf-label { pointer-events: none; }
+.turf-label__in { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.72rem; font-weight: 700; color: var(--ink);
+    background: rgba(255, 255, 255, 0.82); border-radius: 999px; padding: 0.12rem 0.5rem; box-shadow: 0 1px 4px rgba(20, 50, 74, 0.18); }
+.turf-label--mine { background: #E0457E; color: #fff; }
+.fog-hero { margin-top: 0.4rem; }
+.fog-hero__pct { font-size: 1rem; margin: 0 0 0.4rem; }
+.fog-hero__pct strong { font-size: 2rem; letter-spacing: -0.02em; }
+.turf-list { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.5rem; }
+.turf-row { width: 100%; display: grid; gap: 0.25rem; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; background: var(--paper);
+    border-radius: 16px; padding: 0.7rem 0.9rem; box-shadow: var(--shadow); }
+.turf-row--mine { box-shadow: var(--shadow), inset 4px 0 0 #E0457E; }
+.turf-row__name { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+.fog-mini { width: 100%; display: flex; align-items: center; gap: 0.9rem; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer;
+    background: linear-gradient(120deg, var(--paper) 40%, #E7E2F0); border-radius: 18px; padding: 0.8rem 1rem; box-shadow: var(--shadow); }
+.fog-mini__icon { font-size: 1.5rem; flex: none; }
+.fog-mini__text { flex: 1; display: grid; }

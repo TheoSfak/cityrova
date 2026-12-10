@@ -32,4 +32,8 @@ return [
     'ors_url' => (string) env('ORS_URL', 'https://api.openrouteservice.org/v2/directions/foot-walking/geojson'),
     // Requests a day the whole app may send, kept under the plan's limit; past it, straight lines.
     'ors_daily_limit' => (int) env('ORS_DAILY_LIMIT', 1900),
+
+    // Neighbourhood names for fog of war and turf: OpenStreetMap's place labels from the Overpass API, asked
+    // once per city with only the city's box. Empty (OVERPASS_URL=) keeps the names by direction from the centre.
+    'overpass_url' => (string) env('OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
 ];

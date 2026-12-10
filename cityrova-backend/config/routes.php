@@ -23,6 +23,7 @@ use Cityrova\Api\V1\LeaderboardController;
 use Cityrova\Api\V1\MonthController;
 use Cityrova\Api\V1\SquadController;
 use Cityrova\Api\V1\BingoController;
+use Cityrova\Api\V1\FogController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
@@ -300,6 +301,9 @@ return static function (Router $r): void {
             $r->post('/squads/{id:\d+}/nudge', [SquadController::class, 'nudge']);
             $r->get('/bingo', [BingoController::class, 'show']);
             $r->post('/bingo/seen', [BingoController::class, 'seen']);
+            // Fog of war and neighbourhood turf: the person's own map, and the city's neighbourhoods
+            $r->get('/explore', [FogController::class, 'show']);
+            $r->get('/explore/brief', [FogController::class, 'brief']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);

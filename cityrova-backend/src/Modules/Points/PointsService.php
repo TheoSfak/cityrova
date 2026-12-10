@@ -28,6 +28,8 @@ use Cityrova\Support\Cursor;
  *  - squad_week:      a squad met its weekly goal and the person walked that week, once per squad and week; 15, 30 a day.
  *  - bingo_line:      a full line on the week's bingo card, once per line; 10, 80 a day (all eight lines).
  *  - bingo_card:      the whole bingo card, once a week; 50, 50 a day.
+ *  - explore_new:     a walk that cleared at least 25 cells of fog the person had never walked; 5, 20 a day.
+ *  - turf_month:      a neighbourhood held when its month ended, once per neighbourhood and month; 20, 100 a day.
  */
 final class PointsService
 {
@@ -43,6 +45,8 @@ final class PointsService
         'squad_week' => [15, 30],
         'bingo_line' => [10, 80],
         'bingo_card' => [50, 50],
+        'explore_new' => [5, 20],
+        'turf_month' => [20, 100],
     ];
 
     /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */

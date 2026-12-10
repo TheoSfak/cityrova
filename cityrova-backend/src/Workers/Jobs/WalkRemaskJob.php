@@ -13,5 +13,7 @@ final class WalkRemaskJob implements Job
     {
         ini_set('memory_limit', '512M');
         WalkProcessor::remaskUser((int) $payload['user_id']);
+        // What counts for neighbourhood turf is the masked path: work their neighbourhoods out again.
+        \Cityrova\Modules\Explore\ExploreService::userChanged((int) $payload['user_id']);
     }
 }
