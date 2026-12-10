@@ -1,0 +1,1 @@
+New: the Map in one row, with the Fog as a tab. Filters for group walks (today, weekend, near me, pace, distance), grouped by day. Walking Clubs by Popular or New. And share a walk, a club, your squad or your place in the ranking on social media.
