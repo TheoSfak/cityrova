@@ -27,6 +27,7 @@ import { viewSquads, viewSquad, weekBox } from './squads.js';
 import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
 import { viewPlaces } from './places.js';
+import { coachButton, coachSheet, syncCoach } from './coach.js';
 
 const VERSION = '0.9';
 
@@ -1069,10 +1070,12 @@ function renderRecorder() {
                 </div>
                 <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
                     <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
+                ${coachButton()}
                 ${tourBanner(true)}
                 ${followBanner(true)}`
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
+               ${coachButton()}
                <button class="button button--route start" data-act="start">${tr('Ξεκίνα βόλτα')}</button>
                <p class="muted small">${platform === 'ios'
                    ? tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα· με την οθόνη κλειστή, το iPhone δείχνει την ένδειξη τοποθεσίας. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')
@@ -1085,6 +1088,7 @@ function renderRecorder() {
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
+    app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
     bindFollow(app, renderRecorder);
     bindTour(app, renderRecorder);
     if (active) renderCheers();
@@ -1128,6 +1132,8 @@ async function act(what) {
             lastResult = null;
             cheers = { count: 0, recent: [], sessionId: null };
             Object.assign(liveShare, { sessionId: null, count: 0 });
+            // The coach's phrases in today's language and the locked cards as they are now.
+            await syncCoach(true);
             await Recorder.start({ liveCheers: !!app.querySelector('[data-live]')?.checked });
         } else if (what === 'finish') {
             if (!confirm(tr('Τέλος βόλτας;'))) return;
@@ -2483,7 +2489,7 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
-    decode, clock, drawLine, Share, Files,
+    decode, clock, drawLine, Share, Files, Recorder,
 };
 
 // ------------------------------------------------------------------ boot

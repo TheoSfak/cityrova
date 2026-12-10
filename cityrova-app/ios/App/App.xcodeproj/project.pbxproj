@@ -21,6 +21,7 @@
 		C1A0B0C0D0E0F00000000004 /* WalkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000003 /* WalkStore.swift */; };
 		C1A0B0C0D0E0F00000000006 /* WalkSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000005 /* WalkSync.swift */; };
 		C1A0B0C0D0E0F00000000008 /* WalkTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000007 /* WalkTracker.swift */; };
+		C1A0B0C0D0E0F00000000021 /* WalkCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000020 /* WalkCoach.swift */; };
 		C1A0B0C0D0E0F00000000010 /* WalkRecorderPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000009 /* WalkRecorderPlugin.swift */; };
 		C1A0B0C0D0E0F00000000012 /* LinksPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000011 /* LinksPlugin.swift */; };
 		C1A0B0C0D0E0F00000000017 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C1A0B0C0D0E0F00000000016 /* InfoPlist.strings */; };
@@ -42,6 +43,7 @@
 		C1A0B0C0D0E0F00000000003 /* WalkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkStore.swift; sourceTree = "<group>"; };
 		C1A0B0C0D0E0F00000000005 /* WalkSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkSync.swift; sourceTree = "<group>"; };
 		C1A0B0C0D0E0F00000000007 /* WalkTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkTracker.swift; sourceTree = "<group>"; };
+		C1A0B0C0D0E0F00000000020 /* WalkCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkCoach.swift; sourceTree = "<group>"; };
 		C1A0B0C0D0E0F00000000009 /* WalkRecorderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkRecorderPlugin.swift; sourceTree = "<group>"; };
 		C1A0B0C0D0E0F00000000011 /* LinksPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinksPlugin.swift; sourceTree = "<group>"; };
 		C1A0B0C0D0E0F00000000015 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -105,6 +107,7 @@
 				C1A0B0C0D0E0F00000000003 /* WalkStore.swift */,
 				C1A0B0C0D0E0F00000000005 /* WalkSync.swift */,
 				C1A0B0C0D0E0F00000000007 /* WalkTracker.swift */,
+				C1A0B0C0D0E0F00000000020 /* WalkCoach.swift */,
 				C1A0B0C0D0E0F00000000009 /* WalkRecorderPlugin.swift */,
 			);
 			path = Walk;
@@ -208,6 +211,7 @@
 				C1A0B0C0D0E0F00000000004 /* WalkStore.swift in Sources */,
 				C1A0B0C0D0E0F00000000006 /* WalkSync.swift in Sources */,
 				C1A0B0C0D0E0F00000000008 /* WalkTracker.swift in Sources */,
+				C1A0B0C0D0E0F00000000021 /* WalkCoach.swift in Sources */,
 				C1A0B0C0D0E0F00000000010 /* WalkRecorderPlugin.swift in Sources */,
 				C1A0B0C0D0E0F00000000012 /* LinksPlugin.swift in Sources */,
 			);

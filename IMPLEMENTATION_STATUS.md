@@ -2951,3 +2951,12 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **App:** `places.js` (the album with filters, each card's sheet with its story, "Show me where" on the fog map), card pins on the fog map and a link from it, Profile and Discover menus, notifications and points history open the card.
 - **Help and privacy:** "What are place cards?" (el/en); a privacy policy bullet, including the OpenStreetMap and Wikipedia calls.
 - **Checks:** `PlacesTest` (5): kinds and filtering with stubbed Overpass and Wikipedia, earlier walks without points, unlocking with points and one notice once, reach, the album and its languages, 404, sets and achievements, the fog pins, export and deletion, the bingo square's first week, HTTP. `AchievementsTest` counts 53. Phone test sheet rows M28–M31.
+
+## After launch: voice coach ✅ (Android built and checked on the emulator; iOS written, not yet compiled; not yet on a real phone)
+- **Native, in the recorder** (`WalkCoach.kt`, `WalkCoach.swift`): spoken updates from the recorder service itself, so they keep coming with the screen off. The phone's own text-to-speech (Android `TextToSpeech` with transient audio focus that ducks music; iOS `AVSpeechSynthesizer` with a ducking audio session and the `audio` background mode). Offline; nothing goes to the server.
+  - A split every kilometre, half kilometre, 5 or 10 minutes: distance, minutes and average pace. The first update of a walk (or after a restart) only notes the step, so nothing is repeated.
+  - Pause, resume and finish are announced.
+  - A locked place card within 120 m is announced by its kind (never its name), once per card per walk, at most one every 2 minutes, rare cards first.
+- **Plugin:** `setCoach({ config })` (settings, phrases and locked cards as JSON, kept in the walk store so a restarted service still has them) and `coachSay({ text, lang })` for the "Try it" button; Android and iOS in step (`native-check`). Android declares the `TTS_SERVICE` query.
+- **App** (`coach.js`): settings on the phone (`crv.coach`); every phrase translated by the app and handed over with the language; before each walk the locked cards of the home city come from `GET /places` (cached 10 minutes). A "🔊 Voice coach" line on the walk screen opens the settings sheet.
+- **Help and privacy:** "How does the voice coach work?" (el/en); a privacy policy bullet. Phone test sheet rows M32–M34.

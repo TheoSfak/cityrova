@@ -146,6 +146,9 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M29 | Tap a locked card → "Show me where". | The fog map opens zoomed in on a ❔ pin at that place. | ☐ | ☐ | |
 | M30 | Walk past a sight (within ~100 m), finish the walk. | One "You unlocked the card …!" notification (the push names no place); the card shows its sign and name, and a rare one its story with "From Wikipedia ↗". Points history: "New place card +3" (rare +10). | ☐ | ☐ | |
 | M31 | From 14 December: open the bingo when the card has "2 place cards". | The square fills after two new cards that week; "Go" opens the album. | ☐ | ☐ | |
+| M32 | Walk screen → "🔊 Voice coach": switch it on, pick "every half kilometre", tap "▶ Try it" with music playing. | A sample split is spoken in the app's language; the music drops while it talks and comes back after. | ☐ | ☐ | |
+| M33 | Start a walk with the coach on, lock the screen, walk 1 km. | At 500 m and 1 km a spoken split (distance, minutes, pace); pause and resume are announced; at the end "Walk finished …". | ☐ | ☐ | |
+| M34 | With "locked place card" on, walk towards a ❔ pin on the fog map. | About 120 m before it: "About … metres away, a locked card: …", once per card; the card unlocks after the walk as before. | ☐ | ☐ | |
 
 ## H. Account and stability
 

@@ -76,13 +76,23 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
                 return
             }
             clientId = active.clientId
+            if action == .resume { WalkCoach.shared.onResumed() }
             if active.state == "recording" { startUpdates() } else { stopUpdates() }
             startTimers()
         case .pause:
+            WalkCoach.shared.onPaused()
             stopUpdates()
             syncNow()
         case .finish, .cancel:
             stopUpdates()
+            if action == .finish, let id = clientId {
+                io.async {
+                    let s = self.store.session(id)
+                    DispatchQueue.main.async { WalkCoach.shared.onFinished(s) }
+                }
+            } else {
+                WalkCoach.shared.onFinished(nil)
+            }
             clientId = nil
             ticker?.invalidate()
             ticker = nil
@@ -142,7 +152,7 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
             }
             DispatchQueue.main.async {
                 kept.forEach { self.remember($0) }
-                if let session { self.publish(session) }
+                if let session { self.publish(session, fix: kept.last) }
             }
         }
     }
@@ -217,8 +227,9 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    private func publish(_ s: WalkStore.Session) {
+    private func publish(_ s: WalkStore.Session, fix: CLLocation? = nil) {
         listener?(statusOf(s, problem: nil))
+        WalkCoach.shared.onUpdate(s, lat: fix?.coordinate.latitude, lng: fix?.coordinate.longitude)
     }
 
     private func statusOf(_ s: WalkStore.Session?, problem: String?, pending: Int64? = nil) -> [String: Any] {

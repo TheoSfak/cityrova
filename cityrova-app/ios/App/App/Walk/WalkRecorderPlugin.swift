@@ -9,6 +9,7 @@ import Foundation
  * JavaScript bridge to the native walk recorder, with the same methods and events as on Android:
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
  *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ *   setCoach({ config }) (the voice coach's settings and phrases, as JSON) · coachSay({ text, lang }) (try the voice)
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
  * iOS needs no notification permission for recording, so "notifications" always reads granted.
  */
@@ -27,6 +28,8 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncNow", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLiveCheers", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setCoach", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "coachSay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestPermissions", returnType: CAPPluginReturnPromise),
     ]
@@ -50,6 +53,26 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
             if self.store.active() != nil {
                 DispatchQueue.main.async { self.tracker.handle(.recover) }
             }
+        }
+    }
+
+    @objc func setCoach(_ call: CAPPluginCall) {
+        let config = call.getString("config")
+        io.async {
+            self.store.set(WalkCoach.key, config)
+            DispatchQueue.main.async {
+                WalkCoach.shared.configure(config)
+                call.resolve()
+            }
+        }
+    }
+
+    @objc func coachSay(_ call: CAPPluginCall) {
+        let text = String((call.getString("text") ?? "").prefix(300))
+        let lang = call.getString("lang")
+        DispatchQueue.main.async {
+            WalkCoach.shared.say(text, lang: lang)
+            call.resolve()
         }
     }
 

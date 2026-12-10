@@ -42,6 +42,7 @@ class WalkTrackingService : Service() {
     private lateinit var store: WalkStore
     private lateinit var sync: WalkSync
     private lateinit var fused: FusedLocationProviderClient
+    private lateinit var coach: WalkCoach
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private var clientId: String? = null
@@ -66,7 +67,7 @@ class WalkTrackingService : Service() {
                 }
                 main.post {
                     fixes.forEach { remember(it) }
-                    session?.let { publish(it) }
+                    session?.let { publish(it, fixes.lastOrNull()) }
                 }
             }
         }
@@ -91,6 +92,7 @@ class WalkTrackingService : Service() {
         store = WalkStore.get(this)
         sync = WalkSync(store)
         fused = LocationServices.getFusedLocationProviderClient(this)
+        coach = WalkCoach.get(this, store)
         createChannel()
     }
 
@@ -110,17 +112,20 @@ class WalkTrackingService : Service() {
                 }
                 clientId = active.clientId
                 goForeground(active)
+                if (action == ACTION_RESUME) coach.onResumed()
                 if (active.state == "recording") startUpdates() else stopUpdates()
                 main.removeCallbacks(ticker); main.post(ticker)
                 main.removeCallbacks(syncLoop); main.postDelayed(syncLoop, 5_000)
             }
             ACTION_PAUSE -> {
+                coach.onPaused()
                 stopUpdates()
                 active?.let { goForeground(it) }
                 syncNow()
             }
             ACTION_FINISH, ACTION_CANCEL -> {
                 stopUpdates()
+                coach.onFinished(if (action == ACTION_FINISH) active ?: clientId?.let { store.session(it) } else null)
                 clientId = null
                 main.removeCallbacks(ticker)
                 stopWhenSent = true
@@ -203,8 +208,9 @@ class WalkTrackingService : Service() {
         }
     }
 
-    private fun publish(s: WalkStore.Session) {
+    private fun publish(s: WalkStore.Session, fix: Location? = null) {
         listener?.invoke(statusOf(s, null))
+        coach.onUpdate(s, fix?.latitude, fix?.longitude)
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, notification(s))
     }

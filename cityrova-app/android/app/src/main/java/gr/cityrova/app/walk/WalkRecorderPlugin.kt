@@ -14,6 +14,7 @@ import java.util.concurrent.Executors
  * JavaScript bridge to the native walk recorder.
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
  *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ *   setCoach({ config }) (the voice coach's settings and phrases, as JSON) · coachSay({ text, lang }) (try the voice)
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
  */
 @CapacitorPlugin(
@@ -150,6 +151,31 @@ class WalkRecorderPlugin : Plugin() {
             }
             store.setLiveCheers(s.clientId, enabled)
             call.resolve(JSObject().put("liveCheers", enabled).put("serverId", s.serverId))
+        }
+    }
+
+    @PluginMethod
+    fun setCoach(call: PluginCall) {
+        val config = call.getString("config")
+        io.execute {
+            store.set(WalkCoach.KEY, config)
+            activity.runOnUiThread {
+                WalkCoach.get(context, store).configure(config)
+                call.resolve()
+            }
+        }
+    }
+
+    @PluginMethod
+    fun coachSay(call: PluginCall) {
+        val text = call.getString("text") ?: ""
+        val lang = call.getString("lang")
+        io.execute {
+            val coach = WalkCoach.get(context, store)
+            activity.runOnUiThread {
+                coach.say(text.take(300), lang)
+                call.resolve()
+            }
         }
     }
 

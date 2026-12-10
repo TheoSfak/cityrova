@@ -199,6 +199,11 @@ $support = config('app.support_email');
                 <p>A new card gives 3 points, a rare one 10. Unlock every card of a neighbourhood and you get the “A whole neighbourhood” achievement. The album is private: others see only your achievements, if you show them. Sights come from OpenStreetMap and stories from Wikipedia.</p>
             </details>
             <details>
+                <summary>How does the voice coach work?</summary>
+                <p>On the walk screen tap “🔊 Voice coach” and switch it on. It tells you your distance, time and average pace every kilometre, every half kilometre or every 5 or 10 minutes, and also when the walk is paused, resumed and finished. If you like, it also tells you when you get near a locked place card, without giving away which one.</p>
+                <p>It talks with the screen off, in the app’s language, turning your music down a little while it speaks. Your phone itself makes the voice, so it works offline too. If you hear nothing, check the volume and that your phone has an English voice installed (Settings → Text-to-speech).</p>
+            </details>
+            <details>
                 <summary>Can I choose which show first?</summary>
                 <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>
