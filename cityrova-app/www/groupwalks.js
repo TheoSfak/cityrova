@@ -8,6 +8,7 @@ import {
 } from './app.js';
 import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
+import { shareButton } from './sharecard.js';
 
 export const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
 const WHO_SEES = {
@@ -267,6 +268,8 @@ export async function viewEvent(id, view = 'event', web = null) {
     const dist = e.expected_distance_meters ? `<div><strong>${(e.expected_distance_meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km</strong><span>${tr('απόσταση')}</span></div>` : '';
     // The album opens when the walk starts; before that there is nothing to show.
     const album = e.can?.album && (e.phase === 'live' || e.phase === 'ended');
+    // Only a public walk that is still to come has a page anyone can open.
+    const shareable = web && e.visibility === 'public' && e.status !== 'cancelled' && e.phase === 'upcoming';
     const leaveText = me?.status === 'pending' ? tr('Ακύρωση αιτήματος') : me?.status === 'invited' ? tr('Δεν θα έρθω') : tr('Αποχώρηση');
     app.innerHTML = `${backButton}
         <h1>${esc(e.title)}</h1>
@@ -307,6 +310,7 @@ export async function viewEvent(id, view = 'event', web = null) {
         <div class="row row--tools">
             ${e.can?.leave && (e.phase === 'upcoming' || e.phase === 'live') ? `<button class="button button--quiet" data-leave>${leaveText}</button>` : ''}
             ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
+            ${shareable ? `<button class="button button--quiet" data-share>📤 ${tr('Κάλεσε κόσμο')}</button>` : ''}
             ${organizer ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
         </div>`;
     back();
@@ -326,6 +330,14 @@ export async function viewEvent(id, view = 'event', web = null) {
     app.querySelector('[data-club]')?.addEventListener('click', () => show('club', e.club.id));
     app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }));
+    shareButton(app.querySelector('[data-share]'), app.querySelector('#err'), () => ({
+        file: 'walk-' + e.id, dialogTitle: tr('Κάλεσε κόσμο στη βόλτα'),
+        kicker: tr('Πάμε μια βόλτα μαζί;'), big: '🚶', title: e.title,
+        lines: [when(e.starts_at), '📍 ' + (e.meeting_point?.label ?? e.meeting_point_label ?? ''),
+            [e.pace ? PACE[e.pace] : null, e.expected_distance_meters ? (e.expected_distance_meters / 1000).toLocaleString(intl, { maximumFractionDigits: 1 }) + ' km' : null].filter(Boolean).join(' · ')],
+        footer: e.max_participants ? tr('{n} από {max} θέσεις', { n: e.participant_count, max: e.max_participants }) : null,
+        link: web,
+    }));
     app.querySelector('[data-chat]')?.addEventListener('click', () => show('eventChat', e.id));
     app.querySelector('[data-people]')?.addEventListener('click', () => show('eventPeople', e.id));
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('eventEdit', { id: e.id }));

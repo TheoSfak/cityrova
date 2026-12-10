@@ -157,6 +157,7 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M40 | Map tab: tap Me, Fog, City, Curated; tap ✏️ and "📍 Friends" on the map. | One row of tabs; Fog opens under the same header; ✏️ opens Routes, the pill Friends; with a friend sharing, the pill is pink with the count. | ☐ | ☐ | |
 | M41 | Group walks → Upcoming: tap Today, Weekend, 7 days; Pace and Distance; "📍 Near me". | Walks come under a heading for each day that stays at the top; filters combine; no match shows "Clear the filters". | ☐ | ☐ | |
 | M42 | Scroll to the end of a long list of group walks or Walking Clubs; on Clubs switch Popular / New. | More load on their own, with no repeats; Popular puts the most members first. | ☐ | ☐ | |
+| M43 | "📤" on a public group walk, a Walking Club, a squad and the ranking card (when you have a place) → pick Facebook, Instagram or WhatsApp. | A 1080×1920 picture arrives with the walk's or club's link; the squad card has no member names, the ranking card only the pseudonym. | ☐ | ☐ | |
 
 ## H. Account and stability
 

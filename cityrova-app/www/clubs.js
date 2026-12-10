@@ -9,6 +9,7 @@ import { reportSheet, myId } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { bindPosts } from './posts.js';
 import { eventCard, bindEventCards } from './groupwalks.js';
+import { shareButton } from './sharecard.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = (fallback = 'discover') => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
@@ -174,6 +175,7 @@ export async function viewClub(id, view = 'club', web = null) {
             ${member ? `<button class="button" data-post>✏️ ${tr('Ανάρτηση στο club')}</button>
                 <button class="button" data-walk>＋ ${tr('Βόλτα του club')}</button>` : ''}
             ${staff && role === 'admin' ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία club')}</button>` : ''}
+            ${web ? `<button class="button button--quiet" data-share>📤 ${tr('Κάλεσε κόσμο')}</button>` : ''}
         </div>
         <h2 class="section-title">${tr('Προσεχείς βόλτες')}</h2>
         <div id="walks"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -192,6 +194,13 @@ export async function viewClub(id, view = 'club', web = null) {
     const redraw = () => { if (alive()) viewClub(id, view, web); };
     app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('club', c.id));
+    shareButton(app.querySelector('[data-share]'), err, {
+        file: 'club-' + c.id, dialogTitle: tr('Κάλεσε κόσμο στο club'),
+        kicker: tr('Έλα στο Walking Club μας'), big: '👟', title: c.name,
+        lines: [[c.city ? cityName(c.city) : null, c.member_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: c.member_count })].filter(Boolean).join(' · ')],
+        footer: c.visibility === 'private' ? tr('Ιδιωτικό club: στείλε αίτημα από την εφαρμογή') : tr('Γίνε μέλος από την εφαρμογή'),
+        link: web,
+    });
     app.querySelector('[data-members]').addEventListener('click', () => show('clubMembers', c.id));
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('clubEdit', { id: c.id }));
     app.querySelector('[data-post]')?.addEventListener('click', () => show('compose', { club: { id: c.id, name: c.name, staff } }));

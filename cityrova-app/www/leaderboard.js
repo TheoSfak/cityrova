@@ -2,6 +2,7 @@
 // pseudonym (also reached from Settings). The full ranking lives on the city's page at cityrova.gr.
 import { tr } from './i18n.js';
 import { api, esc, cityName, onLeave, fieldErrors } from './app.js';
+import { shareButton, monthLabel, kmText } from './sharecard.js';
 
 const fmtKm = (km) => Number(km || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
@@ -41,8 +42,19 @@ export function rankingCard(box) {
                 <div class="row">
                     <button type="button" class="button button--route" data-web>${tr('Δες την κατάταξη')} ↗</button>
                     <button type="button" class="button button--quiet" data-join>${me.opted_in ? tr('Ρυθμίσεις') : tr('Μπες στην κατάταξη')}</button>
+                    ${me.rank ? `<button type="button" class="button button--quiet" data-share>📤 ${tr('Μοιράσου')}</button>` : ''}
                 </div>
+                <p class="error small" data-share-out role="alert"></p>
             </div>`;
+        // The card shows the ranking pseudonym, as the city page does; never the name.
+        shareButton(box.querySelector('[data-share]'), box.querySelector('[data-share-out]'), {
+            file: 'ranking-' + d.city.slug, dialogTitle: tr('Μοιράσου τη θέση σου'),
+            kicker: tr('Κατάταξη · {city}', { city: cityName(d.city) }),
+            big: '#' + me.rank, title: me.name ? '«' + me.name + '»' : cityName(d.city),
+            lines: [tr('{km} αυτόν τον μήνα', { km: kmText(me.km) }), monthLabel()],
+            footer: tr('Περπάτα κι εσύ στην πόλη σου'),
+            link: d.web_url,
+        });
         box.querySelector('[data-web]').addEventListener('click', () => window.open(d.web_url, '_blank'));
         box.querySelector('[data-join]').addEventListener('click', () => rankingSheet(() => rankingCard(box)));
     }).catch(() => {});

@@ -9,6 +9,7 @@ import { sheet, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { bingoMini } from './bingo.js';
 import { fogMini } from './fog.js';
+import { shareButton } from './sharecard.js';
 
 /** The squad signs the server accepts (SquadService::EMOJIS). */
 const EMOJIS = ['🦁', '🐢', '🦊', '🐬', '🦉', '🌵', '🍋', '🔥', '⚡', '🌊', '🌻', '🚀'];
@@ -173,6 +174,7 @@ export async function viewSquad(id) {
             <p class="small">${w.met ? '🎉 ' + tr('Πιάσατε τον στόχο της εβδομάδας! Όποιος περπατήσει ακόμη, παίρνει κι αυτός την εβδομάδα.') : esc(daysLeft(w.days_left))}</p>
             ${!w.met && s.active_count < s.min_members ? `<p class="notice">${tr('Μια παρέα μετράει από δύο άτομα. Κάλεσε Walking Buddies σου.')}</p>` : ''}
             ${!w.met && s.active_count >= s.min_members ? `<p class="muted small">${tr('Για τον στόχο: τα χιλιόμετρα όλοι μαζί, και μία βόλτα τουλάχιστον από τον καθένα.')}</p>` : ''}
+            ${invited ? '' : `<div class="row"><button type="button" class="button button--small button--quiet" data-share>📤 ${tr('Μοιράσου την παρέα')}</button></div>`}
         </section>
         <h2 class="section-title">${tr('Η παρέα')} <span class="muted small">${s.active_count}/${s.max_members}</span></h2>
         <ul class="squad-members">${s.members.map(member).join('')}</ul>
@@ -211,6 +213,15 @@ export async function viewSquad(id) {
         });
     });
     app.querySelector('[data-join]')?.addEventListener('click', () => api('/squads/' + id + '/join', { method: 'POST' }).then(reload, err));
+    // The card shows the squad, the week and the streak; never the members' names.
+    shareButton(app.querySelector('[data-share]'), app.querySelector('#err'), {
+        file: 'squad-' + s.id, dialogTitle: tr('Μοιράσου την παρέα'),
+        kicker: w.met ? tr('Πιάσαμε τον στόχο της εβδομάδας!') : tr('Η παρέα μου περπατάει'),
+        big: s.emoji || '🚶', title: s.name,
+        lines: [weekAmount(w), s.streak ? '🔥 ' + weeksText(s.streak) : null],
+        pct: w.percent,
+        footer: s.active_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: s.active_count }),
+    });
     app.querySelectorAll('[data-leave]').forEach((b) => b.addEventListener('click', () => {
         if (!invited && !confirm(tr('Να αποχωρήσεις από την παρέα;'))) return;
         api('/squads/' + id + '/membership', { method: 'DELETE' }).then(() => show('squads'), err);
