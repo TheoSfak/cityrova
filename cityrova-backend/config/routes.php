@@ -21,6 +21,8 @@ use Cityrova\Api\V1\PingController;
 use Cityrova\Api\V1\PointsController;
 use Cityrova\Api\V1\LeaderboardController;
 use Cityrova\Api\V1\MonthController;
+use Cityrova\Api\V1\SquadController;
+use Cityrova\Api\V1\BingoController;
 use Cityrova\Api\V1\PostController;
 use Cityrova\Api\V1\ProfileController;
 use Cityrova\Api\V1\SocialController;
@@ -285,6 +287,19 @@ return static function (Router $r): void {
             $r->put('/achievements/pins', [PointsController::class, 'pin']);
             $r->get('/leaderboard', [LeaderboardController::class, 'show']);
             $r->get('/me/month', [MonthController::class, 'show']);
+
+            // Squads: a few Walking Buddies, one weekly goal, a streak; and the weekly bingo card
+            $r->get('/squads', [SquadController::class, 'index']);
+            $r->post('/squads', [SquadController::class, 'create']);
+            $r->get('/squads/{id:\d+}', [SquadController::class, 'show']);
+            $r->patch('/squads/{id:\d+}', [SquadController::class, 'update']);
+            $r->post('/squads/{id:\d+}/join', [SquadController::class, 'join']);
+            $r->delete('/squads/{id:\d+}/membership', [SquadController::class, 'leave']);
+            $r->post('/squads/{id:\d+}/invites', [SquadController::class, 'invite']);
+            $r->delete('/squads/{id:\d+}/members/{userId:\d+}', [SquadController::class, 'remove']);
+            $r->post('/squads/{id:\d+}/nudge', [SquadController::class, 'nudge']);
+            $r->get('/bingo', [BingoController::class, 'show']);
+            $r->post('/bingo/seen', [BingoController::class, 'seen']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);

@@ -77,6 +77,13 @@ function describe(type, data, actor) {
                 km: esc(Number(data.km || 0).toLocaleString(intl, { maximumFractionDigits: 1 })), walks: esc(String(Number(data.walks) || 0)),
             }), month && ['month', month]];
         }
+        case 'squad_invite': return ['👯', tr('{name} σε καλεί στην παρέα «{title}».', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
+        case 'squad_joined': return ['👯', tr('{name} μπήκε στην παρέα «{title}».', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
+        case 'squad_week_met': return ['🔥', Number(data.streak) > 1
+            ? tr('Η παρέα «{title}» έπιασε τον στόχο της εβδομάδας! {n} εβδομάδες στη σειρά.', { ...p, n: esc(String(Number(data.streak))) })
+            : tr('Η παρέα «{title}» έπιασε τον στόχο της εβδομάδας!', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
+        case 'squad_nudge': return ['👋', tr('{name}: Πάμε; Η παρέα «{title}» περιμένει μια βόλτα σου αυτή την εβδομάδα.', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
+        case 'bingo_full': return ['🎉', tr('Μπίνγκο! Γέμισες την κάρτα της εβδομάδας.', p), ['bingo']];
         case 'dm_message': return ['💬', tr('Νέο μήνυμα.', p), num(data.conversation_id) && ['thread', num(data.conversation_id)]];
         default: return ['🔔', tr('Νέα ειδοποίηση.', p), null];
     }
@@ -86,7 +93,7 @@ function describe(type, data, actor) {
 const PROBE = {
     post: (id) => '/posts/' + id, ping: (id) => '/pings/' + id, walk: (id) => '/walk-sessions/' + id,
     event: (id) => '/walk-events/' + id, eventChat: (id) => '/walk-events/' + id, eventPeople: (id) => '/walk-events/' + id,
-    club: (id) => '/clubs/' + id, clubMembers: (id) => '/clubs/' + id, challenge: (id) => '/challenges/' + id,
+    club: (id) => '/clubs/' + id, clubMembers: (id) => '/clubs/' + id, challenge: (id) => '/challenges/' + id, squad: (id) => '/squads/' + id,
     thread: (id) => '/conversations/' + id, user: (id) => '/users/' + id,
 };
 /** Said instead of a bare "not found" when it is gone or no longer for this person. */
@@ -97,6 +104,7 @@ const GONE = {
     event: () => tr('Αυτή η ομαδική βόλτα δεν υπάρχει πια ή δεν μπορείς πια να τη δεις.'),
     club: () => tr('Αυτό το club δεν υπάρχει πια ή δεν μπορείς πια να το δεις.'),
     challenge: () => tr('Αυτή η πρόκληση δεν υπάρχει πια ή δεν μπορείς πια να τη δεις.'),
+    squad: () => tr('Αυτή η παρέα δεν υπάρχει πια ή δεν είσαι πια μέλος της.'),
     thread: () => tr('Αυτή η συζήτηση δεν υπάρχει πια.'),
     user: () => tr('Αυτός ο λογαριασμός δεν υπάρχει πια ή δεν είναι διαθέσιμος.'),
 };

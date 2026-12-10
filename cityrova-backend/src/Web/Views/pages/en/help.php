@@ -181,6 +181,14 @@ $support = config('app.support_email');
                 <p>In Profile → 📅 My month you see your kilometres, walks, the days you walked, your longest walk, new achievements and, if you are in the city ranking, where you stand. You can go back to earlier months. Only you see this page. “Share your month” makes a card for stories with the numbers, never your route. At the start of each month you get a notification with the month just gone. Turn it off in Settings.</p>
             </details>
             <details>
+                <summary>What are squads?</summary>
+                <p>A squad is 2 to 5 Walking Buddies with one shared distance goal every week (Monday to Sunday). You hit it when you reach the kilometres all together and everyone walks at least once; someone who joins mid-week helps but is not waited for. Every week you make it, your streak 🔥 grows and those who walked get 15 points. One week a month can go without the goal and the streak is not lost. A 👋 “Coming?” reminds someone who has not walked yet. Members see only the week’s kilometres and whether each one walked, never routes, places or times. Find them in Profile → 👯 My squads.</p>
+            </details>
+            <details>
+                <summary>How does the weekly bingo work?</summary>
+                <p>Every Monday a new 3×3 card comes out, the same for everyone: a walk in the centre and small missions around it, like a morning walk, 3 cheers, a Moment or a neighbourhood you have never walked. Squares fill in by themselves from what you do in the app. Each line, across, down or diagonal, gives 10 points and a full card 50 plus the season’s stamp. Your Walking Buddies see only how many squares and lines you have, never which ones, and you can turn that off on the bingo screen.</p>
+            </details>
+            <details>
                 <summary>Can I choose which show first?</summary>
                 <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>

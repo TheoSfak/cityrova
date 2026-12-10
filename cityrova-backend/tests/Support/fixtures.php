@@ -46,6 +46,8 @@ function cleanup_test_users(): void
         Database::execute("DELETE FROM walking_clubs WHERE creator_user_id IN ({$in})", $params);
         // Challenges keep their row when the creator goes (SET NULL); test ones go with the test users.
         Database::execute("DELETE FROM challenges WHERE creator_user_id IN ({$in})", $params);
+        // Squads have no foreign key on their owner (ownership passes on); test ones go with the test users.
+        Database::execute("DELETE FROM squads WHERE owner_user_id IN ({$in})", $params);
         [$in2, $params2] = Database::in($ids, 'cr');
         Database::execute("DELETE FROM user_reports WHERE reporter_user_id IN ({$in}) OR target_user_id IN ({$in2})", $params + $params2);
         Database::execute("DELETE FROM moderation_actions WHERE target_type = 'user' AND target_id IN ({$in})", $params);

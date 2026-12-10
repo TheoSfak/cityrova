@@ -162,6 +162,8 @@ final class GraphService
         // So does any live location either was sharing with the other.
         \Cityrova\Modules\Walk\LiveLocationService::endBetween($userId, $targetId);
         \Cityrova\Modules\Walk\LocationShareService::endBetween($userId, $targetId);
+        // And they are not left in one squad: the blocked person leaves it.
+        \Cityrova\Modules\Squad\SquadService::forgetBetween($userId, $targetId);
     }
 
     public static function unblock(int $userId, int $targetId): void

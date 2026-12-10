@@ -2884,3 +2884,33 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **App:** a guide's own published tour (with a link) has "🖨️ QR codes for the stops", which opens the sheet in the browser.
 - **Help:** "How do I put QR codes at the stops?" (el/en).
 - **Checks:** a `ToursTest` case covering the sheet, the 404s and the stop notice.
+
+## After launch: squads and the weekly bingo ✅ (server tested; app checked on the emulator; not yet on a real phone)
+- **Squads ("Παρέες")** (`SquadService`, `SquadController`, migration 0026):
+  - 2 to 5 Walking Buddies (invitations included), at most 3 squads per person. Only a Walking Buddy can be invited, and not anyone blocked with a member.
+  - One shared weekly goal (5–200 km, 20 by default), Monday to Monday in the squad's time zone (the creator's city's, fixed at creation). A changed goal applies from the next week.
+  - A week is met when the members' validated walks of the week add up to the goal, at least two people are in the squad, and everyone who was in it when the week began walked at least once. Someone who joins mid-week helps but is not waited for. A met week stays met.
+  - Members who walked that week get `squad_week` points (15, 30 a day) and the week counts for them; everyone gets `squad_week_met` (push).
+  - Streak: weeks met in a row. A week not met is "rested" once per calendar month while a streak is running, otherwise "missed". Worker housekeeping closes last week 12 hours after it ends, so late uploads count.
+  - 👋 nudge (`squad_nudge`, push) to a member who has not walked this week, once a day per pair. Invitation `squad_invite` (push); `squad_joined` to the inviter.
+  - Leaving hands ownership to the longest-standing member; the last one out archives the squad. A block takes the blocked person out of squads shared with the blocker. Account deletion leaves every squad; export lists memberships and weeks met.
+  - Members see each other's kilometres this week and whether each walked; never routes, places or times. Everyone else gets 404.
+  - API: `GET/POST /squads`, `GET/PATCH /squads/{id}`, `POST /squads/{id}/join`, `DELETE /squads/{id}/membership`, `POST /squads/{id}/invites`, `DELETE /squads/{id}/members/{userId}`, `POST /squads/{id}/nudge`.
+- **Weekly bingo** (`BingoService`, `BingoController`):
+  - A 3×3 card, the same for everyone each week: a walk in the centre, then 3 walking, 3 company and 2 exploring tasks picked for the week from a pool of 19. The week runs Monday to Monday in the person's city's time zone.
+  - Measured from what is already recorded: validated walks (count, km, a 5 km walk, days, a streak, early/evening, the weekend), accepted co-walks, cheers sent, "Walk with me?" invitations, group walks, posts, walking while in a squad, Moments, a new city area (res-9 cell never walked before), a route walked, a route drawn, a tour stop reached.
+  - A square once done stays done that week. `bingo_line` 10 points per line (80 a day), `bingo_card` 50 for the full card plus a `bingo_full` push. Refreshed on opening the card and with every achievement check (after each walk).
+  - Season stamps from full cards (winter = December to February). Walking Buddies see only how many squares and lines someone has, and only with `user_privacy_settings.bingo_buddies` on (default on, switch on the bingo screen).
+  - API: `GET /bingo` (`?brief=1` for the Feed's small card), `POST /bingo/seen`.
+- **Achievements:** six new ones in two groups (44 in all): squads (first week, 4 and 12 weeks in a row) and bingo (first line, a full card, 4 full cards).
+- **App:**
+  - `squads.js`: the list, a squad's screen (week bar, members with km and ✓, 👋 nudge, 🚶 walk invitation, the last 8 weeks, the rest week, invite, settings, leave), and making a squad.
+  - `bingo.js`: the card with lines highlighted, each square's sheet with a "Go" to the screen that helps, confetti for new lines, buddies' counts and the switch, season stamps, a story card for a full card.
+  - Feed: a "This week" box with the bingo card at a glance, squad invitations and each squad's week. Profile and Discover menus link both. Notifications and the points history open the right screen.
+- **Help and privacy:** "What are squads?" and "How does the weekly bingo work?" (el/en); privacy policy bullets for both.
+- **Checks:**
+  - `SquadsTest` (6) and `BingoTest` (5).
+  - The access audit covers every new route: strangers and the blocked get 404, A's squad and bingo rows unchanged.
+  - `AchievementsTest` counts 44.
+  - Phone test sheet rows M19–M23.
+

@@ -48,7 +48,7 @@ function av_codes(int $userId): array
 
 T::test('the catalogue: tiers, groups, a name in both languages, secret ones hidden until unlocked', function () {
     $tiers = ['bronze', 'silver', 'gold', 'platinum'];
-    $groups = ['walking', 'distance', 'streaks', 'company', 'groups', 'challenges', 'routes', 'explorer', 'tours', 'secret'];
+    $groups = ['walking', 'distance', 'streaks', 'company', 'groups', 'challenges', 'squads', 'bingo', 'routes', 'explorer', 'tours', 'secret'];
     $el = require CITYROVA_ROOT . '/lang/el.php';
     $en = require CITYROVA_ROOT . '/lang/en.php';
     foreach (A::CATALOG as $code => [$metric, $goal, $tier, $group, $secret]) {
@@ -57,7 +57,7 @@ T::test('the catalogue: tiers, groups, a name in both languages, secret ones hid
         check(isset($el['achievement.' . $code], $en['achievement.' . $code]), "names for {$code}");
         check_same($group === 'secret', $secret, $code);
     }
-    check_same(38, count(A::CATALOG));
+    check_same(44, count(A::CATALOG));
 
     $u = make_user('avcat');
     $by = array_column(A::list($u)['items'], null, 'code');

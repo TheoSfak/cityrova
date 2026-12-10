@@ -56,6 +56,12 @@ final class AchievementService
         'hosted_5' => ['group_walk_host', 5, 'gold', 'groups', false],
         'first_challenge' => ['challenge_completed', 1, 'bronze', 'challenges', false],
         'challenges_5' => ['challenge_completed', 5, 'silver', 'challenges', false],
+        'squad_first_week' => ['squad_weeks', 1, 'bronze', 'squads', false],
+        'squad_streak_4' => ['squad_streak', 4, 'silver', 'squads', false],
+        'squad_streak_12' => ['squad_streak', 12, 'gold', 'squads', false],
+        'bingo_first_line' => ['bingo_line', 1, 'bronze', 'bingo', false],
+        'bingo_full' => ['bingo_card', 1, 'silver', 'bingo', false],
+        'bingo_full_4' => ['bingo_card', 4, 'gold', 'bingo', false],
         'first_plan' => ['plans_drawn', 1, 'bronze', 'routes', false],
         'first_route_done' => ['routes_done', 1, 'bronze', 'routes', false],
         'routes_done_5' => ['routes_done', 5, 'silver', 'routes', false],
@@ -86,11 +92,17 @@ final class AchievementService
         }
     }
 
-    /** Unlocks what the person has reached. Returns the codes unlocked now. */
-    public static function check(int $userId, bool $notify = true): array
+    /**
+     * Unlocks what the person has reached. Returns the codes unlocked now. The week's bingo card is brought
+     * up to date first ($bingo), since whatever just happened may have filled a square and lines pay points.
+     */
+    public static function check(int $userId, bool $notify = true, bool $bingo = true): array
     {
         if (Database::fetchValue("SELECT 1 FROM users WHERE id = :u AND status = 'active'", ['u' => $userId]) === null) {
             return [];
+        }
+        if ($bingo) {
+            \Cityrova\Modules\Bingo\BingoService::refresh($userId, $notify);
         }
         $have = self::unlocked($userId);
         $stats = null;
@@ -340,7 +352,8 @@ final class AchievementService
             ),
             // Months finished in a city's top 3 of the public ranking.
             'ambassador' => \Cityrova\Modules\City\LeaderboardService::podiums($userId),
-        ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + PointsService::counts($userId);
+        ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + \Cityrova\Modules\Squad\SquadService::stats($userId)
+            + PointsService::counts($userId);
     }
 
     /**

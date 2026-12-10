@@ -36,6 +36,12 @@ export const ACHIEVEMENTS = {
     hosted_5: ['🎪', tr('5 βόλτες που οργάνωσες'), tr('Οργάνωσε 5 ομαδικές βόλτες που περπάτησαν κι άλλοι.')],
     first_challenge: ['🏁', tr('Πρώτη πρόκληση'), tr('Ολοκλήρωσε μια πρόκληση.')],
     challenges_5: ['🎯', tr('5 προκλήσεις'), tr('Ολοκλήρωσε 5 προκλήσεις.')],
+    squad_first_week: ['👯', tr('Η παρέα τα κατάφερε'), tr('Πιάστε τον στόχο της εβδομάδας με την παρέα σου, με μία βόλτα τουλάχιστον δική σου.')],
+    squad_streak_4: ['🫂', tr('4 εβδομάδες με την παρέα'), tr('Πιάστε τον στόχο της παρέας 4 εβδομάδες στη σειρά, περπατώντας κι εσύ κάθε εβδομάδα.')],
+    squad_streak_12: ['🌟', tr('12 εβδομάδες με την παρέα'), tr('Πιάστε τον στόχο της παρέας 12 εβδομάδες στη σειρά, περπατώντας κι εσύ κάθε εβδομάδα.')],
+    bingo_first_line: ['🎲', tr('Πρώτη γραμμή στο μπίνγκο'), tr('Κάνε μια γραμμή στο μπίνγκο της εβδομάδας.')],
+    bingo_full: ['🧩', tr('Μπίνγκο!'), tr('Γέμισε ολόκληρη την κάρτα του μπίνγκο μιας εβδομάδας.')],
+    bingo_full_4: ['🏵️', tr('4 γεμάτες κάρτες'), tr('Γέμισε την κάρτα του μπίνγκο 4 εβδομάδες.')],
     first_plan: ['✏️', tr('Πρώτη διαδρομή στον χάρτη'), tr('Σχεδίασε μια διαδρομή στον χάρτη.')],
     first_route_done: ['🧭', tr('Ακολούθησες μια διαδρομή'), tr('Περπάτησε ολόκληρη μια διαδρομή με «Περπάτησέ την».')],
     routes_done_5: ['🛤️', tr('5 διαδρομές'), tr('Περπάτησε 5 διαφορετικές διαδρομές.')],
@@ -55,7 +61,7 @@ export const ACHIEVEMENTS = {
 export const TIERS = { bronze: tr('Χάλκινο'), silver: tr('Ασημένιο'), gold: tr('Χρυσό'), platinum: tr('Πλατινένιο') };
 const GROUPS = {
     walking: tr('Βόλτες'), distance: tr('Απόσταση'), streaks: tr('Σερί'), company: tr('Παρέα'), groups: tr('Ομαδικές βόλτες'),
-    challenges: tr('Προκλήσεις'), routes: tr('Διαδρομές'), explorer: tr('Εξερεύνηση'), tours: tr('Ξεναγήσεις'), secret: tr('Μυστικά'),
+    challenges: tr('Προκλήσεις'), squads: tr('Παρέες'), bingo: tr('Μπίνγκο'), routes: tr('Διαδρομές'), explorer: tr('Εξερεύνηση'), tours: tr('Ξεναγήσεις'), secret: tr('Μυστικά'),
 };
 const TIER_COLOURS = { bronze: ['#C98A5B', '#8A5530'], silver: ['#C9D3DA', '#7D8B96'], gold: ['#F2C230', '#C98A12'], platinum: ['#9FE3E0', '#5A7BB7'] };
 const MAX_PINS = 3;
@@ -78,6 +84,9 @@ const REASONS = {
     group_walk: tr('Ομαδική βόλτα'),
     group_walk_host: tr('Οργάνωσες ομαδική βόλτα'),
     challenge_completed: tr('Ολοκληρωμένη πρόκληση'),
+    squad_week: tr('Η παρέα έπιασε τον στόχο'),
+    bingo_line: tr('Γραμμή στο μπίνγκο'),
+    bingo_card: tr('Γεμάτη κάρτα μπίνγκο'),
 };
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -176,6 +185,8 @@ export async function viewAchievements() {
                     <li>${tr('Ομαδική βόλτα που περπάτησες και κατέγραψες: 20 (έως 40 τη μέρα).')}</li>
                     <li>${tr('Οργάνωσες ομαδική βόλτα και περπάτησε κι άλλος: 15 (έως 30 τη μέρα).')}</li>
                     <li>${tr('Ολοκληρωμένη πρόκληση: 25 (έως 50 τη μέρα).')}</li>
+                    <li>${tr('Η παρέα σου έπιασε τον στόχο της εβδομάδας και περπάτησες κι εσύ: 15 (έως 30 τη μέρα).')}</li>
+                    <li>${tr('Μπίνγκο της εβδομάδας: 10 για κάθε γραμμή, 50 για γεμάτη κάρτα.')}</li>
                 </ul>
                 <p class="muted small">${tr('Μετράνε μόνο οι βόλτες που πέρασαν τον έλεγχο της καταγραφής. Ό,τι κέρδισες δεν χάνεται, ούτε αν διαγράψεις μια βόλτα.')}</p>
             </details>
@@ -208,8 +219,8 @@ export async function viewAchievements() {
     const moreBtn = app.querySelector('[data-more]');
     const addRows = (rows) => {
         box.insertAdjacentHTML('beforeend', rows.map((r) => {
-            const target = r.source_type === 'walk_session' ? 'walk' : r.source_type === 'walk_event' ? 'event' : r.source_type === 'challenge' ? 'challenge' : null;
-            return `<li><button type="button" ${target && r.source_id ? `data-open="${target}:${r.source_id}"` : 'disabled'}>
+            const target = { walk_session: 'walk', walk_event: 'event', challenge: 'challenge', squad: 'squad', bingo: 'bingo' }[r.source_type] || null;
+            return `<li><button type="button" ${target && (r.source_id || target === 'bingo') ? `data-open="${target}:${r.source_id || ''}"` : 'disabled'}>
                 <span>${esc(REASONS[r.reason] || tr('Πόντοι'))}<span class="muted small"> · ${esc(dateOnly(r.created_at))}</span></span>
                 <span class="ledger__pts">${r.points > 0 ? '+' + r.points : `<span class="muted small">${tr('+0, όριο ημέρας')}</span>`}</span>
             </button></li>`;
@@ -218,7 +229,7 @@ export async function viewAchievements() {
             b.dataset.bound = '1';
             b.addEventListener('click', () => {
                 const [view, id] = b.dataset.open.split(':');
-                show(view, Number(id));
+                show(view, id ? Number(id) : undefined);
             });
         });
     };

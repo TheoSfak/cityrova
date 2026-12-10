@@ -23,6 +23,8 @@ import { viewMonth } from './month.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
 import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
+import { viewSquads, viewSquad, weekBox } from './squads.js';
+import { viewBingo } from './bingo.js';
 
 const VERSION = '0.9';
 
@@ -174,7 +176,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile', month: 'profile',
-    tours: 'discover', tour: 'discover', tourEdit: 'discover',
+    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home',
     friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
@@ -241,6 +243,7 @@ function render(view, arg, tab) {
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, month: viewMonth, friends: viewFriends,
         plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
+        squads: viewSquads, squad: viewSquad, bingo: viewBingo,
     })[view](arg);
     window.scrollTo(0, 0);
     bootDone();
@@ -774,6 +777,7 @@ function viewHome() {
             <button type="button" data-go="events"><span class="quick__icon quick__icon--aegean">${ICON.group}</span>${tr('Ομαδικές')}</button>
         </nav>
         <section id="pings" class="pings"></section>
+        <section id="week-box" class="week-box" aria-label="${tr('Αυτή την εβδομάδα')}"></section>
         <section id="out" class="following" aria-label="${tr('Σου δείχνουν πού είναι')}"></section>
         <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
         <section id="live" class="live" aria-label="${tr('Περπατούν τώρα')}"></section>
@@ -808,6 +812,7 @@ function viewHome() {
     pollLive();
     loadBadge();
     loadPings(app.querySelector('#pings'));
+    weekBox(app.querySelector('#week-box'));
     loadTags();
     loadFeed();
     // New badges unlocked since the app last looked (a confirmed co-walk, older walks counted now…).
@@ -2181,6 +2186,8 @@ async function viewProfile() {
         <nav class="menu" aria-label="${tr('Προφίλ')}">
             <button type="button" data-go="achievements"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="month"><span class="menu__main"><i class="menu__ico" aria-hidden="true">📅</i><span>${tr('Ο μήνας μου')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="squads"><span class="menu__main"><i class="menu__ico" aria-hidden="true">👯</i><span>${tr('Οι παρέες μου')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="bingo"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎲</i><span>${tr('Μπίνγκο της εβδομάδας')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="walks"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🚶</i><span>${tr('Όλες οι βόλτες μου')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="saved"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🔖</i><span>${tr('Αποθηκευμένα')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="messages"><span class="menu__main"><i class="menu__ico" aria-hidden="true">💬</i><span>${tr('Μηνύματα')}</span></span><span aria-hidden="true">›</span></button>
@@ -2290,6 +2297,8 @@ async function viewDiscover() {
         <div id="curated"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <nav class="menu" style="margin-top:1.2rem">
             <button type="button" data-go="challenges"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Προκλήσεις')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="squads"><span class="menu__main"><i class="menu__ico" aria-hidden="true">👯</i><span>${tr('Παρέες')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-go="bingo"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎲</i><span>${tr('Μπίνγκο της εβδομάδας')}</span></span><span aria-hidden="true">›</span></button>
         </nav>`;
     app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));

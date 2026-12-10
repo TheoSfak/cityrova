@@ -17,6 +17,8 @@ final class WalkProcessJob implements Job
         $session = \Cityrova\Modules\Walk\WalkSessionService::find((int) $payload['session_id']);
         if ($session && $session['status'] === 'completed') {
             \Cityrova\Modules\Challenge\ChallengeService::recomputeForUser((int) $session['user_id']);
+            // Squads pool their members' validated walks of the week.
+            \Cityrova\Modules\Squad\SquadService::walkChanged((int) $session['user_id']);
         }
     }
 }

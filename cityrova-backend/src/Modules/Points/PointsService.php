@@ -25,6 +25,9 @@ use Cityrova\Support\Cursor;
  *  - challenge_completed: a challenge reached; 25, 50 a day.
  *  - tour_completed:  every stop of a walking tour reached, once per tour; 30, 60 a day.
  *  - tour_quiz:       a stop's question answered right, once per stop; 5, 40 a day.
+ *  - squad_week:      a squad met its weekly goal and the person walked that week, once per squad and week; 15, 30 a day.
+ *  - bingo_line:      a full line on the week's bingo card, once per line; 10, 80 a day (all eight lines).
+ *  - bingo_card:      the whole bingo card, once a week; 50, 50 a day.
  */
 final class PointsService
 {
@@ -37,6 +40,9 @@ final class PointsService
         'challenge_completed' => [25, 50],
         'tour_completed' => [30, 60],
         'tour_quiz' => [5, 40],
+        'squad_week' => [15, 30],
+        'bingo_line' => [10, 80],
+        'bingo_card' => [50, 50],
     ];
 
     /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */

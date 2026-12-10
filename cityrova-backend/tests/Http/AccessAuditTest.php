@@ -77,6 +77,7 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/shared-locations/{userId}' => "ends only shares to the caller (no-op for anyone else)",
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
+    'DELETE /api/v1/squads/{id}/membership' => "removes only the caller's own squad row (a no-op for anyone else)",
     'DELETE /api/v1/planned-route-attempts/{id}' => "deletes only the caller's own time (404 for anyone else's)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',
@@ -244,6 +245,16 @@ function audit_matrix(array $o): array
         ['B', 'POST', '/api/v1/challenges/{id}/join', '/api/v1/challenges/' . $v('CH') . '/join', null],
         ['B', 'PATCH', '/api/v1/challenges/{id}/participation', '/api/v1/challenges/' . $v('CH') . '/participation', ['show_on_leaderboard' => false]],
         ['B', 'POST', '/api/v1/challenges/{id}/invites', '/api/v1/challenges/' . $v('CH') . '/invites', ['user_ids' => [(int) $v('B')]]],
+        // A squad of A's (X in it): B and the blocked C see nothing, change nothing.
+        ['B', 'GET', '/api/v1/squads/{id}', '/api/v1/squads/' . $v('SQ'), null],
+        ['C', 'GET', '/api/v1/squads/{id}', '/api/v1/squads/' . $v('SQ'), null],
+        ['B', 'PATCH', '/api/v1/squads/{id}', '/api/v1/squads/' . $v('SQ'), ['name' => 'hacked']],
+        ['B', 'POST', '/api/v1/squads/{id}/join', '/api/v1/squads/' . $v('SQ') . '/join', null],
+        ['C', 'POST', '/api/v1/squads/{id}/join', '/api/v1/squads/' . $v('SQ') . '/join', null],
+        ['B', 'POST', '/api/v1/squads/{id}/invites', '/api/v1/squads/' . $v('SQ') . '/invites', ['user_ids' => [(int) $v('B')]]],
+        ['B', 'DELETE', '/api/v1/squads/{id}/members/{userId}', '/api/v1/squads/' . $v('SQ') . '/members/' . $v('X'), null],
+        ['B', 'POST', '/api/v1/squads/{id}/nudge', '/api/v1/squads/' . $v('SQ') . '/nudge', ['user_id' => (int) $v('X')]],
+        ['C', 'POST', '/api/v1/squads/{id}/nudge', '/api/v1/squads/' . $v('SQ') . '/nudge', ['user_id' => (int) $v('A')]],
         // Phase 9: A's unlocked achievement cannot be shared by anyone else (each person's own list only).
         ['B', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public', 'text' => 'hacked']],
         ['C', 'POST', '/api/v1/achievements/{code}/post', '/api/v1/achievements/first_walk/post', ['visibility' => 'public']],
@@ -319,6 +330,12 @@ function audit_fingerprint(array $o): string
         // Stage C: A's drawn routes and the route A's open walk follows.
         $q('SELECT id, title, polyline, shared_at, updated_at FROM planned_routes WHERE user_id = :a ORDER BY id', ['a' => $o['A']]),
         $q('SELECT id, planned_route_id FROM walking_sessions WHERE id = :s', ['s' => $o['LS']]),
+        // Squads and bingo: A's squad, its members and nudges; A's card and the setting that shows it.
+        $q('SELECT id, owner_user_id, name, emoji, weekly_goal_meters, status FROM squads WHERE id = :q', ['q' => $o['SQ']]),
+        $q('SELECT user_id, status, joined_at FROM squad_members WHERE squad_id = :q ORDER BY user_id', ['q' => $o['SQ']]),
+        $q('SELECT from_user_id, to_user_id, local_day FROM squad_nudges WHERE squad_id = :q ORDER BY 1, 2', ['q' => $o['SQ']]),
+        $q('SELECT week_start, done_mask, lines_mask, seen_lines_mask FROM bingo_cards WHERE user_id = :a ORDER BY week_start', ['a' => $o['A']]),
+        $q('SELECT bingo_buddies FROM user_privacy_settings WHERE user_id = :a', ['a' => $o['A']]),
     ], JSON_UNESCAPED_UNICODE));
 }
 
@@ -379,6 +396,8 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
         'kind' => 'buddies', 'title' => 'E2E 20 km', 'metric' => 'distance', 'goal_value' => 20000,
         'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600), 'ends_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 7 * 86400), 'invite_ids' => [$o['X']],
     ])['id'];
+    $o['SQ'] = \Cityrova\Modules\Squad\SquadService::create($o['A'], ['name' => 'E2E παρέα', 'invite_ids' => [$o['X']]])['id'];
+    \Cityrova\Modules\Squad\SquadService::join($o['X'], $o['SQ']);
     $plan = ['waypoints' => [[35.34, 25.13], [35.342, 25.133]], 'polyline' => \Cityrova\Modules\Walk\Geo::encode([[35.34, 25.13], [35.342, 25.133]])];
     $o['PR'] = PlannedRouteService::create($o['A'], ['title' => 'E2E ιδιωτική διαδρομή'] + $plan)['id'];
     $o['PRS'] = PlannedRouteService::create($o['A'], ['title' => 'E2E κοινή διαδρομή', 'shared' => true] + $plan)['id'];

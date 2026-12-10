@@ -103,6 +103,7 @@ final class Worker
         \Cityrova\Modules\Walk\LiveLocationService::housekeeping();
         \Cityrova\Modules\Walk\LocationShareService::housekeeping();
         \Cityrova\Modules\Challenge\ChallengeService::housekeeping();
+        \Cityrova\Modules\Squad\SquadService::housekeeping(); // closes last week, with its late walks counted
         ExportService::purge();
         \Cityrova\Modules\Notification\NotificationService::housekeeping();
         HeatmapService::schedule();

@@ -189,6 +189,8 @@ final class ExportService
             'posts' => $posts,
             'direct_messages' => \Cityrova\Modules\Message\DirectMessageService::export($userId),
             'challenges' => \Cityrova\Modules\Challenge\ChallengeService::export($userId),
+            'squads' => \Cityrova\Modules\Squad\SquadService::export($userId),
+            'bingo' => \Cityrova\Modules\Bingo\BingoService::export($userId),
             'points' => \Cityrova\Modules\Points\PointsService::export($userId),
             'achievements' => \Cityrova\Modules\Points\AchievementService::export($userId),
             'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),
