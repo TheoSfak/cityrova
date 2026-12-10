@@ -97,7 +97,6 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
             <span class="explore-ask__tile" aria-hidden="true">💌</span>
             <p><?= e(__('explore.missing_city')) ?> <a href="mailto:<?= e(config('app.support_email')) ?>"><?= str_replace('@', '<wbr>@', e(config('app.support_email'))) ?></a></p>
         </div>
-        <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
         <p class="explore__credit"><?= e(__('explore.geonames_credit')) ?> <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
     </div>
 </section>

@@ -45,7 +45,7 @@ $trail = static function (string $class = ''): string {
 $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>';
 
 // One generic walking photo per country or city, always the same for the same place.
-// They are illustrations, not pictures of that place: the page says so (explore.photo_note).
+// They are illustrations, not pictures of that place.
 $placePhoto = static function (string $key): string {
     $pool = ['4557303', '5838858', '6382981', '13546166', '17837422', '20068460'];
     return $pool[crc32($key) % count($pool)];

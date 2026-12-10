@@ -156,7 +156,6 @@ $pid = $placePhoto('city:' . $city['slug']);
             </ul>
         <?php endif; ?>
     </section>
-    <p class="explore__credit"><?= e(__('explore.photo_note')) ?></p>
 </div>
 </section>
 <?= \Cityrova\Core\View::partial('site/_download', ['playUrl' => $playUrl, 'qrSvg' => $qrSvg, 'credit' => false]) ?>

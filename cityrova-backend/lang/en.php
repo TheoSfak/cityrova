@@ -397,7 +397,6 @@ return [
     'explore.strip_park' => '🍂 In the park',
     'explore.strip_snow' => '❄️ In the snow',
     'explore.hero_walk_here' => '🚶 Your next walk',
-    'explore.photo_note' => 'Photos from Pexels, for illustration: they may not show this place, and the people in them are not CITYROVA users.',
     'explore.photo_12384636' => 'People walk along a sunny seafront promenade lined with lamp posts.',
     'explore.photo_1187520' => 'Two friends walk up a cobbled street between old houses.',
     'explore.photo_34593699' => 'Four people in bright jackets walk along a park path in autumn.',
