@@ -28,6 +28,7 @@ import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
 import { viewPlaces } from './places.js';
 import { coachButton, coachSheet, syncCoach } from './coach.js';
+import { walkMapSlot, mountWalkMap } from './walkmap.js';
 
 const VERSION = '0.9';
 
@@ -103,6 +104,9 @@ const VISIBILITY = { buddies: 'Walking Buddies', followers: tr('Ακόλουθο
 const WALK_STATE = { live: tr('Η βόλτα γίνεται τώρα.'), ended: tr('Η βόλτα έχει γίνει.'), cancelled: tr('Η βόλτα ακυρώθηκε.') };
 const STATUS = { processing: tr('Επεξεργασία'), completed: tr('Ολοκληρώθηκε'), failed: tr('Απέτυχε'), recording: tr('Καταγραφή'), paused: tr('Παύση') };
 const VALIDATION = { valid: null, too_short: tr('Πολύ μικρή'), suspicious: tr('Ύποπτη ταχύτητα'), pending: null };
+/** Anti-cheat: what part of a walk did not count because it went faster than walking. */
+const vehicleNote = (w) => (w.vehicle_meters >= 100
+    ? `<p class="muted small">🚗 ${tr('{km} km δεν μετρήθηκαν: κινήθηκες πιο γρήγορα από περπάτημα (όχημα ή ποδήλατο).', { km: km(w.vehicle_meters) })}</p>` : '');
 
 class ApiError extends Error {
     constructor(status, body) {
@@ -1058,6 +1062,7 @@ function renderRecorder() {
             </div>
             ${active ? '' : tourBanner(false) || followBanner(false)}
             ${active ? `
+                ${walkMapSlot()}
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
                 <button class="button button--quiet wide" data-share-live>${esc(liveShareLabel(s.serverId))}</button>
@@ -1088,6 +1093,7 @@ function renderRecorder() {
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
+    if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
     app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
     bindFollow(app, renderRecorder);
     bindTour(app, renderRecorder);
@@ -1128,6 +1134,11 @@ async function act(what) {
             if (perm.location !== 'granted') {
                 err.textContent = tr('Χρειάζεται άδεια τοποθεσίας για την καταγραφή.');
                 return;
+            }
+            // Steps (anti-cheat) are asked once; the walk records the same without them.
+            if (perm.activity === 'prompt' && !localStorage.getItem('crv.askedSteps')) {
+                localStorage.setItem('crv.askedSteps', '1');
+                await Recorder.requestPermissions({ permissions: ['activity'] }).catch(() => {});
             }
             lastResult = null;
             cheers = { count: 0, recent: [], sessionId: null };
@@ -1192,6 +1203,7 @@ function renderResult(r) {
         const flag = VALIDATION[w.validation_status];
         box.innerHTML = `<div class="notice"><strong>${km(w.distance_meters)} ${tr('km σε')} ${clock(w.active_duration_seconds * 1000)}</strong>
             ${flag ? `<p class="muted small">${esc(flag)}${tr(': η βόλτα μένει ιδιωτική.')}</p>` : `<p class="muted small">${tr('Πρόσθεσε συνοδοιπόρους, μοιράσου τη βόλτα ή φτιάξε Story Card.')}</p>`}
+            ${vehicleNote(w)}
             <div class="row"><button class="button" data-open="${w.id}">${tr('Δες τη διαδρομή')}</button></div></div>`;
         box.querySelector('[data-open]').addEventListener('click', () => show('walk', w.id));
     } else {
@@ -1255,6 +1267,7 @@ async function viewWalk(id) {
             <div><strong>${clock(w.active_duration_seconds * 1000)}</strong><span>${tr('χρόνος')}</span></div>
             <div><strong>${pace(w.average_pace_sec_per_km)}</strong><span>${tr('ρυθμός /km')}</span></div>
         </div>
+        ${vehicleNote(w)}
         ${walkRouteResult(w)}
         ${w.cheer_count ? `<section class="block"><h2>👏 ${w.cheer_count} ${tr('cheers στη βόλτα')}</h2>
             <ul class="people">${(w.cheers || []).map((c) => `<li><span aria-hidden="true">${CHEERS[c.type][0]}</span> ${esc(name(c.sender))} <span class="muted small">${esc(time(c.created_at))}</span></li>`).join('')}</ul></section>` : ''}

@@ -111,7 +111,9 @@ class WalkSync(private val store: WalkStore) {
                 else -> { store.dropOp(op.id); continue }
             }
             val body = when (op.kind) {
-                "finish" -> JSONObject().put("point_count", session.recorded).put("finished_at", iso(op.at))
+                "finish" -> JSONObject().put("point_count", session.recorded).put("finished_at", iso(op.at)).apply {
+                    store.get(WalkStore.stepsKey(session.clientId))?.toLongOrNull()?.let { put("step_count", it) }
+                }
                 "cancel" -> JSONObject()
                 else -> JSONObject().put("at", iso(op.at))
             }

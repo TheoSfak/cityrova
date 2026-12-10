@@ -238,9 +238,13 @@ final class WalkStore {
                 exec("DELETE FROM point WHERE client_session_id = ?", [clientId])
                 exec("DELETE FROM op WHERE client_session_id = ?", [clientId])
                 exec("UPDATE session SET state = 'done' WHERE client_session_id = ?", [clientId])
+                exec("DELETE FROM kv WHERE k = ?", [Self.stepsKey(clientId)])
             }
         }
     }
+
+    /// The steps counted during a walk, kept until its finish is sent.
+    static func stepsKey(_ clientId: String) -> String { "steps:\(clientId)" }
 
     // ------------------------------------------------------------------ points
 
@@ -278,6 +282,19 @@ final class WalkStore {
                      [seq + 1, s.recorded + 1, distance, anchor.0, anchor.1, anchor.2, clientId])
             }
             return session(clientId)
+        }
+    }
+
+    /// The walk's own line for the map on the walk screen: [id, segment, lat, lng] after a point id, usable fixes only.
+    func track(_ clientId: String, after: Int64, limit: Int) -> [[Any]] {
+        locked {
+            var out: [[Any]] = []
+            guard let st = prepare("SELECT id, segment, lat, lng FROM point WHERE client_session_id = ? AND id > ? AND (accuracy IS NULL OR accuracy <= 50) ORDER BY id LIMIT ?", [clientId, after, limit]) else { return out }
+            defer { sqlite3_finalize(st) }
+            while sqlite3_step(st) == SQLITE_ROW {
+                out.append([int(st, 0) ?? 0, Int(int(st, 1) ?? 1), double(st, 2) ?? 0, double(st, 3) ?? 0])
+            }
+            return out
         }
     }
 

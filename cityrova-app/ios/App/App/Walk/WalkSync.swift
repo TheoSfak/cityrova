@@ -136,7 +136,10 @@ final class WalkSync {
             }
             let body: [String: Any]
             switch op.kind {
-            case "finish": body = ["point_count": session.recorded, "finished_at": Self.iso(op.at)]
+            case "finish":
+                var b: [String: Any] = ["point_count": session.recorded, "finished_at": Self.iso(op.at)]
+                if let steps = store.get(WalkStore.stepsKey(session.clientId)).flatMap({ Int64($0) }) { b["step_count"] = steps }
+                body = b
             case "cancel": body = [:]
             default: body = ["at": Self.iso(op.at)]
             }

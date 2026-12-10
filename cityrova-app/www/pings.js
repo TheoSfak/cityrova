@@ -71,6 +71,33 @@ function pingCard(p) {
 }
 
 /** The Feed's pings: the person's own first, then their buddies'. The box stays empty (and hidden) without any. */
+
+/**
+ * Ready lines for the walk chat. The one who invited (or said "I'm coming") gets lines for the way there;
+ * the one invited, often the walker already out, asks for something on the way.
+ */
+const QUICK_BRING = () => [
+    ['☕', tr('Φέρε μου έναν καφέ!')],
+    ['🥪', tr('Πάρε ένα σάντουιτς για μένα')],
+    ['💧', tr('Φέρε ένα νερό')],
+    ['🍦', tr('Ένα παγωτό θα ήταν τέλειο')],
+    ['🐕', tr('Φέρε και τον σκύλο!')],
+    ['🧥', tr('Πάρε μια ζακέτα, κάνει ψύχρα')],
+];
+const QUICK_WAY = () => [
+    ['👍', tr('Εντάξει, έρχομαι!')],
+    ['⏱️', tr('Είμαι εκεί σε 10 λεπτά')],
+    ['📍', tr('Πού ακριβώς είσαι;')],
+    ['✋', tr('Έφτασα!')],
+];
+
+function quickRow(p) {
+    const lines = p.is_mine ? QUICK_WAY() : [...QUICK_BRING(), ...QUICK_WAY().slice(0, 1)];
+    return `<div class="qlines" role="group" aria-label="${tr('Γρήγορα μηνύματα')}">
+        ${lines.map(([icon, text]) => `<button type="button" class="qline" data-quick="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
+    </div>`;
+}
+
 export async function loadPings(box) {
     let list;
     try {
@@ -294,6 +321,7 @@ export async function viewPing(id) {
         }
         box.innerHTML = `
             <ol class="thread thread--group" id="thread" aria-live="polite"></ol>
+            ${quickRow(p)}
             <form id="send" class="composer" novalidate>
                 <textarea name="body" rows="1" maxlength="500" placeholder="${tr('Μήνυμα…')}" aria-label="${tr('Μήνυμα')}"></textarea>
                 <button class="button button--route" type="submit">${tr('Αποστολή')}</button>
@@ -387,16 +415,13 @@ export async function viewPing(id) {
                 state.chatTimer = setTimeout(poll, 15000);
             }
         };
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const body = form.elements.body.value.trim();
-            if (!body) return;
+        const send = async (body, fromBox) => {
             const btn = form.querySelector('[type=submit]');
             btn.disabled = true;
             err.textContent = '';
             try {
                 const m = (await api(`/pings/${id}/messages`, { method: 'POST', body: { body } })).data;
-                form.elements.body.value = '';
+                if (fromBox) form.elements.body.value = '';
                 add([m]);
                 window.scrollTo(0, document.body.scrollHeight);
             } catch (x) {
@@ -405,7 +430,18 @@ export async function viewPing(id) {
             } finally {
                 btn.disabled = false;
             }
+        };
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const body = form.elements.body.value.trim();
+            if (body) send(body, true);
         });
+        // One tap sends a ready line ("Bring me a coffee", "On my way").
+        box.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', async () => {
+            b.disabled = true;
+            await send(b.dataset.quick, false);
+            b.disabled = false;
+        }));
         poll();
     };
 

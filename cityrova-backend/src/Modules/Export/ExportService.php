@@ -109,7 +109,7 @@ final class ExportService
     {
         $sessions = Database::fetchAll(
             "SELECT id, status, finish_reason, started_at, finished_at, active_duration_seconds, distance_meters,
-                    average_pace_sec_per_km, point_count, accepted_point_count, validation_status, visibility
+                    vehicle_meters, step_count, average_pace_sec_per_km, point_count, accepted_point_count, validation_status, visibility
              FROM walking_sessions WHERE user_id = :u AND status <> 'cancelled' ORDER BY id",
             ['u' => $userId]
         );

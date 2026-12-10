@@ -96,6 +96,40 @@ T::test('filter: a bad first fix is outvoted by the next consistent ones', funct
     check_same(1, count($r['pieces']), 'the lone bad fix is not a polyline piece');
 });
 
+T::test('filter: a stretch in a car is cut out, the walking around it still counts', function () {
+    $t0 = 1_800_000_000.0;
+    $walk1 = gps_line(35.34, 25.13, 61, 4, 3, $t0);                                     // 240 m in 180 s (4.8 km/h)
+    $lng1 = $walk1[60]['lng'];
+    $car = gps_line(35.34, $lng1 + gps_east(35.34, 20), 40, 20, 3, $t0 + 183, 1, 100); // 780 m at 24 km/h: under the jump limit
+    $lng2 = $car[39]['lng'];
+    $walk2 = gps_line(35.34, $lng2 + gps_east(35.34, 4), 61, 4, 3, $t0 + 303, 1, 200); // 240 m more on foot
+    $r = WalkProcessor::filter([...$walk1, ...$car, ...$walk2], (int) $t0, (int) $t0 + 500);
+
+    check_same('vehicle', $r['decisions'][120], 'the drive is flagged');
+    check_same(null, $r['decisions'][1], 'the first walk counts');
+    check_same(null, $r['decisions'][260], 'the walk after it counts');
+    check($r['vehicle_meters'] >= 780 && $r['vehicle_meters'] <= 1100, 'the drive is cut: ' . $r['vehicle_meters']);
+    check($r['distance'] < 480, 'less than both walks together, nothing of the drive: ' . $r['distance']);
+    check($r['distance'] > 150, 'some walking still counts: ' . $r['distance']);
+    check_same(2, count($r['pieces']), 'no line across the drive');
+    check($r['duration'] < 480, 'the time of the drive is cut too: ' . $r['duration']);
+
+    $brisk = WalkProcessor::filter(gps_line(35.34, 25.13, 101, 5, 3, $t0), (int) $t0, (int) $t0 + 400); // 6 km/h
+    check_same(0, $brisk['vehicle_meters'], 'a brisk walk loses nothing');
+    $sprint = gps_line(35.34, 25.13, 61, 4, 3, $t0);
+    for ($i = 30; $i < 61; $i++) { // 15 s of running (5 m/s) in the middle of a walk
+        $sprint[$i]['lng'] += gps_east(35.34, min($i - 30, 5) * 11);
+    }
+    check_same(0, WalkProcessor::filter($sprint, (int) $t0, (int) $t0 + 400)['vehicle_meters'], 'a quick dash across a road is not a vehicle');
+});
+
+T::test('steps: fast with almost no steps is a bike; slow without steps is never flagged', function () {
+    check(WalkProcessor::rolling(3000, 1200, 200), '9 km/h, 200 steps for 3 km: on wheels');
+    check(!WalkProcessor::rolling(3000, 1200, 4000), '9 km/h with 4000 steps: a fast walker or a jogger');
+    check(!WalkProcessor::rolling(3000, 1200, null), 'no step count: no judgement');
+    check(!WalkProcessor::rolling(3000, 2400, 0), '4.5 km/h and no steps: a wheelchair or a pushchair, never flagged');
+});
+
 T::test('masking: start and end trimmed, privacy zones cut out with a split', function () {
     // 1 km east in 5 m steps.
     $walk = array_map(static fn (array $p): array => [$p['lat'], $p['lng']], gps_line(35.34, 25.13, 201, 5, 4, 0));

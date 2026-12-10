@@ -24,6 +24,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
     <tr><td>Location (GPS)</td><td>GPS points only while you record a walk you started; your latest position only while you show friends where you are</td><td>Recording the route, distance, pace, personal map; showing the people you picked where you are</td></tr>
     <tr><td>Social content</td><td>Posts, comments, reactions, photos, group walk chat messages, direct messages</td><td>Running the social network</td></tr>
     <tr><td>Challenges</td><td>Which challenges you take part in and your progress (distance, walks, minutes or days), worked out from your walks</td><td>Running challenges and their leaderboards</td></tr>
+    <tr><td>Steps</td><td>Only if you allow it: the total steps of each walk, as your phone counted them</td><td>Telling a walk from a ride on a bike or in a vehicle</td></tr>
     <tr><td>Technical data</td><td>IP address, device type, notification token, app language</td><td>Security, preventing abuse, sending notifications</td></tr>
     <tr><td>Consents</td><td>Which version of the Terms and this Policy you accepted, and when</td><td>Proof of compliance</td></tr>
     </tbody>
@@ -33,6 +34,7 @@ $grace = (int) config('auth.deletion_grace_days', 14);
 <ul>
     <li>GPS runs only during a walk you started, with a visible notification on your phone. It stops as soon as you press "Finish" or "Cancel". While the app is open it also reads your position to show it on its maps; that stays on your phone, unless you are showing friends where you are (below).</li>
     <li>There is no public live location. Live Cheers show your buddies only that you are walking and how far you have gone.</li>
+    <li>The map on the walk screen draws your line from your phone’s own recording and shows it to nobody. On it you see only Walking Buddies who are sharing their own walk with you right then.</li>
     <li><strong>Live location sharing</strong> is off by default. You turn it on for one walk, for the Walking Buddies you pick. They see your latest position, rounded to about 10 metres, not your route. While you are inside a privacy zone they see nothing. Sharing stops when you turn it off or the walk ends, and we keep no separate copy of your position.</li>
     <li><strong>"Show where I am"</strong> is off by default too. You pick Walking Buddies and a time, from 15 minutes to the end of the day, or, in a walk invite, you show its people where you are for an hour or until you meet. Your phone sends its position only while you share and only while the app is open or you record a walk. We keep only your latest position, show it rounded to about 10 metres, show nothing while you are inside a privacy zone, and delete it as soon as you share with nobody. Sharing stops when you stop it, when the time runs out, when you meet, when the invite ends, or if either of you blocks the other.</li>
     <li>Every route is private by default. It becomes visible only if you publish it, and only to the audience you choose.</li>

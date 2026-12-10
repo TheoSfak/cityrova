@@ -32,6 +32,19 @@ final class WalkProcessor
     public const MIN_DISTANCE_M = 100.0;
     /** A "walk" averaging more than this (12.6 km/h) is flagged and kept private. */
     public const SUSPICIOUS_SPEED_MPS = 3.5;
+    /**
+     * Anti-cheat: any stretch of at least VEHICLE_WINDOW_S faster than this (10.8 km/h) is a car, a bike or
+     * a motorbike, not a walk. It is cut out of the distance, the time and the route; the walking around it
+     * still counts. Two minutes, so one quick dash across a road never trips it.
+     */
+    public const VEHICLE_MPS = 3.0;
+    public const VEHICLE_WINDOW_S = 120;
+    /**
+     * Steps, when the phone counted them: a walk faster than this (8 km/h) with fewer than one step every
+     * STEP_MAX_M metres is on wheels. Never applied at walking pace, so a wheelchair or a pushchair walk is never flagged.
+     */
+    public const STEP_CHECK_MPS = 2.2;
+    public const STEP_MAX_M = 2.0;
     public const CITY_RADIUS_M = 30000.0;
 
     /** Worker entry point for 'walk.process'. */
@@ -125,7 +138,7 @@ final class WalkProcessor
                 }
                 if ($anchor === null) {
                     $decisions[$p['id']] = null;
-                    $piece[] = [$p['lat'], $p['lng']];
+                    $piece[] = [$p['lat'], $p['lng'], $p['ts'], $p['id']];
                     $anchor = $p;
                     continue;
                 }
@@ -152,7 +165,7 @@ final class WalkProcessor
                         $piece = [];
                         foreach ($jumps as $i => $j) {
                             $decisions[$j['id']] = null;
-                            $piece[] = [$j['lat'], $j['lng']];
+                            $piece[] = [$j['lat'], $j['lng'], $j['ts'], $j['id']];
                             if ($i > 0) {
                                 $distance += Geo::distance($jumps[$i - 1]['lat'], $jumps[$i - 1]['lng'], $j['lat'], $j['lng']);
                             }
@@ -168,7 +181,7 @@ final class WalkProcessor
                     continue;
                 }
                 $decisions[$p['id']] = null;
-                $piece[] = [$p['lat'], $p['lng']];
+                $piece[] = [$p['lat'], $p['lng'], $p['ts'], $p['id']];
                 $distance += $d;
                 $anchor = $p;
             }
@@ -181,14 +194,78 @@ final class WalkProcessor
                 $duration += $last - $first;
             }
         }
+        [$pieces, $vehicleM, $vehicleS] = self::withoutVehicles($pieces, $decisions);
         $accepted = count(array_filter($decisions, static fn (?string $r): bool => $r === null));
         return [
             'decisions' => $decisions,
-            'pieces' => array_values(array_filter($pieces, static fn (array $p): bool => count($p) >= 2)),
-            'distance' => $distance,
-            'duration' => (int) round($duration),
+            'pieces' => array_values(array_map(
+                static fn (array $p): array => array_map(static fn (array $q): array => [$q[0], $q[1]], $p),
+                array_filter($pieces, static fn (array $p): bool => count($p) >= 2)
+            )),
+            'distance' => max(0.0, $distance - $vehicleM),
+            'duration' => (int) round(max(0.0, $duration - $vehicleS)),
             'accepted' => $accepted,
+            'vehicle_meters' => (int) round($vehicleM),
         ];
+    }
+
+    /**
+     * Anti-cheat: cuts every stretch where the walker covered more than VEHICLE_MPS over VEHICLE_WINDOW_S,
+     * splitting the piece there so no line bridges it. Pieces hold [lat, lng, ts, id].
+     * @return array{0:list<list<array>>,1:float,2:float} the pieces left, metres and seconds removed
+     */
+    private static function withoutVehicles(array $pieces, array &$decisions): array
+    {
+        $out = [];
+        $removedM = 0.0;
+        $removedS = 0.0;
+        foreach ($pieces as $piece) {
+            $n = count($piece);
+            $along = [0.0];
+            for ($k = 1; $k < $n; $k++) {
+                $along[$k] = $along[$k - 1] + Geo::distance($piece[$k - 1][0], $piece[$k - 1][1], $piece[$k][0], $piece[$k][1]);
+            }
+            $fast = array_fill(0, $n, false);
+            $j = 0;
+            for ($i = 0; $i < $n; $i++) {
+                $j = max($j, $i);
+                while ($j < $n && $piece[$j][2] - $piece[$i][2] < self::VEHICLE_WINDOW_S) {
+                    $j++;
+                }
+                if ($j >= $n) {
+                    break;
+                }
+                if (($along[$j] - $along[$i]) / ($piece[$j][2] - $piece[$i][2]) > self::VEHICLE_MPS) {
+                    for ($k = $i; $k <= $j; $k++) {
+                        $fast[$k] = true;
+                    }
+                }
+            }
+            if (!in_array(true, $fast, true)) {
+                $out[] = $piece;
+                continue;
+            }
+            $run = [];
+            for ($k = 0; $k < $n; $k++) {
+                if ($k > 0 && ($fast[$k] || $fast[$k - 1])) {
+                    $removedM += $along[$k] - $along[$k - 1];
+                    $removedS += $piece[$k][2] - $piece[$k - 1][2];
+                }
+                if ($fast[$k]) {
+                    $decisions[$piece[$k][3]] = 'vehicle';
+                    if ($run) {
+                        $out[] = $run;
+                    }
+                    $run = [];
+                    continue;
+                }
+                $run[] = $piece[$k];
+            }
+            if ($run) {
+                $out[] = $run;
+            }
+        }
+        return [$out, $removedM, $removedS];
     }
 
     /**
@@ -241,15 +318,27 @@ final class WalkProcessor
         return $out;
     }
 
+    /**
+     * Pure step check: faster than walking pace with almost no steps is a bike or a scooter. Unknown steps
+     * (no permission, an older phone) never flag a walk.
+     */
+    public static function rolling(float $distance, int $duration, ?int $steps): bool
+    {
+        return $steps !== null && $duration > 0 && $distance / $duration > self::STEP_CHECK_MPS
+            && $steps * self::STEP_MAX_M < $distance;
+    }
+
     /** Writes the result: point flags, session stats, route upsert. */
     private static function persist(array $session, array $r): void
     {
         $sessionId = (int) $session['id'];
         $distance = (int) round($r['distance']);
         $duration = $r['duration'];
+        $steps = isset($session['step_count']) ? (int) $session['step_count'] : null;
         $validation = match (true) {
             $r['accepted'] < 2 || $r['distance'] < self::MIN_DISTANCE_M => 'too_short',
             $duration > 0 && $r['distance'] / $duration > self::SUSPICIOUS_SPEED_MPS => 'suspicious',
+            self::rolling($r['distance'], $duration, $steps) => 'suspicious',
             default => 'valid',
         };
         $pace = $r['distance'] >= self::MIN_DISTANCE_M && $duration > 0 ? (int) round($duration / ($r['distance'] / 1000)) : null;
@@ -267,11 +356,11 @@ final class WalkProcessor
             Database::execute(
                 "UPDATE walking_sessions SET status = 'completed', distance_meters = :d, active_duration_seconds = :t,
                     average_pace_sec_per_km = :p, accepted_point_count = :a, point_count = :n, validation_status = :v,
-                    city_id = :c, processed_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP()
+                    vehicle_meters = :vm, city_id = :c, processed_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP()
                  WHERE id = :id",
                 [
                     'd' => $distance, 't' => $duration, 'p' => $pace, 'a' => $r['accepted'], 'n' => $r['point_count'],
-                    'v' => $validation, 'c' => $cityId, 'id' => $sessionId,
+                    'v' => $validation, 'vm' => $r['vehicle_meters'] ?? 0, 'c' => $cityId, 'id' => $sessionId,
                 ]
             );
             // Personal heatmap cells (private), flagged where the shareable path touches them.

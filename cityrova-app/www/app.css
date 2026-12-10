@@ -1235,3 +1235,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .coach-line > span:nth-child(2) { flex: 1; display: grid; }
 .coach-line > span:first-child { font-size: 1.3rem; }
 .coach-every { border: 0; padding: 0; margin: 0.8rem 0; display: grid; gap: 0.3rem; }
+
+/* The map on the walk screen */
+.walkmap { margin: 0.9rem 0 0.4rem; }
+.walkmap__map { height: 38vh; min-height: 220px; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+.walkmap__toggle { display: block; margin: 0.4rem auto 0; padding: 0.3rem 0.8rem; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.walkmap__line { stroke: var(--bougainvillea, #E0457E); stroke-opacity: 0.9; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.walkmap__me { fill: #F2C230; fill-opacity: 1; stroke: #fff; stroke-width: 4; }
+.walkmap__buddy { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; padding: 0.2rem 0.55rem 0.2rem 1.2rem; border-radius: 999px;
+    background: #fff; box-shadow: 0 1px 5px rgba(20, 50, 74, 0.25); font-size: 0.78rem; font-weight: 700; color: var(--ink, #14324A); position: relative; }
+.walkmap__buddy::before { content: ''; position: absolute; left: 0.45rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem; border-radius: 50%; background: var(--sea, #2BA59A); }
+
+/* Ready lines in the walk chat */
+.qlines { display: flex; gap: 0.45rem; overflow-x: auto; padding: 0.5rem 0 0.3rem; scrollbar-width: none; }
+.qlines::-webkit-scrollbar { display: none; }
+.qline { flex: none; padding: 0.45rem 0.8rem; border: 1px solid rgba(20, 50, 74, 0.12); border-radius: 999px; background: var(--paper, #fff);
+    font: inherit; font-size: 0.85rem; color: inherit; white-space: nowrap; cursor: pointer; }
+.qline:disabled { opacity: 0.5; }

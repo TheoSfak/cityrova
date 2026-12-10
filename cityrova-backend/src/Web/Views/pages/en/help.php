@@ -73,6 +73,15 @@ $support = config('app.support_email');
                 <p>Tap “Walk”. GPS records the distance, time, pace and route until you stop. Location in the background is used only while you record a walk you started.</p>
             </details>
             <details>
+                <summary>What does the walk map show?</summary>
+                <p>While you walk, under the distance you see your line, the locked place cards (❔) around you and, if a Walking Buddy is sharing their own walk with you right then, their dot. Nobody else appears. Your phone draws your line from its own recording. If you don’t want it, tap “Hide the map”.</p>
+            </details>
+            <details>
+                <summary>What if someone drives or cycles?</summary>
+                <p>Only walking counts. Wherever a walk moves faster than about 11 km/h for two minutes, that stretch is cut from the distance, the time and the route, and your walk says how many kilometres were not counted. The walking before and after counts as usual.</p>
+                <p>If you allow it, the phone also counts your steps during the walk. A walk faster than 8 km/h with almost no steps does not count for points, the ranking or challenges. With a wheelchair or a pushchair at walking pace you are never affected.</p>
+            </details>
+            <details>
                 <summary>Who sees my walks?</summary>
                 <p>Nobody, until you press “Post to the feed”. Even then, the start and end of the route are cut off, and the parts inside your privacy zones are never shown.</p>
             </details>

@@ -2,3 +2,4 @@
 "NSLocationWhenInUseUsageDescription" = "CITYROVA records your route only while a walk you started is running, also with the screen off. Where your walks start and end, and your privacy zones, are never shown to others.";
 "NSCameraUsageDescription" = "Take a photo for a Walk Moment, a post or a message.";
 "NSPhotoLibraryAddUsageDescription" = "Save your Story Card to your photos.";
+"NSMotionUsageDescription" = "CITYROVA counts your steps during a walk you started, to tell a walk from a ride. Only the total for the walk is sent.";

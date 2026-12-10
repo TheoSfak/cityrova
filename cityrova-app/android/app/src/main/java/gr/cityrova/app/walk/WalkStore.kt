@@ -198,6 +198,7 @@ class WalkStore private constructor(context: Context) :
             delete("point", "client_session_id = ?", arrayOf(clientId))
             delete("op", "client_session_id = ?", arrayOf(clientId))
             update(clientId, ContentValues().apply { put("state", "done") })
+            delete("kv", "k = ?", arrayOf(stepsKey(clientId)))
         }
     }
 
@@ -253,6 +254,16 @@ class WalkStore private constructor(context: Context) :
         }
         return session(clientId)
     }
+
+    /** The walk's own line for the map on the walk screen: [id, segment, lat, lng] after a point id, usable fixes only. */
+    @Synchronized
+    fun track(clientId: String, after: Long, limit: Int): List<DoubleArray> =
+        readableDatabase.rawQuery(
+            "SELECT id, segment, lat, lng FROM point WHERE client_session_id = ? AND id > ? AND (accuracy IS NULL OR accuracy <= 50) ORDER BY id LIMIT ?",
+            arrayOf(clientId, after.toString(), limit.toString()),
+        ).use { c ->
+            buildList { while (c.moveToNext()) add(doubleArrayOf(c.getLong(0).toDouble(), c.getInt(1).toDouble(), c.getDouble(2), c.getDouble(3))) }
+        }
 
     @Synchronized
     fun unsyncedPoints(clientId: String, limit: Int): List<Point> =
@@ -390,6 +401,9 @@ class WalkStore private constructor(context: Context) :
         private const val LIVE_REANCHOR_AFTER = 3
 
         @Volatile private var instance: WalkStore? = null
+
+        /** The steps counted during a walk, kept until its finish is sent. */
+        fun stepsKey(clientId: String) = "steps:$clientId"
 
         fun get(context: Context): WalkStore =
             instance ?: synchronized(this) { instance ?: WalkStore(context).also { instance = it } }

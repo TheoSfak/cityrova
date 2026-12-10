@@ -149,6 +149,11 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M32 | Walk screen → "🔊 Voice coach": switch it on, pick "every half kilometre", tap "▶ Try it" with music playing. | A sample split is spoken in the app's language; the music drops while it talks and comes back after. | ☐ | ☐ | |
 | M33 | Start a walk with the coach on, lock the screen, walk 1 km. | At 500 m and 1 km a spoken split (distance, minutes, pace); pause and resume are announced; at the end "Walk finished …". | ☐ | ☐ | |
 | M34 | With "locked place card" on, walk towards a ❔ pin on the fog map. | About 120 m before it: "About … metres away, a locked card: …", once per card; the card unlocks after the walk as before. | ☐ | ☐ | |
+| M35 | Start a walk and walk 300 m with the screen on. | The map under the dial draws your line and moves with you; ❔ locked cards around; "Hide the map" hides it and the choice stays. | ☐ | ☐ | |
+| M36 | A buddy shares their live walk with you ("📍 Share where you walk") while you walk too. | Their name appears as a dot on your walk map and moves every ~20 s; it disappears when they finish. | ☐ | ☐ | |
+| M37 | Walk 300 m, ride a bus or car for 2+ minutes, walk 300 m, finish. | The result says "… km were not counted"; distance and time are the walking only; the route has no line along the ride. | ☐ | ☐ | |
+| M38 | First walk on a fresh install: allow "Physical activity" (Android) / "Motion & Fitness" (iPhone). | The walk records as usual; declining also records as usual. | ☐ | ☐ | |
+| M39 | Buddy's live card → "🙋 I'm coming too" → in the chat each side taps a quick line. | The walker sees "Bring me a coffee!" etc., the buddy "OK, on my way!" etc.; one tap sends it with a push to the other. | ☐ | ☐ | |
 
 ## H. Account and stability
 

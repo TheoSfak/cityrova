@@ -3,15 +3,49 @@
 
 import Capacitor
 import CoreLocation
+import CoreMotion
 import Foundation
+
+/// Anti-cheat: the walk's steps from the phone's motion data, read once when it finishes. Only the total
+/// leaves the phone; the server compares it with the distance (a fast "walk" with almost no steps is a bike).
+enum WalkSteps {
+    private static let pedometer = CMPedometer()
+
+    static var state: String {
+        guard CMPedometer.isStepCountingAvailable() else { return "denied" }
+        switch CMPedometer.authorizationStatus() {
+        case .authorized: return "granted"
+        case .notDetermined: return "prompt"
+        default: return "denied"
+        }
+    }
+
+    /// Shows the motion permission prompt (an empty query) when it was never asked.
+    static func ask() {
+        guard CMPedometer.isStepCountingAvailable(), CMPedometer.authorizationStatus() == .notDetermined else { return }
+        let now = Date()
+        pedometer.queryPedometerData(from: now, to: now) { _, _ in }
+    }
+
+    /// The steps since `startMs`, or nil without permission or a step counter.
+    static func count(since startMs: Int64, _ done: @escaping (Int64?) -> Void) {
+        guard CMPedometer.isStepCountingAvailable(), CMPedometer.authorizationStatus() == .authorized else { return done(nil) }
+        let from = Date(timeIntervalSince1970: TimeInterval(startMs) / 1000)
+        pedometer.queryPedometerData(from: from, to: Date()) { data, _ in
+            done(data.map { $0.numberOfSteps.int64Value })
+        }
+    }
+}
 
 /**
  * JavaScript bridge to the native walk recorder, with the same methods and events as on Android:
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
  *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ *   track({ after }) (the walk's own line for the map, read on the phone only)
  *   setCoach({ config }) (the voice coach's settings and phrases, as JSON) · coachSay({ text, lang }) (try the voice)
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
- * iOS needs no notification permission for recording, so "notifications" always reads granted.
+ * iOS needs no notification permission for recording, so "notifications" always reads granted. "activity" (steps)
+ * is asked for by the system when the first walk starts.
  */
 @objc(WalkRecorderPlugin)
 public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
@@ -28,6 +62,7 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncNow", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLiveCheers", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "track", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setCoach", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "coachSay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
@@ -53,6 +88,17 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
             if self.store.active() != nil {
                 DispatchQueue.main.async { self.tracker.handle(.recover) }
             }
+        }
+    }
+
+    @objc func track(_ call: CAPPluginCall) {
+        let after = Int64(call.getInt("after") ?? 0)
+        io.async {
+            guard let s = self.store.active() else {
+                call.resolve(["points": []])
+                return
+            }
+            call.resolve(["clientSessionId": s.clientId, "points": self.store.track(s.clientId, after: after, limit: 3000)])
         }
     }
 
@@ -118,6 +164,7 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
                 }
                 DispatchQueue.main.async {
                     self.tracker.handle(.start)
+                    WalkSteps.ask()
                     call.resolve(["clientSessionId": s.clientId])
                 }
             }
@@ -126,7 +173,19 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
 
     @objc func pause(_ call: CAPPluginCall) { transition(call, .pause) { id, now in self.store.pause(id, now: now) } }
     @objc func resume(_ call: CAPPluginCall) { transition(call, .resume) { id, now in self.store.resume(id, now: now) } }
-    @objc func finish(_ call: CAPPluginCall) { transition(call, .finish) { id, now in self.store.finish(id, now: now) } }
+    @objc func finish(_ call: CAPPluginCall) {
+        // The steps go into the store before the finish is queued, so the upload always carries them.
+        io.async {
+            guard let s = self.store.active() else {
+                call.reject("No walk is being recorded", "NO_WALK")
+                return
+            }
+            WalkSteps.count(since: s.startedAt) { steps in
+                if let steps { self.store.set(WalkStore.stepsKey(s.clientId), String(steps)) }
+                self.transition(call, .finish) { id, now in self.store.finish(id, now: now) }
+            }
+        }
+    }
     @objc func cancel(_ call: CAPPluginCall) { transition(call, .cancel) { id, now in self.store.cancel(id, now: now) } }
 
     @objc func status(_ call: CAPPluginCall) {
@@ -210,7 +269,7 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
 
     private func permissionResult() -> [String: Any] {
         let status = permissionManager?.authorizationStatus ?? .notDetermined
-        return ["location": Self.locationState(status), "notifications": "granted"]
+        return ["location": Self.locationState(status), "notifications": "granted", "activity": WalkSteps.state]
     }
 
     private static func locationState(_ status: CLAuthorizationStatus) -> String {

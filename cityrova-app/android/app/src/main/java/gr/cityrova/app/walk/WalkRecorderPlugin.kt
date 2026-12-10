@@ -1,6 +1,7 @@
 package gr.cityrova.app.walk
 
 import android.Manifest
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -14,6 +15,7 @@ import java.util.concurrent.Executors
  * JavaScript bridge to the native walk recorder.
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
  *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ *   track({ after }) (the walk's own line for the map, read on the phone only)
  *   setCoach({ config }) (the voice coach's settings and phrases, as JSON) · coachSay({ text, lang }) (try the voice)
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
  */
@@ -22,6 +24,8 @@ import java.util.concurrent.Executors
     permissions = [
         Permission(alias = "location", strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION]),
         Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
+        // Steps for the anti-cheat check (Android 10+); the walk records without it.
+        Permission(alias = "activity", strings = [Manifest.permission.ACTIVITY_RECOGNITION]),
     ],
 )
 class WalkRecorderPlugin : Plugin() {
@@ -151,6 +155,17 @@ class WalkRecorderPlugin : Plugin() {
             }
             store.setLiveCheers(s.clientId, enabled)
             call.resolve(JSObject().put("liveCheers", enabled).put("serverId", s.serverId))
+        }
+    }
+
+    @PluginMethod
+    fun track(call: PluginCall) {
+        val after = call.getDouble("after")?.toLong() ?: 0L
+        io.execute {
+            val s = store.active()
+            val points = JSArray()
+            s?.let { store.track(it.clientId, after, 3000).forEach { p -> points.put(JSArray().put(p[0].toLong()).put(p[1].toInt()).put(p[2]).put(p[3])) } }
+            call.resolve(JSObject().put("clientSessionId", s?.clientId).put("points", points))
         }
     }
 

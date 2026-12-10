@@ -238,6 +238,7 @@ final class WalkSessionService
         $data = Validator::validate($input, [
             'point_count' => 'nullable|int',
             'finished_at' => 'nullable|string|max:40',
+            'step_count' => 'nullable|int',
         ]);
         $session = self::owned($userId, $sessionId);
         if (in_array($session['status'], ['processing', 'completed', 'failed'], true)) {
@@ -251,6 +252,9 @@ final class WalkSessionService
             throw new HttpException(409, 'POINTS_MISSING', __('walks.points_missing'), ['point_count' => $held]);
         }
         $finishedAt = self::eventTime($data, $session, 'finished_at');
+        if (isset($data['step_count']) && $data['step_count'] >= 0 && $data['step_count'] <= 1_000_000) {
+            Database::execute('UPDATE walking_sessions SET step_count = :n WHERE id = :s', ['n' => (int) $data['step_count'], 's' => $sessionId]);
+        }
         self::markFinished($sessionId, $finishedAt, 'user');
         return self::toApi(self::find($sessionId));
     }
@@ -350,6 +354,7 @@ final class WalkSessionService
             'current_segment' => $segment,
             'active_duration_seconds' => (int) $s['active_duration_seconds'],
             'distance_meters' => (int) $s['distance_meters'],
+            'vehicle_meters' => (int) ($s['vehicle_meters'] ?? 0),
             'average_pace_sec_per_km' => $s['average_pace_sec_per_km'] !== null ? (int) $s['average_pace_sec_per_km'] : null,
             'point_count' => (int) $s['point_count'],
             'accepted_point_count' => (int) $s['accepted_point_count'],

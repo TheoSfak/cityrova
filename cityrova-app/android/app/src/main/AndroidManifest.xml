@@ -76,6 +76,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- Steps during a walk, compared with its distance on the server (anti-cheat). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <!-- The voice coach speaks through the phone's text-to-speech engine (Android 11+ must declare it can see one). -->
     <queries>
         <intent>

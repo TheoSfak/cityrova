@@ -11,6 +11,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.os.Build
 import android.os.Handler
@@ -51,6 +55,30 @@ class WalkTrackingService : Service() {
     private val recent = ArrayDeque<Location>()
     private var lastSync: WalkSync.Result = WalkSync.Result.OK
     private var stopWhenSent = false
+    private var sensors: SensorManager? = null
+    private var stepReading: Long? = null
+
+    /**
+     * Anti-cheat: the phone's own step counter, read only while recording. The server compares the steps
+     * with the distance (a fast "walk" with almost no steps is a bike). Only the total leaves the phone.
+     */
+    private val stepListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val id = clientId ?: return
+            val total = event.values.firstOrNull()?.toLong() ?: return
+            val previous = stepReading
+            stepReading = total
+            if (previous == null || total < previous) return // first reading of this stretch, or the phone rebooted
+            val delta = total - previous
+            if (delta == 0L) return
+            io.execute {
+                val key = WalkStore.stepsKey(id)
+                store.set(key, ((store.get(key)?.toLongOrNull() ?: 0L) + delta).toString())
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -159,11 +187,29 @@ class WalkTrackingService : Service() {
             .build()
         fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
         requesting = true
+        startSteps()
+    }
+
+    private fun startSteps() {
+        if (stepReading != null || sensors != null) return
+        val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (!allowed) return
+        val sm = getSystemService(SensorManager::class.java) ?: return
+        val counter = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+        if (sm.registerListener(stepListener, counter, SensorManager.SENSOR_DELAY_NORMAL)) sensors = sm
+    }
+
+    private fun stopSteps() {
+        sensors?.unregisterListener(stepListener)
+        sensors = null
+        stepReading = null
     }
 
     private fun stopUpdates() {
         if (requesting) fused.removeLocationUpdates(callback)
         requesting = false
+        stopSteps()
         recent.clear()
     }
 

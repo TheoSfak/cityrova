@@ -49,7 +49,7 @@ function phrases() {
 let cards = { at: 0, list: [] };
 
 /** The city's locked place cards as [lat, lng, kind, rare], read at most every 10 minutes. */
-async function lockedCards() {
+export async function lockedCards() {
     if (Date.now() - cards.at < 600000) return cards.list;
     try {
         const d = (await api('/places')).data;
