@@ -6,7 +6,7 @@ import { tr, intl } from './i18n.js';
 import {
     app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
 } from './app.js';
-import { reportSheet, myId } from './social.js';
+import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 
 export const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
@@ -60,20 +60,81 @@ export function bindEventCards(root) {
 
 // ====================================================================== list
 
-const listState = { scope: 'upcoming', city: '' };
+const listState = { scope: 'upcoming', city: '', when: '', pace: '', distance: '', near: '' };
 
-/** Group walks: upcoming (all, or one city), mine (organised, joined, asked or invited), and past ones. */
+/** Midnight of a day, from today plus some days, in the phone's time. */
+const midnight = (days) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d; };
+
+/** The start window for a "when" chip: today, the weekend (today if it is one) or the next 7 days. */
+function window_(when) {
+    if (when === 'today') return [midnight(0), midnight(1)];
+    if (when === 'week') return [midnight(0), midnight(7)];
+    if (when === 'weekend') {
+        const dow = new Date().getDay(); // 0 Sunday … 6 Saturday
+        if (dow === 0) return [midnight(0), midnight(1)];
+        return [midnight(dow === 6 ? 0 : 6 - dow), midnight(dow === 6 ? 2 : 8 - dow)];
+    }
+    return null;
+}
+
+const DISTANCE = { short: tr('Έως 5 χλμ'), medium: tr('5–10 χλμ'), long: tr('Πάνω από 10 χλμ') };
+const PACE_SHORT = { relaxed: tr('Χαλαρός'), moderate: tr('Μέτριος'), brisk: tr('Γρήγορος') };
+
+/** "Σήμερα", "Αύριο", or the weekday and date, for a day heading in the list. */
+function dayTitle(iso) {
+    const d = new Date(iso);
+    const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - midnight(0)) / 86400000);
+    if (days <= 0) return tr('Σήμερα');
+    if (days === 1) return tr('Αύριο');
+    return d.toLocaleDateString(intl, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/** A small sheet to pick one value, or none. */
+function pickSheet(title, options, current, onPick) {
+    const el = sheet(`<h2>${esc(title)}</h2>
+        <div class="chips chips--wrap">${[['', tr('Όλα')], ...Object.entries(options)].map(([k, t]) =>
+            `<button type="button" data-pick="${k}" aria-pressed="${k === current}">${esc(t)}</button>`).join('')}</div>
+        <div class="row"><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
+    el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { el.remove(); onPick(b.dataset.pick); }));
+}
+
+/** The phone's position, rounded to about a kilometre: the list needs no more than that. */
+function roughPosition() {
+    return new Promise((ok, fail) => {
+        if (!navigator.geolocation) return fail();
+        navigator.geolocation.getCurrentPosition(
+            (pos) => ok(pos.coords.latitude.toFixed(2) + ',' + pos.coords.longitude.toFixed(2)),
+            fail, { timeout: 10000, maximumAge: 300000 });
+    });
+}
+
+/**
+ * Group walks: upcoming (filtered by when, near me, pace and distance, and grouped by day), mine (organised,
+ * joined, asked or invited), and past ones. More load on their own as the end of the list comes into view.
+ */
 export async function viewEvents() {
+    const up = listState.scope === 'upcoming';
+    const filtered = up && !!(listState.when || listState.pace || listState.distance || listState.near);
     app.innerHTML = `${backButton}
-        <h1>${tr('Ομαδικές βόλτες')}</h1>
-        <div class="row"><button class="button button--route" type="button" data-new>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
-        <div class="segments" role="tablist" style="margin-top:1rem">
+        <div class="title-row"><h1>${tr('Ομαδικές βόλτες')}</h1>
+            <button class="button button--route button--small" type="button" data-new>＋ ${tr('Νέα')}</button></div>
+        <div class="segments" role="tablist" style="margin-top:0.6rem">
             ${[['upcoming', tr('Προσεχείς')], ['mine', tr('Οι δικές μου')], ['past', tr('Περασμένες')]].map(([k, t]) =>
                 `<button type="button" role="tab" data-scope="${k}" aria-selected="${k === listState.scope}">${t}</button>`).join('')}
         </div>
-        ${listState.scope === 'upcoming' ? `<label style="margin-top:0.8rem">${tr('Πόλη')}
-            <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>` : ''}
-        <ul class="cards" id="list" style="margin-top:1rem"></ul>
+        ${up ? `<label style="margin-top:0.8rem">${tr('Πόλη')}
+            <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>
+        <div class="chips" role="group" aria-label="${esc(tr('Πότε'))}">
+            ${[['', tr('Όλες')], ['today', tr('Σήμερα')], ['weekend', tr('Σαββατοκύριακο')], ['week', tr('7 μέρες')]].map(([k, t]) =>
+                `<button type="button" data-when="${k}" aria-pressed="${k === listState.when}">${t}</button>`).join('')}
+        </div>
+        <div class="chips" role="group" aria-label="${esc(tr('Φίλτρα'))}" style="margin-top:0.4rem">
+            <button type="button" data-near aria-pressed="${!!listState.near}">📍 ${tr('Κοντά μου')}</button>
+            <button type="button" data-pace aria-pressed="${!!listState.pace}">${listState.pace ? esc(PACE_SHORT[listState.pace]) : tr('Ρυθμός')} ▾</button>
+            <button type="button" data-distance aria-pressed="${!!listState.distance}">${listState.distance ? esc(DISTANCE[listState.distance]) : tr('Απόσταση')} ▾</button>
+        </div>
+        <p class="muted small" id="near-out" role="status"></p>` : ''}
+        <ul class="cards cards--days" id="list" style="margin-top:0.6rem"></ul>
         <p class="error" id="err" role="alert"></p>
         <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερες')}</button></div>`;
     back();
@@ -82,6 +143,22 @@ export async function viewEvents() {
         listState.scope = b.dataset.scope;
         viewEvents();
     }));
+    app.querySelectorAll('[data-when]').forEach((b) => b.addEventListener('click', () => { listState.when = b.dataset.when; viewEvents(); }));
+    app.querySelector('[data-pace]')?.addEventListener('click', () =>
+        pickSheet(tr('Ρυθμός'), PACE_SHORT, listState.pace, (v) => { listState.pace = v; viewEvents(); }));
+    app.querySelector('[data-distance]')?.addEventListener('click', () =>
+        pickSheet(tr('Απόσταση'), DISTANCE, listState.distance, (v) => { listState.distance = v; viewEvents(); }));
+    app.querySelector('[data-near]')?.addEventListener('click', async () => {
+        if (listState.near) { listState.near = ''; return viewEvents(); }
+        const out = app.querySelector('#near-out');
+        out.textContent = tr('Βρίσκω τη θέση σου…');
+        try {
+            listState.near = await roughPosition();
+            if (isCurrent('events')) viewEvents();
+        } catch {
+            if (isCurrent('events')) out.textContent = tr('Δεν βρέθηκε η θέση σου. Δοκίμασε ξανά έξω ή διάλεξε πόλη.');
+        }
+    });
     const city = app.querySelector('#city');
     if (city) {
         await loadCityOptions(city, listState.city || null);
@@ -89,32 +166,66 @@ export async function viewEvents() {
     }
     const list = app.querySelector('#list');
     const more = app.querySelector('[data-more]');
-    let cursor = null;
+    let cursor = null, lastDay = '', busy = false;
     const empty = {
-        upcoming: tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις. Φτιάξε εσύ μία!'),
+        upcoming: filtered ? tr('Καμία ομαδική βόλτα με αυτά τα φίλτρα.')
+            : tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις. Φτιάξε εσύ μία!'),
         mine: tr('Δεν έχεις κάποια ομαδική βόλτα μπροστά σου.'),
         past: tr('Δεν έχεις πάει ακόμη σε ομαδική βόλτα.'),
     }[listState.scope];
+    const query = () => {
+        const q = new URLSearchParams({ scope: listState.scope, limit: '20' });
+        if (up) {
+            if (listState.city) q.set('city_id', listState.city);
+            const w = window_(listState.when);
+            if (w) { q.set('from', w[0].toISOString()); q.set('to', w[1].toISOString()); }
+            for (const k of ['pace', 'distance', 'near']) if (listState[k]) q.set(k, listState[k]);
+        }
+        if (cursor) q.set('cursor', cursor);
+        return '/walk-events?' + q;
+    };
     const page = async () => {
-        more.disabled = true;
+        if (busy) return;
+        busy = more.disabled = true;
         try {
-            const q = `/walk-events?scope=${listState.scope}&limit=20${listState.scope === 'upcoming' && listState.city ? '&city_id=' + listState.city : ''}`;
-            const r = await api(q + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            const r = await api(query());
             if (!isCurrent('events')) return;
             const fresh = document.createElement('ul');
-            fresh.innerHTML = r.data.map(eventCard).join('');
+            // Upcoming walks come under a heading for each day; the others stay one list.
+            fresh.innerHTML = r.data.map((e) => {
+                const day = up ? dayTitle(e.starts_at) : '';
+                const head = day && day !== lastDay ? `<li class="day-head">${esc(day)}</li>` : '';
+                lastDay = day || lastDay;
+                return head + eventCard(e);
+            }).join('');
             bindEventCards(fresh);
             list.append(...fresh.children);
             cursor = r.meta?.next_cursor || null;
             more.parentElement.hidden = !cursor;
-            if (!list.children.length) list.outerHTML = `<p class="muted" style="margin-top:1rem">${empty}</p>`;
+            if (!list.children.length) {
+                list.outerHTML = `<p class="muted" style="margin-top:1rem">${empty}</p>
+                    ${filtered ? `<div class="row"><button class="button button--quiet" type="button" data-clear>${tr('Καθάρισε τα φίλτρα')}</button></div>` : ''}`;
+                app.querySelector('[data-clear]')?.addEventListener('click', () => {
+                    Object.assign(listState, { when: '', pace: '', distance: '', near: '' });
+                    viewEvents();
+                });
+            }
         } catch (e) {
             if (isCurrent('events')) app.querySelector('#err').textContent = e.message;
         } finally {
-            more.disabled = false;
+            busy = more.disabled = false;
         }
     };
     more.addEventListener('click', page);
+    // The next page loads on its own as the button nears the screen; the button stays for anyone who wants it.
+    if ('IntersectionObserver' in window) {
+        const seen = new IntersectionObserver((entries) => {
+            if (!isCurrent('events')) return seen.disconnect();
+            if (entries.some((x) => x.isIntersecting) && cursor) page();
+        }, { rootMargin: '400px' });
+        seen.observe(more.parentElement);
+        onLeave(() => seen.disconnect());
+    }
     page();
 }
 

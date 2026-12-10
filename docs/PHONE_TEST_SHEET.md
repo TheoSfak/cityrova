@@ -154,6 +154,9 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M37 | Walk 300 m, ride a bus or car for 2+ minutes, walk 300 m, finish. | The result says "… km were not counted"; distance and time are the walking only; the route has no line along the ride. | ☐ | ☐ | |
 | M38 | First walk on a fresh install: allow "Physical activity" (Android) / "Motion & Fitness" (iPhone). | The walk records as usual; declining also records as usual. | ☐ | ☐ | |
 | M39 | Buddy's live card → "🙋 I'm coming too" → in the chat each side taps a quick line. | The walker sees "Bring me a coffee!" etc., the buddy "OK, on my way!" etc.; one tap sends it with a push to the other. | ☐ | ☐ | |
+| M40 | Map tab: tap Me, Fog, City, Curated; tap ✏️ and "📍 Friends" on the map. | One row of tabs; Fog opens under the same header; ✏️ opens Routes, the pill Friends; with a friend sharing, the pill is pink with the count. | ☐ | ☐ | |
+| M41 | Group walks → Upcoming: tap Today, Weekend, 7 days; Pace and Distance; "📍 Near me". | Walks come under a heading for each day that stays at the top; filters combine; no match shows "Clear the filters". | ☐ | ☐ | |
+| M42 | Scroll to the end of a long list of group walks or Walking Clubs; on Clubs switch Popular / New. | More load on their own, with no repeats; Popular puts the most members first. | ☐ | ☐ | |
 
 ## H. Account and stability
 

@@ -306,6 +306,47 @@ T::test('walk events: upcoming list order and cursor, mine and past', function (
     check_same([[], null], EventService::list(0, ['scope' => 'mine']), 'anonymous has no "mine"');
 });
 
+T::test('walk events: upcoming filters by time window, pace, distance and near; clubs sort by members', function () {
+    $org = make_user('gforg');
+    $viewer = make_user('gfv');
+    // Far in the future and far from anything else, so other walks in the database stay out.
+    $day = time() + 80 * 86400;
+    $at = static fn (int $h) => gmdate('Y-m-d\TH:i:s\Z', $day + $h * 3600);
+    $here = ['meeting_lat' => 35.512, 'meeting_lng' => 24.018]; // Chania
+    $a = EventService::create($org, gw_input($here + ['starts_at' => $at(1), 'pace' => 'relaxed', 'expected_distance_meters' => 3000]))['id'];
+    $b = EventService::create($org, gw_input($here + ['starts_at' => $at(5), 'pace' => 'brisk', 'expected_distance_meters' => 8000]))['id'];
+    $c = EventService::create($org, gw_input(['meeting_lat' => 35.339, 'meeting_lng' => 25.1335, 'starts_at' => $at(30), 'pace' => 'brisk', 'expected_distance_meters' => 14000]))['id'];
+    $ours = static fn (array $q) => array_values(array_intersect(
+        array_column(EventService::list($viewer, $q + ['limit' => 50, 'from' => $at(0), 'to' => $at(48)])[0], 'id'), [$a, $b, $c]));
+
+    check_same([$a, $b, $c], $ours([]), 'the window holds all three, soonest first');
+    check_same([$a, $b], $ours(['to' => $at(24)]), 'to: the first day only');
+    check_same([$c], $ours(['from' => $at(24)]), 'from: the second day only');
+    check_same([$b, $c], $ours(['pace' => 'brisk']), 'pace');
+    check_same([$a], $ours(['distance' => 'short']), 'short: under 5 km');
+    check_same([$b], $ours(['distance' => 'medium']), 'medium: 5 to 10 km');
+    check_same([$c], $ours(['distance' => 'long']), 'long: over 10 km');
+    check_same([$a, $b], $ours(['near' => '35.52,24.03']), 'near: within 5 km of Chania');
+    check_same([$c], $ours(['near' => '35.34,25.13']), 'near: Heraklion');
+    check_same([$a, $b, $c], $ours(['pace' => 'fast', 'distance' => 'huge', 'near' => 'x,y', 'from' => 'soon']), 'bad values are ignored');
+
+    $name = 'E2E Sort ' . bin2hex(random_bytes(2));
+    $ids = [];
+    foreach ([2, 5, 3] as $n) {
+        $club = ClubService::create($org, ['name' => "{$name} {$n}", 'city_id' => 1]);
+        Database::execute('UPDATE walking_clubs SET member_count = :n WHERE id = :id', ['n' => 1000 + $n, 'id' => $club['id']]);
+        $ids[$n] = $club['id'];
+    }
+    $seen = [];
+    $cursor = null;
+    do {
+        [$page, $cursor] = ClubService::list($viewer, ['q' => $name, 'sort' => 'popular', 'limit' => 2, 'cursor' => $cursor]);
+        array_push($seen, ...array_column($page, 'id'));
+    } while ($cursor !== null && count($seen) < 10);
+    check_same([$ids[5], $ids[3], $ids[2]], $seen, 'popular: most members first, across pages');
+    check_same([$ids[3], $ids[5], $ids[2]], array_column(ClubService::list($viewer, ['q' => $name])[0], 'id'), 'default: newest first');
+});
+
 T::test('event chat: participants only, smart polling, unread counts, delete, read-only after 48 h', function () {
     $org = make_user('gcorg');
     $a = make_user('gca');

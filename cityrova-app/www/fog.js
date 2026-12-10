@@ -4,7 +4,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr, intl } from './i18n.js';
-import { app, api, esc, show, goBack, isCurrent, leafletMap, cityName } from './app.js';
+import { app, api, esc, show, isCurrent, leafletMap, cityName, mapHeader, bindMapHeader } from './app.js';
 import { sheet } from './social.js';
 import { rankingSheet } from './leaderboard.js';
 import { cardSheet, kindOf } from './places.js';
@@ -16,7 +16,6 @@ export function showOnFog(card, slug) {
     show('fog', slug || undefined);
 }
 
-const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${Math.min(100, pct)}%"></i></span>`;
 const pctText = (n) => Number(n || 0).toLocaleString(intl, { maximumFractionDigits: 1 }) + '%';
 /** The whole world: the fog's outer ring, with the walked cells cut out of it. */
@@ -63,11 +62,11 @@ function districtSheet(d, turf, onRank) {
 }
 
 export async function viewFog(slug) {
-    app.innerHTML = `${backButton}<h1>${tr('Εξερεύνηση')}</h1>
-        <div id="fog-head"><p class="muted">${tr('Φόρτωση…')}</p></div>
+    app.innerHTML = `${mapHeader('fog')}
+        <div id="fog-head" style="margin-top:0.9rem"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <div class="lmap-wrap"><div id="lmap" class="lmap lmap--fog"></div></div>
         <div id="fog-body"></div>`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('map'));
+    bindMapHeader('fog');
     let d;
     try {
         d = (await api('/explore' + (slug ? '?city=' + encodeURIComponent(slug) : ''))).data;

@@ -36,9 +36,9 @@ export function bindClubCards(root) {
 
 // ====================================================================== list
 
-const listState = { mine: false, city: '', q: '' };
+const listState = { mine: false, city: '', q: '', sort: 'popular' };
 
-/** Walking Clubs: all of them or mine, by city, or searched by name. */
+/** Walking Clubs: all of them (the most members or the newest first) or mine, by city, or searched by name. */
 export async function viewClubs() {
     app.innerHTML = `${backButton}
         <h1>Walking Clubs</h1>
@@ -49,7 +49,11 @@ export async function viewClubs() {
         </div>
         ${listState.mine ? '' : `<label class="search" style="margin-top:0.8rem"><span class="visually-hidden">${tr('Αναζήτηση club')}</span>
             <input type="search" id="q" placeholder="${tr('Αναζήτηση με όνομα')}" autocomplete="off" value="${esc(listState.q)}"></label>
-        <label style="margin-top:0.6rem">${tr('Πόλη')} <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>`}
+        <label style="margin-top:0.6rem">${tr('Πόλη')} <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>
+        <div class="chips" role="group" aria-label="${esc(tr('Σειρά'))}">
+            ${[['popular', tr('Δημοφιλή')], ['new', tr('Νέα')]].map(([k, t]) =>
+                `<button type="button" data-sort="${k}" aria-pressed="${k === listState.sort}">${t}</button>`).join('')}
+        </div>`}
         <ul class="cards" id="list" style="margin-top:1rem"></ul>
         <p class="error" id="err" role="alert"></p>
         <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερα')}</button></div>`;
@@ -60,13 +64,14 @@ export async function viewClubs() {
     const more = app.querySelector('[data-more]');
     let cursor = null;
     let run = 0;
+    let busy = false;
     const page = async (fresh) => {
         const ticket = fresh ? ++run : run;
-        if (fresh) { cursor = null; list.innerHTML = ''; }
-        more.disabled = true;
+        if (fresh) { cursor = null; list.innerHTML = ''; } else if (busy) return;
+        busy = more.disabled = true;
         try {
             const q = listState.mine ? '/clubs?mine=1&limit=20'
-                : `/clubs?limit=20${listState.city ? '&city_id=' + listState.city : ''}${listState.q.length >= 2 ? '&q=' + encodeURIComponent(listState.q) : ''}`;
+                : `/clubs?limit=20&sort=${listState.sort}${listState.city ? '&city_id=' + listState.city : ''}${listState.q.length >= 2 ? '&q=' + encodeURIComponent(listState.q) : ''}`;
             const r = await api(q + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
             if (!isCurrent('clubs') || ticket !== run) return;
             const ul = document.createElement('ul');
@@ -80,10 +85,25 @@ export async function viewClubs() {
         } catch (e) {
             if (isCurrent('clubs')) app.querySelector('#err').textContent = e.message;
         } finally {
-            more.disabled = false;
+            if (ticket === run) busy = more.disabled = false;
         }
     };
     more.addEventListener('click', () => page(false));
+    app.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+        if (listState.sort === b.dataset.sort) return;
+        listState.sort = b.dataset.sort;
+        app.querySelectorAll('[data-sort]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        page(true);
+    }));
+    // The next page loads on its own as the end of the list comes near.
+    if ('IntersectionObserver' in window) {
+        const seen = new IntersectionObserver((entries) => {
+            if (!isCurrent('clubs')) return seen.disconnect();
+            if (entries.some((x) => x.isIntersecting) && cursor) page(false);
+        }, { rootMargin: '400px' });
+        seen.observe(more.parentElement);
+        onLeave(() => seen.disconnect());
+    }
     const city = app.querySelector('#city');
     if (city) {
         await loadCityOptions(city, listState.city || null);

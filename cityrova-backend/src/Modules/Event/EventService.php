@@ -503,6 +503,7 @@ final class EventService
                 $where[] = 'e.club_id = :club';
                 $params['club'] = (int) $query['club_id'];
             }
+            self::listFilters($query, $where, $params);
         } else {
             if (!$viewerId) {
                 return [[], null];
@@ -531,6 +532,40 @@ final class EventService
         $rows = array_slice($rows, 0, $limit);
         $next = $hasMore && $rows ? self::encodeCursor(end($rows)['starts_at'], (int) end($rows)['id']) : null;
         return [self::hydrate($rows, $viewerId, false), $next];
+    }
+
+    /** Radius of "near me", in km. */
+    public const NEAR_KM = 5.0;
+
+    /**
+     * The upcoming list's filters: a start window (from/to, ISO 8601), pace, distance (short under 5 km,
+     * medium 5 to 10, long over 10) and near (lat,lng). "Near" compares against the meeting point rounded to
+     * about a kilometre, so moving the centre around cannot find the exact point, which only people going see.
+     */
+    public static function listFilters(array $query, array &$where, array &$params): void
+    {
+        foreach (['from' => '>=', 'to' => '<'] as $key => $op) {
+            $t = is_string($query[$key] ?? null) ? strtotime($query[$key]) : false;
+            if ($t !== false && $t > 0) {
+                $where[] = "e.starts_at {$op} :{$key}";
+                $params[$key] = gmdate('Y-m-d H:i:s', $t);
+            }
+        }
+        if (in_array($query['pace'] ?? null, ['relaxed', 'moderate', 'brisk'], true)) {
+            $where[] = 'e.pace = :pace';
+            $params['pace'] = $query['pace'];
+        }
+        $range = ['short' => [0, 5000], 'medium' => [5000, 10001], 'long' => [10001, 1000000]][$query['distance'] ?? ''] ?? null;
+        if ($range) {
+            $where[] = 'e.expected_distance_meters >= :dmin AND e.expected_distance_meters < :dmax';
+            $params += ['dmin' => $range[0], 'dmax' => $range[1]];
+        }
+        if (is_string($query['near'] ?? null) && preg_match('/^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/', $query['near'], $m)
+            && abs((float) $m[1]) <= 90 && abs((float) $m[2]) <= 180) {
+            $where[] = '(6371 * 2 * ASIN(SQRT(POW(SIN(RADIANS(ROUND(e.meeting_lat, 2) - :nlat) / 2), 2)
+                + COS(RADIANS(:nlat2)) * COS(RADIANS(ROUND(e.meeting_lat, 2))) * POW(SIN(RADIANS(ROUND(e.meeting_lng, 2) - :nlng) / 2), 2)))) <= :nkm';
+            $params += ['nlat' => (float) $m[1], 'nlat2' => (float) $m[1], 'nlng' => (float) $m[2], 'nkm' => self::NEAR_KM];
+        }
     }
 
     /** Short card for feeds and posts (only for events the viewer can see). @return array<int, array> */

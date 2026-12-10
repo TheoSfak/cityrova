@@ -133,7 +133,7 @@ $support = config('app.support_email');
             <div class="faq">
             <details>
                 <summary>How do I draw a route?</summary>
-                <p>On the Map, tap “Routes”, then “Draw a route”. Tap the points on the map you want to pass through. You see the distance and how long it will take.</p>
+                <p>On the Map, tap ✏️ at the top right of the map, then “Draw a route”. Tap the points on the map you want to pass through. You see the distance and how long it will take.</p>
             </details>
             <details>
                 <summary>What does “Walk it” do?</summary>

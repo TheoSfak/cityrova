@@ -1252,3 +1252,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .qline { flex: none; padding: 0.45rem 0.8rem; border: 1px solid rgba(20, 50, 74, 0.12); border-radius: 999px; background: var(--paper, #fff);
     font: inherit; font-size: 0.85rem; color: inherit; white-space: nowrap; cursor: pointer; }
 .qline:disabled { opacity: 0.5; }
+
+/* Map tab: four tabs in one row, the friends pill and the routes button on the map. */
+.segments--4 { grid-template-columns: repeat(4, 1fr); }
+.segments--4 button { font-size: 0.8rem; padding-inline: 0.15rem; }
+.map-friends { position: absolute; z-index: 500; top: 0.6rem; left: 0.6rem; font: inherit; font-size: 0.8rem; font-weight: 600; border: 0; border-radius: 999px; padding: 0.4rem 0.8rem; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.map-friends--live { background: var(--bougainvillea); color: #fff; }
+.map-fab { position: absolute; z-index: 500; top: 0.6rem; right: 0.6rem; width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%; font-size: 1.15rem; background: var(--paper); box-shadow: var(--shadow); }
+
+/* Lists with filters: chips that wrap in a sheet, and a heading for each day that stays at the top. */
+.chips--wrap { flex-wrap: wrap; overflow: visible; }
+.cards--days .day-head { position: sticky; top: var(--safe-top); z-index: 2; margin: 0.6rem -0.2rem 0; padding: 0.45rem 0.2rem; background: var(--chalk); font-weight: 700; font-size: 0.9rem; color: var(--ink-soft); }
+.cards--days .day-head:first-child { margin-top: 0; }

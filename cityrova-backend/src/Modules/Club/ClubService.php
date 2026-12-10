@@ -137,8 +137,17 @@ final class ClubService
     public static function list(int $viewerId, array $query): array
     {
         $limit = Cursor::limit($query['limit'] ?? null, 20, 50);
-        $where = ['c.status = \'active\'', 'c.id < :cursor'];
-        $params = ['cursor' => Cursor::decode($query['cursor'] ?? null)];
+        // "popular": most members first; otherwise the newest first.
+        $popular = ($query['sort'] ?? null) === 'popular';
+        $where = ['c.status = \'active\''];
+        $params = [];
+        if (!$popular) {
+            $where[] = 'c.id < :cursor';
+            $params['cursor'] = Cursor::decode($query['cursor'] ?? null);
+        } elseif ($pc = self::popularCursor($query['cursor'] ?? null)) {
+            $where[] = '(c.member_count < :pc OR (c.member_count = :pc2 AND c.id < :pi))';
+            $params += ['pc' => $pc[0], 'pc2' => $pc[0], 'pi' => $pc[1]];
+        }
         if (!empty($query['city_id']) && ctype_digit((string) $query['city_id'])) {
             $where[] = 'c.city_id = :city';
             $params['city'] = (int) $query['city_id'];
@@ -152,11 +161,29 @@ final class ClubService
             $params['me'] = $viewerId;
         }
         $rows = Database::fetchAll(
-            'SELECT c.* FROM walking_clubs c WHERE ' . implode(' AND ', $where) . ' ORDER BY c.id DESC LIMIT ' . ($limit + 1),
+            'SELECT c.* FROM walking_clubs c WHERE ' . implode(' AND ', $where)
+            . ($popular ? ' ORDER BY c.member_count DESC, c.id DESC' : ' ORDER BY c.id DESC') . ' LIMIT ' . ($limit + 1),
             $params
         );
-        [$rows, $next] = Cursor::page($rows, $limit);
+        if (!$popular) {
+            [$rows, $next] = Cursor::page($rows, $limit);
+        } else {
+            $more = count($rows) > $limit;
+            $rows = array_slice($rows, 0, $limit);
+            $last = end($rows);
+            $next = $more && $last ? rtrim(strtr(base64_encode('p:' . (int) $last['member_count'] . ':' . (int) $last['id']), '+/', '-_'), '=') : null;
+        }
         return [array_map(static fn ($c) => self::toApi($c, $viewerId), $rows), $next];
+    }
+
+    /** @return null|array{0:int,1:int} the member count and id of the last club on the page before */
+    private static function popularCursor(mixed $cursor): ?array
+    {
+        if (!is_string($cursor) || $cursor === '' || strlen($cursor) > 40) {
+            return null;
+        }
+        $raw = base64_decode(strtr($cursor, '-_', '+/'), true);
+        return $raw !== false && preg_match('/^p:(\d{1,10}):(\d{1,19})$/', $raw, $m) ? [(int) $m[1], (int) $m[2]] : null;
     }
 
     public static function show(int $viewerId, int $clubId): array

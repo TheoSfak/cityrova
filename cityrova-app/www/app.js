@@ -1870,24 +1870,58 @@ function fitTo(map, bounds, center) {
     else map.setView([35.3387, 25.1442], 13);
 }
 
+/** The Map tab's header: one row of tabs, the fog being one of them. */
+export function mapHeader(active) {
+    return `<h1>${tr('Χάρτης')}</h1>
+        <div class="segments segments--4" role="tablist">
+            ${[['me', tr('Εγώ')], ['fog', tr('Ομίχλη')], ['city', tr('Πόλη')], ['curated', tr('Επιλεγμένες')]].map(([k, t]) =>
+                `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === active}">${t}</button>`).join('')}
+        </div>`;
+}
+
+/** Wires the header's tabs, and puts the friends pill and the routes button on the map. */
+export function bindMapHeader(view) {
+    app.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => {
+        if (b.getAttribute('aria-selected') === 'true') return;
+        if (b.dataset.seg === 'fog') return show('fog');
+        mapState.seg = b.dataset.seg;
+        show('map');
+    }));
+    const wrap = app.querySelector('.lmap-wrap');
+    if (!wrap) return;
+    wrap.insertAdjacentHTML('beforeend', `
+        <button type="button" class="map-friends" data-friends>📍 ${tr('Φίλοι')}</button>
+        <button type="button" class="map-fab" data-plans aria-label="${esc(tr('Διαδρομές'))}" title="${esc(tr('Διαδρομές'))}">✏️</button>`);
+    wrap.querySelector('[data-friends]').addEventListener('click', () => show('friends'));
+    wrap.querySelector('[data-plans]').addEventListener('click', () => show('plans'));
+    friendsOnMap().then((n) => {
+        const pill = isCurrent(view) && wrap.querySelector('[data-friends]');
+        if (!pill || !n) return;
+        pill.classList.add('map-friends--live');
+        pill.textContent = '📍 ' + (n === 1 ? tr('1 φίλος στον χάρτη') : tr('{n} φίλοι στον χάρτη', { n }));
+    });
+}
+
+/** How many friends show you where they are or share a walk with you right now (cached for a minute). */
+let friendsCount = { at: 0, n: 0 };
+async function friendsOnMap() {
+    if (Date.now() - friendsCount.at < 60000) return friendsCount.n;
+    const [shared, walks] = await Promise.all([
+        api('/shared-locations').then((r) => r.data || []).catch(() => []),
+        api('/live-locations').then((r) => r.data || []).catch(() => []),
+    ]);
+    const ids = new Set([...shared.map((p) => p.user?.id), ...walks.map((w) => w.walker?.id)].filter(Boolean));
+    friendsCount = { at: Date.now(), n: ids.size };
+    return ids.size;
+}
+
 async function viewMap() {
     const seg = mapState.seg;
-    app.innerHTML = `
-        <div class="title-row"><h1>${tr('Χάρτης')}</h1>
-            <span class="chip-row"><button type="button" class="chip-button" data-fog>🌫️ ${tr('Ομίχλη')}</button>
-            <button type="button" class="chip-button" data-plans>✏️ ${tr('Διαδρομές')}</button>
-            <button type="button" class="chip-button" data-friends>📍 ${tr('Φίλοι')}</button></span></div>
-        <div class="segments" role="tablist">
-            ${[['me', tr('Οι περιοχές μου')], ['city', tr('Η πόλη')], ['curated', tr('Επιλεγμένες')]].map(([k, t]) =>
-                `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === seg}">${t}</button>`).join('')}
-        </div>
+    app.innerHTML = `${mapHeader(seg)}
         <div id="map-tools"></div>
         <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
         <div id="map-body"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
-    app.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => { mapState.seg = b.dataset.seg; show('map'); }));
-    app.querySelector('[data-friends]').addEventListener('click', () => show('friends'));
-    app.querySelector('[data-plans]').addEventListener('click', () => show('plans'));
-    app.querySelector('[data-fog]').addEventListener('click', () => show('fog'));
+    bindMapHeader('map');
     try {
         if (seg !== 'me') {
             cities ??= (await api('/cities')).data;
