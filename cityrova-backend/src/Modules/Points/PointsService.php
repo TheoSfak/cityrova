@@ -30,6 +30,8 @@ use Cityrova\Support\Cursor;
  *  - bingo_card:      the whole bingo card, once a week; 50, 50 a day.
  *  - explore_new:     a walk that cleared at least 25 cells of fog the person had never walked; 5, 20 a day.
  *  - turf_month:      a neighbourhood held when its month ended, once per neighbourhood and month; 20, 100 a day.
+ *  - place_card:      a place card unlocked by a walk, once per place; 3, 30 a day.
+ *  - place_card_rare: a rare place card (one with a Wikipedia article) unlocked by a walk, once per place; 10, 50 a day.
  */
 final class PointsService
 {
@@ -47,6 +49,8 @@ final class PointsService
         'bingo_card' => [50, 50],
         'explore_new' => [5, 20],
         'turf_month' => [20, 100],
+        'place_card' => [3, 30],
+        'place_card_rare' => [10, 50],
     ];
 
     /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */

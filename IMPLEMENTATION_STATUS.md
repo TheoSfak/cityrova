@@ -2936,3 +2936,18 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **Checks:**
   - `FogTest` (5): neighbourhoods and names (stubbed Overpass), the fog and points, turf (ranking only, pseudonym, masked path, minimum, ties, notices, a deleted walk, leaving the ranking), closing a month once, achievements, export and deletion, HTTP.
   - `AchievementsTest` counts 49. Phone test sheet rows M24–M27.
+
+## After launch: place cards ✅ (server tested; app checked on the emulator; not yet on a real phone)
+- **Places** (`PlaceService`, `PlaceController`, migration 0029, jobs `places.fetch` and `places.stories`):
+  - A city's landmarks from OpenStreetMap, fetched once after its neighbourhoods are named (one Overpass call with only the neighbourhoods' box): castles and walls, ancient sites, museums, lighthouses, viewpoints, monuments (not plaques), squares, fountains, churches, parks, galleries, sights, other historic places (not roadside shrines or boundary stones), public art. Only inside the neighbourhoods, one card per place (same name within 200 m is one), at most 250 a city, rare and important kinds first.
+  - Rare cards have a Greek or English Wikipedia article; its summary, cut at a sentence within 700 characters, is the story, with a link to the article (`WIKIPEDIA_SUMMARY_URL`, empty: no stories).
+- **Unlocking:**
+  - After each processed walk: a place unlocks when one of the walk's cells has its centre within 100 m of it. Every cell counts, privacy zones too: the album is private, like the fog. A card stays once unlocked.
+  - A new card pays `place_card` (3, 30 a day) or `place_card_rare` (10, 50 a day) and one `place_cards` notice per walk; the push names no place.
+  - When a city's places arrive, everyone's earlier walks there fill their albums quietly, without points.
+- **Album** (owner only): `GET /places?city=` (cards by neighbourhood, locked ones with kind and place but no name, counts, rare counts), `GET /places/{id}` (an unlocked card's story in the person's language, else the other one, its source and the walk). The fog map (`GET /explore`) carries every card as a pin: a sign when unlocked, ❔ when not.
+- **Achievements:** four in a "cards" group (53 in all): 10 and 50 cards, 5 rare cards, every card of a neighbourhood (at least 3). Only these show to others, like any achievement.
+- **Bingo:** a "2 place cards" square joins the exploring pool from the week of 14 December 2026, so cards already dealt stay the same (tasks can now name their first week).
+- **App:** `places.js` (the album with filters, each card's sheet with its story, "Show me where" on the fog map), card pins on the fog map and a link from it, Profile and Discover menus, notifications and points history open the card.
+- **Help and privacy:** "What are place cards?" (el/en); a privacy policy bullet, including the OpenStreetMap and Wikipedia calls.
+- **Checks:** `PlacesTest` (5): kinds and filtering with stubbed Overpass and Wikipedia, earlier walks without points, unlocking with points and one notice once, reach, the album and its languages, 404, sets and achievements, the fog pins, export and deletion, the bingo square's first week, HTTP. `AchievementsTest` counts 53. Phone test sheet rows M28–M31.

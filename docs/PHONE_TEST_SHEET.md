@@ -142,6 +142,10 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M25 | Phone 1: record a new walk of at least 1 km through streets never walked before. When it is processed, open Fog again. | The new streets are clear; "+N new this month" grew; Achievements → points history shows "New streets cleared of fog +5" (for 25+ new hexagons). | ☐ | ☐ | |
 | M26 | Phone 1 in the city ranking (Discover → ranking → join with a pseudonym), phone 2 not. Phone 1 walks about 1 km inside one neighbourhood. | Phone 1 gets "You took the neighbourhood …! 👑"; that neighbourhood turns pink with 👑 on the map and is first in the list. Phone 2 sees phone 1 only by its pseudonym and score, never the name. | ☐ | ☐ | |
 | M27 | Phone 2 joins the ranking and walks more than phone 1 in the same neighbourhood that month. | Phone 2 takes it; phone 1 gets one "Someone took … from you" (at most one a day). Tapping it opens Fog. | ☐ | ☐ | |
+| M28 | Phone 1 (city with places loaded): Discover → 🃏 Place cards. | The album lists the city's cards by neighbourhood, locked ones striped with "?" and their kind; "x / y cards in {city}", "★ n of m rare". The filters work. | ☐ | ☐ | |
+| M29 | Tap a locked card → "Show me where". | The fog map opens zoomed in on a ❔ pin at that place. | ☐ | ☐ | |
+| M30 | Walk past a sight (within ~100 m), finish the walk. | One "You unlocked the card …!" notification (the push names no place); the card shows its sign and name, and a rare one its story with "From Wikipedia ↗". Points history: "New place card +3" (rare +10). | ☐ | ☐ | |
+| M31 | From 14 December: open the bingo when the card has "2 place cards". | The square fills after two new cards that week; "Go" opens the album. | ☐ | ☐ | |
 
 ## H. Account and stability
 

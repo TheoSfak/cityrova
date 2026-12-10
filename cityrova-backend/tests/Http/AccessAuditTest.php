@@ -78,6 +78,7 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
     'DELETE /api/v1/squads/{id}/membership' => "removes only the caller's own squad row (a no-op for anyone else)",
+    'GET /api/v1/places/{id}' => "a public OpenStreetMap landmark with only the caller's own unlock state (PlacesTest)",
     'DELETE /api/v1/planned-route-attempts/{id}' => "deletes only the caller's own time (404 for anyone else's)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
     'GET /media/{id}/{variant}' => 'HMAC-signed, expiring URL (tampering tested in SocialApiTest)',

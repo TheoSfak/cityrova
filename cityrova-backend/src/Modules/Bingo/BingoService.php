@@ -29,7 +29,10 @@ use Cityrova\Modules\Social\UserCards;
 final class BingoService
 {
     public const CENTER = 'walk_1';
-    /** code => [category, goal]. Distances in metres. Codes are stored nowhere but the app's texts: keep them. */
+    /**
+     * code => [category, goal, first week]. Distances in metres. Codes are stored nowhere but the app's texts:
+     * keep them. A task added later names the first Monday it can appear, so cards already dealt stay the same.
+     */
     public const TASKS = [
         'walks_3' => ['walk', 3],
         'km_10' => ['walk', 10000],
@@ -50,6 +53,7 @@ final class BingoService
         'route' => ['explore', 1],
         'plan' => ['explore', 1],
         'tour_stop' => ['explore', 1],
+        'cards_2' => ['explore', 2, '2026-12-14'],
     ];
     public const PICK = ['walk' => 3, 'social' => 3, 'explore' => 2];
     /** The eight lines of a 3×3 card, by square (0 1 2 / 3 4 5 / 6 7 8). */
@@ -63,7 +67,7 @@ final class BingoService
     {
         $picked = [];
         foreach (self::PICK as $category => $n) {
-            $codes = array_keys(array_filter(self::TASKS, static fn ($t) => $t[0] === $category));
+            $codes = array_keys(array_filter(self::TASKS, static fn ($t) => $t[0] === $category && ($t[2] ?? '') <= $week));
             usort($codes, static fn ($a, $b) => strcmp(md5("cityrova-bingo:{$week}:{$a}"), md5("cityrova-bingo:{$week}:{$b}")));
             $picked = array_merge($picked, array_slice($codes, 0, $n));
         }
@@ -251,6 +255,8 @@ final class BingoService
                 'route' => $count('SELECT COUNT(*) FROM planned_route_attempts WHERE user_id = :u AND walked_at >= :a AND walked_at < :b'),
                 'plan' => $count('SELECT COUNT(*) FROM planned_routes WHERE user_id = :u AND created_at >= :a AND created_at < :b'),
                 'tour_stop' => $count('SELECT COUNT(*) FROM tour_stop_unlocks WHERE user_id = :u AND unlocked_at >= :a AND unlocked_at < :b'),
+                // Place cards a walk unlocked this week (not those added from walks made before a city's places came).
+                'cards_2' => $count('SELECT COUNT(*) FROM user_place_cards WHERE user_id = :u AND session_id IS NOT NULL AND unlocked_at >= :a AND unlocked_at < :b'),
                 default => 0,
             };
         }

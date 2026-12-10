@@ -36,4 +36,6 @@ return [
     // Neighbourhood names for fog of war and turf: OpenStreetMap's place labels from the Overpass API, asked
     // once per city with only the city's box. Empty (OVERPASS_URL=) keeps the names by direction from the centre.
     'overpass_url' => (string) env('OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
+    // Place cards' stories: a Wikipedia article's summary ({lang} el or en, {title} encoded). Empty: no stories.
+    'wikipedia_summary_url' => (string) env('WIKIPEDIA_SUMMARY_URL', 'https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}'),
 ];

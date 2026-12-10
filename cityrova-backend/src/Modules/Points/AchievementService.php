@@ -67,6 +67,10 @@ final class AchievementService
         'explore_30' => ['explored_pct', 30, 'gold', 'fog', false],
         'turf_first' => ['turf_months', 1, 'silver', 'fog', false],
         'turf_5' => ['turf_months', 5, 'gold', 'fog', false],
+        'cards_10' => ['place_cards', 10, 'bronze', 'cards', false],
+        'cards_50' => ['place_cards', 50, 'silver', 'cards', false],
+        'cards_rare_5' => ['place_cards_rare', 5, 'silver', 'cards', false],
+        'cards_set' => ['place_sets', 1, 'gold', 'cards', false],
         'first_plan' => ['plans_drawn', 1, 'bronze', 'routes', false],
         'first_route_done' => ['routes_done', 1, 'bronze', 'routes', false],
         'routes_done_5' => ['routes_done', 5, 'silver', 'routes', false],
@@ -359,6 +363,7 @@ final class AchievementService
             'ambassador' => \Cityrova\Modules\City\LeaderboardService::podiums($userId),
         ] + $timed + \Cityrova\Modules\Walk\TourService::counts($userId) + \Cityrova\Modules\Squad\SquadService::stats($userId)
             + \Cityrova\Modules\Explore\ExploreService::stats($userId)
+            + \Cityrova\Modules\Explore\PlaceService::stats($userId)
             + PointsService::counts($userId);
     }
 

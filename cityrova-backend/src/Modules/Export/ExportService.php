@@ -192,6 +192,7 @@ final class ExportService
             'squads' => \Cityrova\Modules\Squad\SquadService::export($userId),
             'bingo' => \Cityrova\Modules\Bingo\BingoService::export($userId),
             'neighbourhoods_held' => \Cityrova\Modules\Explore\ExploreService::export($userId),
+            'place_cards' => \Cityrova\Modules\Explore\PlaceService::export($userId),
             'points' => \Cityrova\Modules\Points\PointsService::export($userId),
             'achievements' => \Cityrova\Modules\Points\AchievementService::export($userId),
             'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),

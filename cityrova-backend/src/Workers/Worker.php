@@ -17,6 +17,8 @@ use Cityrova\Workers\Jobs\AccountDeleteJob;
 use Cityrova\Workers\Jobs\AccountExportJob;
 use Cityrova\Workers\Jobs\EventChatPushJob;
 use Cityrova\Workers\Jobs\ExploreNamesJob;
+use Cityrova\Workers\Jobs\PlacesFetchJob;
+use Cityrova\Workers\Jobs\PlacesStoriesJob;
 use Cityrova\Workers\Jobs\HeatmapCityJob;
 use Cityrova\Workers\Jobs\DirectMessagePushJob;
 use Cityrova\Workers\Jobs\OgRenderJob;
@@ -43,6 +45,8 @@ final class Worker
         'walk.remask' => WalkRemaskJob::class,
         'heatmap.city' => HeatmapCityJob::class,
         'explore.names' => ExploreNamesJob::class,
+        'places.fetch' => PlacesFetchJob::class,
+        'places.stories' => PlacesStoriesJob::class,
         'og.render' => OgRenderJob::class,
         'dm.push' => DirectMessagePushJob::class,
         'ping.chat_push' => PingChatPushJob::class,

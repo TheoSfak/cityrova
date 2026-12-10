@@ -254,10 +254,12 @@ final class ExploreService
             );
         }
         Database::execute('UPDATE explore_cities SET names_at = UTC_TIMESTAMP() WHERE city_id = :c', ['c' => $cityId]);
+        // With the sea and empty land gone, the city's landmarks can become place cards.
+        PlaceService::ensure($cityId);
     }
 
     /** Whether a point is inside a polygon of [lat, lng] vertices. */
-    private static function inside(float $lat, float $lng, array $polygon): bool
+    public static function inside(float $lat, float $lng, array $polygon): bool
     {
         $in = false;
         $n = count($polygon);
@@ -272,7 +274,7 @@ final class ExploreService
     }
 
     /** @return array{status:int, body:string} */
-    private static function post(string $url, string $body): array
+    public static function post(string $url, string $body): array
     {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -296,7 +298,7 @@ final class ExploreService
     // ------------------------------------------------------------------ the person's map (owner only)
 
     /** The city to show: the one asked for, else the profile's, else the latest walk's. */
-    private static function cityFor(int $userId, ?string $slug): ?array
+    public static function cityFor(int $userId, ?string $slug): ?array
     {
         if ($slug !== null && $slug !== '') {
             $city = CityService::findActiveBySlug($slug);
@@ -457,6 +459,8 @@ final class ExploreService
             'districts' => $out,
             'cells' => $cells,
             'truncated' => $truncated,
+            // Place cards on the map: unlocked ones by name, locked ones as a question mark to walk to.
+            'places' => PlaceService::pins($userId, $city),
         ];
     }
 

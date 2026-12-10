@@ -194,6 +194,11 @@ $support = config('app.support_email');
                 <p>If you are in the city ranking, you also compete for neighbourhoods: whoever walks a neighbourhood most in the month holds it (each hexagon counts once per walk, with at least 15). At the end of the month each neighbourhood you hold gives 20 points. Others see only your pseudonym and how much you walked there, never your routes, and privacy zones never count. Neighbourhood names come from OpenStreetMap.</p>
             </details>
             <details>
+                <summary>What are place cards?</summary>
+                <p>Every sight in your city, a castle, a museum, a church, a fountain, a square, is a card. Walk within about 100 metres of it and the card goes into your album with the date you unlocked it. Locked ones show as ❔ on the fog map, so you know where to go. Rare cards (★) have a Wikipedia article, and its summary is their story.</p>
+                <p>A new card gives 3 points, a rare one 10. Unlock every card of a neighbourhood and you get the “A whole neighbourhood” achievement. The album is private: others see only your achievements, if you show them. Sights come from OpenStreetMap and stories from Wikipedia.</p>
+            </details>
+            <details>
                 <summary>Can I choose which show first?</summary>
                 <p>Yes. Tap an achievement you have unlocked, then “Pin”. Up to 3 pinned achievements show first on your profile.</p>
             </details>

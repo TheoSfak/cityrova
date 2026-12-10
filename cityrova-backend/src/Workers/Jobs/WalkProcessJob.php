@@ -21,6 +21,8 @@ final class WalkProcessJob implements Job
             \Cityrova\Modules\Squad\SquadService::walkChanged((int) $session['user_id']);
             // New streets cleared from the fog, and the neighbourhoods the walk went through.
             \Cityrova\Modules\Explore\ExploreService::walkProcessed((int) $session['id']);
+            // Landmarks the walk passed join the person's album of place cards.
+            \Cityrova\Modules\Explore\PlaceService::walkProcessed((int) $session['id']);
         }
     }
 }

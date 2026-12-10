@@ -7,6 +7,14 @@ import { tr, intl } from './i18n.js';
 import { app, api, esc, show, goBack, isCurrent, leafletMap, cityName } from './app.js';
 import { sheet } from './social.js';
 import { rankingSheet } from './leaderboard.js';
+import { cardSheet, kindOf } from './places.js';
+
+/** A place card to zoom to when the fog map opens next (from a card's "Show me where"). */
+let focus = null;
+export function showOnFog(card, slug) {
+    focus = { lat: card.lat, lng: card.lng };
+    show('fog', slug || undefined);
+}
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${Math.min(100, pct)}%"></i></span>`;
@@ -79,7 +87,13 @@ export async function viewFog(slug) {
             <p class="fog-hero__pct"><strong>${pctText(d.explored.pct)}</strong> ${tr('του {city} χωρίς ομίχλη', { city: esc(city) })}</p>
             ${bar(d.explored.pct * 4)}
             <p class="muted small">${tr('{n} εξάγωνα περίπου 70 μέτρων', { n: d.explored.cells.toLocaleString(intl) })}${d.month_new_cells ? ' · ' + tr('+{n} νέα αυτόν τον μήνα', { n: d.month_new_cells }) : ''}${d.turf.held ? ' · 👑 ' + (d.turf.held === 1 ? tr('1 γειτονιά δική σου') : tr('{n} γειτονιές δικές σου', { n: d.turf.held })) : ''}</p>
-        </div>`;
+        </div>
+        ${d.places?.length ? `<button type="button" class="fog-mini" data-places style="margin-top:0.7rem">
+            <span class="fog-mini__icon" aria-hidden="true">🃏</span>
+            <span class="fog-mini__text"><strong>${tr('Κάρτες τόπων')}</strong>
+                <span class="small">${tr('{n} από {total} ξεκλειδωμένες · τα ❔ στον χάρτη περιμένουν', { n: d.places.filter((p) => p.unlocked).length, total: d.places.length })}</span></span>
+            <span aria-hidden="true">›</span></button>` : ''}`;
+    app.querySelector('[data-places]')?.addEventListener('click', () => show('places', d.city.slug));
 
     const map = await leafletMap(app.querySelector('#lmap'));
     if (!isCurrent('fog')) return;
@@ -96,7 +110,21 @@ export async function viewFog(slug) {
             icon: L.divIcon({ className: 'turf-label', html: `<span class="turf-label__in turf-label--${kind(n)}">${n.holder ? '👑 ' : ''}${esc(n.name)}</span>`, iconSize: null }),
         }).addTo(map);
     }
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [12, 12] });
+    // Place cards: unlocked ones by their sign, locked ones as a question mark to walk to.
+    for (const p of d.places || []) {
+        L.marker([p.lat, p.lng], {
+            icon: L.divIcon({
+                className: 'pin-wrap',
+                html: `<span class="ppin ${p.unlocked ? 'ppin--open' : ''} ${p.rare ? 'ppin--rare' : ''}">${p.unlocked ? kindOf(p.kind)[0] : '?'}</span>`,
+                iconSize: [30, 30], iconAnchor: [15, 15],
+            }),
+            title: p.unlocked ? p.name : kindOf(p.kind)[1],
+        }).on('click', () => cardSheet(p.id, d.city.slug)).addTo(map);
+    }
+    if (focus) {
+        map.setView([focus.lat, focus.lng], 17);
+        focus = null;
+    } else if (bounds.isValid()) map.fitBounds(bounds, { padding: [12, 12] });
     else map.setView([d.city.center.lat, d.city.center.lng], 13);
 
     const body = app.querySelector('#fog-body');
