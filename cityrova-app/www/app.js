@@ -269,12 +269,12 @@ document.documentElement.lang = locale;
 
 // ------------------------------------------------------------------ loading screen
 
-// The loading screen (index.html #boot) stays until the first screen is drawn, and at least until its opening
-// (the mark rising, the name and the tagline) has played, so it never flashes by; then it fades out.
+// The loading screen (index.html #boot) stays until the first screen is drawn, and at least 3 seconds, so the whole
+// opening (the mark rising, the name, the tagline, the company walking the hill) is seen; then it fades out.
 const boot = document.getElementById('boot');
 // Counted from when its animation started, not from page start: a slow phone loads the page late, and the opening
 // would otherwise be cut short. Without motion there is no opening to wait for.
-const BOOT_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1600;
+const BOOT_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 3000;
 let booted = false;
 const bootTagline = boot?.querySelector('.boot__tag');
 if (bootTagline) bootTagline.textContent = tr('Βόλτες με παρέα, στην πόλη σου');
