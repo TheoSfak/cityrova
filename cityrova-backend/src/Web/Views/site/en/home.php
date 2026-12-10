@@ -70,7 +70,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                 </li>
                 <li>
                     <h3>Your crew says “I’m in!”</h3>
-                    <p>Your friends answer “I’m in!” or “Maybe”, and you sort out the details in a short chat.</p>
+                    <p>Your friends answer “I’m in!” or “Maybe”, and you sort out the details in a short chat. One tap: “Bring me a coffee!”</p>
                 </li>
                 <li>
                     <h3>You walk</h3>
@@ -137,6 +137,10 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                     <p>One picture with your route, your moments and your crew, in the right size for your stories.</p>
                 </div>
                 <div>
+                    <h3>Voice coach and walk map</h3>
+                    <p>It tells you distance, time and pace as you walk, even with the screen off, while the map shows your line. Only walking counts.</p>
+                </div>
+                <div>
                     <h3>Points, achievements, challenges</h3>
                     <p>Earn points for the walking you do, alone or together, unlock achievements such as your first group walk, and take part in challenges.</p>
                 </div>
@@ -163,6 +167,10 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                 <div>
                     <h3>Discover</h3>
                     <p>The next group walks, your city’s Walking Clubs and featured routes, all in one place. You can also find friends by name or @username.</p>
+                </div>
+                <div>
+                    <h3>Play your city</h3>
+                    <p>Clear the fog from the streets you walk, collect cards for its sights, play the weekly bingo and reach a goal together in a squad.</p>
                 </div>
                 <div>
                     <h3>Take a look from here</h3>

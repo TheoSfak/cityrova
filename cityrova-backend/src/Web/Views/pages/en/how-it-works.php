@@ -57,6 +57,7 @@
                 <div class="route-step__card">
                     <h3>Ask “Up for a walk?”</h3>
                     <p>Say where and when, and the invitation goes to your buddies. They answer “I’m in!” or “Maybe”, and you sort out the details in a short chat.</p>
+                    <p>If a friend is already out walking, tap “I’m coming too” and message them. They can ask with one tap: “Bring me a coffee!”</p>
                     <p>The invitation expires on its own, so it never hangs around.</p>
                 </div>
                 <div class="route-step__media">
@@ -70,6 +71,7 @@
                     <h3>Walk and record</h3>
                     <p>Tap “Walk”, and GPS records the distance, time, pace and your route. Your buddies see that you are walking, not where you are, and can send you Live Cheers.</p>
                     <p>If you want someone to follow you home on an evening walk, you can share your live location for that walk only, with the buddies you pick.</p>
+                    <p>While you walk, the walk map shows your line and the cards around you, and the voice coach tells you how you are doing, even with the screen off. Only walking counts: stretches in a vehicle or on a bike are cut.</p>
                 </div>
                 <div class="route-step__media">
                     <figure class="phone"><?= $screen('5_walk', 'A recorded walk: the route, the distance, the time and the pace. The grey ends are seen only by you.') ?></figure>
@@ -102,6 +104,22 @@
                 <div class="route-step__media">
                     <figure class="phone"><?= $screen('2_groupwalk', 'A group walk: the time, the meeting point, the pace, the distance and the places left.') ?></figure>
                     <p class="sticker sticker--pink" aria-hidden="true">11 of 20 going</p>
+                </div>
+            </li>
+            <li class="route-step">
+                <span class="route-step__pin" aria-hidden="true"></span>
+                <div class="route-step__card">
+                    <h3>Play your city</h3>
+                    <ul class="mini-list">
+                        <li><span aria-hidden="true">🌫️</span><p><strong>The fog.</strong> Your city starts covered, and every walk clears the streets you walked. Make a neighbourhood yours for the month. This map is private.</p></li>
+                        <li><span aria-hidden="true">🃏</span><p><strong>Place cards.</strong> Every sight in your city is a card: walk near it and it goes into your album. Rare ones come with their story.</p></li>
+                        <li><span aria-hidden="true">🎯</span><p><strong>The weekly bingo.</strong> Every Monday a new 3×3 card of small missions, the same for everyone.</p></li>
+                        <li><span aria-hidden="true">🛡️</span><p><strong>Squads.</strong> A small crew with a shared weekly goal in kilometres that you reach together.</p></li>
+                    </ul>
+                </div>
+                <div class="route-step__media">
+                    <figure class="phone"><?= $screen('4_map', 'The city map in the app.') ?></figure>
+                    <p class="sticker sticker--lemon" aria-hidden="true">★ Rare card!</p>
                 </div>
             </li>
             <li class="route-step">
