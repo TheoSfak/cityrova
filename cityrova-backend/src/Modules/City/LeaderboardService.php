@@ -22,6 +22,8 @@ use Cityrova\Modules\Walk\TourService;
  *
  * At the start of each month the top 3 of every city whose ranking was published are recorded
  * (city_leaderboard_winners), which unlocks the "City ambassador" achievement.
+ *
+ * Cities against each other: CityRankingService.
  */
 final class LeaderboardService
 {
@@ -77,7 +79,8 @@ final class LeaderboardService
         $cityId ??= (int) (Database::fetchValue('SELECT city_id FROM user_profiles WHERE user_id = :u', ['u' => $userId]) ?: 0);
         $city = $cityId ? CityService::find($cityId) : null;
         if (!$city) {
-            return ['city' => null, 'ranking' => null, 'me' => self::settings($userId) + ['rank' => null, 'km' => 0.0], 'web_url' => null];
+            return ['city' => null, 'ranking' => null, 'me' => self::settings($userId) + ['rank' => null, 'km' => 0.0], 'web_url' => null,
+                'city_rank' => null, 'cities_url' => absolute_url('/explore/ranking')];
         }
         [$from, $to] = self::monthRange($city);
         $rows = self::rows((int) $city['id'], $from, $to);
@@ -102,6 +105,9 @@ final class LeaderboardService
                 'km' => round($meters / 1000, 1),
             ],
             'web_url' => absolute_url('/explore/' . $city['slug']) . '#ranking',
+            // City vs city: where the person's city stands this month (null under MIN_WALKERS walkers).
+            'city_rank' => CityRankingService::positionOf((int) $city['id']),
+            'cities_url' => absolute_url('/explore/ranking'),
         ];
     }
 

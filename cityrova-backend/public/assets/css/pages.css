@@ -834,7 +834,7 @@
 .city-stats li:nth-child(3) { --accent: var(--sea); }
 .city-stats strong { font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
 .city-note { margin: 1rem 0 0; max-width: 62ch; font-weight: 600; color: var(--ink); }
-.city-ranking__tabs { display: flex; gap: .5rem; margin: 0 0 1.2rem; }
+.city-ranking__tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.2rem; }
 .city-ranking__tabs a {
     padding: .4rem 1rem; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
     color: var(--ink); font-weight: 800; text-decoration: none;
@@ -848,6 +848,13 @@
 .city-ranking .num { text-align: right; font-variant-numeric: tabular-nums; }
 .city-ranking__rank { width: 3rem; font-weight: 900; }
 .city-ranking .is-podium td { font-weight: 800; }
+/* city vs city (/explore/ranking): city names link to their pages; the sorted column stands out */
+.city-ranking td a { color: var(--ink); font-weight: 800; }
+.city-ranking th[aria-sort] { color: var(--ink); }
+.city-ranking__country { margin-left: .3rem; font-size: var(--step--1); font-weight: 700; color: var(--ink-soft); }
+.city-battle { margin-bottom: clamp(2.5rem, 5vw, 3.5rem); }
+.city-battle .city-list { margin: 0; padding: 0; }
+.city-note a { font-weight: 800; }
 .city-tours__label { margin: 0 0 .6rem; font-weight: 900; }
 .city-tours__best a { box-shadow: 6px 6px 0 var(--bougainvillea-bright); }
 .city-events__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }

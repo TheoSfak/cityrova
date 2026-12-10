@@ -2,6 +2,7 @@
 /** @var array $country */
 /** @var list<array> $featured cities of this country with curated routes or a city map */
 /** @var list<array> $cities every active city of this country, largest first */
+/** @var bool $inCityRanking whether a city of this country is in this month's city vs city */
 $featuredIds = array_flip(array_map(static fn (array $c): int => (int) $c['id'], $featured));
 require __DIR__ . '/../site/_home_media.php';
 $pid = $placePhoto('country:' . $country['code']);
@@ -34,6 +35,10 @@ $pid = $placePhoto('country:' . $country['code']);
                     </li>
                 <?php endforeach; ?>
             </ul>
+        <?php endif; ?>
+
+        <?php if ($inCityRanking): ?>
+            <p class="city-note">🏆 <a href="<?= e(url('/explore/ranking', ['country' => strtolower($country['code'])])) ?>#ranking"><?= e(__('explore.cities_rank_country_link')) ?> →</a></p>
         <?php endif; ?>
 
         <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">🏙️</span> <?= e(__('explore.all_cities')) ?></h2>

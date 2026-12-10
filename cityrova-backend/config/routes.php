@@ -62,6 +62,7 @@ return static function (Router $r): void {
         $r->get('/health', [MetaController::class, 'health']);
         $r->get('/countries', [MetaController::class, 'countries']);
         $r->get('/cities', [MetaController::class, 'cities']);
+        $r->get('/cities/ranking', [MetaController::class, 'ranking']);
         $r->get('/cities/{id:\d+}', [MetaController::class, 'city']);
         $r->get('/map/config', [MapController::class, 'config']);
 
@@ -342,6 +343,7 @@ return static function (Router $r): void {
     $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}/qr', [PublicProfileController::class, 'tourQr']);
     $r->get('/explore', [ExploreController::class, 'index']);
+    $r->get('/explore/ranking', [ExploreController::class, 'ranking']); // before the city pages: "ranking" is not a city
     $r->get('/explore/country/{code:[a-z]{2}}', [ExploreController::class, 'country']);
     $r->get('/explore/{slug:[a-z0-9-]{2,80}}', [ExploreController::class, 'city']);
     $r->get('/sitemap.xml', [ExploreController::class, 'sitemap']);

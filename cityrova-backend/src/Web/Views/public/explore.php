@@ -6,6 +6,7 @@
 /** @var string $playUrl */
 /** @var array $month LeaderboardService::cityMonth() */
 /** @var array $ranking LeaderboardService::city() */
+/** @var ?array $cityRank CityRankingService::positionOf(): the city against the others this month */
 /** @var list<array> $tours */
 /** @var list<array> $events */
 $zone = $city['timezone'] ?? null;
@@ -58,6 +59,10 @@ $pid = $placePhoto('city:' . $city['slug']);
             <li><strong><?= e($num($month['group_walks'])) ?></strong> <?= e(__('explore.month_group_walks')) ?></li>
         </ul>
         <?php if ($month['km'] === null): ?><p class="city-note"><?= e(__('explore.month_quiet', ['k' => \Cityrova\Modules\City\LeaderboardService::MIN_WALKERS])) ?></p><?php endif; ?>
+        <p class="city-note">🏙️ <?= e($cityRank
+            ? __('explore.cities_rank_city_pos', ['rank' => $cityRank['rank'], 'of' => $cityRank['of']])
+            : __('explore.cities_rank_city_out', ['k' => \Cityrova\Modules\City\CityRankingService::MIN_WALKERS])) ?>
+            <a href="<?= e(url('/explore/ranking')) ?>"><?= e(__('explore.cities_rank_link')) ?> →</a></p>
     </section>
 
     <figure class="explore-map">

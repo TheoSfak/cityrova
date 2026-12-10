@@ -2969,3 +2969,19 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **Quick lines** in the walk chat (`pings.js`): the one invited (often the walker, after a buddy's "I'm coming too") gets "Bring me a coffee!", sandwich, water, ice cream, the dog, a jacket; the one who invited gets "OK, on my way!", "There in 10 minutes", "Where exactly are you?", "I'm here!". One tap sends a normal chat message.
 - **Help and privacy:** "What does the walk map show?", "What if someone drives or cycles?" (el/en); steps in the data table; the walk map in "How we protect your location". Phone test sheet rows M35–M39.
 - **Checks:** `GpsUnitTest`: a drive between two walks is cut (and the drive's time), brisk walking and a quick dash are not; the step rule.
+
+## After launch: the battle of the cities ✅ (server tested; site checked in the browser; Android checked on the emulator; not yet on a real phone)
+- **Ranking** (`CityRankingService`, migration 0031 adds two indexes on `walking_sessions`):
+  - Cities against each other this month: the kilometres of every validated walk in each city (its own time zone), by every walker, joined to the people ranking or not, by active accounts. These are the city page's own "This month" totals, so a city takes part only with ≥ 5 walkers in the month and no one person is shown.
+  - Two orders: total km, and km per walker (a small city can beat a big one). Equal scores share a rank. One country can be kept (ranks then count within it).
+  - Each month is a new round. Last month's winner is worked out on the fly; nothing new is stored.
+  - Finds the cities walked in the month in one query (a day either side covers every zone), then adds up each one's own month.
+- **Site:**
+  - `/explore/ranking` (before the city route, so "ranking" is never taken for a city): month, how many cities, last month's winner, tabs for the order (`?sort=avg`) and the countries in it (`?country=gr`), the table (rank, city with a link, km, walkers, km per walker), how it counts. In the sitemap.
+  - `/explore`: "The battle of the cities" with the top 5 and a link. A country page links to its own cities in it when it has any.
+  - A city page: "Place in the battle of the cities this month: #N of M", or that it joins with 5 walkers.
+- **API:** public `GET /cities/ranking?sort=km|avg&country=GR` (ranking, last month's winner, the page link); `GET /leaderboard` adds `city_rank` (rank, of, km, walkers, km per walker) and `cities_url`.
+- **App** (`leaderboard.js`): the Discover ranking card adds a 🏙️ line with the city's place and "The battle of the cities ›", which opens a sheet: last month's winner, Total km / km per walker, the cities with yours marked, "On cityrova.gr ↗" and a story card of your city's place (city, rank, km; never a person).
+- **Fix on the way:** a later `.board li` shadow rule hid `.board--me`, so your own row on any board (challenges, drawn routes, tours) was not marked. `.board li.board--me` now keeps the outline.
+- **Help and privacy:** "What is the battle of the cities?" (el/en); the privacy bullet on city totals says cities are compared by them. Phone test sheet row M44.
+- **Checks:** `CityRankingTest` (3): 5 walkers to take part; only this month's validated walks by active accounts; both orders; a shared rank; one country; last month's winner; `/leaderboard`; the page, its orders and countries, the explore teaser, the city page line, the sitemap and the API. The access audit lists `GET /cities/ranking` as public. Full server suite: 255 passed, 0 failed. `npm run check` passes.

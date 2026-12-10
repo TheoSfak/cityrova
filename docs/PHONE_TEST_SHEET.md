@@ -158,6 +158,7 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M41 | Group walks → Upcoming: tap Today, Weekend, 7 days; Pace and Distance; "📍 Near me". | Walks come under a heading for each day that stays at the top; filters combine; no match shows "Clear the filters". | ☐ | ☐ | |
 | M42 | Scroll to the end of a long list of group walks or Walking Clubs; on Clubs switch Popular / New. | More load on their own, with no repeats; Popular puts the most members first. | ☐ | ☐ | |
 | M43 | "📤" on a public group walk, a Walking Club, a squad and the ranking card (when you have a place) → pick Facebook, Instagram or WhatsApp. | A 1080×1920 picture arrives with the walk's or club's link; the squad card has no member names, the ranking card only the pseudonym. | ☐ | ☐ | |
+| M44 | Discover → 🏆 card: read the 🏙️ line, tap "The battle of the cities ›", switch "Total km" / "km per walker", tap 📤 (when your city is in). | The line says your city's place (#N of M) or that it joins with 5 walkers; the sheet lists the cities with yours marked and last month's winner; the order changes with the tab; the story card shows the city's place and km, no person. | ☐ | ☐ | |
 
 ## H. Account and stability
 

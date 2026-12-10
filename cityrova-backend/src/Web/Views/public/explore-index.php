@@ -1,6 +1,7 @@
 <?php
 /** @var list<array> $featured cities with curated routes or a city map */
 /** @var list<array> $countries code, name, name_en, cities */
+/** @var array $cityRanking CityRankingService::ranking(), city vs city this month */
 require __DIR__ . '/../site/_home_media.php';
 $routes = static function (array $c): string {
     $n = (int) $c['curated'];
@@ -46,6 +47,25 @@ $cityTotal = number_format(array_sum(array_map(static fn (array $co): int => (in
 
 <section class="panel panel--mint explore-lists">
     <div class="panel__inner">
+        <section class="city-battle" aria-labelledby="battle-h">
+            <h2 class="explore__section" id="battle-h"><span class="explore__emoji" aria-hidden="true">🏆</span> <?= e(__('explore.cities_rank_section', ['month' => __('month.' . (int) substr($cityRanking['month'], 5, 2))])) ?></h2>
+            <?php if ($cityRanking['cities']): ?>
+                <ol class="city-list">
+                    <?php foreach (array_slice($cityRanking['cities'], 0, 5) as $r): ?>
+                        <li>
+                            <a class="city-list__link" href="<?= e(url('/explore/' . $r['city']['slug'])) ?>">
+                                <strong><?= $r['rank'] <= 3 ? ['', '🥇', '🥈', '🥉'][$r['rank']] : '#' . (int) $r['rank'] ?> <?= e(city_name($r['city'])) ?></strong>
+                                <span><?= e(__('explore.cities_rank_line', ['km' => number_format($r['km'], 1, $thousands === '.' ? ',' : '.', $thousands), 'n' => $r['walkers']])) ?></span>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ol>
+            <?php else: ?>
+                <p class="city-note"><?= e(__('explore.cities_rank_empty', ['k' => $cityRanking['min_walkers']])) ?></p>
+            <?php endif; ?>
+            <p class="city-note"><a href="<?= e(url('/explore/ranking')) ?>"><?= e(__('explore.cities_rank_more')) ?> →</a></p>
+        </section>
+
         <?php if ($featured): ?>
             <h2 class="explore__section"><span class="explore__emoji" aria-hidden="true">⭐</span> <?= e(__('explore.featured_heading')) ?></h2>
             <ul class="city-list">

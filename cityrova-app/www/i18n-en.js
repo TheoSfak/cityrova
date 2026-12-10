@@ -1524,4 +1524,19 @@ export const EN = {
     'Πάμε μια βόλτα μαζί;': 'Shall we walk together?',
     'Περπάτα κι εσύ στην πόλη σου': 'Walk your city too',
     'Πιάσαμε τον στόχο της εβδομάδας!': 'We hit this week’s goal!',
+
+    // the battle of the cities (leaderboard.js)
+    'Η πόλη σου είναι #{rank} από {of} πόλεις αυτόν τον μήνα, με {km}.': 'Your city is #{rank} of {of} cities this month, with {km}.',
+    'Η πόλη σου μπαίνει στη μάχη των πόλεων μόλις περπατήσουν εκεί {k} άνθρωποι μέσα στον μήνα.': 'Your city joins the battle of the cities once {k} people have walked there this month.',
+    'Η μάχη των πόλεων': 'The battle of the cities',
+    'Ποια πόλη περπατάει περισσότερο αυτόν τον μήνα; Μετράνε οι βόλτες όλων όσων περπατούν σε κάθε πόλη, μόνο ως σύνολα. Με τη σειρά «km ανά περπατητή» μια μικρή πόλη μπορεί να νικήσει μια μεγάλη.': 'Which city walks most this month? The walks of everyone walking in each city count, only as totals. Ordered by “km per walker”, a small city can beat a big one.',
+    'Συνολικά km': 'Total km',
+    'km ανά περπατητή': 'km per walker',
+    'Στο cityrova.gr': 'On cityrova.gr',
+    'Μοιράσου τη θέση της πόλης σου': 'Share your city’s place',
+    '{km} ανά περπατητή': '{km} per walker',
+    'Περπάτα κι εσύ για την πόλη σου': 'Walk for your city too',
+    '{city}, πρώτη πόλη τον προηγούμενο μήνα': '{city}, top city last month',
+    '{n} περπατητές': '{n} walkers',
+    'Καμία πόλη δεν έχει ακόμα {k} περπατητές αυτόν τον μήνα. Η πρώτη που θα φτάσει ανοίγει τη μάχη.': 'No city has {k} walkers yet this month. The first to get there opens the battle.',
 };

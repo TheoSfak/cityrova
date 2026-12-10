@@ -10,6 +10,7 @@ use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Core\Lang;
 use Cityrova\Core\View;
+use Cityrova\Modules\City\CityRankingService;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\City\LeaderboardService;
 use Cityrova\Modules\Event\EventService;
@@ -39,6 +40,26 @@ final class ExploreController
             'canonical' => absolute_url('/explore'),
             'featured' => self::featured(null),
             'countries' => $countries,
+            'cityRanking' => CityRankingService::ranking(),
+        ] + self::app() + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
+    }
+
+    /** /explore/ranking: city vs city this month; ?sort=avg orders by km per walker, ?country=gr keeps one country. */
+    public function ranking(Request $request): Response
+    {
+        $code = strtolower((string) $request->input('country', ''));
+        $country = preg_match('/^[a-z]{2}$/', $code) ? CityService::country($code) : null;
+        $ranking = CityRankingService::ranking(null, $request->input('sort') === 'avg' ? 'avg' : 'km', $country['code'] ?? null);
+        $countries = array_values(array_filter(array_map([CityService::class, 'country'], $ranking['countries'])));
+        usort($countries, static fn (array $a, array $b): int => strcoll(city_name($a), city_name($b)));
+        return Response::html(View::render('public/explore-ranking', [
+            'title' => __('explore.cities_rank_title'),
+            'description' => __('explore.cities_rank_description'),
+            'canonical' => absolute_url('/explore/ranking'),
+            'ranking' => $ranking,
+            'country' => $country,
+            'countries' => $countries,
+            'winner' => CityRankingService::lastWinner(),
         ] + self::app() + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
@@ -57,6 +78,7 @@ final class ExploreController
             'country' => $country,
             'featured' => self::featured($country['code']),
             'cities' => CityService::inCountry($country['code']),
+            'inCityRanking' => in_array($country['code'], CityRankingService::ranking()['countries'], true),
         ] + self::app() + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
     }
 
@@ -125,6 +147,7 @@ final class ExploreController
             'mapData' => $mapData,
             'month' => LeaderboardService::cityMonth($city),
             'ranking' => LeaderboardService::city($city, $board),
+            'cityRank' => CityRankingService::positionOf((int) $city['id']),
             'tours' => array_slice($tours, 0, 6),
             'events' => array_slice(EventService::list(0, ['city_id' => (string) $city['id'], 'limit' => 4])[0], 0, 4),
         ] + self::app('city', (int) $city['id']) + PageController::playful(['vendor/leaflet/leaflet.css']), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=600');
@@ -140,7 +163,7 @@ final class ExploreController
     /** /sitemap.xml: the public pages worth indexing. */
     public function sitemap(Request $request): Response
     {
-        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/explore', '/help', '/about', '/safety', '/privacy', '/terms']);
+        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/explore', '/explore/ranking', '/help', '/about', '/safety', '/privacy', '/terms']);
         foreach (CityService::countries() as $country) {
             $urls[] = absolute_url('/explore/country/' . strtolower($country['code']));
         }

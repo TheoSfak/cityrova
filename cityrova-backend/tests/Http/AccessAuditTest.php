@@ -55,7 +55,7 @@ $norm = static fn (string $path): string => preg_replace('/\{(\w+):(?:[^{}]|\{[^
 
 /** Public API endpoints (no token). Everything else under /api/v1 must require ApiAuth. */
 const AUDIT_PUBLIC_API = [
-    'GET /api/v1/health', 'GET /api/v1/countries', 'GET /api/v1/cities', 'GET /api/v1/cities/{id}', 'GET /api/v1/map/config',
+    'GET /api/v1/health', 'GET /api/v1/countries', 'GET /api/v1/cities', 'GET /api/v1/cities/ranking', 'GET /api/v1/cities/{id}', 'GET /api/v1/map/config',
     'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/google', 'POST /api/v1/auth/refresh',
     'POST /api/v1/auth/forgot-password', 'POST /api/v1/auth/reset-password', 'POST /api/v1/auth/resend-verification',
     'GET /api/v1/auth/username-available',

@@ -650,6 +650,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .people li, .check, .points, .album-add, .comments li[data-comment], .moments li, .board li, .cheer-toast {
     box-shadow: var(--shadow);
 }
+/* the rule above would hide your own row on a board (challenges, routes, tours, cities) */
+.board li.board--me { box-shadow: inset 0 0 0 2px var(--bougainvillea), var(--shadow); }
 .post { border-radius: 22px; }
 .walks a { border-radius: 18px; }
 .walks strong { color: var(--bougainvillea); }
@@ -1081,6 +1083,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .ranking-card p { margin: 0 0 0.8rem; line-height: 1.45; }
 .ranking-card__rank { font-size: 1.6rem; font-weight: 900; margin-right: 0.2rem; }
 .ranking-card .row { margin-top: 0; }
+.ranking-card p.ranking-card__cities { font-size: 0.9rem; }
+.segments--2 { grid-template-columns: repeat(2, 1fr); }
+.cities-board { margin-top: 0.9rem; max-height: 50vh; overflow-y: auto; }
+.cities-board .board { margin-top: 0.4rem; }
 
 /* My month */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.4rem 0 1rem; }
