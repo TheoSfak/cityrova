@@ -6,7 +6,8 @@ namespace Cityrova\Core;
 
 /**
  * MariaDB-backed job queue (table `jobs`) consumed by bin/worker.php.
- * Heavy work (mail, GPS processing, EXIF stripping, H3, FCM) never runs in an HTTP request.
+ * Heavy work (mail, GPS processing, EXIF stripping, H3, FCM) never runs while a client waits for an answer:
+ * a just-finished walk may get a head start after the answer is sent (AfterResponse + Worker::runNow).
  */
 final class Queue
 {
@@ -37,6 +38,25 @@ final class Queue
                AND (reserved_at IS NULL OR reserved_at < UTC_TIMESTAMP() - INTERVAL :stale SECOND)
              ORDER BY id LIMIT 1',
             ['t' => $token, 'q' => $queue, 'stale' => $staleAfterSeconds]
+        );
+        if ($claimed === 0) {
+            return null;
+        }
+        $job = Database::fetch('SELECT * FROM jobs WHERE reserved_by = :t', ['t' => $token]);
+        if ($job) {
+            $job['payload'] = json_decode((string) $job['payload_json'], true) ?: [];
+        }
+        return $job;
+    }
+
+    /** Claims one particular job, if no worker has it yet (the same claim as reserve(), by id). */
+    public static function reserveId(int $jobId, string $workerId): ?array
+    {
+        $token = $workerId . ':' . bin2hex(random_bytes(6));
+        $claimed = Database::execute(
+            'UPDATE jobs SET reserved_at = UTC_TIMESTAMP(), reserved_by = :t, attempts = attempts + 1
+             WHERE id = :id AND failed_at IS NULL AND reserved_at IS NULL AND available_at <= UTC_TIMESTAMP()',
+            ['t' => $token, 'id' => $jobId]
         );
         if ($claimed === 0) {
             return null;

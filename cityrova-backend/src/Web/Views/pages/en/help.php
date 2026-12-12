@@ -78,8 +78,13 @@ $support = config('app.support_email');
             </details>
             <details>
                 <summary>What if someone drives or cycles?</summary>
-                <p>Only walking counts. Wherever a walk moves faster than about 11 km/h for two minutes, that stretch is cut from the distance, the time and the route, and your walk says how many kilometres were not counted. The walking before and after counts as usual.</p>
+                <p>Only walking counts. Wherever a walk moves faster than about 11 km/h for two minutes, that stretch is cut from the distance, the time and the route, and your walk says how many kilometres were not counted. The walking before and after counts as usual. While you ride, your phone tells you so and suggests pausing the walk.</p>
                 <p>If you allow it, the phone also counts your steps during the walk. A walk faster than 8 km/h with almost no steps does not count for points, the ranking or challenges. With a wheelchair or a pushchair at walking pace you are never affected.</p>
+            </details>
+            <details>
+                <summary>What if I forget to end a walk?</summary>
+                <p>If you don’t move for 15 minutes, your phone asks “Still walking?”. Tap “End walk” and the walk ends where you stopped, or “Keep going” if you are just taking a break. If you don’t answer and stay still for an hour, the walk ends by itself, again where you stopped.</p>
+                <p>Wherever you stay in one spot for five minutes or more (a coffee, a bench), that time does not count as walking time.</p>
             </details>
             <details>
                 <summary>Who sees my walks?</summary>

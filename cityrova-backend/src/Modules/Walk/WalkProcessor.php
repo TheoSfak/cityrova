@@ -35,10 +35,20 @@ final class WalkProcessor
     /**
      * Anti-cheat: any stretch of at least VEHICLE_WINDOW_S faster than this (10.8 km/h) is a car, a bike or
      * a motorbike, not a walk. It is cut out of the distance, the time and the route; the walking around it
-     * still counts. Two minutes, so one quick dash across a road never trips it.
+     * still counts. Two minutes, so one quick dash across a road never trips it. It is judged on every usable
+     * fix, the ones the jump check above rejected included: a car above MAX_SPEED_MPS leaves only rejected
+     * fixes, so judging the accepted ones alone never saw it.
      */
     public const VEHICLE_MPS = 3.0;
     public const VEHICLE_WINDOW_S = 120;
+    /** Faster than this between two fixes is not even a car: a GPS spike or a stale fix, never a drive. */
+    public const TELEPORT_MPS = 70.0;
+    /**
+     * Standing still is not walking: STILL_S or more within STILL_R_M of one spot (a café, a bench, a walk
+     * left running at home overnight) is cut from the time, and the GPS jitter there from the distance.
+     */
+    public const STILL_R_M = 50.0;
+    public const STILL_S = 300;
     /**
      * Steps, when the phone counted them: a walk faster than this (8 km/h) with fewer than one step every
      * STEP_MAX_M metres is on wheels. Never applied at walking pace, so a wheelchair or a pushchair walk is never flagged.
@@ -119,12 +129,15 @@ final class WalkProcessor
         foreach ($points as $p) {
             $bySegment[$p['segment']][] = $p;
         }
+        $raw = [];   // per segment, every usable fix in time order: [lat, lng, ts, id]
+        $spans = []; // per segment, its first and last fix time
         foreach ($bySegment as $segmentPoints) {
             $piece = [];
             $anchor = null;
             $jumps = [];
             $first = null;
             $last = null;
+            $usable = [];
             foreach ($segmentPoints as $p) {
                 if ($p['ts'] < $startTs - 60 || $p['ts'] > $endTs + 60) {
                     $decisions[$p['id']] = 'out_of_range';
@@ -135,6 +148,9 @@ final class WalkProcessor
                 if ($p['accuracy'] !== null && $p['accuracy'] > self::MAX_ACCURACY_M) {
                     $decisions[$p['id']] = 'low_accuracy';
                     continue;
+                }
+                if (!$usable || $p['ts'] > $usable[count($usable) - 1][2]) {
+                    $usable[] = [$p['lat'], $p['lng'], $p['ts'], $p['id']];
                 }
                 if ($anchor === null) {
                     $decisions[$p['id']] = null;
@@ -192,9 +208,20 @@ final class WalkProcessor
             }
             if ($first !== null) {
                 $duration += $last - $first;
+                $spans[] = [$first, $last];
+            }
+            $raw[] = $usable;
+        }
+        [$fast, $vehicleM] = self::vehicleSpans($raw);
+        foreach ($raw as $usable) {
+            foreach ($usable as $q) {
+                if (self::within($q[2], $fast)) {
+                    $decisions[$q[3]] = 'vehicle'; // accepted or rejected as a jump: it was the drive
+                }
             }
         }
-        [$pieces, $vehicleM, $vehicleS] = self::withoutVehicles($pieces, $decisions);
+        [$pieces, $vehicleCut] = self::withoutVehicles($pieces, $fast);
+        [$pieces, $stillCut, $still] = self::withoutStill($pieces, $decisions);
         $accepted = count(array_filter($decisions, static fn (?string $r): bool => $r === null));
         return [
             'decisions' => $decisions,
@@ -202,70 +229,239 @@ final class WalkProcessor
                 static fn (array $p): array => array_map(static fn (array $q): array => [$q[0], $q[1]], $p),
                 array_filter($pieces, static fn (array $p): bool => count($p) >= 2)
             )),
-            'distance' => max(0.0, $distance - $vehicleM),
-            'duration' => (int) round(max(0.0, $duration - $vehicleS)),
+            'distance' => max(0.0, $distance - $vehicleCut - $stillCut),
+            'duration' => (int) round(max(0.0, $duration - self::covered([...$fast, ...$still], $spans))),
             'accepted' => $accepted,
             'vehicle_meters' => (int) round($vehicleM),
         ];
     }
 
     /**
-     * Anti-cheat: cuts every stretch where the walker covered more than VEHICLE_MPS over VEHICLE_WINDOW_S,
-     * splitting the piece there so no line bridges it. Pieces hold [lat, lng, ts, id].
-     * @return array{0:list<list<array>>,1:float,2:float} the pieces left, metres and seconds removed
+     * Anti-cheat: the times where the walker covered more than VEHICLE_MPS over VEHICLE_WINDOW_S, judged on
+     * every usable fix (pieces of the segment's fixes split at teleports, single spikes dropped, each end of a
+     * window the median of three fixes so one bad fix cannot fake a drive).
+     * @param list<list<array>> $raw per segment, [lat, lng, ts, id] in time order
+     * @return array{0:list<array{0:float,1:float}>,1:float} merged [from, to] times, and the metres driven in them
      */
-    private static function withoutVehicles(array $pieces, array &$decisions): array
+    private static function vehicleSpans(array $raw): array
     {
-        $out = [];
-        $removedM = 0.0;
-        $removedS = 0.0;
-        foreach ($pieces as $piece) {
-            $n = count($piece);
-            $along = [0.0];
-            for ($k = 1; $k < $n; $k++) {
-                $along[$k] = $along[$k - 1] + Geo::distance($piece[$k - 1][0], $piece[$k - 1][1], $piece[$k][0], $piece[$k][1]);
+        $runs = [];
+        foreach ($raw as $usable) {
+            array_push($runs, ...self::runs($usable));
+        }
+        $spans = [];
+        foreach ($runs as $run) {
+            $n = count($run);
+            if ($n < 3) {
+                continue;
             }
-            $fast = array_fill(0, $n, false);
+            $pos = self::smoothed($run);
+            $windows = [];
             $j = 0;
             for ($i = 0; $i < $n; $i++) {
-                $j = max($j, $i);
-                while ($j < $n && $piece[$j][2] - $piece[$i][2] < self::VEHICLE_WINDOW_S) {
+                $j = max($j, $i + 1);
+                while ($j < $n && $run[$j][2] - $run[$i][2] < self::VEHICLE_WINDOW_S) {
                     $j++;
                 }
                 if ($j >= $n) {
                     break;
                 }
-                if (($along[$j] - $along[$i]) / ($piece[$j][2] - $piece[$i][2]) > self::VEHICLE_MPS) {
-                    for ($k = $i; $k <= $j; $k++) {
-                        $fast[$k] = true;
+                $dt = $run[$j][2] - $run[$i][2];
+                if (Geo::distance($pos[$i][0], $pos[$i][1], $pos[$j][0], $pos[$j][1]) / $dt > self::VEHICLE_MPS) {
+                    $windows[] = [$i, $j];
+                }
+            }
+            // A window that only just turns fast still holds up to two minutes of walking at its edges: the
+            // drive itself starts where the fixes first move faster than walking, and ends where they stop.
+            foreach (self::merge($windows) as [$a, $b]) {
+                $fastStep = static fn (int $k): bool => $k + 2 < $n && Geo::distance($pos[$k][0], $pos[$k][1], $pos[$k + 2][0], $pos[$k + 2][1])
+                    / max(0.001, $run[$k + 2][2] - $run[$k][2]) > self::VEHICLE_MPS;
+                while ($a + 2 <= $b && !$fastStep($a)) {
+                    $a++;
+                }
+                while ($b - 2 >= $a && !$fastStep($b - 2)) {
+                    $b--;
+                }
+                if ($b > $a) {
+                    $spans[] = [$run[$a][2], $run[$b][2]];
+                }
+            }
+        }
+        $spans = self::merge($spans);
+        $meters = 0.0;
+        if ($spans) {
+            foreach ($runs as $run) {
+                for ($k = 1, $n = count($run); $k < $n; $k++) {
+                    if (self::within($run[$k - 1][2], $spans) && self::within($run[$k][2], $spans)) {
+                        $meters += Geo::distance($run[$k - 1][0], $run[$k - 1][1], $run[$k][0], $run[$k][1]);
                     }
                 }
             }
-            if (!in_array(true, $fast, true)) {
-                $out[] = $piece;
+        }
+        return [$spans, $meters];
+    }
+
+    /** A segment's fixes without lone spikes, split where it teleports (a stale fix, the GPS waking up). */
+    private static function runs(array $usable): array
+    {
+        $speed = static fn (array $a, array $b): float => Geo::distance($a[0], $a[1], $b[0], $b[1]) / max(0.001, $b[2] - $a[2]);
+        $n = count($usable);
+        $kept = [];
+        for ($k = 0; $k < $n; $k++) {
+            if ($k > 0 && $k < $n - 1 && $speed($usable[$k - 1], $usable[$k]) > self::TELEPORT_MPS
+                && $speed($usable[$k], $usable[$k + 1]) > self::TELEPORT_MPS
+                && $speed($usable[$k - 1], $usable[$k + 1]) <= self::TELEPORT_MPS) {
                 continue;
             }
+            $kept[] = $usable[$k];
+        }
+        $runs = [];
+        $run = [];
+        foreach ($kept as $q) {
+            if ($run && $speed($run[count($run) - 1], $q) > self::TELEPORT_MPS) {
+                $runs[] = $run;
+                $run = [];
+            }
+            $run[] = $q;
+        }
+        if ($run) {
+            $runs[] = $run;
+        }
+        return $runs;
+    }
+
+    /** Each fix's position as the median of it and its neighbours (three fixes, shifted inward at the ends). */
+    private static function smoothed(array $run): array
+    {
+        $n = count($run);
+        $out = [];
+        for ($k = 0; $k < $n; $k++) {
+            $lo = max(0, min($k - 1, $n - 3));
+            $lats = [$run[$lo][0], $run[$lo + 1][0], $run[$lo + 2][0]];
+            $lngs = [$run[$lo][1], $run[$lo + 1][1], $run[$lo + 2][1]];
+            sort($lats);
+            sort($lngs);
+            $out[] = [$lats[1], $lngs[1]];
+        }
+        return $out;
+    }
+
+    /**
+     * Cuts the accepted fixes inside the vehicle times out of the pieces, splitting them there so no line
+     * bridges a drive. Pieces hold [lat, lng, ts, id].
+     * @return array{0:list<list<array>>,1:float} the pieces left and the counted metres removed
+     */
+    private static function withoutVehicles(array $pieces, array $fast): array
+    {
+        if (!$fast) {
+            return [$pieces, 0.0];
+        }
+        $out = [];
+        $removedM = 0.0;
+        foreach ($pieces as $piece) {
             $run = [];
-            for ($k = 0; $k < $n; $k++) {
-                if ($k > 0 && ($fast[$k] || $fast[$k - 1])) {
-                    $removedM += $along[$k] - $along[$k - 1];
-                    $removedS += $piece[$k][2] - $piece[$k - 1][2];
+            $prevFast = false;
+            foreach ($piece as $k => $q) {
+                $isFast = self::within($q[2], $fast);
+                if ($k > 0 && ($isFast || $prevFast)) {
+                    $removedM += Geo::distance($piece[$k - 1][0], $piece[$k - 1][1], $q[0], $q[1]);
                 }
-                if ($fast[$k]) {
-                    $decisions[$piece[$k][3]] = 'vehicle';
+                $prevFast = $isFast;
+                if ($isFast) {
                     if ($run) {
                         $out[] = $run;
                     }
                     $run = [];
                     continue;
                 }
-                $run[] = $piece[$k];
+                $run[] = $q;
             }
             if ($run) {
                 $out[] = $run;
             }
         }
-        return [$out, $removedM, $removedS];
+        return [$out, $removedM];
+    }
+
+    /**
+     * Standing still: a stretch of STILL_S or more that stays within STILL_R_M of where it began. Its first and
+     * last fix stay in the piece (so the line goes on), the jitter in between is dropped as 'still', and its
+     * metres and its time are not counted.
+     * @return array{0:list<list<array>>,1:float,2:list<array{0:float,1:float}>} pieces, metres removed, still times
+     */
+    private static function withoutStill(array $pieces, array &$decisions): array
+    {
+        $out = [];
+        $removedM = 0.0;
+        $still = [];
+        foreach ($pieces as $piece) {
+            $n = count($piece);
+            $keep = [];
+            $i = 0;
+            while ($i < $n) {
+                $k = $i;
+                while ($k + 1 < $n && Geo::distance($piece[$i][0], $piece[$i][1], $piece[$k + 1][0], $piece[$k + 1][1]) <= self::STILL_R_M) {
+                    $k++;
+                }
+                $keep[] = $piece[$i];
+                if ($k > $i && $piece[$k][2] - $piece[$i][2] >= self::STILL_S) {
+                    for ($m = $i + 1; $m <= $k; $m++) {
+                        $removedM += Geo::distance($piece[$m - 1][0], $piece[$m - 1][1], $piece[$m][0], $piece[$m][1]);
+                        if ($m < $k) {
+                            $decisions[$piece[$m][3]] = 'still';
+                        }
+                    }
+                    $still[] = [$piece[$i][2], $piece[$k][2]];
+                    $i = $k; // the fix where the walker moves on starts the next look
+                    continue;
+                }
+                $i++;
+            }
+            $out[] = $keep;
+        }
+        return [$out, $removedM, $still];
+    }
+
+    /** @param list<array{0:float,1:float}> $spans sorted, merged */
+    private static function within(float $ts, array $spans): bool
+    {
+        foreach ($spans as [$from, $to]) {
+            if ($ts < $from) {
+                return false;
+            }
+            if ($ts <= $to) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sorts [from, to] times and merges the ones that overlap. */
+    private static function merge(array $spans): array
+    {
+        usort($spans, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $out = [];
+        foreach ($spans as $s) {
+            $last = count($out) - 1;
+            if ($last >= 0 && $s[0] <= $out[$last][1]) {
+                $out[$last][1] = max($out[$last][1], $s[1]);
+            } else {
+                $out[] = $s;
+            }
+        }
+        return $out;
+    }
+
+    /** Seconds of the given times (vehicle and still) that fall inside the segments' own spans. */
+    private static function covered(array $cut, array $spans): float
+    {
+        $total = 0.0;
+        foreach (self::merge($cut) as [$from, $to]) {
+            foreach ($spans as [$a, $b]) {
+                $total += max(0.0, min($to, $b) - max($from, $a));
+            }
+        }
+        return $total;
     }
 
     /**

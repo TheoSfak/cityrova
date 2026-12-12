@@ -11,6 +11,7 @@ declare(strict_types=1);
  */
 
 use Cityrova\Core\Database;
+use Cityrova\Core\Queue;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\ValidationException;
 use Cityrova\Modules\Account\AccountDeletionService;
@@ -21,6 +22,7 @@ use Cityrova\Modules\Walk\PrivacyZoneService;
 use Cityrova\Modules\Walk\RouteService;
 use Cityrova\Modules\Walk\WalkProcessor;
 use Cityrova\Modules\Walk\WalkSessionService;
+use Cityrova\Workers\Worker;
 
 require_once dirname(__DIR__) . '/Support/fixtures.php';
 
@@ -161,12 +163,19 @@ T::test('pause/resume/finish: segments, missing points, processing job on the gp
     gi_throws(fn () => WalkSessionService::delete($a, $s['id']), 409, 'SESSION_PROCESSING');
 });
 
-T::test('worker: filtering, distance, pace, private and privacy-masked polylines, bbox, city', function () use ($a, $b, &$s) {
+T::test('worker: filtering, distance, pace, private and privacy-masked polylines, bbox, city', function () use ($a, $b, $jobsBefore, &$s) {
     // A home zone at 800 m along the walk, added before processing.
     $zone = PrivacyZoneService::create($a, ['zone_type' => 'home', 'label' => 'Σπίτι', 'center' => ['lat' => GI_LAT, 'lng' => gi_east(800)], 'radius_meters' => 100]);
     check_same(['home', 100], [$zone['zone_type'], $zone['radius_meters']]);
 
-    WalkProcessor::process($s['id']);
+    // The finish request runs the walk's job itself once the phone has its answer (on LiteSpeed / PHP-FPM).
+    $job = (int) gi_jobs('walk.process', $jobsBefore)[0]['id'];
+    check(Worker::runNow($job), 'the finished walk is processed at once');
+    check(!Worker::runNow($job), 'and only once: the job is done');
+    $held = Queue::push('walk.process', ['session_id' => 0], 'gps');
+    check(Queue::reserveId($held, 'cron:test') !== null, 'a worker claims a job');
+    check(!Worker::runNow($held), 'a job a worker already holds is left to it');
+    Queue::complete($held);
     $done = WalkSessionService::show($a, $s['id']);
     check_same(['completed', 'valid', 243, 241], [$done['status'], $done['validation_status'], $done['point_count'], $done['accepted_point_count']]);
     check(abs($done['distance_meters'] - 1195) <= 2, 'distance excludes the 5 m across the pause: ' . $done['distance_meters']);

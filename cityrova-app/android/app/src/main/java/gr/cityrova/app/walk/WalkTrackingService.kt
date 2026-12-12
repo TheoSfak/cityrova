@@ -40,6 +40,8 @@ import java.util.concurrent.Executors
  * uploads in the background whenever there is a network and a token.
  *
  * Sampling adapts: every 3 s while moving, every 10 s when the last fixes sit within a few metres.
+ * WalkWatch asks "Still walking?" after 15 minutes without moving (and ends a forgotten walk after an hour),
+ * and says once when the walker seems to be in a vehicle, with buttons on its own notification.
  */
 class WalkTrackingService : Service() {
 
@@ -57,6 +59,7 @@ class WalkTrackingService : Service() {
     private var stopWhenSent = false
     private var sensors: SensorManager? = null
     private var stepReading: Long? = null
+    private lateinit var watch: WalkWatch
 
     /**
      * Anti-cheat: the phone's own step counter, read only while recording. The server compares the steps
@@ -95,6 +98,7 @@ class WalkTrackingService : Service() {
                 }
                 main.post {
                     fixes.forEach { remember(it) }
+                    fixes.forEach { loc -> watch.onFix(loc.latitude, loc.longitude, loc.time, if (loc.hasAccuracy()) loc.accuracy else null)?.let { onWatch(it) } }
                     session?.let { publish(it, fixes.lastOrNull()) }
                 }
             }
@@ -103,6 +107,7 @@ class WalkTrackingService : Service() {
 
     private val ticker = object : Runnable {
         override fun run() {
+            if (requesting) watch.onTick(System.currentTimeMillis())?.let { onWatch(it) }
             clientId?.let { id -> io.execute { store.session(id)?.let { s -> main.post { publish(s) } } } }
             main.postDelayed(this, TICK_MS)
         }
@@ -121,6 +126,9 @@ class WalkTrackingService : Service() {
         sync = WalkSync(store)
         fused = LocationServices.getFusedLocationProviderClient(this)
         coach = WalkCoach.get(this, store)
+        // Debug builds only: `adb shell run-as gr.cityrova.app touch files/watch-fast` asks after 1 minute, ends after 3.
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        watch = WalkWatch(debuggable && java.io.File(filesDir, "watch-fast").exists())
         createChannel()
     }
 
@@ -140,28 +148,125 @@ class WalkTrackingService : Service() {
                 }
                 clientId = active.clientId
                 goForeground(active)
+                if (action != ACTION_RECOVER) { watch.reset(); cancelAlert() }
                 if (action == ACTION_RESUME) coach.onResumed()
                 if (active.state == "recording") startUpdates() else stopUpdates()
                 main.removeCallbacks(ticker); main.post(ticker)
                 main.removeCallbacks(syncLoop); main.postDelayed(syncLoop, 5_000)
             }
-            ACTION_PAUSE -> {
-                coach.onPaused()
-                stopUpdates()
-                active?.let { goForeground(it) }
-                syncNow()
-            }
+            ACTION_PAUSE -> paused(active)
             ACTION_FINISH, ACTION_CANCEL -> {
-                stopUpdates()
-                coach.onFinished(if (action == ACTION_FINISH) active ?: clientId?.let { store.session(it) } else null)
-                clientId = null
-                main.removeCallbacks(ticker)
-                stopWhenSent = true
-                syncNow()
+                watch.reset()
+                cancelAlert()
+                closeWalk(if (action == ACTION_FINISH) active ?: clientId?.let { store.session(it) } else null)
+            }
+            ACTION_WATCH_FINISH -> endWalk(watch.stillSince, auto = false)
+            ACTION_WATCH_KEEP -> {
+                watch.keep()
+                cancelAlert()
+                refresh()
+            }
+            ACTION_WATCH_PAUSE -> {
+                cancelAlert()
+                val id = clientId
+                io.execute {
+                    id?.let { store.pause(it, System.currentTimeMillis()) }
+                    val s = id?.let { store.session(it) }
+                    main.post { paused(s) }
+                }
             }
             ACTION_SYNC -> syncNow()
         }
         return START_STICKY
+    }
+
+    private fun paused(s: WalkStore.Session?) {
+        watch.reset()
+        cancelAlert()
+        coach.onPaused()
+        stopUpdates()
+        s?.let { goForeground(it) }
+        syncNow()
+    }
+
+    private fun closeWalk(finished: WalkStore.Session?) {
+        stopUpdates()
+        coach.onFinished(finished)
+        clientId = null
+        main.removeCallbacks(ticker)
+        stopWhenSent = true
+        syncNow()
+    }
+
+    // ------------------------------------------------------------------ watch
+
+    private fun onWatch(event: WalkWatch.Event) {
+        when (event) {
+            is WalkWatch.Event.Ask -> alert(
+                getString(R.string.watch_still_title),
+                getString(R.string.watch_still_text, ((System.currentTimeMillis() - event.since) / 60_000L).toInt()),
+                listOf(R.string.watch_finish to ACTION_WATCH_FINISH, R.string.watch_keep to ACTION_WATCH_KEEP),
+            )
+            is WalkWatch.Event.End -> endWalk(event.since, auto = true)
+            WalkWatch.Event.Vehicle -> alert(
+                getString(R.string.watch_vehicle_title),
+                getString(R.string.watch_vehicle_text),
+                listOf(R.string.watch_pause to ACTION_WATCH_PAUSE, R.string.watch_finish to ACTION_WATCH_FINISH),
+            )
+            WalkWatch.Event.Moving -> cancelAlert()
+        }
+        refresh()
+    }
+
+    /** Ends the walk from the phone itself: at the moment the walker stopped (or now), as the app's own finish does. */
+    private fun endWalk(at: Long?, auto: Boolean) {
+        val id = clientId ?: return
+        watch.reset()
+        io.execute {
+            store.session(id)?.let { s ->
+                if (s.state == "recording" || s.state == "paused") {
+                    val now = System.currentTimeMillis()
+                    store.finish(id, (at ?: now).coerceIn(s.segmentStartedAt ?: s.startedAt, now))
+                }
+            }
+            val finished = store.session(id)
+            main.post {
+                cancelAlert()
+                if (auto) alert(getString(R.string.watch_ended_title), getString(R.string.watch_ended_text), emptyList())
+                closeWalk(finished)
+            }
+        }
+    }
+
+    private fun refresh() {
+        clientId?.let { id -> io.execute { store.session(id)?.let { s -> main.post { publish(s) } } } }
+    }
+
+    private fun alert(title: String, text: String, actions: List<Pair<Int, String>>) {
+        val open = PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_walk)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        actions.forEachIndexed { i, (label, action) ->
+            val pending = PendingIntent.getService(
+                this, 10 + i, Intent(this, WalkTrackingService::class.java).setAction(action),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(0, getString(label), pending)
+        }
+        runCatching { getSystemService(NotificationManager::class.java).notify(ALERT_ID, builder.build()) }
+    }
+
+    private fun cancelAlert() {
+        getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
     }
 
     override fun onDestroy() {
@@ -273,6 +378,8 @@ class WalkTrackingService : Service() {
         "sync" to lastSync.name.lowercase(Locale.ROOT),
         "sampling" to if (stationary) "still" else "moving",
         "problem" to problem,
+        "watch" to if (s?.state == "recording") watch.state else null,
+        "stillSince" to if (s?.state == "recording") watch.stillSince else null,
     )
 
     // ------------------------------------------------------------------ notification
@@ -314,7 +421,10 @@ class WalkTrackingService : Service() {
             description = getString(R.string.walk_channel_description)
             setShowBadge(false)
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val alerts = NotificationChannel(ALERT_CHANNEL_ID, getString(R.string.watch_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = getString(R.string.watch_channel_description)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, alerts))
     }
 
     companion object {
@@ -324,10 +434,15 @@ class WalkTrackingService : Service() {
         const val ACTION_FINISH = "gr.cityrova.walk.FINISH"
         const val ACTION_CANCEL = "gr.cityrova.walk.CANCEL"
         const val ACTION_SYNC = "gr.cityrova.walk.SYNC"
+        const val ACTION_WATCH_KEEP = "gr.cityrova.walk.WATCH_KEEP"
+        private const val ACTION_WATCH_FINISH = "gr.cityrova.walk.WATCH_FINISH"
+        private const val ACTION_WATCH_PAUSE = "gr.cityrova.walk.WATCH_PAUSE"
         private const val ACTION_RECOVER = "gr.cityrova.walk.RECOVER"
 
         private const val CHANNEL_ID = "walk"
+        private const val ALERT_CHANNEL_ID = "walk_alerts"
         private const val NOTIFICATION_ID = 4711
+        private const val ALERT_ID = 4712
         private const val MOVING_INTERVAL_MS = 3_000L
         private const val STILL_INTERVAL_MS = 10_000L
         private const val STILL_WINDOW = 6

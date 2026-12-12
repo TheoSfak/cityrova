@@ -1062,6 +1062,7 @@ function renderRecorder() {
             </div>
             ${active ? '' : tourBanner(false) || followBanner(false)}
             ${active ? `
+                ${watchBanner(s)}
                 ${walkMapSlot()}
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
@@ -1090,6 +1091,12 @@ function renderRecorder() {
             <div id="result"></div>
         </section>`;
     app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
+    app.querySelector('[data-watch="finish"]')?.addEventListener('click', () => act('finish', { at: live.stillSince }));
+    app.querySelector('[data-watch="keep"]')?.addEventListener('click', async () => {
+        await Recorder.keepWalking().catch(() => {});
+        live.watch = null;
+        renderRecorder();
+    });
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
@@ -1099,6 +1106,27 @@ function renderRecorder() {
     bindTour(app, renderRecorder);
     if (active) renderCheers();
     if (lastResult) renderResult(lastResult);
+}
+
+/**
+ * The phone's own "Still walking?" and "In a vehicle?" (WalkWatch in the recorder), with the same buttons as its
+ * notification. Ending from here ends the walk where the walker stopped.
+ */
+function watchBanner(s) {
+    if (s.watch === 'still') {
+        const minutes = s.stillSince ? Math.max(1, Math.round((Date.now() - s.stillSince) / 60000)) : 15;
+        return `<div class="notice watch" role="status"><strong>🧍 ${tr('Περπατάς ακόμα;')}</strong>
+            <p class="small">${tr('Δεν έχεις κουνηθεί εδώ και {n} λεπτά. Αν η βόλτα τελείωσε, κλείσ’ την: θα τελειώσει εκεί που σταμάτησες.', { n: minutes })}</p>
+            <div class="row"><button class="button button--route" data-watch="finish">${tr('Τέλος βόλτας')}</button>
+                <button class="button button--quiet" data-watch="keep">${tr('Συνεχίζω')}</button></div></div>`;
+    }
+    if (s.watch === 'vehicle') {
+        return `<div class="notice watch" role="status"><strong>🚗 ${tr('Κινείσαι με όχημα;')}</strong>
+            <p class="small">${tr('Ό,τι διανύεις πιο γρήγορα από περπάτημα δεν μετράει στη βόλτα. Αν μπήκες σε αμάξι ή λεωφορείο, βάλ’ την σε παύση.')}</p>
+            <div class="row"><button class="button button--quiet" data-act="pause">${tr('⏸ Παύση')}</button>
+                <button class="button button--route" data-act="finish">${tr('Τέλος')}</button></div></div>`;
+    }
+    return '';
 }
 
 async function toggleLive(input) {
@@ -1124,7 +1152,7 @@ function syncLabel(s) {
 
 let lastResult = null;
 
-async function act(what) {
+async function act(what, opts = {}) {
     const err = app.querySelector('#err');
     err.textContent = '';
     try {
@@ -1150,7 +1178,7 @@ async function act(what) {
             if (!confirm(tr('Τέλος βόλτας;'))) return;
             // Read the previous id first: the native side may sync the finish before finish() even resolves.
             const before = (await Recorder.status()).lastFinishedServerId;
-            await Recorder.finish();
+            await Recorder.finish(opts.at ? { at: opts.at } : {});
             lastResult = { state: 'sending' };
             awaitProcessed(before);
         } else if (what === 'cancel') {

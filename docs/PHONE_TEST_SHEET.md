@@ -159,6 +159,10 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M42 | Scroll to the end of a long list of group walks or Walking Clubs; on Clubs switch Popular / New. | More load on their own, with no repeats; Popular puts the most members first. | ☐ | ☐ | |
 | M43 | "📤" on a public group walk, a Walking Club, a squad and the ranking card (when you have a place) → pick Facebook, Instagram or WhatsApp. | A 1080×1920 picture arrives with the walk's or club's link; the squad card has no member names, the ranking card only the pseudonym. | ☐ | ☐ | |
 | M44 | Discover → 🏆 card: read the 🏙️ line, tap "The battle of the cities ›", switch "Total km" / "km per walker", tap 📤 (when your city is in). | The line says your city's place (#N of M) or that it joins with 5 walkers; the sheet lists the cities with yours marked and last month's winner; the order changes with the tab; the story card shows the city's place and km, no person. | ☐ | ☐ | |
+| M45 | Start a walk and stay in one spot (or leave the phone on a table) for 15 minutes; then tap "Keep going", walk on, and stop again for 15 minutes. | A notification asks "Still walking?" with "End walk" and "Keep going" (iOS: no buttons, the walk screen shows them); "Keep going" stops the questions until you move; it asks again after the next stop. | ☐ | ☐ | |
+| M46 | Leave a walk running without answering "Still walking?" for an hour. | The walk ends by itself with "Your walk has ended"; in My walks it ends where you stopped, and its time is only the walking. | ☐ | ☐ | |
+| M47 | During a walk, ride in a car or a bus for a few minutes (as a passenger), then walk again and finish. | Within about two minutes of riding, a notification asks "Riding something?" with "Pause" and "End walk"; after finishing, the walk says "🚗 … km were not counted" and only the walking counts. | ☐ | ☐ | |
+| M48 | Finish a walk with "Finish" and watch the result under the dial. | "Processing the route…" turns into the walk's distance and time within a few seconds, not a minute. | ☐ | ☐ | |
 
 ## H. Account and stability
 

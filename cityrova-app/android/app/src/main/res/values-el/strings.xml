@@ -5,4 +5,15 @@
     <string name="walk_notification_recording">Καταγράφεται η βόλτα σου</string>
     <string name="walk_notification_paused">Η βόλτα είναι σε παύση</string>
     <string name="walk_notification_syncing">Αποστολή της βόλτας σου</string>
+    <string name="watch_channel_name">Ειδοποιήσεις βόλτας</string>
+    <string name="watch_channel_description">Σε ρωτά αν περπατάς ακόμα όταν μένεις ακίνητος, και σου λέει όταν φαίνεται ότι κινείσαι με όχημα.</string>
+    <string name="watch_still_title">Περπατάς ακόμα;</string>
+    <string name="watch_still_text">Δεν έχεις κουνηθεί εδώ και %1$d λεπτά. Αν η βόλτα τελείωσε, κλείσ\' την από εδώ.</string>
+    <string name="watch_finish">Τέλος βόλτας</string>
+    <string name="watch_keep">Συνεχίζω</string>
+    <string name="watch_pause">Παύση</string>
+    <string name="watch_vehicle_title">Κινείσαι με όχημα;</string>
+    <string name="watch_vehicle_text">Ό,τι διανύεις πιο γρήγορα από περπάτημα δεν μετράει στη βόλτα. Αν μπήκες σε αμάξι ή λεωφορείο, βάλ\' την σε παύση.</string>
+    <string name="watch_ended_title">Η βόλτα σου έκλεισε</string>
+    <string name="watch_ended_text">Δεν κουνήθηκες για μία ώρα, οπότε την κλείσαμε εκεί που σταμάτησες.</string>
 </resources>

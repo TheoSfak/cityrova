@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cityrova\Modules\Walk;
 
+use Cityrova\Core\AfterResponse;
 use Cityrova\Core\Database;
 use Cityrova\Core\Http\HttpException;
 use Cityrova\Core\Http\ValidationException;
@@ -12,6 +13,7 @@ use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Support\Cursor;
+use Cityrova\Workers\Worker;
 
 /**
  * Walking sessions recorded by the phone (spec §4.7, CR-008).
@@ -381,7 +383,8 @@ final class WalkSessionService
 
     private static function markFinished(int $sessionId, string $finishedAt, string $reason): void
     {
-        Database::transaction(static function () use ($sessionId, $finishedAt, $reason): void {
+        $jobId = null;
+        Database::transaction(static function () use ($sessionId, $finishedAt, $reason, &$jobId): void {
             $changed = Database::execute(
                 "UPDATE walking_sessions SET status = 'processing', finish_reason = :r, finished_at = :f,
                     last_activity_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP()
@@ -393,8 +396,12 @@ final class WalkSessionService
             }
             LiveLocationService::endForSession($sessionId);
             self::closeSegment($sessionId, $finishedAt);
-            Queue::push('walk.process', ['session_id' => $sessionId], self::QUEUE);
+            $jobId = Queue::push('walk.process', ['session_id' => $sessionId], self::QUEUE);
         });
+        if ($jobId !== null) {
+            // The phone waits on "Processing the route…": start now instead of at the worker's next minute.
+            AfterResponse::add(static fn () => Worker::runNow($jobId));
+        }
     }
 
     private static function closeSegment(int $sessionId, string $at): void

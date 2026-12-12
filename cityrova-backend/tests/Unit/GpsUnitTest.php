@@ -123,6 +123,67 @@ T::test('filter: a stretch in a car is cut out, the walking around it still coun
     check_same(0, WalkProcessor::filter($sprint, (int) $t0, (int) $t0 + 400)['vehicle_meters'], 'a quick dash across a road is not a vehicle');
 });
 
+T::test('filter: a fast drive (its fixes all rejected as jumps) is still caught, red light and all', function () {
+    $t0 = 1_800_000_000.0;
+    $walk1 = gps_line(35.34, 25.13, 61, 4, 3, $t0);                                       // 240 m on foot
+    $at = $walk1[60]['lng'];
+    $car1 = gps_line(35.34, $at + gps_east(35.34, 42), 50, 42, 3, $t0 + 183, 1, 100);    // 50 km/h for 2.5 min
+    $at = $car1[49]['lng'];
+    $light = gps_line(35.34, $at, 10, 0.5, 3, $t0 + 333, 1, 200);                        // 30 s at a red light
+    $at = $light[9]['lng'];
+    $car2 = gps_line(35.34, $at + gps_east(35.34, 42), 50, 42, 3, $t0 + 363, 1, 300);    // and on again
+    $at = $car2[49]['lng'];
+    $walk2 = gps_line(35.34, $at + gps_east(35.34, 4), 61, 4, 3, $t0 + 513, 1, 400);     // 240 m on foot
+    $r = WalkProcessor::filter([...$walk1, ...$car1, ...$light, ...$car2, ...$walk2], (int) $t0, (int) $t0 + 700);
+
+    check_same('vehicle', $r['decisions'][120], 'a fix of the drive is marked as the drive, not just a jump');
+    check_same('vehicle', $r['decisions'][205], 'the red light inside the drive too');
+    check($r['vehicle_meters'] > 4000 && $r['vehicle_meters'] < 4800, 'the whole drive is reported: ' . $r['vehicle_meters']);
+    check($r['distance'] > 400 && $r['distance'] <= 481, 'the walking counts, right up to the car, and none of the drive: ' . $r['distance']);
+    check($r['duration'] > 330 && $r['duration'] < 400, 'and only walking time: ' . $r['duration']);
+    check_same(null, $r['decisions'][1], 'the walk before counts');
+    check_same(null, $r['decisions'][460], 'the walk after counts');
+
+    $only = WalkProcessor::filter([...$car1, ...$light, ...$car2], (int) $t0 + 183, (int) $t0 + 520);
+    check($only['distance'] < 100, 'a "walk" that was all driving is left with nothing: ' . $only['distance']);
+    check($only['vehicle_meters'] > 4000, 'and says how much was driven');
+});
+
+T::test('filter: stale first fixes far away are not a drive', function () {
+    $t0 = 1_800_000_000.0;
+    $pts = gps_line(35.34, 25.13, 80, 4, 3, $t0);
+    for ($i = 0; $i < 5; $i++) {
+        $pts[$i]['lng'] -= gps_east(35.34, 3000); // the phone's last known place, 3 km away
+    }
+    $r = WalkProcessor::filter($pts, (int) $t0, (int) $t0 + 300);
+    check_same(0, $r['vehicle_meters'], 'no drive from a teleport: ' . $r['vehicle_meters']);
+});
+
+T::test('filter: standing still for five minutes or more is not walking time, nor its GPS jitter distance', function () {
+    $t0 = 1_800_000_000.0;
+    $walk1 = gps_line(35.34, 25.13, 61, 4, 3, $t0);                       // 240 m in 180 s
+    $home = $walk1[60];
+    $jitter = [];
+    for ($i = 1; $i <= 2880; $i++) {                                     // 8 hours indoors, a fix every 10 s
+        $jitter[] = ['id' => 1000 + $i, 'segment' => 1, 'lat' => $home['lat'] + 18 * sin($i * 1.7) / 111194.93,
+            'lng' => $home['lng'] + gps_east(35.34, 18 * cos($i * 2.3)), 'ts' => $home['ts'] + 10 * $i, 'accuracy' => 20.0];
+    }
+    $back = $home['ts'] + 28810;
+    $walk2 = gps_line(35.34, $home['lng'] + gps_east(35.34, 4), 61, 4, 3, $back, 1, 5000); // 240 m more
+    $r = WalkProcessor::filter([...$walk1, ...$jitter, ...$walk2], (int) $t0, (int) $back + 200);
+    check($r['duration'] < 420, 'eight hours at home do not count: ' . $r['duration']);
+    check($r['distance'] > 380 && $r['distance'] < 520, 'nor the jitter there: ' . $r['distance']);
+    check_same('still', $r['decisions'][1500], 'the jitter is dropped as standing still');
+    check_same(null, $r['decisions'][5060], 'the walk after counts');
+    check_same(0, $r['vehicle_meters']);
+
+    // A three-minute stop (a red light, a quick look in a window) still counts as part of the walk.
+    $stop = gps_line(35.34, $home['lng'], 60, 0.4, 3, $home['ts'] + 3, 1, 9000);
+    $walk3 = gps_line(35.34, $home['lng'] + gps_east(35.34, 28), 61, 4, 3, $home['ts'] + 183, 1, 9500);
+    $r = WalkProcessor::filter([...$walk1, ...$stop, ...$walk3], (int) $t0, (int) $t0 + 600);
+    check($r['duration'] > 500, 'a short stop is kept: ' . $r['duration']);
+});
+
 T::test('steps: fast with almost no steps is a bike; slow without steps is never flagged', function () {
     check(WalkProcessor::rolling(3000, 1200, 200), '9 km/h, 200 steps for 3 km: on wheels');
     check(!WalkProcessor::rolling(3000, 1200, 4000), '9 km/h with 4000 steps: a fast walker or a jogger');

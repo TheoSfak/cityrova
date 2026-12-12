@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 /**
  * JavaScript bridge to the native walk recorder.
  *   configure({ apiBase, token }) · setToken({ token }) · start({ liveCheers }) · pause() · resume()
- *   finish() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
+ *   finish({ at? }) (at: when it ended, e.g. when the walker stopped) · keepWalking() · cancel() · status() · syncNow() · setLiveCheers({ enabled }) · checkPermissions() · requestPermissions()
  *   track({ after }) (the walk's own line for the map, read on the phone only)
  *   setCoach({ config }) (the voice coach's settings and phrases, as JSON) · coachSay({ text, lang }) (try the voice)
  * Events: "walkUpdate" (live state), "authRequired" (the access token expired: refresh it, then setToken).
@@ -103,7 +103,21 @@ class WalkRecorderPlugin : Plugin() {
     fun resume(call: PluginCall) = transition(call, WalkTrackingService.ACTION_RESUME) { id, now -> store.resume(id, now) }
 
     @PluginMethod
-    fun finish(call: PluginCall) = transition(call, WalkTrackingService.ACTION_FINISH) { id, now -> store.finish(id, now) }
+    fun finish(call: PluginCall) {
+        val at = call.getDouble("at")?.toLong()
+        transition(call, WalkTrackingService.ACTION_FINISH) { id, now ->
+            val s = store.session(id)
+            val floor = s?.segmentStartedAt ?: s?.startedAt ?: now
+            store.finish(id, at?.coerceIn(minOf(floor, now), now) ?: now)
+        }
+    }
+
+    /** "Keep going" after "Still walking?": no more questions until the walker moves on. */
+    @PluginMethod
+    fun keepWalking(call: PluginCall) {
+        WalkTrackingService.send(context, WalkTrackingService.ACTION_WATCH_KEEP)
+        call.resolve()
+    }
 
     @PluginMethod
     fun cancel(call: PluginCall) = transition(call, WalkTrackingService.ACTION_CANCEL) { id, now -> store.cancel(id, now) }

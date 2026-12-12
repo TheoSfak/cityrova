@@ -58,6 +58,7 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "keepWalking", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncNow", returnType: CAPPluginReturnPromise),
@@ -174,6 +175,8 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
     @objc func pause(_ call: CAPPluginCall) { transition(call, .pause) { id, now in self.store.pause(id, now: now) } }
     @objc func resume(_ call: CAPPluginCall) { transition(call, .resume) { id, now in self.store.resume(id, now: now) } }
     @objc func finish(_ call: CAPPluginCall) {
+        // When it ended, e.g. where the walker stopped ("Still walking?"); otherwise now.
+        let at = call.getDouble("at").map { Int64($0) }
         // The steps go into the store before the finish is queued, so the upload always carries them.
         io.async {
             guard let s = self.store.active() else {
@@ -182,8 +185,19 @@ public class WalkRecorderPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
             }
             WalkSteps.count(since: s.startedAt) { steps in
                 if let steps { self.store.set(WalkStore.stepsKey(s.clientId), String(steps)) }
-                self.transition(call, .finish) { id, now in self.store.finish(id, now: now) }
+                self.transition(call, .finish) { id, now in
+                    let floor = min(now, s.segmentStartedAt ?? s.startedAt)
+                    self.store.finish(id, now: at.map { min(now, max(floor, $0)) } ?? now)
+                }
             }
+        }
+    }
+
+    /// "Keep going" after "Still walking?": no more questions until the walker moves on.
+    @objc func keepWalking(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.tracker.keepWalking()
+            call.resolve()
         }
     }
     @objc func cancel(_ call: CAPPluginCall) { transition(call, .cancel) { id, now in self.store.cancel(id, now: now) } }

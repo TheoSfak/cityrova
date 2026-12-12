@@ -17,3 +17,5 @@ if (!Cityrova\Install\Installer::isInstalled()) {
 }
 
 (new Cityrova\Core\App())->handle()->send();
+// A walk just finished is processed now, with the answer already on the phone (the worker remains the fallback).
+Cityrova\Core\AfterResponse::run();

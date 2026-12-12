@@ -83,7 +83,7 @@ final class Worker
                 }
                 $didWork = true;
                 $processed++;
-                $this->process($job, $output);
+                self::process($job, $output);
                 if ($maxJobs > 0 && $processed >= $maxJobs) {
                     return $processed;
                 }
@@ -119,7 +119,21 @@ final class Worker
         \Cityrova\Modules\Share\OgImageService::sweep();
     }
 
-    private function process(array $job, ?callable $output): void
+    /**
+     * Runs one queued job now, in a web request after its answer was sent (AfterResponse), unless a worker
+     * already has it. Returns whether it ran here.
+     */
+    public static function runNow(int $jobId): bool
+    {
+        $job = Queue::reserveId($jobId, 'web:' . getmypid());
+        if ($job === null) {
+            return false;
+        }
+        self::process($job, null);
+        return true;
+    }
+
+    private static function process(array $job, ?callable $output): void
     {
         $handler = self::HANDLERS[$job['job']] ?? null;
         try {
