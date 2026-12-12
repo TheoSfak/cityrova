@@ -25,7 +25,8 @@ use Cityrova\Support\QrCode;
  *    OPEN_M of it, and pays points; the coupon chest pays its coupon too (or only points, once they ran out).
  *  - Sponsored achievements: an offer tied to an achievement gives its coupon to whoever unlocks it, in the
  *    shop's city (their profile city).
- *  - One coupon per shop and person and month. A coupon is good for the offer's valid_days and is used once,
+ *  - Each offer sets how many of its coupons one person can get: per_user each week, month or for the whole
+ *    offer (per_period; by default one a month). A coupon is good for the offer's valid_days and is used once,
  *    on the shop's own page (/m/{token}). The shop sees counts only, never who.
  *  - An offer is live while the shop is active and inside its free start or paid period, the offer is
  *    active, today is in its dates, and coupons are left.
@@ -109,14 +110,15 @@ final class RewardService
     private static function draw(int $userId, string $day, float $lat, float $lng): void
     {
         $spots = [];
-        // A partner shop near here with a live chest offer, one the person has no coupon of this month.
-        $month = substr($day, 0, 7);
+        // A partner shop near here with a live chest offer, one the person has not reached the limit of.
+        [$week, $month] = self::periodStarts($day);
         $offers = Database::fetchAll(
-            'SELECT o.id, m.lat, m.lng FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
-             WHERE o.in_chests = 1 AND m.lat IS NOT NULL AND ' . self::liveSql() . '
+            "SELECT o.id, m.lat, m.lng FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
+             WHERE o.in_chests = 1 AND m.lat IS NOT NULL AND " . self::liveSql() . "
                AND m.lat BETWEEN :la1 AND :la2 AND m.lng BETWEEN :ln1 AND :ln2
-               AND NOT EXISTS (SELECT 1 FROM user_coupons c WHERE c.user_id = :u AND c.merchant_id = m.id AND c.month = :mo)',
-            ['u' => $userId, 'mo' => $month, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day] + self::box($lat, $lng, self::SHOP_MAX_M)
+               AND (SELECT COUNT(*) FROM user_coupons c WHERE c.user_id = :u AND c.offer_id = o.id
+                    AND c.issued_at >= CASE o.per_period WHEN 'week' THEN :wk WHEN 'month' THEN :mo ELSE '1970-01-01' END) < o.per_user",
+            ['u' => $userId, 'wk' => $week, 'mo' => $month, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day] + self::box($lat, $lng, self::SHOP_MAX_M)
         );
         $offers = array_values(array_filter($offers, static fn (array $o): bool => Geo::distance($lat, $lng, (float) $o['lat'], (float) $o['lng']) <= self::SHOP_MAX_M));
         if ($offers) {
@@ -224,17 +226,27 @@ final class RewardService
 
     // ------------------------------------------------------------------ coupons
 
-    /** Gives a coupon of the offer, if it is live, has coupons left and the person has none of the shop this month. */
+    /** Gives a coupon of the offer, if it is live, has coupons left and the person has not reached its limit. */
     public static function issue(int $userId, int $offerId, string $source, ?string $ref): ?int
     {
         $day = self::day($userId);
         return Database::transaction(static function () use ($userId, $offerId, $source, $ref, $day): ?int {
             $o = Database::fetch(
-                'SELECT o.id, o.merchant_id, o.valid_days FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
+                'SELECT o.id, o.merchant_id, o.valid_days, o.per_user, o.per_period FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
                  WHERE o.id = :id AND ' . self::liveSql() . ' FOR UPDATE',
                 ['id' => $offerId, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day]
             );
             if (!$o) {
+                return null;
+            }
+            // The offer row is locked, so two openings at once cannot both slip under the limit.
+            [$week, $month] = self::periodStarts($day);
+            $since = ['week' => $week, 'month' => $month][(string) $o['per_period']] ?? '1970-01-01 00:00:00';
+            $had = (int) Database::fetchValue(
+                'SELECT COUNT(*) FROM user_coupons WHERE user_id = :u AND offer_id = :o AND issued_at >= :since',
+                ['u' => $userId, 'o' => $offerId, 'since' => $since]
+            );
+            if ($had >= max(1, (int) $o['per_user'])) {
                 return null;
             }
             for ($i = 0; $i < 5; $i++) {
@@ -249,11 +261,7 @@ final class RewardService
                     if (($e->errorInfo[1] ?? 0) !== 1062) {
                         throw $e;
                     }
-                    // Already one of this shop this month, or (very rarely) the same code: try once more only for the code.
-                    if (Database::fetchValue('SELECT 1 FROM user_coupons WHERE user_id = :u AND merchant_id = :m AND month = :mo', ['u' => $userId, 'm' => (int) $o['merchant_id'], 'mo' => substr($day, 0, 7)])) {
-                        return null;
-                    }
-                    continue;
+                    continue; // (very rarely) the same code: draw another
                 }
                 Database::execute('UPDATE merchant_offers SET issued = issued + 1 WHERE id = :id', ['id' => $offerId]);
                 return $id;
@@ -399,7 +407,7 @@ final class RewardService
     public static function merchantStats(int $merchantId): array
     {
         return Database::fetchAll(
-            "SELECT o.id, o.title_el, o.status, o.stock, o.issued, o.starts_on, o.ends_on, o.achievement_code, o.in_chests,
+            "SELECT o.id, o.title_el, o.status, o.stock, o.issued, o.starts_on, o.ends_on, o.achievement_code, o.in_chests, o.per_user, o.per_period,
                     (SELECT COUNT(*) FROM user_coupons c WHERE c.offer_id = o.id AND c.redeemed_at IS NOT NULL) AS redeemed,
                     (SELECT COUNT(*) FROM user_coupons c WHERE c.offer_id = o.id AND c.issued_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')) AS issued_month,
                     (SELECT COUNT(*) FROM user_coupons c WHERE c.offer_id = o.id AND c.redeemed_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')) AS redeemed_month
@@ -413,6 +421,8 @@ final class RewardService
     public const MAX_STOCK = 1000;
     public const MAX_DAYS = 184;      // an offer runs at most about six months
     public const MAX_VALID_DAYS = 30;
+    public const MAX_PER_USER = 10;   // coupons of one offer for one person, per period
+    public const PERIODS = ['week', 'month', 'offer'];
 
     /**
      * A new offer, from the shop's own page ('merchant': waits for the team) or the admin panel ('team': live).
@@ -439,6 +449,14 @@ final class RewardService
         if ($valid === false) {
             $errors['valid_days'] = __('offers.valid_days', ['max' => self::MAX_VALID_DAYS]);
         }
+        $perUser = filter_var($in['per_user'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX_PER_USER]]);
+        if ($perUser === false) {
+            $errors['per_user'] = __('offers.per_user', ['max' => self::MAX_PER_USER]);
+        }
+        $period = (string) ($in['per_period'] ?? 'month');
+        if (!in_array($period, self::PERIODS, true)) {
+            $errors['per_user'] = __('offers.per_user', ['max' => self::MAX_PER_USER]);
+        }
         $start = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($in['starts_on'] ?? ''));
         $end = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($in['ends_on'] ?? ''));
         $today = new \DateTimeImmutable('today', new \DateTimeZone('Europe/Athens'));
@@ -461,14 +479,14 @@ final class RewardService
         }
         return Database::insert(
             'INSERT INTO merchant_offers (merchant_id, status, created_by, title_el, title_en, details_el, details_en, in_chests, achievement_code,
-                stock, valid_days, starts_on, ends_on, created_at, updated_at)
-             VALUES (:m, :st, :by, :t, :te, :d, :de, :ch, :ac, :sk, :v, :s, :e, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+                stock, valid_days, per_user, per_period, starts_on, ends_on, created_at, updated_at)
+             VALUES (:m, :st, :by, :t, :te, :d, :de, :ch, :ac, :sk, :v, :pu, :pp, :s, :e, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
             [
                 'm' => $merchantId, 'st' => $by === 'team' ? 'active' : 'pending', 'by' => $by === 'team' ? 'team' : 'merchant',
                 't' => $title, 'te' => $titleEn !== '' ? mb_substr($titleEn, 0, 120) : null,
                 'd' => $details !== '' ? $details : null, 'de' => $detailsEn !== '' ? mb_substr($detailsEn, 0, 500) : null,
                 'ch' => $chests ? 1 : 0, 'ac' => $achievement !== '' ? $achievement : null,
-                'sk' => (int) $stock, 'v' => (int) $valid, 's' => $start->format('Y-m-d'), 'e' => $end->format('Y-m-d'),
+                'sk' => (int) $stock, 'v' => (int) $valid, 'pu' => (int) $perUser, 'pp' => $period, 's' => $start->format('Y-m-d'), 'e' => $end->format('Y-m-d'),
             ]
         );
     }
@@ -578,6 +596,17 @@ final class RewardService
         return "o.status = 'active' AND m.status = 'active' AND o.issued < o.stock
             AND o.starts_on <= :d1 AND o.ends_on >= :d2
             AND (m.free_until >= :d3 OR m.paid_until >= :d4)";
+    }
+
+    /** Where this week (Monday) and this month began, for the person's day, in UTC as coupons are stamped. */
+    private static function periodStarts(string $day): array
+    {
+        $zone = new \DateTimeZone('Europe/Athens');
+        $utc = new \DateTimeZone('UTC');
+        $d = new \DateTimeImmutable($day . ' 00:00:00', $zone);
+        $week = $d->modify('monday this week')->setTimezone($utc)->format('Y-m-d H:i:s');
+        $month = $d->modify('first day of this month')->setTimezone($utc)->format('Y-m-d H:i:s');
+        return [$week, $month];
     }
 
     private static function day(int $userId): string

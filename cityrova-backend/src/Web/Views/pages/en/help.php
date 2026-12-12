@@ -205,7 +205,7 @@ $support = config('app.support_email');
             </details>
             <details>
                 <summary>How do I use a coupon?</summary>
-                <p>Coupons are gifts and discounts from shops in your city that partner with CITYROVA. You find them in chests and with some achievements (the ones marked 🎁). They're on the walk screen, under "🎟️ My coupons". At the counter, open the coupon: the shop scans the QR or types the code. Each coupon is used once, before it expires, and you get at most one from each shop a month. The shop doesn't see your name or your walks. Own a shop? See <a href="<?= e(url('/partners')) ?>">For businesses</a>.</p>
+                <p>Coupons are gifts and discounts from shops in your city that partner with CITYROVA. You find them in chests and with some achievements (the ones marked 🎁). They're on the walk screen, under "🎟️ My coupons". At the counter, open the coupon: the shop scans the QR or types the code. Each coupon is used once, before it expires, and each shop sets how many you can get (usually one a month). The shop doesn't see your name or your walks. Own a shop? See <a href="<?= e(url('/partners')) ?>">For businesses</a>.</p>
             </details>
             <details>
                 <summary>How do I race my past self?</summary>

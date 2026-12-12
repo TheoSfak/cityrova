@@ -714,6 +714,7 @@ return [
     'offers.details' => 'The terms are up to 500 characters.',
     'offers.stock' => 'From 1 to :max coupons.',
     'offers.valid_days' => 'From 1 to :max days.',
+    'offers.per_user' => 'From 1 to :max coupons per customer, a week, a month or for the whole offer.',
     'offers.starts_on' => 'Pick a date from today on.',
     'offers.ends_on' => 'The end must come after the start, up to 6 months.',
     'offers.where' => 'Choose where it is found: in a chest, with an achievement, or both.',

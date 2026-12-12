@@ -37,7 +37,7 @@ $categories = ['cafe' => 'Café', 'food' => 'Food', 'bakery' => 'Bakery', 'sweet
         </div>
         <ul class="tiles">
             <li class="tile"><span class="tile__icon" aria-hidden="true">🗺️</span><h3>1. A chest at your door</h3><p>People walking up to 2 km away see a chest with your shop's name on their map. To open it, they have to come all the way there.</p></li>
-            <li class="tile"><span class="tile__icon" aria-hidden="true">🎟️</span><h3>2. A coupon, used once</h3><p>Inside is your gift: a coupon with a code and a QR, good for as many days as you choose. Each customer gets at most one of your coupons a month.</p></li>
+            <li class="tile"><span class="tile__icon" aria-hidden="true">🎟️</span><h3>2. A coupon, used once</h3><p>Inside is your gift: a coupon with a code and a QR, good for as many days as you choose. You choose how many coupons one customer can get: say one a month, one a week, or once for the whole offer.</p></li>
             <li class="tile"><span class="tile__icon" aria-hidden="true">✅</span><h3>3. Redeemed at the counter</h3><p>Scan the QR with your phone's camera or type the code on your shop's page. No app and no card machine needed.</p></li>
         </ul>
     </div>

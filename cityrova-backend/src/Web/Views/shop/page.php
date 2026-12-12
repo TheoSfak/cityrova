@@ -38,13 +38,14 @@ $today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Athens')))->fo
     </form>
 </section>
 
+<?php $per = ['week' => 'την εβδομάδα', 'month' => 'τον μήνα', 'offer' => 'σε όλη την προσφορά']; ?>
 <section class="card" id="offers">
     <h2>Οι προσφορές σου</h2>
     <?php if (!$offers): ?><p class="muted">Δεν έχεις φτιάξει ακόμα προσφορά. Φτιάξε την πρώτη σου παρακάτω.</p><?php endif; ?>
     <?php foreach ($offers as $o): ?>
         <div class="shop__offer">
             <p><strong><?= e($o['title_el']) ?></strong> <span class="badge"><?= e($states[$o['status']] ?? $o['status']) ?></span></p>
-            <p class="small muted"><?= e(date('d/m/Y', strtotime((string) $o['starts_on']))) ?> – <?= e(date('d/m/Y', strtotime((string) $o['ends_on']))) ?> · <?= $o['in_chests'] ? '🎁 σε σεντούκια' : '' ?><?= $o['in_chests'] && $o['achievement_code'] ? ' · ' : '' ?><?= $o['achievement_code'] ? '🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?></p>
+            <p class="small muted"><?= e(date('d/m/Y', strtotime((string) $o['starts_on']))) ?> – <?= e(date('d/m/Y', strtotime((string) $o['ends_on']))) ?> · <?= $o['in_chests'] ? '🎁 σε σεντούκια' : '' ?><?= $o['in_chests'] && $o['achievement_code'] ? ' · ' : '' ?><?= $o['achievement_code'] ? '🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?> · 👤 έως <?= (int) $o['per_user'] ?> ανά πελάτη <?= e($per[$o['per_period']] ?? '') ?></p>
             <ul class="shop__nums">
                 <li><strong><?= (int) $o['issued'] ?> / <?= (int) $o['stock'] ?></strong><span>κουπόνια δόθηκαν</span></li>
                 <li><strong><?= (int) $o['redeemed'] ?></strong><span>εξαργυρώθηκαν</span></li>
@@ -74,6 +75,17 @@ $today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Athens')))->fo
         </details>
         <label>Πόσα κουπόνια συνολικά <span class="muted">1–<?= \Cityrova\Modules\Rewards\RewardService::MAX_STOCK ?></span>
             <input type="number" name="stock" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_STOCK ?>" value="<?= e((string) $v('stock', '50')) ?>" required><?= $err('stock') ?></label>
+        <fieldset>
+            <legend>Πόσα κουπόνια μπορεί να πάρει ο ίδιος πελάτης <span class="muted">(κάθε κουπόνι χρησιμοποιείται μία φορά)</span></legend>
+            <div class="row">
+                <label>Έως <input type="number" name="per_user" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_PER_USER ?>" value="<?= e((string) $v('per_user', '1')) ?>" required></label>
+                <label>κουπόνια
+                    <select name="per_period">
+                        <?php foreach ($per as $k => $label): ?><option value="<?= e($k) ?>"<?= $v('per_period', 'month') === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                    </select></label>
+            </div><?= $err('per_user') ?>
+            <p class="small muted">Παράδειγμα: «1 σε όλη την προσφορά» σημαίνει ότι ο πελάτης το παίρνει μία φορά, μέχρι να βγάλεις νέα προσφορά.</p>
+        </fieldset>
         <label>Από <input type="date" name="starts_on" value="<?= e((string) $v('starts_on', $today)) ?>" required><?= $err('starts_on') ?></label>
         <label>Έως <span class="muted">έως 6 μήνες</span> <input type="date" name="ends_on" value="<?= e((string) $v('ends_on', (new DateTimeImmutable($today))->modify('+1 month')->format('Y-m-d'))) ?>" required><?= $err('ends_on') ?></label>
         <label>Κάθε κουπόνι ισχύει για <span class="muted">ημέρες από τη στιγμή που το κερδίζει κάποιος</span>
@@ -87,7 +99,7 @@ $today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Athens')))->fo
                     <?php foreach ($achievements as $c => $label): ?><option value="<?= e($c) ?>"<?= $v('achievement_code') === $c ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                 </select><?= $err('achievement_code') ?></label>
         </fieldset>
-        <p class="small muted">Κάθε πελάτης παίρνει έως ένα κουπόνι του καταστήματός σου τον μήνα. Η προσφορά εμφανίζεται μόλις την εγκρίνουμε. Με την αποστολή αποδέχεσαι τους <a href="<?= e(url('/partners')) ?>#terms">όρους συνεργασίας</a> και δεσμεύεσαι να τιμάς τα κουπόνια που δίνονται.</p>
+        <p class="small muted">Η προσφορά εμφανίζεται μόλις την εγκρίνουμε. Με την αποστολή αποδέχεσαι τους <a href="<?= e(url('/partners')) ?>#terms">όρους συνεργασίας</a> και δεσμεύεσαι να τιμάς τα κουπόνια που δίνονται.</p>
         <div class="actions"><button class="btn" type="submit">Αποστολή για έγκριση</button></div>
     </form>
 </section>

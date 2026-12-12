@@ -40,7 +40,7 @@ $base = url('/admin/merchants/' . (int) $m['id']);
         <div class="stack">
             <p><strong><?= e($o['title_el']) ?></strong><?= $o['title_en'] ? ' <span class="muted">· ' . e($o['title_en']) . '</span>' : '' ?></p>
             <?php if ($o['details_el']): ?><p><?= nl2br(e($o['details_el'])) ?></p><?php endif; ?>
-            <p class="small muted"><?= (int) $o['stock'] ?> κουπόνια · <?= e(date('d/m/Y', strtotime($o['starts_on']))) ?> – <?= e(date('d/m/Y', strtotime($o['ends_on']))) ?> · ισχύς <?= (int) $o['valid_days'] ?> ημ. · <?= $o['in_chests'] ? '🎁 σεντούκια' : '' ?> <?= $o['achievement_code'] ? '🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?></p>
+            <p class="small muted"><?= (int) $o['stock'] ?> κουπόνια · <?= e(date('d/m/Y', strtotime($o['starts_on']))) ?> – <?= e(date('d/m/Y', strtotime($o['ends_on']))) ?> · ισχύς <?= (int) $o['valid_days'] ?> ημ. · έως <?= (int) $o['per_user'] ?>/πελάτη <?= e(['week' => 'την εβδομάδα', 'month' => 'τον μήνα', 'offer' => 'σε όλη την προσφορά'][$o['per_period']] ?? '') ?> · <?= $o['in_chests'] ? '🎁 σεντούκια' : '' ?> <?= $o['achievement_code'] ? '🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?></p>
             <div>
                 <form class="inline" method="post" action="<?= e($base . '/offers/' . (int) $o['id'] . '/status') ?>"><?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="status" value="active"><button class="btn btn--small" type="submit">Έγκριση</button></form>
                 <form class="inline" method="post" action="<?= e($base . '/offers/' . (int) $o['id'] . '/status') ?>"><?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="status" value="rejected"><button class="btn btn--small btn--danger" type="submit">Απόρριψη</button></form>
@@ -122,6 +122,8 @@ $base = url('/admin/merchants/' . (int) $m['id']);
         <label>Από <input type="date" name="starts_on" value="<?= e((string) $v('starts_on', $today)) ?>" required><?= $err('starts_on') ?></label>
         <label>Έως <input type="date" name="ends_on" value="<?= e((string) $v('ends_on', (new DateTimeImmutable($today))->modify('+1 month')->format('Y-m-d'))) ?>" required><?= $err('ends_on') ?></label>
         <label>Ισχύς κουπονιού (ημέρες) <input type="number" name="valid_days" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_VALID_DAYS ?>" value="<?= e((string) $v('valid_days', '7')) ?>" required><?= $err('valid_days') ?></label>
+        <label>Ανά πελάτη <input type="number" name="per_user" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_PER_USER ?>" value="<?= e((string) $v('per_user', '1')) ?>" required>
+            <select name="per_period"><?php foreach (['week' => 'την εβδομάδα', 'month' => 'τον μήνα', 'offer' => 'σε όλη την προσφορά'] as $k => $label): ?><option value="<?= e($k) ?>"<?= $v('per_period', 'month') === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select><?= $err('per_user') ?></label>
         <label><input type="checkbox" name="in_chests" value="1"<?= $old === [] || !empty($old['in_chests']) ? ' checked' : '' ?>> Σε σεντούκια</label><?= $err('in_chests') ?>
         <label>Δώρο για επίτευγμα
             <select name="achievement_code"><option value="">Κανένα</option><?php foreach ($achievements as $c => $label): ?><option value="<?= e($c) ?>"<?= $v('achievement_code') === $c ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select><?= $err('achievement_code') ?></label>

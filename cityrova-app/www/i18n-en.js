@@ -1603,7 +1603,7 @@ export const EN = {
     'Βρήκες δώρο!': 'You found a gift!',
     'Βρήκες ένα σεντούκι!': 'You found a chest!',
     'Ισχύει έως {d}. Δείξ\' το στο ταμείο του καταστήματος.': 'Good until {d}. Show it at the shop\'s counter.',
-    'Τα κουπόνια αυτού του καταστήματος τελείωσαν ή πήρες ήδη ένα αυτόν τον μήνα, οπότε πήρες πόντους.': 'This shop\'s coupons ran out or you already got one this month, so you got points.',
+    'Τα κουπόνια αυτού του καταστήματος τελείωσαν ή έφτασες το όριό του για τώρα, οπότε πήρες πόντους.': 'This shop\'s coupons ran out or you reached its limit for now, so you got points.',
     'Δες το κουπόνι': 'See the coupon',
     'Συνέχισε τη βόλτα': 'Keep walking',
     'λήγει σήμερα': 'expires today',

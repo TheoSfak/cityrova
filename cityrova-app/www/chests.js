@@ -210,7 +210,7 @@ function found(c, r) {
             <p class="muted small">${tr('Ισχύει έως {d}. Δείξ\' το στο ταμείο του καταστήματος.', { d: new Date(cp.expires_at).toLocaleDateString() })}</p>`
         : c.place ? `<p class="muted">${esc(c.place)}</p>` : ''}
         ${r.points ? `<p class="chest-open__points">+${esc(String(r.points))} ${tr('πόντοι')}</p>` : ''}
-        ${c.gift && !cp ? `<p class="muted small">${tr('Τα κουπόνια αυτού του καταστήματος τελείωσαν ή πήρες ήδη ένα αυτόν τον μήνα, οπότε πήρες πόντους.')}</p>` : ''}
+        ${c.gift && !cp ? `<p class="muted small">${tr('Τα κουπόνια αυτού του καταστήματος τελείωσαν ή έφτασες το όριό του για τώρα, οπότε πήρες πόντους.')}</p>` : ''}
         <div class="row">
             ${cp ? `<button class="button" data-see="${esc(String(cp.id))}">${tr('Δες το κουπόνι')}</button>` : ''}
             <button class="button button--quiet" data-close>${tr('Συνέχισε τη βόλτα')}</button>

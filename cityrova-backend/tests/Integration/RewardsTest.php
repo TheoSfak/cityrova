@@ -119,13 +119,24 @@ try {
         check_same('CHEST_FAR', $e->errorCode);
     });
 
-    T::test('coupons: one per shop a month; stock; only while the partner is in its free or paid period', function () {
+    T::test('coupons: the offer\'s limit per customer; stock; only while the partner is in its free or paid period', function () {
         $shop = rw_shop();
         $a = rw_offer($shop);
-        $b = rw_offer($shop, ['title_el' => 'Δωρεάν κουλούρι']);
         $u = make_user('rwm');
-        check(R::issue($u, $a, 'chest', null) !== null, 'the first');
-        check_same(null, R::issue($u, $b, 'chest', null), 'not a second of the same shop this month');
+        $first = R::issue($u, $a, 'chest', null);
+        check($first !== null, 'the first');
+        check_same(null, R::issue($u, $a, 'chest', null), 'by default not a second this month');
+        Database::execute('UPDATE user_coupons SET issued_at = UTC_TIMESTAMP() - INTERVAL 40 DAY WHERE id = :id', ['id' => $first]);
+        check(R::issue($u, $a, 'chest', null) !== null, 'again next month');
+        $twice = rw_offer($shop, ['title_el' => 'Δωρεάν κουλούρι', 'per_user' => 2, 'per_period' => 'week']);
+        check(R::issue($u, $twice, 'chest', null) !== null && R::issue($u, $twice, 'chest', null) !== null, 'two a week');
+        check_same(null, R::issue($u, $twice, 'chest', null), 'not a third this week');
+        $once = rw_offer($shop, ['title_el' => 'Μία φορά', 'per_period' => 'offer']);
+        $c = R::issue($u, $once, 'chest', null);
+        Database::execute('UPDATE user_coupons SET issued_at = UTC_TIMESTAMP() - INTERVAL 40 DAY WHERE id = :id', ['id' => $c]);
+        check_same(null, R::issue($u, $once, 'chest', null), 'once for the whole offer');
+        $e = check_throws(static fn () => rw_offer($shop, ['per_user' => 11]), ValidationException::class);
+        check(isset($e->fields['per_user']), 'at most 10 per customer');
         $one = rw_offer(rw_shop(), ['stock' => 1]);
         check(R::issue(make_user('rws1'), $one, 'chest', null) !== null, 'the last one');
         check_same(null, R::issue(make_user('rws2'), $one, 'chest', null), 'none left');
