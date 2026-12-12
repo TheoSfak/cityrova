@@ -1628,4 +1628,13 @@ export const EN = {
     'Άνοιξέ το!': 'Open it!',
     'Το σεντούκι ανοίγει…': 'The chest is opening…',
     'Σεντούκι θησαυρού': 'Treasure chest',
+
+    // walk together bonus, squad Friday nudge
+    'εσύ': 'you',
+    'μαζί': 'together',
+    'Περπατήσατε μαζί με {name}! Δες την κοινή σας στιγμή.': 'You and {name} walked together! See your shared moment.',
+    'Μένουν {gap} km! Η παρέα «{title}» σε περιμένει ακόμα αυτή την εβδομάδα.': '{gap} km to go! Squad «{title}» still needs you this week.',
+    'Οι διαδρομές σου και ενός Walking Buddy έμειναν κοντά για 10+ λεπτά, χωρίς να το κανονίσετε.': 'Your path and a Walking Buddy\'s stayed close for 10+ minutes, without planning it.',
+    '10 φορές μαζί': '10 times together',
+    'Βρεθήκατε να περπατάτε κοντά 10 φορές με Walking Buddies.': 'You ended up walking close to Walking Buddies 10 times.',
 };
