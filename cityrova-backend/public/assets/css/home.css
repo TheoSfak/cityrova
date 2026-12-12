@@ -52,6 +52,9 @@ body.home { background: #fff; }
 .hero__answer { animation-delay: .7s; }
 .hero__stage .sticker--count { animation-delay: .9s; }
 .hero__stage .sticker--live { animation-delay: 1.1s; }
+/* once it has landed, the answer sticker keeps a slow, playful wiggle going */
+.hero__answer { animation: land .5s .7s cubic-bezier(.3, 1.4, .5, 1) backwards, wiggle 4.5s 2.2s ease-in-out infinite; }
+@keyframes wiggle { 0%, 100% { rotate: -7deg; } 50% { rotate: -3deg; } }
 
 @media (max-width: 900px) {
     .hero__stage { max-width: 34rem; margin: 0 auto; width: 100%; }
@@ -164,6 +167,14 @@ body.home { background: #fff; }
     .hero__stage .sticker--count { left: 0; }
 }
 
+/* ------------------------------------------------------------------ side curves: each feature panel gets its own route colour */
+
+.feature.panel--sea .side-curve { --curve-color: var(--pop); }
+.feature.panel--plain .side-curve { --curve-color: var(--bougainvillea-bright); }
+.feature.panel--blush .side-curve { --curve-color: var(--sea); }
+.privacy .side-curve { --curve-color: var(--bougainvillea-bright); }
+
 @media (prefers-reduced-motion: reduce) {
     .hero .trail__line, .hero .trail__casing { stroke-dashoffset: 0; }
+    .hero__answer { animation: none; }
 }

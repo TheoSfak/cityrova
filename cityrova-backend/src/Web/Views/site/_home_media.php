@@ -44,6 +44,14 @@ $trail = static function (string $class = ''): string {
 /** The Google Play triangle, in the brand's ink and lemon. */
 $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg>';
 
+/** A curved line that runs along the inside of a panel and keeps going past its edge, $side 'left' or 'right'. */
+$sideCurve = static function (string $side = 'right'): string {
+    $d = 'M20 10C100 80 30 180 115 260 170 330 40 420 120 500 175 560 50 650 140 740';
+    return '<svg class="side-curve side-curve--' . e($side) . '" viewBox="0 0 140 780" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+        . '<path pathLength="1" d="' . $d . '"/>'
+        . '</svg>';
+};
+
 // One generic walking photo per country or city, always the same for the same place.
 // They are illustrations, not pictures of that place.
 $placePhoto = static function (string $key): string {

@@ -37,3 +37,21 @@
         }
     });
 })();
+
+// Scroll-in: on the playful pages, a panel (and the route line running along its edge) animates in
+// the first time it reaches the viewport. Without this, or with reduced motion on, everything just shows.
+(function () {
+    var panels = document.querySelectorAll('.panel:not(.hero)');
+    if (!panels.length) return;
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || !('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('js-reveal');
+    var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('in-view');
+            observer.unobserve(entry.target);
+        });
+    }, { threshold: .18, rootMargin: '0px 0px -60px 0px' });
+    panels.forEach(function (panel) { observer.observe(panel); });
+})();

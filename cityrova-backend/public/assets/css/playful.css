@@ -203,6 +203,43 @@ html:has(body.fun) { scroll-padding-top: 7rem; }
 @keyframes land { from { opacity: 0; scale: .7; } }
 @keyframes live { 70% { box-shadow: 0 0 0 10px rgba(224, 69, 126, 0); } 100% { box-shadow: 0 0 0 0 rgba(224, 69, 126, 0); } }
 
+/* ------------------------------------------------------------------ scroll-in: a panel rises into place once, the first time it is reached */
+
+.panel:not(.hero) { transition: opacity .7s cubic-bezier(.2, .7, .2, 1), translate .7s cubic-bezier(.2, .7, .2, 1); }
+html.js-reveal .panel:not(.hero):not(.in-view) { opacity: 0; translate: 0 36px; }
+
+/* a collage wakes up a little under the pointer: the photo and phone lift, each at their own height */
+.collage .snap, .collage .phone { transition: translate .35s cubic-bezier(.2, .8, .2, 1); }
+.collage:hover .snap { translate: 0 -6px; }
+.collage:hover .phone { translate: 0 -10px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .panel:not(.hero) { transition: none; }
+    html.js-reveal .panel:not(.hero):not(.in-view) { opacity: 1; translate: 0; }
+    .collage .snap, .collage .phone { transition: none; }
+}
+
+/* ------------------------------------------------------------------ side curve: a line that keeps going past the panel's own edge */
+
+.side-curve { position: absolute; inset-block: 0; width: clamp(60px, 9vw, 130px); height: 100%; display: block; pointer-events: none; opacity: .55; }
+.side-curve--right { right: 0; }
+.side-curve--left { left: 0; transform: scaleX(-1); }
+.side-curve path {
+    fill: none;
+    stroke: var(--curve-color, var(--bougainvillea-bright));
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 1.3s cubic-bezier(.3, .7, .2, 1);
+}
+.panel.in-view .side-curve path { stroke-dashoffset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+    .side-curve path { stroke-dashoffset: 0; transition: none; }
+}
+
 /* ------------------------------------------------------------------ the Play button */
 
 .fun .play-button { border: var(--outline); box-shadow: 5px 5px 0 var(--ink); background: var(--ink); color: #fff; }

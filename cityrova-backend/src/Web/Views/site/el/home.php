@@ -90,6 +90,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--sea feature" aria-labelledby="groups-title">
+    <?= $sideCurve('right') ?>
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('6147271', 'Τρεις φίλοι περπατούν σε ένα πεζοδρόμιο της πόλης, ο ένας κοιτάζει το κινητό του.') ?></figure>
@@ -115,6 +116,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--plain feature" aria-labelledby="record-title">
+    <?= $sideCurve('left') ?>
     <div class="panel__inner split split--flip">
         <div class="collage">
             <figure class="snap"><?= $photo('5896446', 'Δύο κορίτσια σταματούν στο πεζοδρόμιο για να δουν κάτι στο κινητό.') ?></figure>
@@ -150,6 +152,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--blush feature" aria-labelledby="discover-title">
+    <?= $sideCurve('right') ?>
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('5225107', 'Ένα ζευγάρι σε ένα πάρκο δείχνει κάτι μακριά, με το κινητό στο χέρι.') ?></figure>
@@ -182,6 +185,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--ink privacy" aria-labelledby="privacy-title">
+    <?= $sideCurve('left') ?>
     <div class="panel__inner split split--flip">
         <figure class="snap snap--round"><?= $photo('5560299', 'Δύο φίλοι κάθονται σε ένα παγκάκι στο πάρκο και κοιτάζουν τα κινητά τους.') ?></figure>
         <div>

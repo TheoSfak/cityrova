@@ -90,6 +90,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--sea feature" aria-labelledby="groups-title">
+    <?= $sideCurve('right') ?>
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('6147271', 'Three friends walk along a city pavement, one of them looking at his phone.') ?></figure>
@@ -115,6 +116,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--plain feature" aria-labelledby="record-title">
+    <?= $sideCurve('left') ?>
     <div class="panel__inner split split--flip">
         <div class="collage">
             <figure class="snap"><?= $photo('5896446', 'Two girls stop on the pavement to look at something on a phone.') ?></figure>
@@ -150,6 +152,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--blush feature" aria-labelledby="discover-title">
+    <?= $sideCurve('right') ?>
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('5225107', 'A couple in a park point at something in the distance, phone in hand.') ?></figure>
@@ -182,6 +185,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
 </section>
 
 <section class="panel panel--ink privacy" aria-labelledby="privacy-title">
+    <?= $sideCurve('left') ?>
     <div class="panel__inner split split--flip">
         <figure class="snap snap--round"><?= $photo('5560299', 'Two friends sit on a bench in a park, looking at their phones.') ?></figure>
         <div>
