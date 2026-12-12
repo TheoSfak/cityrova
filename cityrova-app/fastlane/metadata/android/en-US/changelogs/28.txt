@@ -1,0 +1,1 @@
+New: if you stand still for a quarter of an hour, CITYROVA asks "Still walking?" and ends a forgotten walk by itself. It warns you when you ride a vehicle, and time in a car or standing still no longer counts. Results come faster after you finish.
