@@ -23,7 +23,8 @@ final class HomeController
             'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title')),
             'showAppBanner' => $request->isAndroid(),
             'bodyClass' => 'home fun',
-            'styles' => ['css/playful.css', 'css/home.css'],
+            'styles' => ['css/playful.css', 'css/home.css', 'css/home-motion.css'],
+            'scripts' => ['js/home-motion.js'],
         ]));
     }
 

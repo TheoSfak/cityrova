@@ -1,0 +1,249 @@
+/* CITYROVA home page motion (js/home-motion.js). Every rule here hangs off html.js-motion, which the
+   script sets only when motion is welcome, so without JavaScript or with "reduce motion" the page is still. */
+
+.motion-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ hero question: a Mexican wave */
+
+.js-motion .hero__word { display: inline-block; white-space: nowrap; }
+.js-motion .hero__letter { display: inline-block; transform-origin: 50% 90%; }
+.js-motion .hero__ask.is-waving .hero__letter { animation: hop .7s calc(var(--i) * 48ms) cubic-bezier(.3, 1.6, .5, 1); }
+.js-motion .hero__letter.is-hop { animation: hop .55s cubic-bezier(.3, 1.6, .5, 1); }
+.js-motion .hero__ask { cursor: default; }
+@keyframes hop {
+    35% { translate: 0 -.24em; rotate: -8deg; scale: 1.08 .94; color: var(--bougainvillea); }
+    70% { translate: 0 .02em; scale: .96 1.04; }
+}
+
+/* ------------------------------------------------------------------ the walker on the route */
+
+.trail__walker-body { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+.trail__walker { transition: opacity .4s ease; }
+.trail__walker-shoe { fill: var(--ink); stroke: none; }
+.trail__walker.is-resting { opacity: 0; }
+.trail__print { fill: var(--ink); opacity: 0; animation: print 4.5s ease-out forwards; }
+.download .trail__print { fill: var(--pop); }
+.download .trail__walker-body { fill: var(--pop); }
+@keyframes print { 0% { opacity: 0; } 8% { opacity: .7; } 60% { opacity: .5; } 100% { opacity: 0; } }
+
+/* ------------------------------------------------------------------ Live Cheers from the hero phone */
+
+.cheer-stream { position: absolute; right: 2%; bottom: 40%; width: 34%; height: 70%; pointer-events: none; z-index: 3; }
+.cheer {
+    position: absolute; bottom: 0; left: var(--x);
+    font-size: var(--size); line-height: 1;
+    filter: drop-shadow(2px 2px 0 rgba(20, 50, 74, .35));
+    animation: cheer-rise 3s cubic-bezier(.2, .6, .4, 1) forwards;
+}
+@keyframes cheer-rise {
+    0% { opacity: 0; translate: 0 0; scale: .3; }
+    12% { opacity: 1; scale: 1.15; }
+    50% { translate: var(--drift) -55%; rotate: 12deg; }
+    100% { opacity: 0; translate: calc(var(--drift) * -.5) -130%; rotate: -10deg; scale: .9; }
+}
+.cheer-bit { position: fixed; z-index: 60; font-size: 1.7rem; line-height: 1; pointer-events: none; will-change: transform, opacity; }
+
+/* ------------------------------------------------------------------ mouse footprints */
+
+.footprint {
+    position: fixed; left: -9px; top: -16px; z-index: 35;
+    width: 18px; height: 32px;
+    pointer-events: none; opacity: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 32'%3E%3Cpath d='M9 1c4.6 0 7.4 4.3 7.4 9.6S13.6 20 9 20s-7.4-4.1-7.4-9.4S4.4 1 9 1Z' fill='%23E0457E'/%3E%3Cellipse cx='9.6' cy='26.4' rx='5.4' ry='4.6' fill='%23E0457E'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.footprint.is-on { animation: footprint 1.4s ease-out forwards; }
+@keyframes footprint { 0% { opacity: 0; scale: 1.4; } 10% { opacity: .7; scale: 1; } 100% { opacity: 0; } }
+
+/* ------------------------------------------------------------------ vibe ticker */
+
+.js-motion .vibes__inner { flex-wrap: nowrap; }
+.js-motion .vibes__label { flex: none; }
+.js-motion .vibes__viewport {
+    flex: 1 1 auto; min-width: 0; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    padding-block: .3rem;
+}
+.js-motion .vibes__track { display: flex; width: max-content; will-change: transform; }
+.js-motion .vibes__list { flex-wrap: nowrap; padding-right: .6rem; }
+.js-motion .vibes__list li { transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1), scale .25s cubic-bezier(.3, 1.6, .5, 1); }
+.js-motion .vibes__list li:hover { rotate: -6deg; scale: 1.12; }
+@media (max-width: 720px) {
+    .js-motion .vibes__inner { flex-wrap: wrap; }
+    .js-motion .vibes__viewport { flex-basis: 100%; }
+}
+
+/* ------------------------------------------------------------------ headings rise word by word */
+
+.js-motion .rise { display: inline-block; overflow: clip; overflow-clip-margin: .12em; padding-block: .1em; margin-block: -.1em; vertical-align: top; }
+.js-motion .rise__in {
+    display: inline-block;
+    translate: 0 112%; rotate: 7deg; transform-origin: 0 100%;
+    transition: translate .8s cubic-bezier(.2, .9, .25, 1.12), rotate .8s cubic-bezier(.2, .9, .25, 1.12);
+    transition-delay: calc(var(--i) * 70ms + .15s);
+}
+.js-motion .panel.in-view .rise__in { translate: 0; rotate: 0deg; }
+
+/* ------------------------------------------------------------------ collages tilt, stickers slap on */
+
+.js-motion .collage {
+    transform: perspective(1100px) rotateX(calc(var(--ty, 0) * -5deg)) rotateY(calc(var(--tx, 0) * 7deg));
+    transform-style: preserve-3d;
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+}
+.js-motion .collage.is-tilting { transition-duration: .15s; }
+.js-motion .collage .snap { transform: translate3d(calc(var(--tx, 0) * -10px), calc(var(--ty, 0) * -8px), 0); transition: transform .6s cubic-bezier(.2, .8, .2, 1), translate .35s cubic-bezier(.2, .8, .2, 1); }
+.js-motion .collage .phone { transform: translate3d(calc(var(--tx, 0) * 16px), calc(var(--ty, 0) * 12px), 0); transition: transform .6s cubic-bezier(.2, .8, .2, 1), translate .35s cubic-bezier(.2, .8, .2, 1); }
+.js-motion .collage .sticker { transform: translate3d(calc(var(--tx, 0) * 26px), calc(var(--ty, 0) * 20px), 0); }
+.js-motion .collage.is-tilting .snap, .js-motion .collage.is-tilting .phone { transition-duration: .15s, .35s; }
+
+.js-motion .panel .sticker { cursor: pointer; user-select: none; transition: scale .3s cubic-bezier(.3, 1.8, .5, 1), transform .6s cubic-bezier(.2, .8, .2, 1); }
+.js-motion .panel .sticker:hover { scale: 1.13; }
+.js-motion .panel .sticker:active { scale: .92; }
+.js-motion .panel:not(.hero) .sticker { opacity: 0; }
+.js-motion .panel.in-view:not(.hero) .sticker { opacity: 1; animation: slap .6s .55s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.js-motion .panel.in-view:not(.hero) .collage { animation: thud .35s .8s ease-out; }
+@keyframes slap {
+    0% { opacity: 0; scale: 2.6; filter: blur(3px); }
+    55% { opacity: 1; scale: .88; filter: none; }
+    78% { scale: 1.06; }
+    100% { scale: 1; }
+}
+@keyframes thud { 30% { translate: 0 5px; } 65% { translate: 0 -2px; } }
+
+/* photos drift a little inside their frames as the page scrolls past them */
+@supports (animation-timeline: view()) {
+    .js-motion .snap img { scale: 1.14; animation: drift linear both; animation-timeline: view(); }
+    @keyframes drift { from { translate: 0 -5%; } to { translate: 0 5%; } }
+}
+
+/* ------------------------------------------------------------------ the four steps: a route that fills in */
+
+.js-motion .steps { position: relative; }
+.js-motion .steps li { position: relative; z-index: 1; }
+.steps__route { position: absolute; left: 1.5rem; width: 0; z-index: 0; pointer-events: none; }
+.steps__line {
+    position: absolute; left: -3px; top: 0; width: 6px; height: 100%;
+    background: repeating-linear-gradient(to bottom, var(--bougainvillea-bright) 0 12px, transparent 12px 20px);
+    border-radius: 3px;
+    transform-origin: 50% 0; scale: 1 var(--p, 0);
+}
+.steps__head {
+    position: absolute; left: 0; top: calc(var(--p, 0) * 100%);
+    width: 1.1rem; height: 1.1rem; translate: -50% -50%;
+    border: 3px solid var(--ink); border-radius: 50%; background: var(--pop);
+    box-shadow: 0 0 0 0 rgba(224, 69, 126, .55);
+    animation: live 1.8s ease-out infinite;
+}
+.js-motion .steps li::before { filter: grayscale(1) opacity(.45); scale: .7; transition: scale .5s cubic-bezier(.3, 1.9, .5, 1), filter .3s ease; }
+.js-motion .steps li.is-reached::before { filter: none; scale: 1; }
+.js-motion .steps li h3, .js-motion .steps li p { transition: opacity .4s ease, translate .5s cubic-bezier(.2, .8, .2, 1); }
+.js-motion .steps li:not(.is-reached) h3, .js-motion .steps li:not(.is-reached) p { opacity: .45; translate: 10px 0; }
+
+/* ------------------------------------------------------------------ feature notes: the accent bar draws down */
+
+.js-motion .feature__more > div {
+    border-left-color: transparent;
+    background: linear-gradient(var(--accent, var(--pop)), var(--accent, var(--pop))) 0 0 / 4px 0 no-repeat;
+    transition: background-size .7s cubic-bezier(.3, .7, .2, 1), opacity .6s ease, translate .6s cubic-bezier(.2, .8, .2, 1);
+    opacity: 0; translate: 0 14px;
+    background-origin: border-box;
+}
+.js-motion .feature__more > div:nth-child(2) { transition-delay: .12s; }
+.js-motion .feature__more > div:nth-child(3) { transition-delay: .24s; }
+.js-motion .feature__more > div:nth-child(4) { transition-delay: .36s; }
+.js-motion .panel.in-view .feature__more > div { background-size: 4px 100%; opacity: 1; translate: 0; }
+
+/* ------------------------------------------------------------------ privacy: a turning privacy zone, ticks that pop */
+
+.zone { position: relative; width: 100%; max-width: 26rem; margin: 0 auto; }
+.privacy .zone .snap { max-width: none; position: relative; z-index: 1; }
+.zone__ring, .zone__ping { position: absolute; inset: -7%; border-radius: 50%; pointer-events: none; }
+.zone__ring { border: 4px dashed var(--pop); animation: spin 40s linear infinite; }
+.zone__ping { border: 3px solid var(--bougainvillea-bright); animation: ping 3.2s ease-out infinite; }
+.zone__lock {
+    position: absolute; z-index: 2; right: 4%; top: 6%;
+    width: 3.2rem; height: 3.2rem; display: grid; place-items: center;
+    background: var(--pop); border: var(--outline); border-radius: 50%;
+    box-shadow: 4px 4px 0 var(--bougainvillea-bright); font-size: 1.4rem;
+    animation: bob 3.4s ease-in-out infinite;
+}
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes ping { 0% { scale: .92; opacity: .9; } 100% { scale: 1.22; opacity: 0; } }
+@keyframes bob { 50% { translate: 0 -8px; rotate: 8deg; } }
+
+.js-motion .privacy-points li::before { scale: 0; rotate: -90deg; transition: scale .5s cubic-bezier(.3, 1.9, .5, 1), rotate .5s ease; }
+.js-motion .privacy-points li { opacity: 0; translate: -14px 0; transition: opacity .5s ease, translate .6s cubic-bezier(.2, .8, .2, 1); }
+.js-motion .panel.in-view .privacy-points li { opacity: 1; translate: 0; }
+.js-motion .panel.in-view .privacy-points li::before { scale: 1; rotate: 0deg; }
+.js-motion .privacy-points li:nth-child(1), .js-motion .privacy-points li:nth-child(1)::before { transition-delay: .35s; }
+.js-motion .privacy-points li:nth-child(2), .js-motion .privacy-points li:nth-child(2)::before { transition-delay: .5s; }
+.js-motion .privacy-points li:nth-child(3), .js-motion .privacy-points li:nth-child(3)::before { transition-delay: .65s; }
+.js-motion .privacy-points li:nth-child(4), .js-motion .privacy-points li:nth-child(4)::before { transition-delay: .8s; }
+.js-motion .privacy-points li:nth-child(5), .js-motion .privacy-points li:nth-child(5)::before { transition-delay: .95s; }
+.js-motion .privacy-points li:nth-child(6), .js-motion .privacy-points li:nth-child(6)::before { transition-delay: 1.1s; }
+
+/* ------------------------------------------------------------------ the pedometer */
+
+.pedometer {
+    position: fixed; left: 1rem; bottom: 1rem; z-index: 30;
+    display: flex; align-items: center; gap: .45rem;
+    padding: .5rem 1rem .5rem .6rem;
+    background: #fff; color: var(--ink);
+    border: var(--outline); border-radius: 999px;
+    box-shadow: 4px 4px 0 var(--bougainvillea-bright);
+    font-weight: 800; font-size: var(--step--1); line-height: 1.1;
+    pointer-events: none;
+    translate: 0 160%; rotate: -4deg;
+    transition: translate .5s cubic-bezier(.3, 1.4, .5, 1), background-color .3s ease, box-shadow .3s ease;
+}
+.pedometer.is-shown { translate: 0; }
+.pedometer__shoe { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--pop); border: 2px solid var(--ink); font-size: 1.05rem; transform: scaleX(-1); }
+.pedometer.is-walking .pedometer__shoe { animation: stomp .3s ease-in-out infinite alternate; }
+.pedometer__count { font-size: 1.15em; font-variant-numeric: tabular-nums; }
+.pedometer.is-done { background: var(--pop); box-shadow: 4px 4px 0 var(--ink); animation: done-pop .6s cubic-bezier(.3, 1.6, .5, 1); }
+.pedometer.is-done .pedometer__shoe { background: #fff; }
+@keyframes stomp { from { rotate: -14deg; translate: 0 -2px; } to { rotate: 10deg; translate: 0 1px; } }
+@keyframes done-pop { 40% { scale: 1.18; rotate: 3deg; } }
+@media (max-width: 560px) { .pedometer { left: .6rem; bottom: .6rem; font-size: .8rem; } }
+
+/* ------------------------------------------------------------------ download: the Play buttons shine, the code scans */
+
+.js-motion .play-button { position: relative; overflow: hidden; transition: background-color .15s ease, transform .35s cubic-bezier(.2, .9, .3, 1.3); }
+.js-motion .play-button::after {
+    content: ""; position: absolute; inset: -20% auto -20% -60%; width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+    rotate: 12deg; pointer-events: none;
+    animation: shine 4.5s 2.5s ease-in-out infinite;
+}
+@keyframes shine { 0%, 70% { translate: 0; } 100% { translate: 520%; } }
+
+.js-motion .download__qr { position: relative; }
+.js-motion .download__qr::before {
+    content: ""; position: absolute; z-index: 1; left: 50%; top: .6rem;
+    width: 11.4rem; margin-left: -5.7rem; height: 3px; border-radius: 3px;
+    background: var(--bougainvillea-bright);
+    box-shadow: 0 0 14px 3px rgba(224, 69, 126, .55);
+    animation: scan 2.6s ease-in-out infinite alternate;
+}
+@keyframes scan { to { translate: 0 11.8rem; } }
+
+/* ------------------------------------------------------------------ questions open smoothly where the browser can */
+
+@supports (interpolate-size: allow-keywords) {
+    .js-motion .faq { interpolate-size: allow-keywords; }
+    .js-motion .faq details::details-content { height: 0; overflow: clip; transition: height .4s cubic-bezier(.2, .8, .2, 1), content-visibility .4s allow-discrete; }
+    .js-motion .faq details[open]::details-content { height: auto; }
+}
+.js-motion .faq details { transition: translate .2s ease, box-shadow .2s ease; }
+.js-motion .faq details:hover { translate: -2px -2px; }
+.js-motion .faq summary::after { transition: rotate .45s cubic-bezier(.3, 1.8, .5, 1), background-color .2s ease; }
+.js-motion .faq details[open] summary::after { rotate: 225deg; background: var(--bougainvillea-bright); color: #fff; }
+
+/* belt and braces: if motion is turned off while the page is open */
+@media (prefers-reduced-motion: reduce) {
+    .js-motion *, .js-motion *::before, .js-motion *::after { animation: none !important; transition: none !important; }
+    .js-motion .rise__in { translate: 0; rotate: 0deg; }
+    .js-motion .feature__more > div, .js-motion .privacy-points li, .js-motion .panel .sticker { opacity: 1; translate: 0; }
+    .footprint, .cheer-stream, .pedometer, .trail__walker, .trail__prints { display: none; }
+}
