@@ -192,6 +192,7 @@ final class ExportService
             'squads' => \Cityrova\Modules\Squad\SquadService::export($userId),
             'bingo' => \Cityrova\Modules\Bingo\BingoService::export($userId),
             'missions' => \Cityrova\Modules\Points\MissionService::export($userId),
+            'rewards' => \Cityrova\Modules\Rewards\RewardService::export($userId),
             'neighbourhoods_held' => \Cityrova\Modules\Explore\ExploreService::export($userId),
             'place_cards' => \Cityrova\Modules\Explore\PlaceService::export($userId),
             'points' => \Cityrova\Modules\Points\PointsService::export($userId),

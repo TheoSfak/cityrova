@@ -35,11 +35,19 @@ $support = config('app.support_email');
 <h2>6. Moderation and reports</h2>
 <p>You can report users, posts, comments, routes, walks, challenges and messages. We review reports and, when needed, remove content or suspend accounts. Every such action is recorded.</p>
 
-<h2>7. Termination</h2>
+<h2>7. Treasure chests and coupons</h2>
+<ul>
+    <li>Treasure chests open only during a real walk, once you get close to them. Cheating (such as fake GPS points) voids points and coupons.</li>
+    <li>Some chests and achievements give coupons or gifts from local shops that partner with us. The shop gives the offer, on the terms written on the coupon, and is responsible for its product or service.</li>
+    <li>Each coupon is good until its expiry date, is used once, is personal and cannot be exchanged for money. No purchase or payment on CITYROVA is needed for coupons.</li>
+    <li>We do not give shops your name, details or routes. They see only how many coupons were given and used.</li>
+</ul>
+
+<h2>8. Termination</h2>
 <p>You can delete your account at any time. We can suspend or close accounts that break these terms.</p>
 
-<h2>8. Liability</h2>
+<h2>9. Liability</h2>
 <p>We provide the service "as is". As far as the law allows, we are not liable for harm from taking part in walks or from meetings between users. Nothing in these terms limits your rights as a consumer.</p>
 
-<h2>9. Governing law</h2>
+<h2>10. Governing law</h2>
 <p>These terms are governed by Greek law. If you live in another country, you keep every protection the law of your country gives you as a consumer, and you can also go to its courts. For questions write to <a href="mailto:<?= e($support) ?>"><?= e($support) ?></a>.</p>

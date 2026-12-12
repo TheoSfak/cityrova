@@ -26,6 +26,7 @@ $can = static fn (string $p): bool => \Cityrova\Modules\Admin\RoleService::can($
             <?php if ($can('routes.curate')): ?><a href="<?= e(url('/admin/curated')) ?>"<?= $nav === 'curated' ? ' aria-current="page"' : '' ?>><?= e(__('admin.curated')) ?></a><?php endif; ?>
             <?php if ($can('routes.curate')): ?><a href="<?= e(url('/admin/heatmaps')) ?>"<?= $nav === 'heatmaps' ? ' aria-current="page"' : '' ?>><?= e(__('admin.heatmaps')) ?></a><?php endif; ?>
             <?php if ($can('challenges.manage')): ?><a href="<?= e(url('/admin/challenges')) ?>"<?= $nav === 'challenges' ? ' aria-current="page"' : '' ?>><?= e(__('admin.challenges')) ?></a><?php endif; ?>
+            <?php if ($can('merchants.manage')): ?><a href="<?= e(url('/admin/merchants')) ?>"<?= $nav === 'merchants' ? ' aria-current="page"' : '' ?>><?= e(__('admin.merchants')) ?></a><?php endif; ?>
             <?php if ($can('audit.view')): ?><a href="<?= e(url('/admin/audit')) ?>"<?= $nav === 'audit' ? ' aria-current="page"' : '' ?>><?= e(__('admin.audit')) ?></a><?php endif; ?>
             <?php if ($can('jobs.manage')): ?><a href="<?= e(url('/admin/jobs')) ?>"<?= $nav === 'jobs' ? ' aria-current="page"' : '' ?>><?= e(__('admin.jobs')) ?></a><?php endif; ?>
             <?php if ($can('settings.manage')): ?><a href="<?= e(url('/admin/settings')) ?>"<?= $nav === 'settings' ? ' aria-current="page"' : '' ?>><?= e(__('admin.settings')) ?></a><?php endif; ?>

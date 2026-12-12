@@ -65,7 +65,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
     <nav class="site-nav" id="site-nav" aria-label="<?= e(__('site.nav_label')) ?>">
         <ul class="site-nav__links">
             <?php foreach ([
-                '/how-it-works' => ['site.nav_how', '👟'], '/explore' => ['site.nav_explore', '🗺️'], '/organisers' => ['site.nav_organisers', '📣'],
+                '/how-it-works' => ['site.nav_how', '👟'], '/explore' => ['site.nav_explore', '🗺️'], '/organisers' => ['site.nav_organisers', '📣'], '/partners' => ['site.nav_partners', '🎁'],
                 '/safety' => ['site.nav_safety', '🛡️'], '/help' => ['site.nav_help', '💬'], '/about' => ['site.nav_about', '💗'],
             ] as $navPath => [$navLabel, $navEmoji]): $navUrl = url($navPath); ?>
                 <li><a href="<?= e($navUrl) ?>"<?= $herePath === $navUrl || str_starts_with($herePath, $navUrl . '/') ? ' aria-current="page"' : '' ?>><span class="site-nav__emoji" aria-hidden="true"><?= $navEmoji ?></span><?= e(__($navLabel)) ?></a></li>
@@ -93,6 +93,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
                 <ul>
                     <li><a href="<?= e(url('/how-it-works')) ?>"><?= e(__('site.nav_how')) ?></a></li>
                     <li><a href="<?= e(url('/organisers')) ?>"><?= e(__('site.nav_organisers')) ?></a></li>
+                    <li><a href="<?= e(url('/partners')) ?>"><?= e(__('site.nav_partners')) ?></a></li>
                     <li><a href="<?= e(url('/explore')) ?>"><?= e(__('site.nav_explore')) ?></a></li>
                     <li><a href="<?= e(url('/#download')) ?>"><?= e(__('site.nav_download')) ?></a></li>
                 </ul>

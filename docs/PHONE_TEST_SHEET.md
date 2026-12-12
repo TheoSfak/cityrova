@@ -167,6 +167,9 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M50 | On the Walk screen tap "🎲 Give me a mission", then "🎲 Another"; walk so that you do it and finish. | A mission card, one re-draw only; after the walk is processed the card says "Mission accomplished! +15 points" and a notification comes. | ☐ | ☐ | |
 | M51 | Tap "👻 Race your past self", pick a past walk, start a walk (voice coach on or off) and walk a little faster than that walk. | The screen shows "👻 … ahead of your past self"; the coach says it at its steps; past that walk's distance it says you won; the result says who had the faster pace. | ☐ | ☐ | |
 | M52 | (Needs two cities close in this month's battle.) In Settings, check "Notify me when my city closes in…"; after 17:00, wait for the notice. | "… is only N km ahead of your city!" at most every three days; tapping it opens the battle of the cities. Turning the setting off stops it. | ☐ | ☐ | |
+| M53 | Start a walk. | The Walk screen says how far the nearest of 3 chests is; the map shows them (🧰, 🎁 at a partner shop). | ☐ | ☐ | |
+| M54 | Walk to a chest. | "You found a chest!" with "Open it!"; the tap shows the chest opening with gold coins for 5 seconds, then the points (and the coupon at a shop). | ☐ | ☐ | |
+| M55 | Open "🎟️ My coupons" and a coupon; let the shop scan its QR with the phone camera. | The shop's page opens with the code; "Redeem" says it worked; the coupon moves to "Earlier" as used. A second scan says it was already used. | ☐ | ☐ | |
 
 ## H. Account and stability
 

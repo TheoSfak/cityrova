@@ -24,6 +24,7 @@ use Cityrova\Api\V1\MonthController;
 use Cityrova\Api\V1\SquadController;
 use Cityrova\Api\V1\BingoController;
 use Cityrova\Api\V1\MissionController;
+use Cityrova\Api\V1\RewardController;
 use Cityrova\Api\V1\FogController;
 use Cityrova\Api\V1\PlaceController;
 use Cityrova\Api\V1\PostController;
@@ -41,6 +42,7 @@ use Cityrova\Web\Controllers\AccountDeletionController;
 use Cityrova\Web\Controllers\Admin\AdminAuthController;
 use Cityrova\Web\Controllers\Admin\AuditController;
 use Cityrova\Web\Controllers\Admin\ChallengeAdminController;
+use Cityrova\Web\Controllers\Admin\MerchantAdminController;
 use Cityrova\Web\Controllers\Admin\CuratedController;
 use Cityrova\Web\Controllers\Admin\DashboardController;
 use Cityrova\Web\Controllers\Admin\JobController;
@@ -54,6 +56,7 @@ use Cityrova\Web\Controllers\ExportDownloadController;
 use Cityrova\Web\Controllers\HomeController;
 use Cityrova\Web\Controllers\MediaController;
 use Cityrova\Web\Controllers\PageController;
+use Cityrova\Web\Controllers\ShopController;
 use Cityrova\Web\Controllers\PublicProfileController;
 use Cityrova\Web\Controllers\WellKnownController;
 
@@ -307,6 +310,11 @@ return static function (Router $r): void {
             $r->get('/missions/today', [MissionController::class, 'today']);
             $r->post('/missions/today', [MissionController::class, 'draw']);
             $r->post('/missions/today/reroll', [MissionController::class, 'reroll']);
+            // Treasure chests on the map and the coupons of partner shops
+            $r->get('/chests/today', [RewardController::class, 'chests']);
+            $r->post('/chests/{id:\d+}/open', [RewardController::class, 'open']);
+            $r->get('/coupons', [RewardController::class, 'coupons']);
+            $r->get('/coupons/{id:\d+}', [RewardController::class, 'coupon']);
             // Fog of war and neighbourhood turf: the person's own map, and the city's neighbourhoods
             $r->get('/explore', [FogController::class, 'show']);
             $r->get('/explore/brief', [FogController::class, 'brief']);
@@ -333,6 +341,7 @@ return static function (Router $r): void {
     $r->get('/safety', [PageController::class, 'safety']);
     $r->get('/how-it-works', [PageController::class, 'how']);
     $r->get('/organisers', [PageController::class, 'organisers']);
+    $r->get('/partners', [PageController::class, 'partners']);
     $r->get('/help', [PageController::class, 'help']);
     $r->get('/about', [PageController::class, 'about']);
     $r->get('/robots.txt', [PageController::class, 'robots']);
@@ -358,6 +367,14 @@ return static function (Router $r): void {
         $r->post('/account-deletion', [AccountDeletionController::class, 'request']);
         $r->get('/account-deletion/confirm', [AccountDeletionController::class, 'confirmForm']);
         $r->post('/account-deletion/confirm', [AccountDeletionController::class, 'confirm']);
+
+        // Partner shops: the interest form, and the shop's own page (from the link it was emailed)
+        $r->post('/partners', [PageController::class, 'partnerLead']);
+        $r->get('/m/c/{code:[A-Za-z0-9]{8}}', [ShopController::class, 'code']);
+        $r->get('/m/{token:[a-f0-9]{32}}', [ShopController::class, 'show']);
+        $r->post('/m/{token:[a-f0-9]{32}}/redeem', [ShopController::class, 'redeem']);
+        $r->post('/m/{token:[a-f0-9]{32}}/offers', [ShopController::class, 'offer']);
+        $r->post('/m/{token:[a-f0-9]{32}}/offers/{id:\d+}/status', [ShopController::class, 'status']);
 
         $r->get('/verify-email', [AuthPagesController::class, 'verifyEmail']);
         $r->get('/forgot-password', [AuthPagesController::class, 'forgotForm']);
@@ -401,6 +418,14 @@ return static function (Router $r): void {
             $r->get('/challenges', [ChallengeAdminController::class, 'index'], [new AdminAuth('challenges.manage')]);
             $r->post('/challenges', [ChallengeAdminController::class, 'store'], [new AdminAuth('challenges.manage')]);
             $r->post('/challenges/{id:\d+}/status', [ChallengeAdminController::class, 'status'], [new AdminAuth('challenges.manage')]);
+            $r->get('/merchants', [MerchantAdminController::class, 'index'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants', [MerchantAdminController::class, 'store'], [new AdminAuth('merchants.manage')]);
+            $r->get('/merchants/{id:\d+}', [MerchantAdminController::class, 'show'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}', [MerchantAdminController::class, 'update'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}/offers', [MerchantAdminController::class, 'offer'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}/offers/{offerId:\d+}/status', [MerchantAdminController::class, 'offerStatus'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}/link', [MerchantAdminController::class, 'sendLink'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}/token', [MerchantAdminController::class, 'newToken'], [new AdminAuth('merchants.manage')]);
             $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);
             $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
             $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);

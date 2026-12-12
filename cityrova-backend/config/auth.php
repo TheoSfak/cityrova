@@ -20,6 +20,6 @@ return [
     'google_jwks_url' => 'https://www.googleapis.com/oauth2/v3/certs',
 
     // Legal document versions recorded in privacy_consents
-    'terms_version' => '2026-12-06',
+    'terms_version' => '2026-12-12',
     'privacy_version' => '2026-12-06',
 ];

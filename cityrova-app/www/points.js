@@ -164,6 +164,8 @@ export async function viewAchievements() {
     }
     if (!isCurrent('achievements')) return;
     const items = list.items.filter((a) => ACHIEVEMENTS[a.code]);
+    // A partner shop of the person's city gives a gift for some: shown until they are unlocked.
+    items.forEach((a) => { a.gift = list.gifts?.[a.code] || null; });
     const done = items.filter((a) => a.unlocked_at).length;
     const pinned = items.filter((a) => a.pinned).sort((x, y) => x.pinned - y.pinned);
     const next = nextUp(items);
@@ -186,6 +188,7 @@ export async function viewAchievements() {
             <ul class="badges">${list.map((a) => `<li><button type="button" class="badge-tile${a.unlocked_at ? '' : ' badge-tile--locked'}${a.new ? ' badge-tile--new' : ''}" data-ach="${a.code}">
                 ${badge(a.code, a.tier, { locked: !a.unlocked_at, secret: a.secret })}
                 <span class="badge-tile__name">${esc(titleOf(a))}</span>
+                ${a.gift && !a.unlocked_at ? `<span class="badge-tile__gift" title="${esc(a.gift)}">🎁</span>` : ''}
                 ${a.unlocked_at ? '' : a.goal ? bar(Math.round((a.progress / a.goal) * 100)) : ''}
             </button></li>`).join('')}</ul>`).join('')}
         <section class="points" aria-label="${tr('Οι πόντοι σου')}">
@@ -315,6 +318,7 @@ function detailSheet(a, items) {
             <p class="ach-detail__tier">${esc(TIERS[a.tier] || '')}${a.secret ? ' · ' + tr('Μυστικό') : ''}</p>
             <h2>${esc(titleOf(a))}</h2>
             <p class="muted">${esc(howOf(a))}</p>
+            ${a.gift && !open ? `<p class="ach-gift">${tr('🎁 Δώρο από {shop} μόλις το κερδίσεις', { shop: esc(a.gift) })}</p>` : ''}
             ${open ? `<p class="small">✓ ${esc(dateOnly(a.unlocked_at))}</p>` : a.goal ? `${bar(Math.round((a.progress / a.goal) * 100))}<p class="small">${esc(amount(a))}</p>` : ''}
         </div>
         <p class="error" role="alert"></p>

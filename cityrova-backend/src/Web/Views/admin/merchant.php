@@ -1,0 +1,130 @@
+<?php
+/** @var array $m */
+/** @var list<array> $offers */
+/** @var list<array> $pending */
+/** @var list<array> $cities */
+/** @var array<string,string> $achievements */
+/** @var string $link */
+/** @var array $errors */
+/** @var array $old */
+/** @var ?string $flash */
+$states = ['lead' => 'Ενδιαφέρον', 'active' => 'Συνεργάτης', 'paused' => 'Σε παύση', 'ended' => 'Έληξε'];
+$offerStates = ['pending' => 'Περιμένει έγκριση', 'active' => 'Ενεργή', 'paused' => 'Σε παύση', 'ended' => 'Έληξε', 'rejected' => 'Απορρίφθηκε'];
+$categories = ['cafe' => 'Καφέ', 'food' => 'Φαγητό', 'bakery' => 'Φούρνος', 'sweets' => 'Γλυκά', 'bar' => 'Μπαρ', 'shop' => 'Κατάστημα', 'sport' => 'Άθληση', 'beauty' => 'Ομορφιά', 'culture' => 'Πολιτισμός', 'other' => 'Άλλο'];
+$v = static fn (string $k, mixed $d = '') => $old[$k] ?? $d;
+$err = static fn (string $k): string => isset($errors[$k]) ? '<span class="error">' . e($errors[$k]) . '</span>' : '';
+$today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Athens')))->format('Y-m-d');
+$coords = $m['lat'] !== null ? rtrim(rtrim((string) $m['lat'], '0'), '.') . ', ' . rtrim(rtrim((string) $m['lng'], '0'), '.') : '';
+$base = url('/admin/merchants/' . (int) $m['id']);
+?>
+<header class="page-head">
+    <div>
+        <p><a href="<?= e(url('/admin/merchants')) ?>">← <?= e(__('admin.merchants')) ?></a></p>
+        <h1><?= e($m['name']) ?> <span class="badge"><?= e($states[$m['status']] ?? $m['status']) ?></span></h1>
+    </div>
+</header>
+<?php if ($flash): ?><p class="alert" role="status"><?= e($flash) ?></p><?php endif; ?>
+
+<?php if ($m['message']): ?>
+<section class="card">
+    <h2>Το μήνυμά τους από τη φόρμα</h2>
+    <p><?= nl2br(e((string) $m['message'])) ?></p>
+    <p class="muted small">Πόλη που έγραψαν: <?= e((string) $m['city_text']) ?> · <?= e(date('d/m/Y H:i', strtotime($m['created_at'] . ' UTC'))) ?></p>
+</section>
+<?php endif; ?>
+
+<?php if ($pending): ?>
+<section class="card">
+    <h2>Προσφορές που περιμένουν έγκριση</h2>
+    <?php foreach ($pending as $o): ?>
+        <div class="stack">
+            <p><strong><?= e($o['title_el']) ?></strong><?= $o['title_en'] ? ' <span class="muted">· ' . e($o['title_en']) . '</span>' : '' ?></p>
+            <?php if ($o['details_el']): ?><p><?= nl2br(e($o['details_el'])) ?></p><?php endif; ?>
+            <p class="small muted"><?= (int) $o['stock'] ?> κουπόνια · <?= e(date('d/m/Y', strtotime($o['starts_on']))) ?> – <?= e(date('d/m/Y', strtotime($o['ends_on']))) ?> · ισχύς <?= (int) $o['valid_days'] ?> ημ. · <?= $o['in_chests'] ? '🎁 σεντούκια' : '' ?> <?= $o['achievement_code'] ? '🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?></p>
+            <div>
+                <form class="inline" method="post" action="<?= e($base . '/offers/' . (int) $o['id'] . '/status') ?>"><?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="status" value="active"><button class="btn btn--small" type="submit">Έγκριση</button></form>
+                <form class="inline" method="post" action="<?= e($base . '/offers/' . (int) $o['id'] . '/status') ?>"><?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="status" value="rejected"><button class="btn btn--small btn--danger" type="submit">Απόρριψη</button></form>
+            </div>
+        </div>
+    <?php endforeach; ?>
+</section>
+<?php endif; ?>
+
+<section class="card">
+    <h2>Η σελίδα του καταστήματος</h2>
+    <p>Ο σύνδεσμος λειτουργεί σαν κωδικός: από εκεί το κατάστημα φτιάχνει προσφορές και εξαργυρώνει κουπόνια.</p>
+    <p><input type="text" readonly value="<?= e($link) ?>" onclick="this.select()" style="width:100%"></p>
+    <p class="small muted"><?= $m['link_sent_at'] ? 'Στάλθηκε με email στις ' . e(date('d/m/Y H:i', strtotime($m['link_sent_at'] . ' UTC'))) . '.' : 'Δεν έχει σταλεί ακόμα.' ?></p>
+    <form class="inline" method="post" action="<?= e($base . '/link') ?>"><?= \Cityrova\Core\Csrf::field() ?><button class="btn btn--small" type="submit">✉️ Στείλε τον σύνδεσμο στο <?= e((string) ($m['contact_email'] ?: '…')) ?></button></form>
+    <form class="inline" method="post" action="<?= e($base . '/token') ?>" onsubmit="return confirm('Ο παλιός σύνδεσμος θα σταματήσει να λειτουργεί. Συνέχεια;')"><?= \Cityrova\Core\Csrf::field() ?><button class="btn btn--small btn--quiet" type="submit">Νέος σύνδεσμος</button></form>
+</section>
+
+<section class="card">
+    <h2>Στοιχεία και συνεργασία</h2>
+    <form method="post" action="<?= e($base) ?>" class="stack">
+        <?= \Cityrova\Core\Csrf::field() ?>
+        <label>Κατάσταση
+            <select name="status"><?php foreach ($states as $k => $label): ?><option value="<?= $k ?>"<?= $m['status'] === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
+        <label>Δωρεάν αρχή <span class="muted">από σήμερα. Τώρα: <?= $m['free_until'] ? 'έως ' . e(date('d/m/Y', strtotime($m['free_until']))) : 'καμία' ?></span>
+            <select name="free_months">
+                <option value="">Χωρίς αλλαγή</option>
+                <?php foreach (\Cityrova\Web\Controllers\Admin\MerchantAdminController::FREE_MONTHS as $n): ?><option value="<?= $n ?>"><?= $n ?> μήνες δωρεάν</option><?php endforeach; ?>
+                <option value="none">Καμία δωρεάν περίοδος</option>
+            </select></label>
+        <label>Πληρωμένο έως <span class="muted">μετά την πληρωμή (εκτός εφαρμογής)</span> <input type="date" name="paid_until" value="<?= e((string) $m['paid_until']) ?>"></label>
+        <label>Όνομα <input type="text" name="name" value="<?= e($m['name']) ?>" maxlength="120" required></label>
+        <label>Είδος <select name="category"><?php foreach ($categories as $k => $label): ?><option value="<?= $k ?>"<?= $m['category'] === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
+        <label>Πόλη
+            <select name="city_id"><option value="">—</option><?= \Cityrova\Core\View::render('admin/_city-options', ['cities' => $cities, 'selected' => (string) $m['city_id']], null) ?></select></label>
+        <label>Διεύθυνση <input type="text" name="address" value="<?= e((string) $m['address']) ?>" maxlength="200"></label>
+        <label>Συντεταγμένες <span class="muted">από τους χάρτες, π.χ. 35.3387, 25.1442 · εκεί μπαίνει το σεντούκι</span> <input type="text" name="coords" value="<?= e($coords) ?>"></label>
+        <label>Υπεύθυνος <input type="text" name="contact_name" value="<?= e((string) $m['contact_name']) ?>" maxlength="120"></label>
+        <label>Email <input type="email" name="contact_email" value="<?= e((string) $m['contact_email']) ?>" maxlength="190"></label>
+        <label>Τηλέφωνο <input type="text" name="contact_phone" value="<?= e((string) $m['contact_phone']) ?>" maxlength="40"></label>
+        <label>Σημειώσεις (μόνο για την ομάδα) <textarea name="notes" rows="3"><?= e((string) $m['notes']) ?></textarea></label>
+        <div class="actions"><button class="btn" type="submit">Αποθήκευση</button></div>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Προσφορές</h2>
+    <table class="table table--rows">
+        <thead><tr><th>Προσφορά</th><th>Κατάσταση</th><th>Διάρκεια</th><th class="num">Δόθηκαν</th><th class="num">Εξαργ.</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($offers as $o): ?>
+            <tr>
+                <td><?= e($o['title_el']) ?><span class="muted small"> <?= $o['in_chests'] ? '🎁' : '' ?><?= $o['achievement_code'] ? ' 🏅 ' . e($achievements[$o['achievement_code']] ?? $o['achievement_code']) : '' ?></span></td>
+                <td><?= e($offerStates[$o['status']] ?? $o['status']) ?></td>
+                <td class="small"><?= e(date('d/m/y', strtotime($o['starts_on']))) ?> – <?= e(date('d/m/y', strtotime($o['ends_on']))) ?></td>
+                <td class="num"><?= (int) $o['issued'] ?> / <?= (int) $o['stock'] ?></td>
+                <td class="num"><?= (int) $o['redeemed'] ?></td>
+                <td>
+                    <?php foreach (['active' => ['paused' => 'Παύση', 'ended' => 'Τέλος'], 'paused' => ['active' => 'Συνέχεια', 'ended' => 'Τέλος'], 'rejected' => ['active' => 'Έγκριση'], 'ended' => ['active' => 'Επαναφορά']][$o['status']] ?? [] as $to => $label): ?>
+                        <form class="inline" method="post" action="<?= e($base . '/offers/' . (int) $o['id'] . '/status') ?>"><?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="status" value="<?= $to ?>"><button class="btn btn--small btn--quiet" type="submit"><?= e($label) ?></button></form>
+                    <?php endforeach; ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if (!$offers): ?><tr><td colspan="6" class="muted">Καμία προσφορά ακόμα.</td></tr><?php endif; ?>
+        </tbody>
+    </table>
+</section>
+
+<section class="card" id="new-offer">
+    <h2>Νέα προσφορά από την ομάδα <span class="muted small">(ενεργή αμέσως)</span></h2>
+    <form method="post" action="<?= e($base . '/offers') ?>" class="stack">
+        <?= \Cityrova\Core\Csrf::field() ?>
+        <label>Τίτλος <input type="text" name="title_el" value="<?= e((string) $v('title_el')) ?>" maxlength="120" required><?= $err('title_el') ?></label>
+        <label>Όροι / προϊόν <textarea name="details_el" rows="2" maxlength="500"><?= e((string) $v('details_el')) ?></textarea><?= $err('details_el') ?></label>
+        <label>Τίτλος (αγγλικά) <input type="text" name="title_en" value="<?= e((string) $v('title_en')) ?>" maxlength="120"></label>
+        <label>Όροι (αγγλικά) <textarea name="details_en" rows="2" maxlength="500"><?= e((string) $v('details_en')) ?></textarea></label>
+        <label>Κουπόνια <input type="number" name="stock" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_STOCK ?>" value="<?= e((string) $v('stock', '50')) ?>" required><?= $err('stock') ?></label>
+        <label>Από <input type="date" name="starts_on" value="<?= e((string) $v('starts_on', $today)) ?>" required><?= $err('starts_on') ?></label>
+        <label>Έως <input type="date" name="ends_on" value="<?= e((string) $v('ends_on', (new DateTimeImmutable($today))->modify('+1 month')->format('Y-m-d'))) ?>" required><?= $err('ends_on') ?></label>
+        <label>Ισχύς κουπονιού (ημέρες) <input type="number" name="valid_days" min="1" max="<?= \Cityrova\Modules\Rewards\RewardService::MAX_VALID_DAYS ?>" value="<?= e((string) $v('valid_days', '7')) ?>" required><?= $err('valid_days') ?></label>
+        <label><input type="checkbox" name="in_chests" value="1"<?= $old === [] || !empty($old['in_chests']) ? ' checked' : '' ?>> Σε σεντούκια</label><?= $err('in_chests') ?>
+        <label>Δώρο για επίτευγμα
+            <select name="achievement_code"><option value="">Κανένα</option><?php foreach ($achievements as $c => $label): ?><option value="<?= e($c) ?>"<?= $v('achievement_code') === $c ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select><?= $err('achievement_code') ?></label>
+        <div class="actions"><button class="btn" type="submit">Δημιουργία</button></div>
+    </form>
+</section>

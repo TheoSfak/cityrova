@@ -7,6 +7,7 @@
 import { tr } from './i18n.js';
 import { api, esc, name, leafletMap, onLeave, Recorder } from './app.js';
 import { lockedCards } from './coach.js';
+import { mountChestPins, unmountChestPins } from './chests.js';
 
 const KEY = 'crv.walkMap';
 const TRACK_MS = 5000;
@@ -51,12 +52,14 @@ function start(live) {
         s.map.setView([35.3387, 25.1442], 16);
         s.map.on('dragstart', () => { s.follow = false; });
         drawCards(s);
+        mountChestPins(s.map);
         track(s);
         buddies(s);
     });
 }
 
 function stop() {
+    if (state) unmountChestPins();
     state?.timers.forEach(clearTimeout);
     state = null;
 }

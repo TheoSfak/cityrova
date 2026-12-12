@@ -163,7 +163,7 @@ final class ExploreController
     /** /sitemap.xml: the public pages worth indexing. */
     public function sitemap(Request $request): Response
     {
-        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/explore', '/explore/ranking', '/help', '/about', '/safety', '/privacy', '/terms']);
+        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/partners', '/explore', '/explore/ranking', '/help', '/about', '/safety', '/privacy', '/terms']);
         foreach (CityService::countries() as $country) {
             $urls[] = absolute_url('/explore/country/' . strtolower($country['code']));
         }

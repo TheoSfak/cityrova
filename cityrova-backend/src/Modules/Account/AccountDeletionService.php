@@ -192,6 +192,7 @@ final class AccountDeletionService
         \Cityrova\Modules\Squad\SquadService::purgeUser($userId);
         \Cityrova\Modules\Bingo\BingoService::purgeUser($userId);
         \Cityrova\Modules\Points\MissionService::purgeUser($userId);
+        \Cityrova\Modules\Rewards\RewardService::purgeUser($userId);
         \Cityrova\Modules\Explore\ExploreService::purgeUser($userId);
         \Cityrova\Modules\Explore\PlaceService::purgeUser($userId);
         // Points ledger and achievements: the only deletion the append-only ledger allows.

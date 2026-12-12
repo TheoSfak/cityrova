@@ -1,0 +1,23 @@
+/* The partner shop's page: a small, phone-first form on top of the admin styles. */
+body.shop { background: #f6f3ec; margin: 0; }
+.shop__top { background: #14324A; color: #fff; padding: 14px 18px; font-size: 18px; }
+.shop__top span { opacity: .75; font-size: 15px; }
+.shop__main { max-width: 640px; margin: 0 auto; padding: 18px 14px 8px; }
+.shop__main h1 { margin: 6px 0 12px; }
+.shop__main .card { margin-bottom: 16px; }
+.shop__foot { max-width: 640px; margin: 0 auto; padding: 8px 14px 28px; }
+.shop__input { font-size: 24px; letter-spacing: 3px; text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.shop__code { font-size: 30px; letter-spacing: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+.shop__result { padding: 14px 16px; border-radius: 12px; font-size: 17px; margin: 0 0 16px; }
+.shop__result--ok { background: #dff5e6; color: #14532d; }
+.shop__result--bad { background: #fde4e1; color: #7f1d1d; }
+.shop__offer { border-top: 1px solid #e5e0d6; padding: 12px 0; }
+.shop__offer:first-of-type { border-top: 0; }
+.shop__offer p { margin: 0 0 4px; }
+.shop__nums { display: flex; gap: 18px; list-style: none; padding: 0; margin: 8px 0; flex-wrap: wrap; }
+.shop__nums li { display: flex; flex-direction: column; }
+.shop__nums strong { font-size: 20px; }
+.shop__nums span { font-size: 13px; color: #6b6b6b; }
+.shop fieldset { border: 1px solid #e5e0d6; border-radius: 10px; padding: 10px 12px; }
+.shop label.check { display: flex; gap: 8px; align-items: flex-start; }
+.shop details { margin: 4px 0; }

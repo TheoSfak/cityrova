@@ -3,6 +3,7 @@
 $pages = [
     'how-it-works' => ['🚶', __('site.nav_how'), __('site.more_how')],
     'organisers' => ['📣', __('site.nav_organisers'), __('site.more_organisers')],
+    'partners' => ['🎁', __('site.nav_partners'), __('site.more_partners')],
     'explore' => ['🗺️', __('site.nav_explore'), __('site.more_explore')],
     'safety' => ['🛡️', __('site.nav_safety'), __('site.more_safety')],
     'help' => ['💬', __('site.nav_help'), __('site.more_help')],

@@ -7,11 +7,14 @@ namespace Cityrova\Web\Controllers;
 use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Core\Lang;
+use Cityrova\Core\RateLimiter;
+use Cityrova\Core\Session;
 use Cityrova\Core\View;
+use Cityrova\Modules\Rewards\RewardService;
 use Cityrova\Support\PlayStore;
 use Cityrova\Support\QrCode;
 
-/** Static pages: privacy policy, terms, safety center, and the how-it-works, organisers, help and about pages. */
+/** Static pages: privacy policy, terms, safety center, and the how-it-works, organisers, partners, help and about pages. */
 final class PageController
 {
     public function privacy(Request $request): Response
@@ -39,6 +42,47 @@ final class PageController
         return $this->info('organisers', __('site.nav_organisers'), __('site.desc_organisers'));
     }
 
+    /** For businesses: how partner shops give coupons, the free start, the interest form and the partner terms. */
+    public function partners(Request $request): Response
+    {
+        return $this->info('partners', __('site.nav_partners'), __('site.desc_partners'), [
+            'flash' => Session::pullFlash('partner_flash'),
+            'errors' => Session::pullFlash('partner_errors') ?? [],
+            'old' => Session::pullFlash('partner_old') ?? [],
+        ]);
+    }
+
+    /** POST /partners: a shop's interest form, stored as a lead in Admin → Shops. */
+    public function partnerLead(Request $request): Response
+    {
+        $back = Response::redirect(url('/partners') . '#join', 303);
+        if (trim((string) $request->input('website', '')) !== '') {
+            Session::flash('partner_flash', __('partners.thanks')); // a bot filled the hidden field: say thanks, keep nothing
+            return $back;
+        }
+        RateLimiter::enforce('partner_lead:' . $request->ip(), 5, 3600);
+        $in = $request->body;
+        $email = trim((string) ($in['contact_email'] ?? ''));
+        $phone = trim((string) ($in['contact_phone'] ?? ''));
+        $errors = [];
+        foreach (['name', 'city'] as $k) {
+            if (trim((string) ($in[$k] ?? '')) === '') {
+                $errors[$k] = true;
+            }
+        }
+        if (($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) && $phone === '') {
+            $errors['contact'] = true;
+        }
+        if ($errors) {
+            Session::flash('partner_errors', $errors + ['form' => __('partners.missing')]);
+            Session::flash('partner_old', array_intersect_key($in, array_flip(['name', 'category', 'city', 'address', 'contact_name', 'contact_email', 'contact_phone', 'message'])));
+            return $back;
+        }
+        RewardService::lead($in);
+        Session::flash('partner_flash', __('partners.thanks'));
+        return $back;
+    }
+
     public function help(Request $request): Response
     {
         return $this->info('help', __('site.nav_help'), __('site.desc_help'));
@@ -52,20 +96,20 @@ final class PageController
     public function robots(Request $request): Response
     {
         $lines = config('app.env') === 'production'
-            ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
+            ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /m/', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
             : ['User-agent: *', 'Disallow: /'];
         return Response::text(implode("\n", $lines) . "\n");
     }
 
     /** The playful pages: how it works, organisers, help, about and the Safety Center. */
-    private function info(string $page, string $title, string $description): Response
+    private function info(string $page, string $title, string $description, array $data = []): Response
     {
         $playUrl = PlayStore::url();
         return Response::html(View::render('pages/info', [
             'title' => $title,
             'description' => $description,
             'page' => $page,
-            'body' => View::partial('pages/' . Lang::locale() . '/' . $page, ['playUrl' => $playUrl]),
+            'body' => View::partial('pages/' . Lang::locale() . '/' . $page, ['playUrl' => $playUrl] + $data),
             'canonical' => absolute_url('/' . $page),
             'playUrl' => $playUrl,
             'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title')),

@@ -30,6 +30,8 @@ import { viewPlaces } from './places.js';
 import { coachButton, coachSheet, syncCoach } from './coach.js';
 import { missionSlot, mission, mountPlay, ghost, setGhost, ghostButton, ghostLive, ghostResult } from './play.js';
 import { walkMapSlot, mountWalkMap } from './walkmap.js';
+import { chestSlot, mountChests } from './chests.js';
+import { viewCoupons, viewCoupon } from './coupons.js';
 
 const VERSION = '0.9';
 
@@ -184,7 +186,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile', month: 'profile',
-    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home', fog: 'map', places: 'discover', cities: 'discover',
+    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home', fog: 'map', places: 'discover', cities: 'discover', coupons: 'record', coupon: 'record',
     friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
@@ -251,7 +253,7 @@ function render(view, arg, tab) {
         clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, month: viewMonth, friends: viewFriends,
         plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
-        squads: viewSquads, squad: viewSquad, bingo: viewBingo, fog: viewFog, places: viewPlaces,
+        squads: viewSquads, squad: viewSquad, bingo: viewBingo, fog: viewFog, places: viewPlaces, coupons: viewCoupons, coupon: viewCoupon,
         // The city battle is a sheet over Discover (a city_close notification opens it).
         cities: (id) => { viewDiscover(); citiesSheet(Number(id) || null); },
     })[view](arg);
@@ -1067,6 +1069,7 @@ function renderRecorder() {
             ${active ? `
                 ${watchBanner(s)}
                 ${ghostLive(s)}
+                ${chestSlot()}
                 ${walkMapSlot()}
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
@@ -1087,6 +1090,7 @@ function renderRecorder() {
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
                ${missionSlot()}
+               ${chestSlot()}
                ${coachButton()}
                ${ghostButton()}
                <button class="button button--route start" data-act="start">${tr('Ξεκίνα βόλτα')}</button>
@@ -1107,6 +1111,7 @@ function renderRecorder() {
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
+    mountChests(active, s.clientSessionId);
     if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
     app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
     mountPlay(() => { if (current === 'record') renderRecorder(); });

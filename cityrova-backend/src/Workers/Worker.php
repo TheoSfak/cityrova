@@ -116,6 +116,7 @@ final class Worker
         HeatmapService::schedule();
         \Cityrova\Modules\City\LeaderboardService::recordWinners();
         \Cityrova\Modules\City\CityRankingService::nudge(); // once a day: cities close behind the one above
+        \Cityrova\Modules\Rewards\RewardService::housekeeping(); // treasure chests older than 30 days
         \Cityrova\Modules\Walk\MonthService::sendRecaps(); // after the winners, so a new ambassador's month is final
         \Cityrova\Modules\Share\OgImageService::sweep();
     }

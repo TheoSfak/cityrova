@@ -864,3 +864,11 @@
 .city-events__list time { font-size: var(--step--1); font-weight: 800; color: var(--deep-pink, var(--bougainvillea)); }
 .city-events__list strong { font-size: 1.15rem; }
 .city-events__list small { opacity: .75; }
+
+/* ------------------------------------------------------------------ for businesses: the interest form and the partner terms */
+.field select, .field textarea { font: inherit; padding: .7rem .85rem; border: 2px solid var(--line); border-radius: var(--radius-s); background: #fff; width: 100%; box-sizing: border-box; }
+.field textarea { resize: vertical; }
+.field select:focus, .field textarea:focus { outline: none; border-color: var(--sea); box-shadow: 0 0 0 3px var(--sea-wash); }
+.field--trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.partner-terms { max-width: 52rem; }
+.partner-terms .sheet h3 { margin: 1.6rem 0 .5rem; font-size: var(--step-1); }

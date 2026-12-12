@@ -91,6 +91,13 @@ const AUDIT_ALLOW = [
     'GET /explore/{slug}' => 'aggregated, anonymous city page (ExploreApiTest)',
     'GET /explore/country/{code}' => 'public list of a country\'s cities, no user data',
     'GET /api/v1/cities/{id}' => 'public city reference data, no user data',
+    'POST /api/v1/chests/{id}/open' => "only the caller's own chest of today, 404 for anyone else's (RewardsTest)",
+    'GET /api/v1/coupons/{id}' => "only the caller's own coupon, 404 for anyone else's (RewardsTest)",
+    'GET /m/c/{code}' => "a coupon's QR: shows only the code typed in, and redeems nothing without the shop's own page (RewardsTest)",
+    'GET /m/{token}' => "a partner shop's page: random 128-bit secret emailed to the shop, counts only, no user data (RewardsTest)",
+    'POST /m/{token}/redeem' => "the shop's secret; redeems only its own shop's coupons, rate limited (RewardsTest)",
+    'POST /m/{token}/offers' => "the shop's secret; its offers wait for the team's approval (RewardsTest)",
+    'POST /m/{token}/offers/{id}/status' => "the shop's secret; only its own offers, never approval (RewardsTest)",
 ];
 
 T::test('route guards: API auth, admin auth, and every id/slug route audited', function () use ($routes, $norm) {

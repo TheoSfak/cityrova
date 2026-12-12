@@ -200,6 +200,14 @@ $support = config('app.support_email');
                 <p>On the walk screen, tap “🎲 Give me a mission” for a small challenge for today: 2 kilometres, half an hour, streets you have never walked, a new place card, a Moment, a loop that ends where it began, or a spot 1 kilometre away. If you don’t like it, you can change it once. The first walk that finishes after it and meets it completes it, for 15 points. There is a new one every day.</p>
             </details>
             <details>
+                <summary>What are treasure chests?</summary>
+                <p>Each day, as soon as you start your first walk, 3 chests appear around you on the walk map, usually at landmarks you haven't walked by yet. Get close to one during the walk and it opens by itself: points, and if it's a shop's chest (🎁), a coupon. The walk screen tells you how far the nearest one is. New ones tomorrow.</p>
+            </details>
+            <details>
+                <summary>How do I use a coupon?</summary>
+                <p>Coupons are gifts and discounts from shops in your city that partner with CITYROVA. You find them in chests and with some achievements (the ones marked 🎁). They're on the walk screen, under "🎟️ My coupons". At the counter, open the coupon: the shop scans the QR or types the code. Each coupon is used once, before it expires, and you get at most one from each shop a month. The shop doesn't see your name or your walks. Own a shop? See <a href="<?= e(url('/partners')) ?>">For businesses</a>.</p>
+            </details>
+            <details>
                 <summary>How do I race my past self?</summary>
                 <p>Before you start, tap “👻 Race your past self” and pick one of your past walks. As you walk, the screen shows how far ahead or behind its pace you are, and the voice coach tells you. At the end you find out who won. The race lasts one walk and stays on your phone.</p>
             </details>

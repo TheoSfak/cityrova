@@ -133,6 +133,8 @@ final class AchievementService
                 if ($notify) {
                     NotificationService::notify($userId, 'achievement_unlocked', null, ['achievement' => $code]);
                 }
+                // A partner shop gives a gift for this one, in the person's city: its coupon (and its own notice).
+                \Cityrova\Modules\Rewards\RewardService::achievementUnlocked($userId, $code);
             }
         }
         return $new;
@@ -167,6 +169,7 @@ final class AchievementService
         }
         return [
             'items' => $items,
+            'gifts' => \Cityrova\Modules\Rewards\RewardService::achievementGifts($userId),
             'show_on_profile' => (bool) Database::fetchValue('SELECT show_achievements FROM user_privacy_settings WHERE user_id = :u', ['u' => $userId]),
         ];
     }

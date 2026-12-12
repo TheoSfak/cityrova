@@ -94,6 +94,7 @@ function describe(type, data, actor) {
             const n = Number(data.count) || 1;
             return ['🃏', n > 1 ? tr('Ξεκλείδωσες {n} νέες κάρτες τόπων, ανάμεσά τους {name}!', { n: esc(String(n)), name }) : tr('Ξεκλείδωσες την κάρτα {name}!', { name }), ['places', String(Number(data.place) || '')]];
         }
+        case 'coupon_won': return ['🎁', tr('Κέρδισες δώρο από {title}! Θα το βρεις στα κουπόνια σου.', p), ['coupon', String(num(data.coupon_id) || '')]];
         case 'mission_done': return ['🎯', tr('Αποστολή εξετελέσθη! Πήρες τους πόντους της ημέρας.', p), ['record']];
         case 'city_close': return ['🏆', tr('Η πόλη {title} είναι μόνο {gap} km μπροστά από τη δική σου! Μια βόλτα σήμερα και την πλησιάζετε.', {
             ...p, gap: esc(Number(data.gap || 0).toLocaleString(intl, { maximumFractionDigits: 1 })),
