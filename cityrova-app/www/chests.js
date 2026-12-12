@@ -125,7 +125,7 @@ async function reach(w) {
     navigator.vibrate?.([80, 60, 80]);
     const el = sheet(`<div class="chest-found">
         <span class="chest-found__icon" aria-hidden="true">${c.gift ? '🎁' : '🧰'}</span>
-        <h2>${c.gift && c.shop ? tr('Βρήκες ένα σεντούκι προσφοράς για το «{shop}»!', { shop: esc(c.shop) }) : tr('Βρήκες ένα σεντούκι θησαυρού!')}</h2>
+        <h2>${c.gift && c.shop ? tr('Βρήκες ένα σεντούκι προσφοράς για το {shop}!', { shop: esc(/[«"“]/.test(c.shop) ? c.shop : tr('«{shop}»', { shop: c.shop })) }) : tr('Βρήκες ένα σεντούκι θησαυρού!')}</h2>
         <p class="muted">${tr('Πάτα για να το ανοίξεις.')}</p>
         <div class="row"><button class="button button--route" data-open-chest>${tr('Άνοιξέ το!')}</button>
             <button class="button button--quiet" data-close>${tr('Αργότερα')}</button></div></div>`);
@@ -179,7 +179,7 @@ function takeover(c) {
     document.body.append(el);
     if (!calm) {
         const box = el.querySelector('.chest-takeover__coins');
-        // Coins from 1.2 s to 4.2 s after the tap: a burst out of the open chest, falling back down.
+        // Coins from 1.7 s to 4.7 s after the tap (the chest flies in, shakes, opens at 1.6 s): a burst out of the open chest, falling back down.
         for (let i = 0; i < 46; i++) {
             const coin = document.createElement('span');
             coin.className = 'coin';
@@ -189,10 +189,10 @@ function takeover(c) {
             coin.style.setProperty('--dy', `${Math.sin(angle) * power}px`);
             coin.style.setProperty('--fall', `${280 + Math.random() * 260}px`);
             coin.style.setProperty('--spin', `${(Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720)}deg`);
-            coin.style.animationDelay = `${1.2 + Math.random() * 1.6}s`;
+            coin.style.animationDelay = `${1.7 + Math.random() * 1.6}s`;
             box.append(coin);
         }
-        setTimeout(() => navigator.vibrate?.([30, 40, 30, 40, 30, 40, 60]), 1200);
+        setTimeout(() => navigator.vibrate?.([30, 40, 30, 40, 30, 40, 60]), 1600);
     }
     return new Promise((resolve) => setTimeout(() => {
         el.classList.add('chest-takeover--out');
@@ -207,7 +207,7 @@ function found(c, r) {
         <span class="chest-open__icon" aria-hidden="true">${cp ? '🎁' : '🧰'}</span>
         <h2>${cp ? tr('Βρήκες δώρο!') : tr('Βρήκες ένα σεντούκι!')}</h2>
         ${cp ? `<p class="chest-open__shop">${esc(cp.shop.name)}</p><p class="chest-open__title">${esc(cp.title)}</p>
-            <p class="muted small">${tr('Ισχύει έως {d}. Δείξ\' το στο ταμείο του καταστήματος.', { d: new Date(cp.expires_at).toLocaleDateString() })}</p>`
+            <p class="muted small">${tr('Ισχύει έως {d}. Δείξ\' το στο ταμείο του καταστήματος.', { d: new Date(cp.expires_at).toLocaleDateString(intl, { day: 'numeric', month: 'long' }) })}</p>`
         : c.place ? `<p class="muted">${esc(c.place)}</p>` : ''}
         ${r.points ? `<p class="chest-open__points">+${esc(String(r.points))} ${tr('πόντοι')}</p>` : ''}
         ${c.gift && !cp ? `<p class="muted small">${tr('Τα κουπόνια αυτού του καταστήματος τελείωσαν ή έφτασες το όριό του για τώρα, οπότε πήρες πόντους.')}</p>` : ''}
