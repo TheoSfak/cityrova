@@ -1,0 +1,1 @@
+Dark mode now follows your phone's theme. The app looks right on tablets and foldables too. You can skip the chest-opening animation with a tap. The app opens faster after the first time, and chat and friend-map screens use less battery while in the background.
