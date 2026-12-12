@@ -8,7 +8,7 @@
 import { tr } from './i18n.js';
 import { app, api, esc, name, show, goBack, isCurrent, km, dateOnly, onLeave, Share, Files } from './app.js';
 import { POST_VISIBILITY } from './posts.js';
-import { myProfile } from './social.js';
+import { myProfile, sheet } from './social.js';
 
 /** code => [icon, name, what it takes]. The order and goals match the server's list. */
 export const ACHIEVEMENTS = {
@@ -315,7 +315,7 @@ function shareSheet(code) {
 function detailSheet(a, items) {
     const open = !!a.unlocked_at;
     const pins = items.filter((i) => i.pinned).sort((x, y) => x.pinned - y.pinned).map((i) => i.code);
-    const el = sheetOf(`<div class="ach-detail">
+    const el = sheet(`<div class="ach-detail">
             ${badge(a.code, a.tier, { locked: !open, secret: a.secret, size: 'huge' })}
             <p class="ach-detail__tier">${esc(TIERS[a.tier] || '')}${a.secret ? ' · ' + tr('Μυστικό') : ''}</p>
             <h2>${esc(titleOf(a))}</h2>
@@ -350,17 +350,6 @@ function detailSheet(a, items) {
     });
 }
 
-function sheetOf(html) {
-    document.querySelector('.sheet')?.remove();
-    const el = document.createElement('div');
-    el.className = 'sheet';
-    el.innerHTML = `<div class="sheet__body" role="dialog">${html}</div>`;
-    document.body.append(el);
-    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
-    onLeave(() => el.remove());
-    return el;
-}
-
 /**
  * New achievements the app has not celebrated yet: a sheet with confetti, then they count as seen.
  * Called on the Feed and when a walk's result comes in; does nothing while another sheet is open.
@@ -378,7 +367,7 @@ export async function celebrate() {
         api('/achievements/seen', { method: 'POST', body: { codes: fresh.map((a) => a.code) } }).catch(() => {});
         navigator.vibrate?.([40, 60, 40, 60, 120]);
         const one = fresh[0];
-        const el = sheetOf(`<div class="celebrate">
+        const el = sheet(`<div class="celebrate">
                 <div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
                 <p class="celebrate__kicker">${fresh.length === 1 ? tr('Νέο επίτευγμα!') : tr('{n} νέα επιτεύγματα!', { n: fresh.length })}</p>
                 ${badge(one.code, one.tier, { size: 'huge' })}

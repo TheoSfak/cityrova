@@ -4,7 +4,7 @@
 
 import { tr } from './i18n.js';
 import { app, api, esc, name, ago, show, goBack, onLeave, isCurrent, postCard, drawPostMaps, fieldErrors, mediaUrl } from './app.js';
-import { postMenu, reportSheet, myId } from './social.js';
+import { postMenu, reportSheet, myId, sheet } from './social.js';
 import { mediaReady } from './profile.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -16,18 +16,6 @@ export const POST_VISIBILITY = {
     buddies: tr('Μόνο οι Walking Buddies μου'),
     private: tr('Μόνο εγώ'),
 };
-
-/** A sheet over the screen; returns it. Closed by a tap outside or on [data-close]. */
-function sheet(html) {
-    document.querySelector('.sheet')?.remove();
-    const el = document.createElement('div');
-    el.className = 'sheet';
-    el.innerHTML = `<div class="sheet__body" role="dialog">${html}</div>`;
-    document.body.append(el);
-    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
-    onLeave(() => el.remove());
-    return el;
-}
 
 /** Every photo of a post, in the order shown: moments of the walk, then the post's own photos. */
 export function postPhotos(p) {

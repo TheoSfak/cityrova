@@ -56,6 +56,16 @@ const build = { apiBase: DEBUG ? (platform === 'ios' ? 'http://localhost/cityrov
 /** A native call that must not hold up the app: resolves to null after ms. */
 const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
 
+/**
+ * True while the tab/app is in the background. Every chat, pings, group-walk and live-location poller checks
+ * this before hitting the network, so none of them keeps polling every few seconds while the person has
+ * switched away (the thing that was costing battery and data for no one looking at the screen). A poller that
+ * finds this true just reschedules itself at BG_RECHECK_MS without calling the API; it catches up on its own
+ * once the person comes back, within that same short delay.
+ */
+export const backgrounded = () => document.hidden;
+export const BG_RECHECK_MS = 20000;
+
 const app = document.getElementById('app');
 const tabs = document.getElementById('tabs');
 
@@ -176,19 +186,39 @@ let currentArg;
 let currentTab = 'home';
 let cleanup = null;
 
-// The five tabs of the spec (§3.1). Every other screen belongs to the tab it lives under; a shared-link
-// screen ('link') stays under the tab it was opened from.
-const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
-/**
- * Screens that stay under the tab they were opened from: a shared link, a post, writing a post, a person and their
- * lists, and a group walk or club with their screens (a walk opens from the Feed, a club from the Profile tab too).
- */
-const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
-const TAB_OF = {
-    walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile', month: 'profile',
-    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home', fog: 'map', places: 'discover', cities: 'discover', coupons: 'record', coupon: 'record',
-    friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
+// Every screen in one place: its handler, and where it belongs for the tab bar and the back stack. A screen
+// missing here is a bug render() below catches at once (it throws), instead of a tab silently coming up wrong.
+//   [handler]            a root tab (ROOTS) or a pre-auth screen (AUTH_VIEWS, listed below): each needs no tab of
+//                        its own, a root tab IS a tab and an auth screen hides the tab bar.
+//   [handler, 'profile'] (or 'home'/'discover'/'map'/'record') always that tab, wherever it was opened from.
+//   [handler, 'stays']   stays under the tab it was opened from: a shared link, a post, writing a post, a person
+//                        and their lists, and a group walk or club with their screens (a walk opens from the
+//                        Feed, a club from the Profile tab too).
+const SCREENS = {
+    login: [viewLogin], register: [viewRegister], checkEmail: [viewCheckEmail], forgot: [viewForgot],
+    googleFinish: [viewGoogleFinish], pendingDeletion: [viewPendingDeletion],
+    home: [viewHome], discover: [viewDiscover], record: [viewRecord], map: [viewMap], profile: [viewProfile],
+    walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], editProfile: [viewEditProfile, 'profile'],
+    requests: [viewRequests, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
+    achievements: [viewAchievements, 'profile'], month: [viewMonth, 'profile'],
+    tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], squads: [viewSquads, 'discover'], squad: [viewSquad, 'discover'],
+    bingo: [viewBingo, 'home'], fog: [viewFog, 'map'], places: [viewPlaces, 'discover'],
+    // The city battle is a sheet over Discover (a city_close notification opens it).
+    cities: [(id) => { viewDiscover(); citiesSheet(Number(id) || null); }, 'discover'],
+    coupons: [viewCoupons, 'record'], coupon: [viewCoupon, 'record'],
+    friends: [viewFriends, 'map'], plans: [viewPlans, 'map'], plan: [viewPlan, 'map'], planner: [viewPlanner, 'map'],
+    messages: [viewMessages, 'home'], thread: [viewThread, 'home'], follow: [viewFollow, 'home'], ping: [viewPing, 'home'], pingNew: [viewPingNew, 'home'], notifications: [viewNotifications, 'home'],
+    challenges: [viewChallenges, 'discover'], challenge: [viewChallenge, 'discover'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
+    link: [viewLink, 'stays'], post: [viewPost, 'stays'], compose: [viewCompose, 'stays'], user: [viewUser, 'stays'], people: [viewPeople, 'stays'],
+    event: [viewEvent, 'stays'], eventEdit: [viewEventEdit, 'stays'], eventChat: [viewEventChat, 'stays'], eventPeople: [viewEventPeople, 'stays'],
+    club: [viewClub, 'stays'], clubEdit: [viewClubEdit, 'stays'], clubMembers: [viewClubMembers, 'stays'],
 };
+// The five tabs of the spec (§3.1).
+const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
+/** Screens shown before signing in: no tab bar, and Back returns to the sign-in screen. */
+const AUTH_VIEWS = new Set(['login', 'register', 'checkEmail', 'forgot', 'googleFinish', 'pendingDeletion']);
+/** The tab a screen always belongs under; undefined for a root, an auth screen, or one that "stays". */
+const fixedTab = (view) => { const t = SCREENS[view][1]; return t === 'stays' ? undefined : t; };
 
 /**
  * The screens under the current one, for Back. A tab resets it. Opening a screen already in it goes back
@@ -212,7 +242,7 @@ function show(view, arg) {
         }
         trail.push({ view: current, arg: currentArg, tab: currentTab });
     }
-    render(view, arg, TAB_OF[view] ?? (STAYS.has(view) ? (ROOTS.has(current) ? current : currentTab) : view));
+    render(view, arg, fixedTab(view) ?? (SCREENS[view][1] === 'stays' ? (ROOTS.has(current) ? current : currentTab) : view));
 }
 
 /** Back to the screen below; false when there is none. */
@@ -242,28 +272,14 @@ function render(view, arg, tab) {
     currentTab = tab;
     tabs.hidden = AUTH_VIEWS.has(view);
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-    ({
-        login: viewLogin, register: viewRegister, checkEmail: viewCheckEmail, forgot: viewForgot, googleFinish: viewGoogleFinish,
-        home: viewHome, discover: viewDiscover, record: viewRecord, map: viewMap, profile: viewProfile,
-        walks: viewWalks, walk: viewWalk, settings: viewSettings, link: viewLink, pendingDeletion: viewPendingDeletion,
-        editProfile: viewEditProfile, people: viewPeople, requests: viewRequests, safety: viewSafety, zone: viewZone,
-        post: viewPost, compose: viewCompose, saved: viewSaved, user: viewUser,
-        messages: viewMessages, thread: viewThread, follow: viewFollow, challenges: viewChallenges, challenge: viewChallenge,
-        events: viewEvents, event: viewEvent, eventEdit: viewEventEdit, eventChat: viewEventChat, eventPeople: viewEventPeople,
-        clubs: viewClubs, club: viewClub, clubEdit: viewClubEdit, clubMembers: viewClubMembers,
-        ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, month: viewMonth, friends: viewFriends,
-        plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
-        squads: viewSquads, squad: viewSquad, bingo: viewBingo, fog: viewFog, places: viewPlaces, coupons: viewCoupons, coupon: viewCoupon,
-        // The city battle is a sheet over Discover (a city_close notification opens it).
-        cities: (id) => { viewDiscover(); citiesSheet(Number(id) || null); },
-    })[view](arg);
+    SCREENS[view][0](arg);
     window.scrollTo(0, 0);
     bootDone();
 }
 
 /** Swaps the current screen for another without leaving it below (a form that opens what it made). */
 function replace(view, arg) {
-    render(view, arg, TAB_OF[view] ?? currentTab);
+    render(view, arg, fixedTab(view) ?? currentTab);
 }
 
 /** A "‹ Back" button's action: the screen below, else the given tab. */
@@ -284,12 +300,18 @@ document.documentElement.lang = locale;
 
 // ------------------------------------------------------------------ loading screen
 
-// The loading screen (index.html #boot) stays until the first screen is drawn, and at least 3 seconds, so the whole
-// opening (the mark rising, the name, the tagline, the company walking the hill) is seen; then it fades out.
+// The loading screen (index.html #boot) stays until the first screen is drawn, and at least a minimum time,
+// so the whole opening (the mark rising, the name, the tagline, the company walking the hill) is seen; then
+// it fades out. Only the very first launch waits for all of that: once it has been seen, the splash just
+// steps aside for whichever screen is ready first, rather than stalling someone who opens the app five
+// times a day on its own logo every time.
 const boot = document.getElementById('boot');
+const SEEN_BOOT = 'crv.seenBoot';
+const firstBoot = !localStorage.getItem(SEEN_BOOT);
+localStorage.setItem(SEEN_BOOT, '1');
 // Counted from when its animation started, not from page start: a slow phone loads the page late, and the opening
 // would otherwise be cut short. Without motion there is no opening to wait for.
-const BOOT_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 3000;
+const BOOT_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : (firstBoot ? 3000 : 900);
 let booted = false;
 const bootTagline = boot?.querySelector('.boot__tag');
 if (bootTagline) bootTagline.textContent = tr('Βόλτες με παρέα, στην πόλη σου');
@@ -313,8 +335,6 @@ tabs.addEventListener('click', (e) => {
 
 // ------------------------------------------------------------------ account: sign in, sign up, email check, password reset
 
-/** Screens shown before signing in: no tab bar, and Back returns to the sign-in screen. */
-const AUTH_VIEWS = new Set(['login', 'register', 'checkEmail', 'forgot', 'googleFinish', 'pendingDeletion']);
 const DEVICE_NAME = platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
 const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 
@@ -811,6 +831,7 @@ function viewHome() {
     }).catch(() => { /* no streak shown offline */ });
     let timer = null;
     const pollLive = async () => {
+        if (backgrounded()) { timer = setTimeout(pollLive, BG_RECHECK_MS); return; }
         try {
             const [r, shared, out] = await Promise.all([api('/live-walks'), api('/live-locations').catch(() => null), api('/shared-locations').catch(() => null)]);
             if (current !== 'home') return;
@@ -1005,6 +1026,8 @@ function viewRecord() {
     Recorder?.status().then(setLive);
     const t = setInterval(() => { if (live.state === 'recording') renderClock(); }, 1000);
     // Cheers arrive on the server; while the walk is open, look every 20 s and buzz when a new one lands.
+    // Deliberately not paused by backgrounded(): the phone is likely locked, in a pocket, mid-walk, and the
+    // buzz is the point of this one poller.
     let poll = null;
     const pollCheers = async () => {
         const id = live.serverId;

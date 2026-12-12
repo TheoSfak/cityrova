@@ -6,7 +6,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions } from './app.js';
+import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions, backgrounded, BG_RECHECK_MS } from './app.js';
 import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { meetSection } from './whereabouts.js';
@@ -441,6 +441,7 @@ export async function viewPing(id) {
         document.addEventListener('visibilitychange', awake);
         onLeave(() => document.removeEventListener('visibilitychange', awake));
         const poll = async () => {
+            if (backgrounded()) { state.chatTimer = setTimeout(poll, BG_RECHECK_MS); return; }
             try {
                 const r = await api(`/pings/${id}/messages` + (lastId ? '?after_id=' + lastId : ''));
                 if (!isCurrent('ping') || !list.isConnected) return;

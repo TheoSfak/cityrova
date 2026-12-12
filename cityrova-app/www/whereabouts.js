@@ -8,7 +8,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, onLeave, time, leafletMap, askLocation, locationAllowed } from './app.js';
+import { app, api, esc, name, show, goBack, isCurrent, onLeave, time, leafletMap, askLocation, locationAllowed, backgrounded, BG_RECHECK_MS } from './app.js';
 import { buddies, openConversation, sheet } from './social.js';
 import { avatar } from './profile.js';
 
@@ -312,6 +312,7 @@ export async function viewFriends() {
 
     const poll = async () => {
         clearTimeout(timer);
+        if (backgrounded()) { timer = setTimeout(poll, BG_RECHECK_MS); return; }
         let shared, walks;
         try {
             [shared, walks] = await Promise.all([api('/shared-locations'), api('/live-locations').catch(() => ({ data: [] }))]);
@@ -424,6 +425,7 @@ export function meetSection(box, pingId) {
 
     const poll = async () => {
         clearTimeout(timer);
+        if (backgrounded()) { timer = setTimeout(poll, BG_RECHECK_MS); return; }
         try {
             const m = (await api('/pings/' + pingId + '/meet')).data;
             if (!isCurrent('ping')) return;

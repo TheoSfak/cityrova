@@ -1628,6 +1628,7 @@ export const EN = {
     'Άνοιξέ το!': 'Open it!',
     'Το σεντούκι ανοίγει…': 'The chest is opening…',
     'Σεντούκι θησαυρού': 'Treasure chest',
+    'Παράλειψη': 'Skip',
 
     // walk together bonus, squad Friday nudge
     'εσύ': 'you',

@@ -5,6 +5,7 @@
 import { tr, intl } from './i18n.js';
 import {
     app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
+    backgrounded, BG_RECHECK_MS,
 } from './app.js';
 import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
@@ -672,6 +673,7 @@ export async function viewEventChat(id) {
         app.querySelector('#closed').hidden = yes;
     };
     const poll = async () => {
+        if (backgrounded()) { state.timer = setTimeout(poll, BG_RECHECK_MS); return; }
         try {
             const r = await api(`/walk-events/${id}/messages` + (state.lastId ? '?after_id=' + state.lastId : ''));
             if (!isCurrent('eventChat')) return;

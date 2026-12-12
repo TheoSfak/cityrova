@@ -2,21 +2,11 @@
 // pseudonym (also reached from Settings). The full ranking lives on the city's page at cityrova.gr.
 // The same card says where your city stands against the others (the battle of the cities), with its sheet.
 import { tr } from './i18n.js';
-import { api, esc, cityName, onLeave, fieldErrors } from './app.js';
+import { api, esc, cityName, fieldErrors } from './app.js';
+import { sheet } from './social.js';
 import { shareButton, monthLabel, kmText } from './sharecard.js';
 
 const fmtKm = (km) => Number(km || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
-
-function sheetOf(html) {
-    document.querySelector('.sheet')?.remove();
-    const el = document.createElement('div');
-    el.className = 'sheet';
-    el.innerHTML = `<div class="sheet__body" role="dialog">${html}</div>`;
-    document.body.append(el);
-    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
-    onLeave(() => el.remove());
-    return el;
-}
 
 /** Discover: fills the box with the city ranking card; hidden when the person has no city. */
 export function rankingCard(box) {
@@ -73,7 +63,7 @@ export function rankingCard(box) {
  */
 export function citiesSheet(myCityId) {
     let sort = 'km';
-    const el = sheetOf(`<h2>🏙️ ${tr('Η μάχη των πόλεων')}</h2>
+    const el = sheet(`<h2>🏙️ ${tr('Η μάχη των πόλεων')}</h2>
         <p class="muted small">${tr('Ποια πόλη περπατάει περισσότερο αυτόν τον μήνα; Μετράνε οι βόλτες όλων όσων περπατούν σε κάθε πόλη, μόνο ως σύνολα. Με τη σειρά «km ανά περπατητή» μια μικρή πόλη μπορεί να νικήσει μια μεγάλη.')}</p>
         <div class="segments segments--2" role="tablist">
             <button type="button" role="tab" data-sort="km" aria-selected="true">${tr('Συνολικά km')}</button>
@@ -132,7 +122,7 @@ export function citiesSheet(myCityId) {
 export async function rankingSheet(onDone) {
     const me = (await api('/profile/me')).data;
     const p = me.privacy || {};
-    const el = sheetOf(`<h2>🏆 ${tr('Κατάταξη της πόλης')}</h2>
+    const el = sheet(`<h2>🏆 ${tr('Κατάταξη της πόλης')}</h2>
         <p class="muted small">${tr('Η σελίδα της πόλης σου στο cityrova.gr δείχνει τους 20 πρώτους του μήνα: ψευδώνυμο, χιλιόμετρα, βόλτες και πόντους του μήνα. Μετρούν οι βόλτες σε αυτή την πόλη που πέρασαν τον έλεγχο. Το όνομα, το username, το προφίλ και οι διαδρομές σου δεν φαίνονται ποτέ εκεί.')}</p>
         <form class="stack" id="ranking-form" novalidate>
             <label class="switch"><input type="checkbox" name="leaderboard_opt_in"${p.leaderboard_opt_in ? ' checked' : ''}>

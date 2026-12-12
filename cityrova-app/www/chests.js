@@ -175,8 +175,10 @@ function takeover(c) {
             <rect x="86" y="74" width="28" height="34" rx="5" fill="#F2C230" stroke="#8A6A10" stroke-width="3"/>
             <circle cx="100" cy="88" r="5" fill="#5E3416"/>
         </svg>
-        <p class="chest-takeover__label">${c.gift && c.shop ? esc(c.shop) : tr('Σεντούκι θησαυρού')}</p>`;
+        <p class="chest-takeover__label">${c.gift && c.shop ? esc(c.shop) : tr('Σεντούκι θησαυρού')}</p>
+        <button type="button" class="chest-takeover__skip">${tr('Παράλειψη')}</button>`;
     document.body.append(el);
+    el.querySelector('.chest-takeover__skip').focus({ preventScroll: true });
     if (!calm) {
         const box = el.querySelector('.chest-takeover__coins');
         // Coins from 1.7 s to 4.7 s after the tap (the chest flies in, shakes, opens at 1.6 s): a burst out of the open chest, falling back down.
@@ -194,10 +196,23 @@ function takeover(c) {
         }
         setTimeout(() => navigator.vibrate?.([30, 40, 30, 40, 30, 40, 60]), 1600);
     }
-    return new Promise((resolve) => setTimeout(() => {
-        el.classList.add('chest-takeover--out');
-        setTimeout(() => { el.remove(); resolve(); }, 300);
-    }, calm ? 1500 : 5000));
+    // The reward is already decided server-side the moment the tap that opens the chest lands (the caller
+    // fires that request alongside this animation, not after it) - this is pure flourish, so a tap anywhere,
+    // Enter/Space/Escape on the skip button, or just waiting it out all end it the same way.
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener('keydown', onKey);
+            el.classList.add('chest-takeover--out');
+            setTimeout(() => { el.remove(); resolve(); }, 300);
+        };
+        const onKey = (e) => { if (e.key === 'Escape') finish(); };
+        el.addEventListener('click', finish);
+        document.addEventListener('keydown', onKey);
+        setTimeout(finish, calm ? 1500 : 5000);
+    });
 }
 
 /** The chest's sheet: what was inside. */

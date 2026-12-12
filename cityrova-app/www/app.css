@@ -1,11 +1,17 @@
 /* CITYROVA app. Same palette as the public site: chalk street map, harbour navy, one bougainvillea route line. */
 :root {
+    color-scheme: light dark;
     --ink: #14324A;
     --ink-soft: #46606F;
     --chalk: #EEF2EF;
     --land: #DCE5E0;
     --paper: #FFFFFF;
     --line: #C9D5CF;
+    /* A few chips (lemon badges, the chest line, map labels, the push toast) keep a fixed light
+       surface on purpose in dark mode too; their text is pinned to these instead of --ink/--ink-soft,
+       which flip for the main dark theme below. */
+    --ink-on-tint: #14324A;
+    --ink-soft-on-tint: #46606F;
     --bougainvillea: #C2306F;
     --bougainvillea-bright: #E0457E;
     --sea: #1C7C8C;
@@ -34,6 +40,13 @@ main {
     padding: calc(var(--safe-top) + 1.25rem) 1.25rem calc(var(--safe-bottom) + var(--tabs-h) + 2rem);
     max-width: 34rem;
     margin: 0 auto;
+}
+/* On a tablet or an unfolded foldable the single phone-width column stays (this is a one-column app: a wall
+   of empty gutters either side is better than stretching cards and forms to a line length nobody can read),
+   but it was pinned at exactly the phone's own width, which reads as unfinished rather than deliberate on
+   anything bigger. A modest extra width recovers some of that space without turning it into a redesign. */
+@media (min-width: 48rem) {
+    main { max-width: 40rem; }
 }
 
 h1, h2 { margin: 0; line-height: 1.1; letter-spacing: -0.02em; }
@@ -702,6 +715,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
     box-shadow: 0 10px 30px rgba(20, 50, 74, 0.18), 0 0 0 1px rgba(20, 50, 74, 0.04);
     z-index: 1000;
 }
+@media (min-width: 48rem) {
+    .tabs { max-width: 38rem; }
+}
 .tabs button { color: #7C8D97; border-radius: 16px; padding: 0.4rem 0.15rem 0.45rem; gap: 0.2rem; }
 .tabs button[aria-current="page"] { color: var(--bougainvillea); background: var(--tint-pink); }
 .tabs button[aria-current="page"] .tab__label { box-shadow: none; padding-bottom: 0; }
@@ -1365,4 +1381,67 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 }
 .chest-takeover__label { position: absolute; left: 0; right: 0; bottom: 12vh; margin: 0; text-align: center; color: #FFE7A0;
     font-size: 1.4rem; font-weight: 900; letter-spacing: 0.02em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); animation: takeover-in 0.6s ease-out 0.4s both; }
+.chest-takeover__skip { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); z-index: 1;
+    font: inherit; font-size: 0.85rem; font-weight: 700; color: #FFE7A0; background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 231, 160, 0.4); border-radius: 999px; padding: 0.5rem 1.1rem; }
+.chest-takeover__skip:focus-visible { outline: 2px solid #FFE7A0; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .chest-takeover__chest, .chest-takeover__lid, .chest-takeover__glow, .chest-found__icon { animation-duration: 0.01s; } }
+
+/* ================================================================ dark mode (system "dark theme" on)
+   The surfaces and text swap; the brand colours (bougainvillea, sea, lemon, the gradients) do not, they
+   were already saturated enough to work on a dark page. Three groups needed their own handling:
+     1. A handful of chips were always meant to be a fixed pale colour (the lemon badge, map labels, the
+        push toast) or a fixed dark chip (the active segmented control, the sent chat bubble) regardless of
+        the app's theme; their own rules below keep them that way instead of inheriting the flip.
+     2. The "reward" cards (badges, bingo, place cards, stamps) blend --paper into a pastel tint for a soft
+        look; a pastel tint does not darken with the rest of the page, so in dark mode these fall back to a
+        flat --paper with a coloured ring instead, which still reads as "this one's special" without going
+        light-on-light.
+     3. Everything else already uses --ink/--ink-soft on --paper/--land/--chalk, so flipping the four
+        surface tokens and the two text tokens together is enough; no per-component change needed. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --chalk: #0B1620;
+        --paper: #15232E;
+        --land: #1C2E3A;
+        --line: #2C4454;
+        --ink: #EAF1F4;
+        --ink-soft: #9FB7C2;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.5);
+        --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 12px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    /* group 1a: chips that stay a fixed dark navy (so text on them does not flip to light-on-light-ink). */
+    .segments button[aria-selected="true"],
+    .chip-button[aria-pressed="true"],
+    .msg--mine .msg__bubble { background: #14324A; }
+
+    /* group 1b: chips and map overlays that stay a fixed pale colour, so their text is pinned instead. */
+    .notice, .notice--button, .post__event, .reacts button,
+    .ping__open, .ping__author, .stats span, .hero .bell .badge,
+    .sharing-on .link, .follow, .tour-link, .tour-banner, .live-card__join,
+    .locate button, .friend-pin__name, .turf-label__in, .ppin--open,
+    .out-card__join, .chest-line__coupons, .toast { color: var(--ink-on-tint); }
+    .ping__facts, .follow__line small, .tour-banner small { color: var(--ink-soft-on-tint); }
+    .squad-weeks .squad-weeks--met, .squad-weeks .squad-weeks--rested,
+    .stop__done, .ranking-card, .month-badges li { color: var(--ink-on-tint); }
+
+    /* group 2: reward cards fall back to a flat --paper (now dark) with a coloured ring for the same accent. */
+    .cards button.card-row, .squad-card--met, .squad-week--met, .bingo-mini, .bingo-mini--full,
+    .bingo__sq--done, .bingo__sq--line, .fog-mini, .pcard, .pcard--rare, .pcard-big, .pcard-big--rare {
+        background: var(--paper);
+    }
+    .squad-card--met, .squad-week--met, .bingo-mini--full { box-shadow: var(--shadow), inset 0 0 0 1.5px var(--tint-coral); }
+    .bingo__sq--done, .pcard, .pcard-big { box-shadow: var(--shadow), inset 0 0 0 1.5px var(--tint-aqua); }
+    .bingo__sq--line, .pcard--rare, .pcard-big--rare { box-shadow: var(--shadow), inset 0 0 0 1.5px #E8C34A; }
+    .stamp--winter, .stamp--spring, .stamp--summer, .stamp--autumn { background: var(--paper); }
+    .stamp--winter { box-shadow: inset 0 0 0 2px var(--tint-aegean); }
+    .stamp--spring { box-shadow: inset 0 0 0 2px var(--tint-pink); }
+    .stamp--summer { box-shadow: inset 0 0 0 2px var(--tint-lemon); }
+    .stamp--autumn { box-shadow: inset 0 0 0 2px var(--tint-coral); }
+    .pcard--locked, .pcard-big--locked { background: repeating-linear-gradient(135deg, #223344 0 8px, #1A2835 8px 16px); }
+    .quiz__opt--right { background: rgba(46, 157, 91, 0.22); }
+    .quiz__opt--wrong { background: rgba(217, 83, 47, 0.22); }
+
+    .tabs button { color: #90A5B0; }
+}

@@ -2,7 +2,7 @@
 // Shares app.js's helpers; only functions are used from it, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app } from './app.js';
+import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app, backgrounded, BG_RECHECK_MS } from './app.js';
 
 /** "‹ Back": the screen below, else the given screen. */
 function bindBack(view) {
@@ -14,9 +14,41 @@ export function sheet(html) {
     document.querySelector('.sheet')?.remove();
     const el = document.createElement('div');
     el.className = 'sheet';
-    el.innerHTML = `<div class="sheet__body" role="dialog">${html}</div>`;
+    el.innerHTML = `<div class="sheet__body" role="dialog" aria-modal="true">${html}</div>`;
+    const body = el.querySelector('.sheet__body');
+    // Most sheets open with an <h2>; name the dialog by it when there is one, rather than asking every
+    // caller to pass a label for content a screen reader would read anyway once it's inside.
+    const heading = body.querySelector('h1, h2, h3');
+    if (heading) {
+        heading.id ||= 'sheet-title-' + Math.random().toString(36).slice(2);
+        body.setAttribute('aria-labelledby', heading.id);
+    }
     document.body.append(el);
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+
+    // Focus goes in on open, is trapped inside while the sheet is up (so Tab can't reach the screen behind
+    // it), and comes back to whatever had it once the sheet closes, however it closes: a tap outside, Escape,
+    // a [data-close] button, the hardware back button (app.js removes the element directly), or leaving the
+    // screen underneath. Wrapping el.remove() itself, instead of each of those call sites, catches all of them.
+    const returnTo = document.activeElement;
+    const focusable = () => [...body.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((n) => n.offsetParent);
+    if (!focusable().length) body.tabIndex = -1;
+    (focusable()[0] || body).focus({ preventScroll: true });
+    const onKey = (e) => {
+        if (e.key === 'Escape') return el.remove();
+        if (e.key !== 'Tab') return;
+        const items = focusable();
+        if (!items.length) return e.preventDefault();
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    const remove = el.remove.bind(el);
+    el.remove = () => { document.removeEventListener('keydown', onKey); remove(); returnTo?.focus?.({ preventScroll: true }); };
+
     onLeave(() => el.remove());
     return el;
 }
@@ -173,6 +205,7 @@ export async function viewThread(id) {
         seen();
     };
     const poll = async () => {
+        if (backgrounded()) { state.timer = setTimeout(poll, BG_RECHECK_MS); return; }
         try {
             const r = await api('/conversations/' + id + '/messages' + (state.lastId ? '?after_id=' + state.lastId : ''));
             if (!isCurrent('thread')) return;
@@ -326,6 +359,7 @@ export async function viewFollow(sessionId) {
         app.querySelector('[data-stop]').hidden = true;
     };
     const poll = async () => {
+        if (backgrounded()) return later(BG_RECHECK_MS);
         let s;
         try {
             s = (await api('/live-locations/' + sessionId)).data;
