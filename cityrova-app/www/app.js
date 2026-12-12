@@ -1311,8 +1311,8 @@ async function viewWalk(id) {
         <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${esc(route?.title || tr('Βόλτα'))}</h1>
         <p class="muted">${esc(when(w.started_at))}${w.city ? ' · ' + esc(cityName(w.city)) : ''}</p>
-        ${route ? `<div class="map"><canvas width="800" height="600" aria-label="${tr('Χάρτης διαδρομής')}"></canvas>
-            <div class="legend"><span class="private">${tr('Μόνο εσύ')}</span><span class="shareable">${tr('Μπορεί να κοινοποιηθεί')}</span></div></div>`
+        ${route ? `<div class="lmap-wrap"><div id="lmap" class="lmap lmap--small" aria-label="${tr('Χάρτης διαδρομής')}"></div></div>
+            <div class="legend"><span class="private">${tr('Μόνο εσύ')}</span><span class="shareable">${tr('Μπορεί να κοινοποιηθεί')}</span></div>`
             : `<p class="notice">${w.status === 'processing' ? tr('Η διαδρομή επεξεργάζεται ακόμη.') : tr('Δεν υπάρχει διαδρομή για αυτή τη βόλτα (πολύ μικρή).')}</p>`}
         <div class="stats">
             <div><strong>${km(w.distance_meters)}</strong><span>km</span></div>
@@ -1361,7 +1361,11 @@ async function viewWalk(id) {
     const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(el).catch?.(err)));
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     if (route) {
-        drawRoute(app.querySelector('canvas'), route.polyline_private.map(decode), route.polyline_shareable.map(decode));
+        leafletMap(app.querySelector('#lmap')).then((map) => {
+            if (!isCurrent('walk')) return;
+            const bounds = drawWalkRoute(map, route.polyline_private.map(decode), route.polyline_shareable.map(decode));
+            if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 17 });
+        });
         app.querySelector('#title').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
@@ -1507,34 +1511,18 @@ function decode(str) {
     return pts;
 }
 
-/** Draws the owner's full path (grey) under the shareable path (bougainvillea), fitted to the canvas. */
-function drawRoute(canvas, privatePieces, sharePieces) {
-    const all = privatePieces.flat();
-    if (!all.length) return;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height, pad = 50;
-    const lat0 = all.reduce((s, p) => s + p[0], 0) / all.length;
-    const kx = Math.cos(lat0 * Math.PI / 180);
-    const xs = all.map((p) => p[1] * kx), ys = all.map((p) => p[0]);
-    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    const scale = Math.min((W - 2 * pad) / (maxX - minX || 1e-6), (H - 2 * pad) / (maxY - minY || 1e-6));
-    const ox = (W - (maxX - minX) * scale) / 2, oy = (H - (maxY - minY) * scale) / 2;
-    const at = (p) => [ox + (p[1] * kx - minX) * scale, H - (oy + (p[0] - minY) * scale)];
-    ctx.fillStyle = '#DCE5E0';
-    ctx.fillRect(0, 0, W, H);
-    const stroke = (pieces, color, width) => {
-        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        pieces.forEach((piece) => {
-            ctx.beginPath();
-            piece.forEach((p, i) => { const [x, y] = at(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-            ctx.stroke();
-        });
-    };
-    stroke(privatePieces, '#8FA3AE', 10);
-    stroke(sharePieces, '#C2306F', 10);
-    const [sx, sy] = at(all[0]);
-    ctx.fillStyle = '#14324A';
-    ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
+/** Draws the owner's full path (grey) under the shareable path (bougainvillea) on a real map; returns its bounds. */
+function drawWalkRoute(map, privatePieces, sharePieces) {
+    const L = window.L;
+    const group = L.featureGroup().addTo(map);
+    const draw = (pieces, className) => pieces.forEach((piece) => {
+        if (piece.length > 1) L.polyline(piece, { className, interactive: false }).addTo(group);
+    });
+    draw(privatePieces, 'walk-line--private');
+    draw(sharePieces, 'walk-line--shareable');
+    const start = privatePieces.flat()[0];
+    if (start) L.circleMarker(start, { radius: 7, className: 'walk-line__start', interactive: false }).addTo(group);
+    return group.getBounds();
 }
 
 /** Fits pieces of [lat, lng] into a w×h box (north up, proportions kept) and returns a projector. */
