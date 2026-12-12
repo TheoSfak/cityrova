@@ -9,6 +9,7 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Modules\Walk\CheerService;
 use Cityrova\Modules\Walk\CompanionService;
 use Cityrova\Modules\Walk\MomentService;
+use Cityrova\Modules\Walk\TogetherService;
 use Cityrova\Modules\Walk\WalkPostService;
 
 /** Walks meet the social graph (spec §4.3 A, B, E, F): companions, moments, live cheers, publishing, co-walk album. */
@@ -68,6 +69,13 @@ final class SocialWalkController
             $r->input('limit')
         );
         return Response::ok($items, 200, ['next_cursor' => $next]);
+    }
+
+    // ---------------------------------------------------------------- Walk Together (automatic, not tagged)
+
+    public function together(Request $r): Response
+    {
+        return Response::ok(TogetherService::forSession($r->userId(), $this->id($r)));
     }
 
     // ---------------------------------------------------------------- Walk Moments

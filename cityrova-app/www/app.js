@@ -1286,7 +1286,7 @@ async function viewWalks() {
 
 async function viewWalk(id) {
     app.innerHTML = `<p class="muted">${tr('Φόρτωση…')}</p>`;
-    let w, moments = [], companions = [];
+    let w, moments = [], companions = [], together = [];
     try {
         w = (await api('/walk-sessions/' + id)).data;
         if (w.route) {
@@ -1294,6 +1294,9 @@ async function viewWalk(id) {
                 api('/walk-sessions/' + id + '/moments').then((r) => r.data).catch(() => []),
                 api('/walk-sessions/' + id + '/companions').then((r) => r.data).catch(() => []),
             ]);
+        }
+        if (w.status === 'completed' && w.validation_status === 'valid') {
+            together = await api('/walk-sessions/' + id + '/together').then((r) => r.data).catch(() => []);
         }
     } catch (e) {
         app.innerHTML = `<p class="error">${esc(e.message)}</p>`;
@@ -1320,6 +1323,9 @@ async function viewWalk(id) {
         ${walkRouteResult(w)}
         ${w.cheer_count ? `<section class="block"><h2>👏 ${w.cheer_count} ${tr('cheers στη βόλτα')}</h2>
             <ul class="people">${(w.cheers || []).map((c) => `<li><span aria-hidden="true">${CHEERS[c.type][0]}</span> ${esc(name(c.sender))} <span class="muted small">${esc(time(c.created_at))}</span></li>`).join('')}</ul></section>` : ''}
+        ${together.length ? `<section class="block block--together">${together.map((t) => `
+            <p class="together-card">🚶‍♀️🚶 <strong>${esc(name(t.buddy))} & ${tr('εσύ')}</strong>, ${km(t.together_meters)} km ${tr('μαζί')}
+            <span class="muted small">(${clock(t.together_seconds * 1000)})</span></p>`).join('')}</section>` : ''}
         ${route ? `<section class="block"><h2>${tr('Στιγμές')}</h2>
             ${moments.length ? `<ul class="moments">${moments.map((m) => `<li>
                 ${m.photo?.thumb_url ? `<img src="${esc(mediaUrl(m.photo.thumb_url))}" alt="">` : `<span class="moments__wait">${m.photo ? tr('Επεξεργασία…') : (m.vibe_tag ? VIBES[m.vibe_tag][0] : '✎')}</span>`}

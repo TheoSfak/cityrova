@@ -57,7 +57,7 @@ T::test('the catalogue: tiers, groups, a name in both languages, secret ones hid
         check(isset($el['achievement.' . $code], $en['achievement.' . $code]), "names for {$code}");
         check_same($group === 'secret', $secret, $code);
     }
-    check_same(53, count(A::CATALOG));
+    check_same(55, count(A::CATALOG));
 
     $u = make_user('avcat');
     $by = array_column(A::list($u)['items'], null, 'code');

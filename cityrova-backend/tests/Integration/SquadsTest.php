@@ -255,6 +255,35 @@ try {
         check_same(0, (int) Database::fetchValue('SELECT COUNT(*) FROM squad_members WHERE user_id = :u', ['u' => $e]));
     });
 
+    T::test('squads: Friday nudge tells members short of the goal how far there is to go, once a day', function () use ($notes) {
+        $a = make_user('squ');
+        $b = make_user('sqv');
+        sq_buddies($a, $b);
+        $id = S::create($a, ['name' => 'Παρασκευή', 'weekly_goal_meters' => 10000, 'invite_ids' => [$b]])['id'];
+        S::join($b, $id);
+        sq_walk($a, 2000, sq_this_week($id)); // short of the 10 km goal
+        $zone = new DateTimeZone(S::find($id)['timezone']);
+        $friday = (new DateTimeImmutable('now', $zone))->modify('next friday')->setTime(18, 0)->setTimezone(new DateTimeZone('UTC'));
+
+        check_same(0, S::fridayNudge((new DateTimeImmutable('now', $zone))->setTime(10, 0)->setTimezone(new DateTimeZone('UTC'))), 'not before the hour');
+        S::fridayNudge($friday); // other squads left over from earlier tests may also be short of their goal
+        check_same(1, $notes($a, 'squad_week_reminder'));
+        check_same(1, $notes($b, 'squad_week_reminder'));
+        S::fridayNudge($friday); // once a day: this squad is not told again
+        check_same(1, $notes($a, 'squad_week_reminder'));
+        check_same(1, $notes($b, 'squad_week_reminder'));
+
+        // A squad that already met the week is left alone.
+        $met = S::create($a, ['name' => 'Έτοιμη', 'weekly_goal_meters' => S::GOAL_MIN, 'invite_ids' => [$b]])['id'];
+        S::join($b, $met);
+        sq_walk($a, S::GOAL_MIN, sq_this_week($met));
+        sq_walk($b, S::GOAL_MIN, sq_this_week($met));
+        S::recompute($met, S::weekStart(S::find($met)));
+        $metFriday = (new DateTimeImmutable('now', new DateTimeZone(S::find($met)['timezone'])))->modify('next friday')->setTime(18, 0)->setTimezone(new DateTimeZone('UTC'));
+        S::fridayNudge($metFriday); // a squad that already met the week sends nothing for itself
+        check_same(1, $notes($a, 'squad_week_reminder'), 'no new reminder for the met squad');
+    });
+
     T::test('squads over HTTP: create, list, show, nudge; members only; signed in only', function () {
         $base = rtrim((string) (getenv('TEST_BASE_URL') ?: config('app.url')), '/') . '/api/v1';
         $a = make_user('sqr', 'public', 'E2e-squad-pass-1');

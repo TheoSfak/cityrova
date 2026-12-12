@@ -357,6 +357,7 @@ return [
     'push.cowalk_tag' => ':name σε πρόσθεσε σε μια κοινή βόλτα. Περπατήσατε μαζί;',
     'push.cowalk_accepted' => ':name επιβεβαίωσε ότι περπατήσατε μαζί.',
     'push.walk_cheer' => ':name σου στέλνει ένα «Μπράβο»!',
+    'push.walk_together' => 'Περπατήσατε μαζί με :name! Δες την κοινή σας στιγμή.',
 
     // Phase 6: maps, heatmaps, curated routes, City Explorer
     'validation.bbox' => 'Η περιοχή του χάρτη δεν είναι έγκυρη (έως 1° σε κάθε πλευρά).',
@@ -649,6 +650,8 @@ return [
     'achievement.streak_30' => '30 μέρες στη σειρά',
     'achievement.co_walks_10' => '10 βόλτες με παρέα',
     'achievement.buddies_5' => '5 διαφορετικοί συνοδοιπόροι',
+    'achievement.together_first' => 'Περπατήσατε μαζί',
+    'achievement.together_10' => '10 φορές μαζί',
     'achievement.cheers_given_10' => 'Εμψυχωτής: 10 cheers',
     'achievement.cheers_got_25' => '25 cheers για σένα',
     'achievement.group_walks_10' => '10 ομαδικές βόλτες',
@@ -687,6 +690,7 @@ return [
     'push.squad_invite' => ':name σε καλεί στην παρέα «:title».',
     'push.squad_week_met' => 'Η παρέα «:title» έπιασε τον στόχο της εβδομάδας! 🔥',
     'push.squad_nudge' => ':name: Πάμε; Η παρέα «:title» περιμένει μια βόλτα σου αυτή την εβδομάδα.',
+    'push.squad_week_reminder' => 'Μένουν :gap χλμ! Η παρέα «:title» σε περιμένει ακόμα αυτή την εβδομάδα.',
     'push.bingo_full' => 'Μπίνγκο! Γέμισες την κάρτα της εβδομάδας.',
     'achievement.squad_first_week' => 'Η παρέα τα κατάφερε',
     'achievement.squad_streak_4' => '4 εβδομάδες με την παρέα',

@@ -26,6 +26,7 @@ use Cityrova\Support\Cursor;
  *  - tour_completed:  every stop of a walking tour reached, once per tour; 30, 60 a day.
  *  - tour_quiz:       a stop's question answered right, once per stop; 5, 40 a day.
  *  - squad_week:      a squad met its weekly goal and the person walked that week, once per squad and week; 15, 30 a day.
+ *  - walk_together:   a buddy's walk stayed within 50 m for 10+ minutes of this one, once per pair of walks; 15, 30 a day.
  *  - bingo_line:      a full line on the week's bingo card, once per line; 10, 80 a day (all eight lines).
  *  - bingo_card:      the whole bingo card, once a week; 50, 50 a day.
  *  - explore_new:     a walk that cleared at least 25 cells of fog the person had never walked; 5, 20 a day.
@@ -47,6 +48,7 @@ final class PointsService
         'tour_completed' => [30, 60],
         'tour_quiz' => [5, 40],
         'squad_week' => [15, 30],
+        'walk_together' => [15, 30],
         'bingo_line' => [10, 80],
         'bingo_card' => [50, 50],
         'explore_new' => [5, 20],

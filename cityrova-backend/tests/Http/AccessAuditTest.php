@@ -222,6 +222,7 @@ function audit_matrix(array $o): array
         ['B', 'GET', '/api/v1/walk-sessions/{id}/companions/suggestions', '/api/v1/walk-sessions/' . $v('S') . '/companions/suggestions', null],
         ['B', 'PUT', '/api/v1/walk-sessions/{id}/companions/me', '/api/v1/walk-sessions/' . $v('S') . '/companions/me', ['decision' => 'accept']],
         ['B', 'DELETE', '/api/v1/walk-sessions/{id}/companions/{userId}', '/api/v1/walk-sessions/' . $v('S') . '/companions/' . $v('X'), null],
+        ['B', 'GET', '/api/v1/walk-sessions/{id}/together', '/api/v1/walk-sessions/' . $v('S') . '/together', null],
         ['B', 'GET', '/api/v1/walk-sessions/{id}/moments', '/api/v1/walk-sessions/' . $v('S') . '/moments', null],
         ['B', 'POST', '/api/v1/walk-sessions/{id}/moments', '/api/v1/walk-sessions/' . $v('S') . '/moments', ['caption' => 'x', 'lat' => 35.3431, 'lng' => 25.14]],
         ['B', 'DELETE', '/api/v1/walk-sessions/{id}/moments/{momentId}', '/api/v1/walk-sessions/' . $v('S') . '/moments/' . $v('MO'), null],

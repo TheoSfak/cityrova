@@ -351,6 +351,7 @@ return [
     'push.cowalk_tag' => ':name added you to a shared walk. Did you walk together?',
     'push.cowalk_accepted' => ':name confirmed you walked together.',
     'push.walk_cheer' => ':name sends you a cheer!',
+    'push.walk_together' => 'You and :name walked together! See your shared moment.',
 
     // Phase 6: maps, heatmaps, curated routes, City Explorer
     'validation.bbox' => 'The map area is not valid (at most 1° on each side).',
@@ -643,6 +644,8 @@ return [
     'achievement.streak_30' => '30 days in a row',
     'achievement.co_walks_10' => '10 walks with company',
     'achievement.buddies_5' => '5 different walking companions',
+    'achievement.together_first' => 'Walked together',
+    'achievement.together_10' => '10 times together',
     'achievement.cheers_given_10' => 'Cheerleader: 10 cheers',
     'achievement.cheers_got_25' => '25 cheers for you',
     'achievement.group_walks_10' => '10 group walks',
@@ -681,6 +684,7 @@ return [
     'push.squad_invite' => ':name invites you to the squad ":title".',
     'push.squad_week_met' => 'Your squad ":title" hit this week\'s goal! 🔥',
     'push.squad_nudge' => ':name: Coming for a walk? ":title" is waiting for your walk this week.',
+    'push.squad_week_reminder' => ':gap km to go! ":title" still needs you this week.',
     'push.bingo_full' => 'Bingo! You filled this week\'s card.',
     'achievement.squad_first_week' => 'Squad goal',
     'achievement.squad_streak_4' => '4 weeks with your squad',

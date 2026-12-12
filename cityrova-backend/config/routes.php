@@ -204,6 +204,7 @@ return static function (Router $r): void {
             $r->put('/walk-sessions/{id:\d+}/companions/me', [SocialWalkController::class, 'respond']);
             $r->delete('/walk-sessions/{id:\d+}/companions/{userId:\d+}', [SocialWalkController::class, 'untag']);
             $r->get('/me/cowalk-tags', [SocialWalkController::class, 'myTags']);
+            $r->get('/walk-sessions/{id:\d+}/together', [SocialWalkController::class, 'together']);
             $r->get('/walk-sessions/{id:\d+}/moments', [SocialWalkController::class, 'moments']);
             $r->post('/walk-sessions/{id:\d+}/moments', [SocialWalkController::class, 'addMoment']);
             $r->delete('/walk-sessions/{id:\d+}/moments/{momentId:\d+}', [SocialWalkController::class, 'deleteMoment']);

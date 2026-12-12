@@ -136,6 +136,13 @@ final class ExportService
                  LEFT JOIN user_profiles p ON p.user_id = c.sender_user_id WHERE c.session_id = :s ORDER BY c.id',
                 ['s' => (int) $s['id']]
             );
+            // Walked together: automatically detected, never tagged.
+            $s['walked_together'] = Database::fetchAll(
+                "SELECT p.username AS buddy, b.together_meters, b.together_seconds, b.created_at FROM walk_together_bonuses b
+                 LEFT JOIN user_profiles p ON p.user_id = IF(b.user_a_id = :u, b.user_b_id, b.user_a_id)
+                 WHERE b.session_a_id = :s1 OR b.session_b_id = :s2 ORDER BY b.id",
+                ['u' => $userId, 's1' => (int) $s['id'], 's2' => (int) $s['id']]
+            );
             // Phase 6: the personal heatmap cells of the walk (H3 resolution 10, hex ids).
             $s['heatmap_cells'] = array_map(
                 static fn (array $c): array => [

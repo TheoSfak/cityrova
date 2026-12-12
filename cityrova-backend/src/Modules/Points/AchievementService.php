@@ -56,6 +56,8 @@ final class AchievementService
         'hosted_5' => ['group_walk_host', 5, 'gold', 'groups', false],
         'first_challenge' => ['challenge_completed', 1, 'bronze', 'challenges', false],
         'challenges_5' => ['challenge_completed', 5, 'silver', 'challenges', false],
+        'together_first' => ['walk_together', 1, 'bronze', 'company', false],
+        'together_10' => ['walk_together', 10, 'silver', 'company', false],
         'squad_first_week' => ['squad_weeks', 1, 'bronze', 'squads', false],
         'squad_streak_4' => ['squad_streak', 4, 'silver', 'squads', false],
         'squad_streak_12' => ['squad_streak', 12, 'gold', 'squads', false],

@@ -164,6 +164,8 @@ final class GraphService
         \Cityrova\Modules\Walk\LocationShareService::endBetween($userId, $targetId);
         // And they are not left in one squad: the blocked person leaves it.
         \Cityrova\Modules\Squad\SquadService::forgetBetween($userId, $targetId);
+        // Any "walked together" shared card between them goes too.
+        \Cityrova\Modules\Walk\TogetherService::forgetBetween($userId, $targetId);
     }
 
     public static function unblock(int $userId, int $targetId): void

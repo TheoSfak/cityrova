@@ -54,6 +54,7 @@ function describe(type, data, actor) {
         case 'cowalk_tag': return ['👣', tr('{name} σε πρόσθεσε σε μια κοινή βόλτα.', p), ['home']];
         case 'cowalk_accepted': return ['👣', tr('{name} επιβεβαίωσε ότι περπατήσατε μαζί.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'walk_cheer': return [CHEER[data.cheer_type] || '👏', tr('{name} σου έστειλε ένα cheer.', p), num(data.session_id) && ['walk', num(data.session_id)]];
+        case 'walk_together': return ['🚶‍♀️🚶', tr('Περπατήσατε μαζί με {name}! Δες την κοινή σας στιγμή.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'live_location_shared': return ['📍', tr('{name} σου δείχνει πού περπατά τώρα.', p), ['home']];
         case 'location_shared': return num(data.ping_id)
             ? ['📍', tr('{name} σου δείχνει πού είναι για να βρεθείτε.', p), ['ping', num(data.ping_id)]]
@@ -83,6 +84,7 @@ function describe(type, data, actor) {
             ? tr('Η παρέα «{title}» έπιασε τον στόχο της εβδομάδας! {n} εβδομάδες στη σειρά.', { ...p, n: esc(String(Number(data.streak))) })
             : tr('Η παρέα «{title}» έπιασε τον στόχο της εβδομάδας!', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
         case 'squad_nudge': return ['👋', tr('{name}: Πάμε; Η παρέα «{title}» περιμένει μια βόλτα σου αυτή την εβδομάδα.', p), num(data.squad_id) && ['squad', num(data.squad_id)]];
+        case 'squad_week_reminder': return ['⏳', tr('Μένουν {gap} km! Η παρέα «{title}» σε περιμένει ακόμα αυτή την εβδομάδα.', { ...p, gap: esc(String(data.gap ?? '')) }), num(data.squad_id) && ['squad', num(data.squad_id)]];
         case 'bingo_full': return ['🎉', tr('Μπίνγκο! Γέμισες την κάρτα της εβδομάδας.', p), ['bingo']];
         case 'turf_taken': {
             const area = `<strong>${esc(data.area_name || '')}</strong>`;

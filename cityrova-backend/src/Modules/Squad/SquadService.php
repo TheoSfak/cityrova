@@ -45,6 +45,8 @@ final class SquadService
     public const GOAL_DEFAULT = 20000;
     public const CLOSE_GRACE_HOURS = 12;
     public const HISTORY_WEEKS = 8;
+    public const FRIDAY_NUDGE_HOUR = 17;    // Friday afternoon, in the squad's own time zone
+    public const FRIDAY_NUDGE_STATE_PREFIX = 'squad.friday_nudge:';
     /** The squad's sign: one of these, so a name is the only free text. */
     public const EMOJIS = ['🦁', '🐢', '🦊', '🐬', '🦉', '🌵', '🍋', '🔥', '⚡', '🌊', '🌻', '🚀'];
 
@@ -408,6 +410,57 @@ final class SquadService
             $closed++;
         }
         return $closed;
+    }
+
+    /**
+     * Worker housekeeping, once a day per squad: Friday afternoon (the squad's own time zone), a squad
+     * still short of its weekly goal tells its active members how far there is to go, e.g. "18 km to go!".
+     * A squad that already met the week, or has too few active members, is left alone.
+     */
+    public static function fridayNudge(?\DateTimeImmutable $utcNow = null, int $limit = 500): int
+    {
+        $utcNow ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $sent = 0;
+        foreach (Database::fetchAll("SELECT * FROM squads WHERE status = 'active' ORDER BY id LIMIT " . max(1, $limit)) as $s) {
+            $zone = CityService::zone($s['timezone'] ?? null);
+            $now = $utcNow->setTimezone($zone);
+            if ((int) $now->format('N') !== 5 || (int) $now->format('G') < self::FRIDAY_NUDGE_HOUR) {
+                continue;
+            }
+            $day = $now->format('Y-m-d');
+            $key = self::FRIDAY_NUDGE_STATE_PREFIX . (int) $s['id'];
+            if (Database::fetchValue('SELECT state_value FROM system_state WHERE state_key = :k', ['k' => $key]) === $day) {
+                continue;
+            }
+            Database::execute(
+                'INSERT INTO system_state (state_key, state_value, updated_at) VALUES (:k, :v, UTC_TIMESTAMP())
+                 ON DUPLICATE KEY UPDATE state_value = VALUES(state_value), updated_at = UTC_TIMESTAMP()',
+                ['k' => $key, 'v' => $day]
+            );
+            $week = self::weekStart($s);
+            $row = self::touchWeeks($s, $week);
+            if ($row['met_at'] !== null) {
+                continue;
+            }
+            $members = array_values(array_filter(self::members((int) $s['id']), static fn (array $m): bool => $m['status'] === 'active'));
+            if (count($members) < self::MIN_MEMBERS) {
+                continue;
+            }
+            $stats = self::memberWeek($s, $week, $members);
+            $meters = array_sum(array_column($stats, 'meters'));
+            $remaining = (int) $row['goal_meters'] - $meters;
+            if ($remaining <= 0) {
+                continue;
+            }
+            $gapKm = round($remaining / 1000, 1);
+            foreach ($members as $m) {
+                NotificationService::notify((int) $m['user_id'], 'squad_week_reminder', null, [
+                    'squad_id' => (int) $s['id'], 'title' => $s['name'], 'gap' => $gapKm,
+                ]);
+                $sent++;
+            }
+        }
+        return $sent;
     }
 
     public static function closeWeek(array $s, string $week): void

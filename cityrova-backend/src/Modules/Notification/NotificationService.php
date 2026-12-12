@@ -22,10 +22,10 @@ final class NotificationService
         'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled', 'export_ready',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
-        'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
+        'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
-        'squad_invite', 'squad_joined', 'squad_week_met', 'squad_nudge', 'bingo_full',
+        'squad_invite', 'squad_joined', 'squad_week_met', 'squad_nudge', 'squad_week_reminder', 'bingo_full',
         'turf_taken', 'turf_lost', 'turf_month', 'place_cards', 'mission_done', 'city_close', 'coupon_won',
     ];
 
@@ -34,10 +34,10 @@ final class NotificationService
         'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
-        'cowalk_tag', 'cowalk_accepted', 'walk_cheer',
+        'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
-        'squad_invite', 'squad_week_met', 'squad_nudge', 'bingo_full',
+        'squad_invite', 'squad_week_met', 'squad_nudge', 'squad_week_reminder', 'bingo_full',
         'turf_taken', 'turf_lost', 'turf_month', 'place_cards', 'mission_done', 'city_close', 'coupon_won',
     ];
 

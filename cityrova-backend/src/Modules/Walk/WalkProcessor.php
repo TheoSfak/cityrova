@@ -71,6 +71,8 @@ final class WalkProcessor
         \Cityrova\Modules\Points\PointsService::walkProcessed($sessionId);
         // A walk that followed a drawn route ("Walk it") gets its time on that route.
         PlannedRouteService::recordAttempt($sessionId);
+        // Any buddy whose own walk overlapped this one in time and stayed close enough, long enough.
+        TogetherService::detect($sessionId);
     }
 
     /** Worker entry point for 'walk.remask': privacy zones changed, rebuild the shareable paths. */
