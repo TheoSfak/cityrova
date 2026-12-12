@@ -1,1 +1,1 @@
-New: if you stand still for a quarter of an hour, CITYROVA asks "Still walking?" and ends a forgotten walk by itself. It warns you when you ride a vehicle, and time in a car or standing still no longer counts. Results come faster after you finish.
+New: "Walk with me?" in one tap, a mission of the day for points, racing your past self with the voice coach, and a nudge when your city closes in on the one above. If you stand still it asks "Still walking?" and ends a forgotten walk. It warns you when you ride a vehicle, and time in a car or standing still no longer counts.
