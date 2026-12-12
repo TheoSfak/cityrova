@@ -8,6 +8,7 @@ import { tr, locale } from './i18n.js';
 import { api, esc, Recorder } from './app.js';
 import { sheet } from './social.js';
 import { kindOf } from './places.js';
+import { ghostConfig } from './play.js';
 
 const KEY = 'crv.coach';
 const EVERY = {
@@ -43,6 +44,12 @@ function phrases() {
         finished: tr('Τέλος βόλτας. {dist} σε {time}. Μπράβο!'),
         card: tr('Σε περίπου {m} μέτρα, μια κλειδωμένη κάρτα: {kind}.'),
         card_rare: tr('Σε περίπου {m} μέτρα, μια σπάνια κλειδωμένη κάρτα: {kind}!'),
+        sec_many: tr('{n} δευτερόλεπτα'),
+        ghost_ahead: tr('Είσαι {t} μπροστά από τον παλιό σου εαυτό.'),
+        ghost_behind: tr('Είσαι {t} πίσω από τον παλιό σου εαυτό.'),
+        ghost_even: tr('Πας ακριβώς όσο ο παλιός σου εαυτός.'),
+        ghost_won: tr('Νίκησες τον παλιό σου εαυτό! Μπράβο!'),
+        ghost_lost: tr('Ο παλιός σου εαυτός ήταν πιο γρήγορος αυτή τη φορά. Την επόμενη!'),
     };
 }
 
@@ -69,6 +76,7 @@ export async function syncCoach(fresh = false) {
         enabled: s.enabled, every: s.every, cards: s.cards, lang: locale, decimal: locale === 'en' ? '.' : ',',
         phrases: phrases(),
         places: s.enabled && s.cards ? await lockedCards() : [],
+        ghost: ghostConfig(),
     };
     await Recorder.setCoach({ config: JSON.stringify(config) }).catch(() => {});
 }

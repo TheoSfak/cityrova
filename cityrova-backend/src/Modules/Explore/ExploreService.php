@@ -626,17 +626,22 @@ final class ExploreService
         if (!$pairs) {
             return;
         }
-        $new = (int) Database::fetchValue(
+        if (self::walkNewCells($sessionId, $userId) >= self::NEW_CELLS_FOR_POINTS) {
+            PointsService::award($userId, 'explore_new', 'walk_session', $sessionId, 'walk:' . $sessionId);
+        }
+        self::settle($pairs, true);
+    }
+
+    /** How many fog cells a walk cleared that the person had never walked before it. */
+    public static function walkNewCells(int $sessionId, int $userId): int
+    {
+        return (int) Database::fetchValue(
             'SELECT COUNT(DISTINCT v.h3_cell_id) FROM user_heatmap_visits v
              WHERE v.session_id = :s1 AND NOT EXISTS (
                 SELECT 1 FROM user_heatmap_visits o WHERE o.user_id = :u AND o.h3_cell_id = v.h3_cell_id AND o.session_id <> :s2
                   AND (o.visit_date < v.visit_date OR (o.visit_date = v.visit_date AND o.session_id < :s3)))',
             ['s1' => $sessionId, 's2' => $sessionId, 's3' => $sessionId, 'u' => $userId]
         );
-        if ($new >= self::NEW_CELLS_FOR_POINTS) {
-            PointsService::award($userId, 'explore_new', 'walk_session', $sessionId, 'walk:' . $sessionId);
-        }
-        self::settle($pairs, true);
     }
 
     /**

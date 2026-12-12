@@ -94,6 +94,10 @@ function describe(type, data, actor) {
             const n = Number(data.count) || 1;
             return ['🃏', n > 1 ? tr('Ξεκλείδωσες {n} νέες κάρτες τόπων, ανάμεσά τους {name}!', { n: esc(String(n)), name }) : tr('Ξεκλείδωσες την κάρτα {name}!', { name }), ['places', String(Number(data.place) || '')]];
         }
+        case 'mission_done': return ['🎯', tr('Αποστολή εξετελέσθη! Πήρες τους πόντους της ημέρας.', p), ['record']];
+        case 'city_close': return ['🏆', tr('Η πόλη {title} είναι μόνο {gap} km μπροστά από τη δική σου! Μια βόλτα σήμερα και την πλησιάζετε.', {
+            ...p, gap: esc(Number(data.gap || 0).toLocaleString(intl, { maximumFractionDigits: 1 })),
+        }), ['cities', String(num(data.city) || '')]];
         case 'turf_lost': return ['🏳️', tr('Κάποιος σου πήρε τη γειτονιά {area}. Μια βόλτα εκεί και την ξαναπαίρνεις!', { area: `<strong>${esc(data.area_name || '')}</strong>` }), ['fog', String(data.city || '')]];
         case 'turf_month': return ['🏰', Number(data.count) > 1
             ? tr('Κράτησες {n} γειτονιές ως το τέλος του μήνα. Πήρες τους πόντους σου!', { n: esc(String(Number(data.count))) })

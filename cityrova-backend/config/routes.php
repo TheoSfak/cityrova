@@ -23,6 +23,7 @@ use Cityrova\Api\V1\LeaderboardController;
 use Cityrova\Api\V1\MonthController;
 use Cityrova\Api\V1\SquadController;
 use Cityrova\Api\V1\BingoController;
+use Cityrova\Api\V1\MissionController;
 use Cityrova\Api\V1\FogController;
 use Cityrova\Api\V1\PlaceController;
 use Cityrova\Api\V1\PostController;
@@ -303,6 +304,9 @@ return static function (Router $r): void {
             $r->post('/squads/{id:\d+}/nudge', [SquadController::class, 'nudge']);
             $r->get('/bingo', [BingoController::class, 'show']);
             $r->post('/bingo/seen', [BingoController::class, 'seen']);
+            $r->get('/missions/today', [MissionController::class, 'today']);
+            $r->post('/missions/today', [MissionController::class, 'draw']);
+            $r->post('/missions/today/reroll', [MissionController::class, 'reroll']);
             // Fog of war and neighbourhood turf: the person's own map, and the city's neighbourhoods
             $r->get('/explore', [FogController::class, 'show']);
             $r->get('/explore/brief', [FogController::class, 'brief']);

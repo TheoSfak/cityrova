@@ -193,6 +193,19 @@ $support = config('app.support_email');
             <details>
                 <summary>What is the battle of the cities?</summary>
                 <p>Cities play against each other: the page cityrova.gr/explore/ranking shows which city walked the most kilometres this month, and which walked the most per walker, so a small city can beat a big one. The checked walks of everyone walking in each city count, only as totals: no walker is shown on their own and there is nothing to join. A city takes part once at least 5 people have walked there this month. A new round starts on the 1st of every month. In the app, find it in Discover, on the 🏆 Ranking card.</p>
+                <p>When your city closes in on the one above it, the app tells you with a notification, at most once every three days and only if you walked in the last month. You can turn it off in Settings.</p>
+            </details>
+            <details>
+                <summary>What is the mission of the day?</summary>
+                <p>On the walk screen, tap “🎲 Give me a mission” for a small challenge for today: 2 kilometres, half an hour, streets you have never walked, a new place card, a Moment, a loop that ends where it began, or a spot 1 kilometre away. If you don’t like it, you can change it once. The first walk that finishes after it and meets it completes it, for 15 points. There is a new one every day.</p>
+            </details>
+            <details>
+                <summary>How do I race my past self?</summary>
+                <p>Before you start, tap “👻 Race your past self” and pick one of your past walks. As you walk, the screen shows how far ahead or behind its pace you are, and the voice coach tells you. At the end you find out who won. The race lasts one walk and stays on your phone.</p>
+            </details>
+            <details>
+                <summary>How do I ask my friends for a walk right now?</summary>
+                <p>On the home screen, tap “Walk with me?” and pick a ready invitation, such as “🚶 Walk now? Who’s coming?” or “☕ Coffee and a walk?”. It goes at once to all your Walking Buddies, for your city, and lasts an hour. You can also write your own. Your friends answer “I’m in!”, “Maybe” or “⏱️ In 15′”, and whoever is coming agrees the details in the invitation’s chat. No spot on a map is ever shown, only the city.</p>
             </details>
             <details>
                 <summary>What is “My month”?</summary>

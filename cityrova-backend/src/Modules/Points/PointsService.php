@@ -32,6 +32,7 @@ use Cityrova\Support\Cursor;
  *  - turf_month:      a neighbourhood held when its month ended, once per neighbourhood and month; 20, 100 a day.
  *  - place_card:      a place card unlocked by a walk, once per place; 3, 30 a day.
  *  - place_card_rare: a rare place card (one with a Wikipedia article) unlocked by a walk, once per place; 10, 50 a day.
+ *  - mission:         the mission of the day, done by a walk (MissionService); 15, 15 a day.
  */
 final class PointsService
 {
@@ -51,6 +52,7 @@ final class PointsService
         'turf_month' => [20, 100],
         'place_card' => [3, 30],
         'place_card_rare' => [10, 50],
+        'mission' => [15, 15],
     ];
 
     /** A group walk counts when the person's walk overlaps its planned time, with this much leeway (minutes). */

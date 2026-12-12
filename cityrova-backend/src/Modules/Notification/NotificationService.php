@@ -26,7 +26,7 @@ final class NotificationService
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
         'squad_invite', 'squad_joined', 'squad_week_met', 'squad_nudge', 'bingo_full',
-        'turf_taken', 'turf_lost', 'turf_month', 'place_cards',
+        'turf_taken', 'turf_lost', 'turf_month', 'place_cards', 'mission_done', 'city_close',
     ];
 
     public const PUSH_TYPES = [
@@ -38,7 +38,7 @@ final class NotificationService
         'live_location_shared', 'location_shared', 'challenge_invite', 'challenge_completed', 'achievement_unlocked',
         'route_challenge', 'route_walked', 'tour_completed', 'month_recap',
         'squad_invite', 'squad_week_met', 'squad_nudge', 'bingo_full',
-        'turf_taken', 'turf_lost', 'turf_month', 'place_cards',
+        'turf_taken', 'turf_lost', 'turf_month', 'place_cards', 'mission_done', 'city_close',
     ];
 
     public static function notify(int $userId, string $type, ?int $actorUserId = null, array $payload = []): void
@@ -83,7 +83,7 @@ final class NotificationService
                 'name' => $actor['display_name'] ?? 'CITYROVA',
                 // An achievement's name in the recipient's language.
                 'title' => (string) ($payload['title'] ?? (isset($payload['achievement']) ? __('achievement.' . $payload['achievement']) : '')),
-            ] + self::monthParams($payload)));
+            ] + self::monthParams($payload) + self::gapParam($payload)));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
             // Who it is about, so a tap on a follow can open that profile.
             if ($n['actor_user_id'] !== null) {
@@ -101,6 +101,16 @@ final class NotificationService
             PushService::send([(int) $n['user_id']], 'CITYROVA', $body, $data, $collapse);
             Database::execute('UPDATE notifications SET pushed_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => (int) $n['id']]);
         }
+    }
+
+    /** The city battle's gap in km, in the recipient's language (called inside Lang::using). */
+    private static function gapParam(array $payload): array
+    {
+        if (!isset($payload['gap'])) {
+            return [];
+        }
+        $el = \Cityrova\Core\Lang::locale() === 'el';
+        return ['gap' => number_format((float) $payload['gap'], 1, $el ? ',' : '.', $el ? '.' : ',')];
     }
 
     /** The month recap's numbers, in the recipient's language (called inside Lang::using). */

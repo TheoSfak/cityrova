@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cityrova\Modules\City;
 
 use Cityrova\Core\Database;
+use Cityrova\Core\Lang;
+use Cityrova\Modules\Notification\NotificationService;
 
 /**
  * City vs city: which city walks most this month.
@@ -162,6 +164,67 @@ final class CityRankingService
             }
         }
         return self::$memo[$month] = $rows;
+    }
+
+    // ------------------------------------------------------------------ nudges
+
+    public const NUDGE_STATE = 'city_battle.nudged_day';
+    public const NUDGE_HOUR = 17;          // late afternoon, when an evening walk is still possible
+    public const NUDGE_FROM_DAY = 3;       // the first days of a month are too noisy to call anything close
+    public const NUDGE_SHARE = 0.10;       // close: within 10% of the city just above
+    public const NUDGE_MIN_GAP_KM = 1.0;   // …or within this many km, for small totals
+    public const NUDGE_EVERY_DAYS = 3;     // one nudge per person every few days at most
+    public const NUDGE_ACTIVE_DAYS = 30;   // only people who walked lately
+
+    /**
+     * Housekeeping, once a day after NUDGE_HOUR: a city close behind the one above it in this month's battle
+     * (by total km) tells its recent walkers, "Chania is only 3 km ahead". Only people whose home city it is,
+     * who walked in the last NUDGE_ACTIVE_DAYS days and kept the setting on, and at most every NUDGE_EVERY_DAYS.
+     * Returns the notifications sent.
+     */
+    public static function nudge(?\DateTimeImmutable $now = null): int
+    {
+        $now ??= new \DateTimeImmutable('now', CityService::zone(null));
+        if ((int) $now->format('G') < self::NUDGE_HOUR || (int) $now->format('j') < self::NUDGE_FROM_DAY) {
+            return 0;
+        }
+        $day = $now->format('Y-m-d');
+        if (Database::fetchValue('SELECT state_value FROM system_state WHERE state_key = :k', ['k' => self::NUDGE_STATE]) === $day) {
+            return 0;
+        }
+        Database::execute(
+            'INSERT INTO system_state (state_key, state_value, updated_at) VALUES (:k, :v, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE state_value = VALUES(state_value), updated_at = UTC_TIMESTAMP()',
+            ['k' => self::NUDGE_STATE, 'v' => $day]
+        );
+        $all = self::ranked(self::rows($now->format('Y-m')), 'km');
+        $sent = 0;
+        for ($i = 1, $n = count($all); $i < $n; $i++) {
+            [$above, $me] = [$all[$i - 1], $all[$i]];
+            $gap = round($above['km'] - $me['km'], 1);
+            if ($above['rank'] >= $me['rank'] || $gap <= 0 || $gap > max(self::NUDGE_MIN_GAP_KM, $above['km'] * self::NUDGE_SHARE)) {
+                continue;
+            }
+            $people = Database::fetchAll(
+                "SELECT u.id, u.locale FROM users u
+                 JOIN user_profiles p ON p.user_id = u.id AND p.city_id = :c
+                 LEFT JOIN user_privacy_settings ps ON ps.user_id = u.id
+                 WHERE u.status = 'active' AND COALESCE(ps.city_battle_nudges, 1) = 1
+                   AND EXISTS (SELECT 1 FROM walking_sessions s WHERE s.user_id = u.id AND s.status = 'completed'
+                               AND s.validation_status = 'valid' AND s.finished_at >= UTC_TIMESTAMP() - INTERVAL :a DAY)
+                   AND NOT EXISTS (SELECT 1 FROM notifications x WHERE x.user_id = u.id AND x.event_type = 'city_close'
+                               AND x.created_at >= UTC_TIMESTAMP() - INTERVAL :e DAY)",
+                ['c' => (int) $me['city']['id'], 'a' => self::NUDGE_ACTIVE_DAYS, 'e' => self::NUDGE_EVERY_DAYS]
+            );
+            foreach ($people as $u) {
+                $rival = Lang::using((string) $u['locale'], static fn (): string => city_name($above['city']));
+                NotificationService::notify((int) $u['id'], 'city_close', null, [
+                    'title' => $rival, 'gap' => $gap, 'rank' => $me['rank'], 'city' => (int) $me['city']['id'], 'rival' => (int) $above['city']['id'],
+                ]);
+                $sent++;
+            }
+        }
+        return $sent;
     }
 
     /** Tests add walks between calls. */

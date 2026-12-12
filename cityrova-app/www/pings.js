@@ -19,6 +19,17 @@ const ANSWER = { in: tr('Μέσα!'), maybe: tr('Ίσως') };
 const MY_ANSWER = { in: tr('Είπες «Μέσα!»'), maybe: tr('Είπες «Ίσως»') };
 const HOURS = { 60: tr('1 ώρα'), 120: tr('2 ώρες'), 180: tr('3 ώρες'), 240: tr('4 ώρες') };
 
+/** One-tap invitations to all Walking Buddies: the text is ready, the city is the person's own, it lasts an hour. */
+const PRESETS = () => [
+    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;')],
+    ['☕', tr('Καφές και βόλτα;')],
+    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;')],
+    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;')],
+    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;')],
+    ['🍦', tr('Βόλτα για παγωτό;')],
+];
+const QUICK_MINUTES = 60;
+
 const isOpen = (p) => p.status === 'active' && new Date(p.expires_at) > new Date();
 
 /** Where and until when: the area, the city and the time it ends (or that it ended). */
@@ -39,9 +50,16 @@ function counts(p) {
 
 /** The "Μέσα!" and "Ίσως" buttons; the chosen one is pressed, and pressing it again takes the answer back. */
 const answerButtons = (p) => Object.entries(ANSWER).map(([k, t]) =>
-    `<button type="button" class="button ${k === 'in' ? 'button--route' : 'button--quiet'}" data-answer="${k}" aria-pressed="${p.my_response === k}">${t}</button>`).join('');
+    `<button type="button" class="button ${k === 'in' ? 'button--route' : 'button--quiet'}" data-answer="${k}" aria-pressed="${p.my_response === k}">${t}</button>`).join('')
+    + (p.my_response === 'in' ? '' : `<button type="button" class="button button--quiet" data-answer="soon">${tr('⏱️ Σε 15′')}</button>`);
 
+/** "soon" is a "Μέσα!" that also tells the chat when: one tap instead of an answer and a message. */
 async function answer(p, status) {
+    if (status === 'soon') {
+        const r = (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: 'in' } })).data;
+        await api(`/pings/${p.id}/messages`, { method: 'POST', body: { body: '⏱️ ' + tr('Μέσα! Είμαι εκεί σε 15 λεπτά') } }).catch(() => {});
+        return r;
+    }
     const next = p.my_response === status ? 'none' : status;
     return (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: next } })).data;
 }
@@ -133,6 +151,15 @@ export async function viewPingNew(arg = {}) {
         <h1>${tr('Πάμε μια βόλτα;')}</h1>
         <p class="muted" style="margin-top:0.4rem" id="audience"></p>
         <div id="active"></div>
+        ${to ? '' : `<section class="quickping" aria-labelledby="qp-title">
+            <h2 class="section-title" id="qp-title">${tr('Με ένα πάτημα')}</h2>
+            <p class="muted small">${tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')}</p>
+            <div class="qlines qlines--big" role="group">
+                ${PRESETS().map(([icon, text]) => `<button type="button" class="qline" data-preset="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
+            </div>
+            <p class="error" id="qerr" role="alert"></p>
+        </section>
+        <h2 class="section-title">${tr('Ή γράψε τη δική σου')}</h2>`}
         <form id="ping" class="stack-form" novalidate>
             <label>${tr('Σε ποιον;')} <select name="to">
                 <option value="">${tr('Σε όλους τους Walking Buddies')}</option>
@@ -167,9 +194,28 @@ export async function viewPingNew(arg = {}) {
     };
     pick.addEventListener('change', audience);
     audience();
+    const meP = myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null));
+    app.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+        const qerr = app.querySelector('#qerr');
+        if (mine) { qerr.textContent = tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.'); return; }
+        app.querySelectorAll('[data-preset]').forEach((x) => { x.disabled = true; });
+        qerr.textContent = '';
+        try {
+            const me = await meP;
+            const made = (await api('/pings', { method: 'POST', body: {
+                message: b.dataset.preset,
+                ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}),
+                duration_minutes: QUICK_MINUTES,
+            } })).data;
+            replace('ping', made.id);
+        } catch (x) {
+            qerr.textContent = firstError(x);
+            app.querySelectorAll('[data-preset]').forEach((y) => { y.disabled = false; });
+        }
+    }));
     form.addEventListener('input', () => { err.textContent = ''; });
     const [me, open, people] = await Promise.all([
-        myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null)),
+        meP,
         api('/pings').then((r) => r.data.find((p) => p.is_mine && !p.invitee && isOpen(p))).catch(() => null),
         buddies().catch(() => []),
         loadCityOptions(form.elements.city_id),

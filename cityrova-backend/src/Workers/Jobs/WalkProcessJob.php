@@ -23,6 +23,8 @@ final class WalkProcessJob implements Job
             \Cityrova\Modules\Explore\ExploreService::walkProcessed((int) $session['id']);
             // Landmarks the walk passed join the person's album of place cards.
             \Cityrova\Modules\Explore\PlaceService::walkProcessed((int) $session['id']);
+            // Today's mission, measured once the fog and the place cards are in.
+            \Cityrova\Modules\Points\MissionService::walkProcessed((int) $session['id']);
         }
     }
 }

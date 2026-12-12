@@ -115,6 +115,7 @@ final class Worker
         \Cityrova\Modules\Notification\NotificationService::housekeeping();
         HeatmapService::schedule();
         \Cityrova\Modules\City\LeaderboardService::recordWinners();
+        \Cityrova\Modules\City\CityRankingService::nudge(); // once a day: cities close behind the one above
         \Cityrova\Modules\Walk\MonthService::sendRecaps(); // after the winners, so a new ambassador's month is final
         \Cityrova\Modules\Share\OgImageService::sweep();
     }

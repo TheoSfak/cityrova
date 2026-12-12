@@ -20,7 +20,10 @@ import kotlin.math.roundToInt
  *
  *  - every "km", "half" (500 m), "5min" or "10min": distance, time and average pace so far;
  *  - pause, resume and the end of the walk;
- *  - a locked place card within CARD_M of the walker, once per card per walk, at most every 2 minutes.
+ *  - a locked place card within CARD_M of the walker, once per card per walk, at most every 2 minutes;
+ *  - the race against your past self: with config.ghost {m, ms} (an earlier walk's distance and time), each
+ *    update also says how far ahead or behind that walk's average pace you are, and once you pass its
+ *    distance, whether you beat it. The race talks even with the coach itself off.
  *
  * Main thread only.
  */
@@ -46,6 +49,13 @@ class WalkCoach private constructor(private val context: Context) {
     private var lastStep: Long? = null
     private val told = HashSet<Int>()
     private var lastCardAt = 0L
+    private var ghostDone = false
+
+    /** The earlier walk to race: its distance (m) and time (ms), or null. */
+    private var ghostM = 0.0
+    private var ghostMs = 0L
+    private fun racing(): Boolean = ghostM > 0 && ghostMs > 0
+    private fun active(): Boolean = enabled() || racing()
 
     /** New settings from the app (a JSON object), kept so a restarted service still has them. */
     fun configure(json: String?) {
@@ -57,8 +67,10 @@ class WalkCoach private constructor(private val context: Context) {
             }
         } ?: emptyList()
         lastStep = null
+        ghostM = config?.optJSONObject("ghost")?.optDouble("m", 0.0) ?: 0.0
+        ghostMs = config?.optJSONObject("ghost")?.optLong("ms", 0L) ?: 0L
         language = config?.optString("lang", "el")
-        if (enabled()) prepare() else stopSpeaking()
+        if (active()) prepare() else stopSpeaking()
     }
 
     fun enabled(): Boolean = config?.optBoolean("enabled", false) == true
@@ -71,8 +83,9 @@ class WalkCoach private constructor(private val context: Context) {
             walkId = s.clientId
             lastStep = null
             told.clear()
+            ghostDone = false
         }
-        if (!enabled() || s.state != "recording") return
+        if (!active() || s.state != "recording") return
         val elapsed = s.elapsedMs(System.currentTimeMillis())
         val every = config?.optString("every", "km") ?: "km"
         val step = when (every) {
@@ -85,9 +98,15 @@ class WalkCoach private constructor(private val context: Context) {
         lastStep = step
         // The first update of a walk (or after a restart) only notes where we are: nothing is repeated.
         if (previous != null && step > previous) {
-            speak(split(s.distance, elapsed))
+            val race = if (racing() && !ghostDone && s.distance < ghostM) ghost(s.distance, elapsed) else ""
+            speak(((if (enabled()) split(s.distance, elapsed) else "") + " " + race).trim())
         }
-        if (lat != null && lng != null && config?.optBoolean("cards", true) != false) {
+        // Past the earlier walk's distance: did we get here sooner?
+        if (racing() && !ghostDone && s.distance >= ghostM) {
+            ghostDone = true
+            speak(phrase(if (elapsed <= ghostMs) "ghost_won" else "ghost_lost"))
+        }
+        if (enabled() && lat != null && lng != null && config?.optBoolean("cards", true) != false) {
             nearCard(lat, lng)
         }
     }
@@ -116,6 +135,18 @@ class WalkCoach private constructor(private val context: Context) {
         speak(phrase(if (p.rare) "card_rare" else "card").replace("{m}", metres.toString()).replace("{kind}", p.kind))
     }
 
+    /** "40 seconds ahead of your past self." At the same distance, the earlier walk's average pace would have taken this long. */
+    private fun ghost(metres: Double, elapsedMs: Long): String {
+        if (metres < 100) return ""
+        val expected = metres / ghostM * ghostMs
+        val diffS = ((expected - elapsedMs) / 1000.0).roundToInt()
+        if (kotlin.math.abs(diffS) < 5) return phrase("ghost_even")
+        val a = kotlin.math.abs(diffS)
+        val amount = if (a < 60) phrase("sec_many").replace("{n}", a.toString())
+            else minutes(a * 1000L) + (if (a % 60 >= 10) " " + phrase("sec_many").replace("{n}", (a % 60).toString()) else "")
+        return phrase(if (diffS > 0) "ghost_ahead" else "ghost_behind").replace("{t}", amount)
+    }
+
     fun onPaused() { if (enabled()) speak(phrase("paused")) }
 
     fun onResumed() { if (enabled()) speak(phrase("resumed")) }
@@ -127,6 +158,7 @@ class WalkCoach private constructor(private val context: Context) {
         walkId = null
         lastStep = null
         told.clear()
+        ghostDone = false
     }
 
     /** "2 kilometres, 23 minutes. Pace 11 and 30 per kilometre." from the app's phrases. */

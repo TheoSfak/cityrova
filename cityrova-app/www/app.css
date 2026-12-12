@@ -1258,6 +1258,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .qline { flex: none; padding: 0.45rem 0.8rem; border: 1px solid rgba(20, 50, 74, 0.12); border-radius: 999px; background: var(--paper, #fff);
     font: inherit; font-size: 0.85rem; color: inherit; white-space: nowrap; cursor: pointer; }
 .qline:disabled { opacity: 0.5; }
+.qlines--big { flex-wrap: wrap; overflow: visible; }
+.qlines--big .qline { padding: 0.7rem 1rem; font-size: 1rem; font-weight: 600; }
+.quickping { margin: 0.6rem 0 1.2rem; }
 
 /* Map tab: four tabs in one row, the friends pill and the routes button on the map. */
 .segments--4 { grid-template-columns: repeat(4, 1fr); }
@@ -1270,3 +1273,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 .chips--wrap { flex-wrap: wrap; overflow: visible; }
 .cards--days .day-head { position: sticky; top: var(--safe-top); z-index: 2; margin: 0.6rem -0.2rem 0; padding: 0.45rem 0.2rem; background: var(--chalk); font-weight: 700; font-size: 0.9rem; color: var(--ink-soft); }
 .cards--days .day-head:first-child { margin-top: 0; }
+
+/* The mission of the day and the race against your past self (play.js). */
+.mission { display: flex; align-items: center; gap: 0.75rem; width: 100%; margin: 0.6rem 0; padding: 0.75rem 0.9rem; text-align: left;
+    border: 1px dashed rgba(224, 69, 126, 0.45); border-radius: 16px; background: rgba(242, 194, 48, 0.12); color: inherit; font: inherit; }
+.mission > span:nth-child(2) { flex: 1; display: grid; gap: 0.15rem; }
+.mission__icon { font-size: 1.5rem; }
+.mission--ask { cursor: pointer; }
+.mission--done { border-style: solid; border-color: rgba(46, 160, 110, 0.5); background: rgba(46, 160, 110, 0.1); }
+.mission__again { flex: none; padding: 0.4rem 0.7rem; }
+.ghost { margin: 0.5rem 0; padding: 0.55rem 0.8rem; border-radius: 12px; background: rgba(20, 50, 74, 0.06); font-weight: 600; }
+.ghost--ahead { background: rgba(46, 160, 110, 0.12); color: #1d7a52; }
+.ghost--behind { background: rgba(224, 69, 126, 0.1); color: #b02a5d; }
+.walks a[aria-current="true"] { outline: 2px solid #E0457E; border-radius: 12px; }

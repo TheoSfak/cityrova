@@ -191,6 +191,7 @@ final class AccountDeletionService
         // Squads (ownership passes on, an empty squad is archived) and bingo cards.
         \Cityrova\Modules\Squad\SquadService::purgeUser($userId);
         \Cityrova\Modules\Bingo\BingoService::purgeUser($userId);
+        \Cityrova\Modules\Points\MissionService::purgeUser($userId);
         \Cityrova\Modules\Explore\ExploreService::purgeUser($userId);
         \Cityrova\Modules\Explore\PlaceService::purgeUser($userId);
         // Points ledger and achievements: the only deletion the append-only ledger allows.

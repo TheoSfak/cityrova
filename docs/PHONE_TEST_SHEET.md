@@ -163,6 +163,10 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 | M46 | Leave a walk running without answering "Still walking?" for an hour. | The walk ends by itself with "Your walk has ended"; in My walks it ends where you stopped, and its time is only the walking. | ☐ | ☐ | |
 | M47 | During a walk, ride in a car or a bus for a few minutes (as a passenger), then walk again and finish. | Within about two minutes of riding, a notification asks "Riding something?" with "Pause" and "End walk"; after finishing, the walk says "🚗 … km were not counted" and only the walking counts. | ☐ | ☐ | |
 | M48 | Finish a walk with "Finish" and watch the result under the dial. | "Processing the route…" turns into the walk's distance and time within a few seconds, not a minute. | ☐ | ☐ | |
+| M49 | On the home screen tap "Walk with me?", then "🚶 Walk now? Who's coming?". On a buddy's phone, open the notification and tap "⏱️ In 15′". | The invitation is sent at once, for your city, for an hour; the buddy's answer shows as "I'm in!" and the chat says "⏱️ I'm in! There in 15 minutes". | ☐ | ☐ | |
+| M50 | On the Walk screen tap "🎲 Give me a mission", then "🎲 Another"; walk so that you do it and finish. | A mission card, one re-draw only; after the walk is processed the card says "Mission accomplished! +15 points" and a notification comes. | ☐ | ☐ | |
+| M51 | Tap "👻 Race your past self", pick a past walk, start a walk (voice coach on or off) and walk a little faster than that walk. | The screen shows "👻 … ahead of your past self"; the coach says it at its steps; past that walk's distance it says you won; the result says who had the faster pace. | ☐ | ☐ | |
+| M52 | (Needs two cities close in this month's battle.) In Settings, check "Notify me when my city closes in…"; after 17:00, wait for the notice. | "… is only N km ahead of your city!" at most every three days; tapping it opens the battle of the cities. Turning the setting off stops it. | ☐ | ☐ | |
 
 ## H. Account and stability
 

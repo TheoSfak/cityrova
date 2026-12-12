@@ -18,7 +18,7 @@ import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubC
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
 import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
-import { rankingCard, rankingSheet } from './leaderboard.js';
+import { rankingCard, rankingSheet, citiesSheet } from './leaderboard.js';
 import { viewMonth } from './month.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
@@ -28,6 +28,7 @@ import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
 import { viewPlaces } from './places.js';
 import { coachButton, coachSheet, syncCoach } from './coach.js';
+import { missionSlot, mission, mountPlay, ghost, setGhost, ghostButton, ghostLive, ghostResult } from './play.js';
 import { walkMapSlot, mountWalkMap } from './walkmap.js';
 
 const VERSION = '0.9';
@@ -183,7 +184,7 @@ const ROOTS = new Set(['home', 'discover', 'record', 'map', 'profile']);
 const STAYS = new Set(['link', 'post', 'compose', 'user', 'people', 'event', 'eventEdit', 'eventChat', 'eventPeople', 'club', 'clubEdit', 'clubMembers']);
 const TAB_OF = {
     walks: 'profile', walk: 'profile', settings: 'profile', editProfile: 'profile', requests: 'profile', safety: 'profile', zone: 'profile', saved: 'profile', achievements: 'profile', month: 'profile',
-    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home', fog: 'map', places: 'discover',
+    tours: 'discover', tour: 'discover', tourEdit: 'discover', squads: 'discover', squad: 'discover', bingo: 'home', fog: 'map', places: 'discover', cities: 'discover',
     friends: 'map', plans: 'map', plan: 'map', planner: 'map', messages: 'home', thread: 'home', follow: 'home', ping: 'home', pingNew: 'home', notifications: 'home', challenges: 'discover', challenge: 'discover', events: 'discover', clubs: 'discover',
 };
 
@@ -251,6 +252,8 @@ function render(view, arg, tab) {
         ping: viewPing, pingNew: viewPingNew, notifications: viewNotifications, achievements: viewAchievements, month: viewMonth, friends: viewFriends,
         plans: viewPlans, plan: viewPlan, planner: viewPlanner, tours: viewTours, tour: viewTour, tourEdit: viewTourEdit,
         squads: viewSquads, squad: viewSquad, bingo: viewBingo, fog: viewFog, places: viewPlaces,
+        // The city battle is a sheet over Discover (a city_close notification opens it).
+        cities: (id) => { viewDiscover(); citiesSheet(Number(id) || null); },
     })[view](arg);
     window.scrollTo(0, 0);
     bootDone();
@@ -1063,6 +1066,7 @@ function renderRecorder() {
             ${active ? '' : tourBanner(false) || followBanner(false)}
             ${active ? `
                 ${watchBanner(s)}
+                ${ghostLive(s)}
                 ${walkMapSlot()}
                 <div id="cheers" aria-live="polite"></div>
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
@@ -1077,11 +1081,14 @@ function renderRecorder() {
                 <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
                     <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
                 ${coachButton()}
+                ${missionSlot()}
                 ${tourBanner(true)}
                 ${followBanner(true)}`
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
+               ${missionSlot()}
                ${coachButton()}
+               ${ghostButton()}
                <button class="button button--route start" data-act="start">${tr('Ξεκίνα βόλτα')}</button>
                <p class="muted small">${platform === 'ios'
                    ? tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα· με την οθόνη κλειστή, το iPhone δείχνει την ένδειξη τοποθεσίας. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')
@@ -1102,6 +1109,7 @@ function renderRecorder() {
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
     if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
     app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
+    mountPlay(() => { if (current === 'record') renderRecorder(); });
     bindFollow(app, renderRecorder);
     bindTour(app, renderRecorder);
     if (active) renderCheers();
@@ -1179,7 +1187,9 @@ async function act(what, opts = {}) {
             // Read the previous id first: the native side may sync the finish before finish() even resolves.
             const before = (await Recorder.status()).lastFinishedServerId;
             await Recorder.finish(opts.at ? { at: opts.at } : {});
-            lastResult = { state: 'sending' };
+            // The race lasts one walk: its result is told with this walk's, then it is off.
+            lastResult = { state: 'sending', ghost: ghost() };
+            setGhost(null);
             awaitProcessed(before);
         } else if (what === 'cancel') {
             if (!confirm(tr('Να ακυρωθεί η βόλτα; Η διαδρομή θα διαγραφεί.'))) return;
@@ -1199,12 +1209,12 @@ async function awaitProcessed(before) {
         const r = await Recorder.syncNow().catch(() => null);
         const id = r?.lastFinishedServerId;
         if (id && id !== before) {
-            lastResult = { state: 'processing', id };
+            lastResult = { ...lastResult, state: 'processing', id };
             renderResult(lastResult);
             try {
                 const w = (await api('/walk-sessions/' + id)).data;
                 if (w.status !== 'processing') {
-                    lastResult = { state: 'done', walk: w };
+                    lastResult = { ...lastResult, state: 'done', walk: w };
                     renderResult(lastResult);
                     // Badges the walk unlocked (the worker checks them while processing it).
                     setTimeout(() => { if (current === 'record') celebrate(); }, 1500);
@@ -1212,13 +1222,13 @@ async function awaitProcessed(before) {
                 }
             } catch { /* retry */ }
         } else if (r?.result === 'offline') {
-            lastResult = { state: 'offline' };
+            lastResult = { ...lastResult, state: 'offline' };
             renderResult(lastResult);
         }
         await new Promise((ok) => setTimeout(ok, 2000));
     }
     if (current === 'record' && lastResult && lastResult.state !== 'done' && lastResult.state !== 'offline') {
-        lastResult = { state: 'later' };
+        lastResult = { ...lastResult, state: 'later' };
         renderResult(lastResult);
     }
 }
@@ -1232,8 +1242,14 @@ function renderResult(r) {
         box.innerHTML = `<div class="notice"><strong>${km(w.distance_meters)} ${tr('km σε')} ${clock(w.active_duration_seconds * 1000)}</strong>
             ${flag ? `<p class="muted small">${esc(flag)}${tr(': η βόλτα μένει ιδιωτική.')}</p>` : `<p class="muted small">${tr('Πρόσθεσε συνοδοιπόρους, μοιράσου τη βόλτα ή φτιάξε Story Card.')}</p>`}
             ${vehicleNote(w)}
+            ${flag ? '' : ghostResult(w, r.ghost)}
             <div class="row"><button class="button" data-open="${w.id}">${tr('Δες τη διαδρομή')}</button></div></div>`;
         box.querySelector('[data-open]').addEventListener('click', () => show('walk', w.id));
+        // The walk may have done today's mission while it was processed.
+        if (!r.missionChecked) {
+            r.missionChecked = true;
+            setTimeout(() => { if (current === 'record') mission(app.querySelector('#mission'), true); }, 3000);
+        }
     } else {
         const text = {
             offline: tr('Η βόλτα αποθηκεύτηκε στο κινητό και θα σταλεί μόλις υπάρξει σύνδεση.'),
@@ -2449,6 +2465,8 @@ function viewSettings() {
         </nav>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="recap-on" disabled>
             <span>${tr('Ειδοποίηση στην αρχή κάθε μήνα με τον μήνα μου')}</span></label>
+        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="battle-on" disabled>
+            <span>${tr('Ειδοποίηση όταν η πόλη μου πλησιάζει την από πάνω στη μάχη των πόλεων')}</span></label>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
             <span>${tr('Ειδοποίηση όταν ένας Walking Buddy ρωτά «Πάμε μια βόλτα;»')}</span></label>
         <label style="margin-top:1.5rem">${tr('Ποιοι μου στέλνουν μηνύματα')}
@@ -2476,6 +2494,18 @@ function viewSettings() {
     const dmFrom = app.querySelector('#dm-from');
     const pingsOn = app.querySelector('#pings-on');
     const recapOn = app.querySelector('#recap-on');
+    const battleOn = app.querySelector('#battle-on');
+    battleOn.addEventListener('change', async () => {
+        battleOn.disabled = true;
+        try {
+            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { city_battle_nudges: battleOn.checked } });
+            battleOn.checked = r.data.privacy?.city_battle_nudges !== false;
+        } catch {
+            battleOn.checked = !battleOn.checked;
+        } finally {
+            battleOn.disabled = false;
+        }
+    });
     recapOn.addEventListener('change', async () => {
         recapOn.disabled = true;
         try {
@@ -2501,6 +2531,8 @@ function viewSettings() {
         pingsOn.disabled = false;
         recapOn.checked = r.data.privacy?.monthly_recap !== false;
         recapOn.disabled = false;
+        battleOn.checked = r.data.privacy?.city_battle_nudges !== false;
+        battleOn.disabled = false;
     }).catch(() => {});
     pingsOn.addEventListener('change', async () => {
         pingsOn.disabled = true;
