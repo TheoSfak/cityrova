@@ -5,7 +5,7 @@
 
 import { tr } from './i18n.js';
 import { app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, mediaUrl, fieldErrors, loadCityOptions, postCard, drawPostMaps } from './app.js';
-import { reportSheet, myId } from './social.js';
+import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { bindPosts } from './posts.js';
 import { eventCard, bindEventCards } from './groupwalks.js';
@@ -38,11 +38,14 @@ export function bindClubCards(root) {
 // ====================================================================== list
 
 const listState = { mine: false, city: '', q: '', sort: 'popular' };
+/** Said once at the top of the list, after deleting a club. */
+let listNotice = '';
 
 /** Walking Clubs: all of them (the most members or the newest first) or mine, by city, or searched by name. */
 export async function viewClubs() {
     app.innerHTML = `${backButton}
         <h1>Walking Clubs</h1>
+        ${listNotice ? `<p class="notice" role="status" style="margin-top:0.8rem">${esc(listNotice)}</p>` : ''}
         <div class="row"><button class="button button--route" type="button" data-new>＋ ${tr('Νέο Walking Club')}</button></div>
         <div class="segments" role="tablist" style="margin-top:1rem">
             <button type="button" role="tab" data-mine="0" aria-selected="${!listState.mine}">${tr('Όλα')}</button>
@@ -58,6 +61,7 @@ export async function viewClubs() {
         <ul class="cards" id="list" style="margin-top:1rem"></ul>
         <p class="error" id="err" role="alert"></p>
         <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερα')}</button></div>`;
+    listNotice = '';
     back();
     app.querySelector('[data-new]').addEventListener('click', () => show('clubEdit', {}));
     app.querySelectorAll('[data-mine]').forEach((b) => b.addEventListener('click', () => { listState.mine = b.dataset.mine === '1'; viewClubs(); }));
@@ -406,8 +410,12 @@ export async function viewClubEdit(arg = {}) {
             </fieldset>
             <p class="error" id="err" role="alert"></p>
             <div class="row"><button class="button button--route" type="submit">${editing ? tr('Αποθήκευση') : tr('Δημιουργία club')}</button></div>
-        </form>`;
+        </form>
+        ${c?.can_delete ? `<h2 class="section-title">${tr('Διαγραφή club')}</h2>
+            <p class="muted small">${tr('Η διαγραφή είναι οριστική. Πριν γίνει, θα δεις τι ακριβώς χάνεται.')}</p>
+            <div class="row"><button class="button button--danger" type="button" data-delete>${tr('Διαγραφή club')}</button></div>` : ''}`;
     back();
+    app.querySelector('[data-delete]')?.addEventListener('click', () => deleteClubSheet(c));
     const form = app.querySelector('#club');
     const err = app.querySelector('#err');
     if (!editing) {
@@ -456,6 +464,68 @@ export async function viewClubEdit(arg = {}) {
             btn.disabled = false;
             btn.textContent = editing ? tr('Αποθήκευση') : tr('Δημιουργία club');
             if (!fieldErrors(form, x.fields)) err.textContent = firstError(x);
+        }
+    });
+}
+
+// ====================================================================== deleting a club
+
+/**
+ * The creator deletes the club: first what goes with it (counted by the server), that it cannot be undone,
+ * how many members are told, and what happens to its walks; then the club's name typed to confirm.
+ */
+async function deleteClubSheet(c) {
+    let d;
+    try {
+        d = (await api('/clubs/' + c.id + '/deletion')).data;
+    } catch (x) {
+        alert(firstError(x));
+        return;
+    }
+    if (!isCurrent('clubEdit')) return;
+    const n = (k, one, many) => (k === 1 ? one : many);
+    const lost = [
+        n(d.members, tr('1 μέλος χάνει το club'), tr('{n} μέλη χάνουν το club', { n: d.members })),
+        d.pending ? n(d.pending, tr('1 αίτημα συμμετοχής'), tr('{n} αιτήματα συμμετοχής', { n: d.pending })) : null,
+        n(d.posts, tr('1 ανάρτηση'), tr('{n} αναρτήσεις', { n: d.posts })) + ', ' + n(d.comments, tr('1 σχόλιο'), tr('{n} σχόλια', { n: d.comments })) + ', ' + n(d.photos, tr('1 φωτογραφία'), tr('{n} φωτογραφίες', { n: d.photos })),
+        d.challenges ? n(d.challenges, tr('1 πρόκληση του club'), tr('{n} προκλήσεις του club', { n: d.challenges })) : null,
+        tr('η εικόνα, η περιγραφή και η σελίδα του club'),
+    ].filter(Boolean);
+    const el = sheet(`<form novalidate>
+        <h2>${tr('Διαγραφή του «{name}»', { name: esc(c.name) })}</h2>
+        <p class="notice"><strong>${tr('Η διαγραφή δεν αναιρείται.')}</strong> ${tr('Ούτε εσύ ούτε η ομάδα του CITYROVA μπορεί να φέρει πίσω το club.')}</p>
+        <p class="small" style="margin-top:0.8rem"><strong>${tr('Διαγράφονται οριστικά:')}</strong></p>
+        <ul class="small">${lost.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <p class="small">${d.walks ? n(d.walks, tr('Η 1 προσεχής βόλτα του club δεν ακυρώνεται: μένει σε όσους δήλωσαν συμμετοχή, με τη συζήτησή της, αλλά δεν θα ανήκει πια στο club.'), tr('Οι {n} προσεχείς βόλτες του club δεν ακυρώνονται: μένουν σε όσους δήλωσαν συμμετοχή, με τις συζητήσεις τους, αλλά δεν θα ανήκουν πια στο club.', { n: d.walks }))
+            : tr('Όσες βόλτες έγιναν με το club μένουν σε όσους συμμετείχαν, χωρίς το club.')}</p>
+        <p class="small">${d.notify ? n(d.notify, tr('Το άλλο 1 μέλος θα πάρει ειδοποίηση ότι το club διαγράφηκε.'), tr('Τα άλλα {n} μέλη θα πάρουν ειδοποίηση ότι το club διαγράφηκε.', { n: d.notify }))
+            : tr('Δεν υπάρχουν άλλα μέλη να ειδοποιηθούν.')}</p>
+        <label>${tr('Γράψε το όνομα του club για να επιβεβαιώσεις:')} <strong>${esc(c.name)}</strong>
+            <input name="confirm_name" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--danger" type="submit" disabled>${tr('Οριστική διαγραφή')}</button>
+            <button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
+    </form>`);
+    const form = el.querySelector('form');
+    const btn = form.querySelector('[type=submit]');
+    const fold = (x) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+    form.confirm_name.addEventListener('input', () => { btn.disabled = fold(form.confirm_name.value) !== fold(c.name); });
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+            const r = await api('/clubs/' + c.id, { method: 'DELETE', body: { confirm_name: form.confirm_name.value }, retry: false });
+            el.remove();
+            listNotice = r.data.notified
+                ? n(r.data.notified, tr('Το «{name}» διαγράφηκε. Ειδοποιήθηκε 1 μέλος.', { name: c.name }), tr('Το «{name}» διαγράφηκε. Ειδοποιήθηκαν {n} μέλη.', { n: r.data.notified, name: c.name }))
+                : tr('Το «{name}» διαγράφηκε.', { name: c.name });
+            listState.mine = false;
+            show('discover');
+            show('clubs');
+        } catch (x) {
+            form.querySelector('.error').textContent = firstError(x);
+            btn.disabled = false;
         }
     });
 }

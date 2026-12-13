@@ -36,6 +36,8 @@ function describe(type, data, actor) {
         case 'comment_reply': return ['💬', tr('{name} σου απάντησε σε ένα σχόλιο.', p), post && ['post', post]];
         case 'club_join_request': return ['👥', tr('{name} θέλει να μπει στο club σου.', p), num(data.club_id) && ['clubMembers', num(data.club_id)]];
         case 'club_join_approved': return ['👥', tr('Έγινες μέλος του club.', p), num(data.club_id) && ['club', num(data.club_id)]];
+        case 'club_deleted': return ['👥', tr('Το club «{title}» διαγράφηκε από τον δημιουργό του.', p), ['clubs']];
+        case 'club_removed': return ['👥', tr('Το club «{title}» διαγράφηκε από την ομάδα του CITYROVA. Λόγος: {reason}', { ...p, reason: esc(data.reason || '') }), ['clubs']];
         case 'walk_ping': return ['🚶', tr('{name} ρωτά: Πάμε μια βόλτα;', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'walk_invite': return ['🚶', tr('{name} σε καλεί για βόλτα. Πάμε;', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_message': return ['💬', tr('{name} έγραψε στη συζήτηση για τη βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];

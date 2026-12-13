@@ -19,7 +19,7 @@ final class NotificationService
 {
     public const TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'buddy_joined', 'post_reaction', 'post_comment', 'comment_reply',
-        'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled', 'export_ready',
+        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled', 'export_ready',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
@@ -31,7 +31,7 @@ final class NotificationService
 
     public const PUSH_TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'buddy_joined', 'post_comment', 'comment_reply',
-        'club_join_request', 'club_join_approved', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled',
+        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
@@ -83,6 +83,7 @@ final class NotificationService
                 'name' => $actor['display_name'] ?? 'CITYROVA',
                 // An achievement's name in the recipient's language.
                 'title' => (string) ($payload['title'] ?? (isset($payload['achievement']) ? __('achievement.' . $payload['achievement']) : '')),
+                'reason' => (string) ($payload['reason'] ?? ''),
             ] + self::monthParams($payload) + self::gapParam($payload)));
             $data = ['type' => (string) $n['event_type'], 'notification_id' => (string) $n['id']];
             // Who it is about, so a tap on a follow can open that profile.

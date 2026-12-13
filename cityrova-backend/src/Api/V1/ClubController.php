@@ -32,6 +32,18 @@ final class ClubController
         return Response::ok(ClubService::update($r->userId(), (int) $r->param('id'), $r->body));
     }
 
+    /** What deleting the club would take with it (the creator only), for the warnings before. */
+    public function deletion(Request $r): Response
+    {
+        return Response::ok(ClubService::deletionPreview($r->userId(), (int) $r->param('id')));
+    }
+
+    /** The creator deletes the club for good; confirm_name must be the club's name. */
+    public function destroy(Request $r): Response
+    {
+        return Response::ok(['deleted' => true] + ClubService::deleteByCreator($r->userId(), (int) $r->param('id'), $r->body));
+    }
+
     public function posts(Request $r): Response
     {
         ClubService::requireContentAccess($r->userId(), (int) $r->param('id'));

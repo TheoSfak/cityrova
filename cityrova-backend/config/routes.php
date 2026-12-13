@@ -42,6 +42,7 @@ use Cityrova\Web\Controllers\AccountDeletionController;
 use Cityrova\Web\Controllers\Admin\AdminAuthController;
 use Cityrova\Web\Controllers\Admin\AuditController;
 use Cityrova\Web\Controllers\Admin\ChallengeAdminController;
+use Cityrova\Web\Controllers\Admin\ClubAdminController;
 use Cityrova\Web\Controllers\Admin\MerchantAdminController;
 use Cityrova\Web\Controllers\Admin\CuratedController;
 use Cityrova\Web\Controllers\Admin\DashboardController;
@@ -146,6 +147,8 @@ return static function (Router $r): void {
             $r->post('/clubs', [ClubController::class, 'create']);
             $r->get('/clubs/{id:\d+}', [ClubController::class, 'show']);
             $r->patch('/clubs/{id:\d+}', [ClubController::class, 'update']);
+            $r->delete('/clubs/{id:\d+}', [ClubController::class, 'destroy']);
+            $r->get('/clubs/{id:\d+}/deletion', [ClubController::class, 'deletion']);
             $r->get('/clubs/{id:\d+}/posts', [ClubController::class, 'posts']);
             $r->post('/clubs/{id:\d+}/join', [ClubController::class, 'join']);
             $r->delete('/clubs/{id:\d+}/membership', [ClubController::class, 'leave']);
@@ -441,6 +444,9 @@ return static function (Router $r): void {
             $r->post('/merchants/{id:\d+}/extend', [MerchantAdminController::class, 'extend'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/link', [MerchantAdminController::class, 'sendLink'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/token', [MerchantAdminController::class, 'newToken'], [new AdminAuth('merchants.manage')]);
+            $r->get('/clubs', [ClubAdminController::class, 'index'], [new AdminAuth('clubs.manage')]);
+            $r->get('/clubs/{id:\d+}', [ClubAdminController::class, 'show'], [new AdminAuth('clubs.manage')]);
+            $r->post('/clubs/{id:\d+}/delete', [ClubAdminController::class, 'destroy'], [new AdminAuth('clubs.manage')]);
             $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);
             $r->get('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'show'], [new AdminAuth('moderation.manage')]);
             $r->post('/moderation/{type:user|post|comment|club|ping|ping_message|route|event|event_message|dm_message|challenge}/{id:\d+}', [ModerationController::class, 'resolve'], [new AdminAuth('moderation.manage')]);

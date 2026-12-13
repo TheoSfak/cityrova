@@ -27,6 +27,7 @@ final class RoleService
         'routes.curate' => ['super_admin', 'admin'],
         'challenges.manage' => ['super_admin', 'admin'],
         'merchants.manage' => ['super_admin', 'admin'],
+        'clubs.manage' => ['super_admin', 'admin'], // deleting a club for good, with a reason
         'settings.manage' => ['super_admin'], // holds the SMTP password
     ];
 

@@ -175,6 +175,10 @@ function audit_matrix(array $o): array
         ['B', 'DELETE', '/api/v1/posts/{id}/album/{mediaId}', '/api/v1/posts/' . $v('Ppub') . '/album/' . $v('MD'), null],
         // Private club: B is not a member.
         ['B', 'PATCH', '/api/v1/clubs/{id}', '/api/v1/clubs/' . $v('CL'), ['description' => 'hacked']],
+        // Deleting a club is its creator's alone: a stranger neither sees the preview nor deletes, even with the right name.
+        ['B', 'GET', '/api/v1/clubs/{id}/deletion', '/api/v1/clubs/' . $v('CL') . '/deletion', null],
+        ['B', 'DELETE', '/api/v1/clubs/{id}', '/api/v1/clubs/' . $v('CL'), ['confirm_name' => $o['CLname'] ?? '']],
+        ['C', 'DELETE', '/api/v1/clubs/{id}', '/api/v1/clubs/' . $v('CL'), ['confirm_name' => $o['CLname'] ?? '']],
         ['B', 'GET', '/api/v1/clubs/{id}/posts', '/api/v1/clubs/' . $v('CL') . '/posts', null],
         ['B', 'GET', '/api/v1/clubs/{id}/members', '/api/v1/clubs/' . $v('CL') . '/members', null],
         ['B', 'POST', '/api/v1/clubs/{id}/members/{userId}/approve', '/api/v1/clubs/' . $v('CL') . '/members/' . $v('X') . '/approve', null],
@@ -376,6 +380,7 @@ T::test('cross-user matrix: strangers and blocked users get 403/404 and change n
     $o['Ppub'] = PostService::create($o['A'], ['text' => 'Δημόσια ανάρτηση', 'visibility' => 'public'])['id'];
     $o['K'] = PostService::comment($o['A'], $o['Ppub'], ['body' => 'Σχόλιο του Α'])['id'];
     $o['CL'] = ClubService::create($o['A'], ['name' => 'E2E Ιδιωτικό ' . bin2hex(random_bytes(2)), 'city_id' => 1, 'visibility' => 'private'])['id'];
+    $o['CLname'] = (string) ClubService::find($o['CL'])['name'];
     ClubService::join($o['X'], $o['CL']); // pending request B could try to approve
     $o['G'] = PingService::create($o['A'], ['message' => 'Βόλτα στο λιμάνι;', 'area_label' => 'Λιμάνι'])['id'];
     $o['GM'] = PingService::postMessage($o['A'], $o['G'], ['body' => 'Στις έξι στο λιμάνι'])['id'];

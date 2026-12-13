@@ -350,6 +350,162 @@ final class ClubService
         self::recount($clubId);
     }
 
+    // ------------------------------------------------------------------ deleting a club
+
+    public const DELETE_REASON_MIN = 5;
+    public const DELETE_REASON_MAX = 500;
+
+    /** The club's creator, still one of its active admins: the only member who may delete it. */
+    public static function isCreator(array $club, int $userId): bool
+    {
+        if (!$userId || (int) ($club['creator_user_id'] ?? 0) !== $userId) {
+            return false;
+        }
+        $me = self::membership((int) $club['id'], $userId);
+        return $me !== null && $me['status'] === 'active' && $me['role'] === 'admin';
+    }
+
+    /** What deleting the club takes with it, counted, for the warnings shown before (creator only). */
+    public static function deletionPreview(int $userId, int $clubId): array
+    {
+        $club = self::requireActive($clubId);
+        if (!self::isCreator($club, $userId)) {
+            throw HttpException::forbidden(__('clubs.creator_only'));
+        }
+        return ['name' => $club['name']] + self::deletionCounts($club);
+    }
+
+    /**
+     * Counts of what goes with the club. notify: the people told it is gone (the active members,
+     * the creator left out when the creator deletes it; admin deletions add the creator back).
+     */
+    public static function deletionCounts(array $club): array
+    {
+        $c = ['c' => (int) $club['id']];
+        $count = static fn (string $sql, array $p = []): int => (int) Database::fetchValue($sql, ($p ?: $c));
+        $members = $count('SELECT COUNT(*) FROM walking_club_members WHERE club_id = :c AND status = \'active\'');
+        $creatorIsMember = $club['creator_user_id'] !== null && (bool) Database::fetchValue(
+            'SELECT 1 FROM walking_club_members WHERE club_id = :c AND user_id = :u AND status = \'active\'',
+            ['c' => (int) $club['id'], 'u' => (int) $club['creator_user_id']]
+        );
+        return [
+            'members' => $members,
+            'notify' => max(0, $members - ($creatorIsMember ? 1 : 0)),
+            'pending' => $count('SELECT COUNT(*) FROM walking_club_members WHERE club_id = :c AND status = \'pending\''),
+            'posts' => $count('SELECT COUNT(*) FROM posts WHERE club_id = :c AND deleted_at IS NULL'),
+            'comments' => $count('SELECT COUNT(*) FROM comments k JOIN posts p ON p.id = k.post_id WHERE p.club_id = :c AND k.deleted_at IS NULL AND p.deleted_at IS NULL'),
+            'photos' => $count('SELECT COUNT(DISTINCT pm.media_id) FROM post_media pm JOIN posts p ON p.id = pm.post_id WHERE p.club_id = :c AND p.deleted_at IS NULL'),
+            'challenges' => $count('SELECT COUNT(*) FROM challenges WHERE club_id = :c'),
+            'walks' => $count('SELECT COUNT(*) FROM walk_events WHERE club_id = :c AND status = \'scheduled\' AND ends_at > UTC_TIMESTAMP()'),
+        ];
+    }
+
+    /**
+     * The creator deletes their club, after typing its name. Members are told it is gone.
+     * @return array the counts of what went
+     */
+    public static function deleteByCreator(int $userId, int $clubId, array $input): array
+    {
+        $club = self::requireActive($clubId);
+        if (!self::isCreator($club, $userId)) {
+            throw HttpException::forbidden(__('clubs.creator_only'));
+        }
+        $typed = is_string($input['confirm_name'] ?? null) ? $input['confirm_name'] : '';
+        if (self::foldName($typed) === '' || self::foldName($typed) !== self::foldName((string) $club['name'])) {
+            throw new ValidationException(['confirm_name' => __('clubs.confirm_name')]);
+        }
+        RateLimiter::enforce('club-delete:' . $userId, 10, 86400);
+        return self::destroy($club, $userId, 'club_deleted', null);
+    }
+
+    /**
+     * The admin panel deletes a club (active, archived or removed by moderation) with a reason the creator
+     * and the members are told; it goes in the audit log, and the club's open reports are closed.
+     */
+    public static function deleteByAdmin(int $adminId, int $clubId, string $reason, ?string $ip = null): array
+    {
+        $club = self::find($clubId);
+        if (!$club) {
+            throw HttpException::notFound(__('clubs.not_found'));
+        }
+        $reason = trim((string) preg_replace('/\s+/u', ' ', $reason));
+        if (mb_strlen($reason) < self::DELETE_REASON_MIN || mb_strlen($reason) > self::DELETE_REASON_MAX) {
+            throw new ValidationException(['reason' => __('clubs.reason_required', ['min' => self::DELETE_REASON_MIN, 'max' => self::DELETE_REASON_MAX])]);
+        }
+        Database::execute(
+            'UPDATE user_reports SET status = \'actioned\', resolved_at = UTC_TIMESTAMP(), resolved_by = :m
+             WHERE target_type = \'club\' AND target_id = :i AND status = \'open\'',
+            ['m' => $adminId, 'i' => $clubId]
+        );
+        return self::destroy($club, $adminId, 'club_removed', $reason, $ip);
+    }
+
+    /**
+     * Deletes the club for good. With it go its memberships and requests, its posts (with their comments,
+     * reactions, bookmarks and photos), its challenges and the club's picture. Its group walks stay with
+     * the people who joined them: a members-only walk becomes a private one (participants keep it,
+     * chat included), and every walk loses the club link. The people told are notified after the delete.
+     */
+    private static function destroy(array $club, int $actorId, string $type, ?string $reason, ?string $ip = null): array
+    {
+        $clubId = (int) $club['id'];
+        $counts = self::deletionCounts($club);
+        $creatorId = $club['creator_user_id'] !== null ? (int) $club['creator_user_id'] : null;
+        $recipients = array_map('intval', array_column(Database::fetchAll(
+            'SELECT user_id FROM walking_club_members WHERE club_id = :c AND status = \'active\'',
+            ['c' => $clubId]
+        ), 'user_id'));
+        if ($type === 'club_removed' && $creatorId !== null) {
+            $recipients[] = $creatorId; // told even if they had left the club
+        } else {
+            $recipients = array_values(array_diff($recipients, [$actorId]));
+        }
+        $recipients = array_values(array_unique($recipients));
+        // Photos only these posts use, and the club's own picture; files go once the rows are gone.
+        $media = array_map('intval', array_column(Database::fetchAll(
+            'SELECT DISTINCT pm.media_id FROM post_media pm JOIN posts p ON p.id = pm.post_id
+             WHERE p.club_id = :c AND NOT EXISTS (
+                SELECT 1 FROM post_media o JOIN posts op ON op.id = o.post_id
+                WHERE o.media_id = pm.media_id AND (op.club_id IS NULL OR op.club_id <> :c2))',
+            ['c' => $clubId, 'c2' => $clubId]
+        ), 'media_id'));
+        if ($club['avatar_media_id'] !== null && !Database::fetchValue(
+            'SELECT 1 FROM walking_clubs WHERE avatar_media_id = :m AND id <> :c',
+            ['m' => (int) $club['avatar_media_id'], 'c' => $clubId]
+        )) {
+            $media[] = (int) $club['avatar_media_id'];
+        }
+        Database::transaction(static function () use ($clubId): void {
+            Database::execute(
+                'UPDATE walk_events SET visibility = \'private\', updated_at = UTC_TIMESTAMP() WHERE club_id = :c AND visibility = \'club\'',
+                ['c' => $clubId]
+            );
+            Database::execute('UPDATE walk_events SET club_id = NULL WHERE club_id = :c', ['c' => $clubId]);
+            // Cascades: members and requests, posts (comments, reactions, photos' links, bookmarks), challenges.
+            Database::execute('DELETE FROM walking_clubs WHERE id = :id', ['id' => $clubId]);
+        });
+        MediaService::purge(array_values(array_unique($media)));
+        \Cityrova\Modules\Share\OgImageService::forget('club', $clubId);
+        $payload = ['title' => (string) $club['name']] + ($reason !== null ? ['reason' => $reason] : []);
+        foreach ($recipients as $userId) {
+            // No actor: the news reaches every member, whoever they have blocked.
+            NotificationService::notify($userId, $type, null, $payload);
+        }
+        \Cityrova\Modules\Admin\AuditLog::record($actorId, $type === 'club_removed' ? 'club.delete' : 'club.delete_own', 'club', $clubId, [
+            'name' => (string) $club['name'],
+            'slug' => (string) $club['slug'],
+            'status' => (string) $club['status'],
+            'creator_user_id' => $creatorId,
+        ] + $counts + ($reason !== null ? ['reason' => $reason] : []), $ip);
+        return $counts + ['notified' => count($recipients)];
+    }
+
+    /** A club name as typed to confirm a delete: case and spacing do not matter. */
+    private static function foldName(string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
+    }
+
     public static function recount(int $clubId): void
     {
         Database::execute(
@@ -377,6 +533,9 @@ final class ClubService
             'member_count' => (int) $club['member_count'],
             'avatar_url' => $avatar,
             'membership' => $me && $me['status'] !== 'banned' ? ['role' => $me['role'], 'status' => $me['status']] : null,
+            // Only the creator, while still an admin of it, may delete the club.
+            'can_delete' => $me !== null && $me['status'] === 'active' && $me['role'] === 'admin'
+                && (int) ($club['creator_user_id'] ?? 0) === $viewerId,
             'web_url' => absolute_url('/clubs/' . $club['slug']),
             'created_at' => iso8601($club['created_at']),
         ];

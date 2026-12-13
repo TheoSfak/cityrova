@@ -132,6 +132,8 @@ T::test('SQL: only reviewed fragments are spliced into query text', function () 
         'in', 'cin', 'gin', 'oin', 'tin', 'exactIn',        // Database::in() placeholder lists
         'match',                                             // PeopleSearch::matchSql: fixed SQL with :named params
         'where', 'whereSql', 'extraWhere', 'sessionWhere', 'vis', 'box', 'sets', 'liveSql', 'notBlocked', // fixed SQL with :named params
+        // (ClubAdminController::index splices 'where' too: a fixed name/slug LIKE filter, the search text bound as :q/:q2.
+        //  Deleting a club, ClubService::destroy/deletionCounts, splices nothing: every value is a :named param.)
         'table',                                             // from a match / constant map
         'order',                                             // a fixed ORDER BY chosen by a match
         'tooOld',                                            // NotificationService::housekeeping: fixed age conditions from constants

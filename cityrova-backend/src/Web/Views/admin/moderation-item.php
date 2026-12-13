@@ -53,6 +53,9 @@ $removed = in_array($preview['state'], ['removed'], true);
             <?php if (($preview['owner']['status'] ?? '') === 'active'): ?><button class="btn btn--danger" type="submit" name="action" value="suspend_user" data-confirm="Αναστολή του λογαριασμού και αποσύνδεση από όλες τις συσκευές;">Αναστολή χρήστη</button><?php endif; ?>
         </div>
     </form>
+    <?php if ($type === 'club' && $preview['state'] !== 'missing' && \Cityrova\Modules\Admin\RoleService::can($admin['roles'] ?? [], 'clubs.manage')): ?>
+        <p class="small">Η αφαίρεση κρύβει το club και αναιρείται. Για <a href="<?= e(url('/admin/clubs/' . (int) $id)) ?>">οριστική διαγραφή με λόγο προς τα μέλη</a>, άνοιξε τη σελίδα του club.</p>
+    <?php endif; ?>
 </section>
 
 <section class="panel">
