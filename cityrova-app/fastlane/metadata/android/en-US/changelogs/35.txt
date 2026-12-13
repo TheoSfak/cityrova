@@ -1,0 +1,1 @@
+New: the creator of a Walking Club can now delete it. Before deleting, they see exactly what goes with it, and the members are told.
