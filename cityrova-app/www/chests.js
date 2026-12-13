@@ -1,5 +1,6 @@
 // Treasure chests ("🎁 Σεντούκια θησαυρού"): three a day, drawn by the server around where the first walk of the
-// day starts, on landmarks the person has not walked by yet. One may sit at a partner shop and hold its coupon.
+// day starts, on landmarks the person has not walked by yet. A partner shop the walk passes by gets one more at
+// its door, holding its coupon: the server places it when it is asked with a position near the shop.
 //  - During a walk the phone's own line (Recorder.track, read on the phone) tells how far the nearest chest is,
 //    and within reach it asks "you found a chest, tap to open": the tap opens it (the server checks the walk and the
 //    distance again) behind a 5-second full-screen opening with gold coins, then shows what was inside.
@@ -14,6 +15,7 @@ import { sheet } from './social.js';
 const TICK_MS = 5000;
 const REACH_M = 35;       // a little inside the server's 40 m
 const RETRY_MS = 30000;   // after a refused open, wait before trying the same chest again
+const ASK_M = 100;        // during a walk, ask again for chests every this many metres (shops along the way)
 
 let day = null;           // the server's answer: { drawn, chests: [...] }
 let dayAt = 0;
@@ -63,7 +65,7 @@ function fill() {
     if (!walk) {
         const line = !day ? '' : day.drawn
             ? tr('Σεντούκια σήμερα: {n} από {all} ανοιχτά', { n: opened(), all: day.chests.length })
-            : tr('3 σεντούκια θησαυρού θα εμφανιστούν γύρω σου μόλις ξεκινήσεις βόλτα');
+            : tr('3 σεντούκια θησαυρού θα εμφανιστούν γύρω σου μόλις ξεκινήσεις βόλτα, κι ένα σε κάθε κατάστημα-συνεργάτη που περνάς');
         box.innerHTML = line || coupons ? `<p class="chest-line"><span aria-hidden="true">🎁</span><span>${esc(line)}</span>${coupons}</p>` : '';
     } else {
         const left = (day?.chests || []).filter((c) => !c.opened);
@@ -84,7 +86,7 @@ function fill() {
 function start(clientId) {
     if (walk && walk.clientId === clientId) return;
     stop();
-    walk = { clientId, after: 0, last: null, timer: null, tried: {} };
+    walk = { clientId, after: 0, last: null, timer: null, tried: {}, askedAt: null };
     const w = walk;
     onLeave(() => { if (walk === w) stop(); });
     tick(w);
@@ -104,7 +106,10 @@ async function tick(w) {
                 w.after = Math.max(w.after, id);
                 w.last = [lat, lng];
             }
-            if (w.last && !day?.drawn) {
+            // The day's chests are drawn at the first fix; then, every ASK_M walked, the server is asked again
+            // with where the walk is, so a partner shop it passes by gets its chest.
+            if (w.last && (!day?.drawn || !w.askedAt || metres(w.askedAt, w.last) >= ASK_M)) {
+                w.askedAt = w.last;
                 day = (await api(`/chests/today?lat=${w.last[0].toFixed(6)}&lng=${w.last[1].toFixed(6)}`)).data;
                 drawPins();
             }

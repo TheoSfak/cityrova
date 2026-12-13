@@ -59,18 +59,23 @@ $base = url('/admin/merchants/' . (int) $m['id']);
     <form class="inline" method="post" action="<?= e($base . '/token') ?>" onsubmit="return confirm('Ο παλιός σύνδεσμος θα σταματήσει να λειτουργεί. Συνέχεια;')"><?= \Cityrova\Core\Csrf::field() ?><button class="btn btn--small btn--quiet" type="submit">Νέος σύνδεσμος</button></form>
 </section>
 
+<?php if ($m['free_until'] && !(int) $m['free_extended']): ?>
+<section class="card">
+    <h2>Παράταση δωρεάν περιόδου</h2>
+    <p>Μία φορά: <?= \Cityrova\Web\Controllers\Admin\MerchantAdminController::FREE_MONTHS ?> μήνες ακόμα, από τις <?= e(date('d/m/Y', strtotime(max((string) $m['free_until'], $today)))) ?>.</p>
+    <form class="inline" method="post" action="<?= e($base . '/extend') ?>"><?= \Cityrova\Core\Csrf::field() ?><button class="btn btn--small" type="submit">+<?= \Cityrova\Web\Controllers\Admin\MerchantAdminController::FREE_MONTHS ?> μήνες δωρεάν</button></form>
+</section>
+<?php endif; ?>
+
 <section class="card">
     <h2>Στοιχεία και συνεργασία</h2>
     <form method="post" action="<?= e($base) ?>" class="stack">
         <?= \Cityrova\Core\Csrf::field() ?>
         <label>Κατάσταση
             <select name="status"><?php foreach ($states as $k => $label): ?><option value="<?= $k ?>"<?= $m['status'] === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
-        <label>Δωρεάν αρχή <span class="muted">από σήμερα. Τώρα: <?= $m['free_until'] ? 'έως ' . e(date('d/m/Y', strtotime($m['free_until']))) : 'καμία' ?></span>
-            <select name="free_months">
-                <option value="">Χωρίς αλλαγή</option>
-                <?php foreach (\Cityrova\Web\Controllers\Admin\MerchantAdminController::FREE_MONTHS as $n): ?><option value="<?= $n ?>"><?= $n ?> μήνες δωρεάν</option><?php endforeach; ?>
-                <option value="none">Καμία δωρεάν περίοδος</option>
-            </select></label>
+        <p>Δωρεάν περίοδος: <?php if ($m['free_until']): ?><strong>έως <?= e(date('d/m/Y', strtotime($m['free_until']))) ?></strong><?= (int) $m['free_extended'] ? ' <span class="muted">(με την παράταση)</span>' : '' ?>
+            <?php elseif ($m['status'] === 'active'): ?>καμία<?php else: ?><span class="muted">ξεκινά αυτόματα (<?= \Cityrova\Web\Controllers\Admin\MerchantAdminController::FREE_MONTHS ?> μήνες) όταν γίνει «Συνεργάτης»</span><?php endif; ?></p>
+        <?php if ($m['free_until']): ?><label class="check"><input type="checkbox" name="free_stop" value="1"> Σταμάτα τη δωρεάν περίοδο</label><?php endif; ?>
         <label>Πληρωμένο έως <span class="muted">μετά την πληρωμή (εκτός εφαρμογής)</span> <input type="date" name="paid_until" value="<?= e((string) $m['paid_until']) ?>"></label>
         <label>Όνομα <input type="text" name="name" value="<?= e($m['name']) ?>" maxlength="120" required></label>
         <label>Είδος <select name="category"><?php foreach ($categories as $k => $label): ?><option value="<?= $k ?>"<?= $m['category'] === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>

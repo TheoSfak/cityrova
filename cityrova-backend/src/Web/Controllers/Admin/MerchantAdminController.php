@@ -17,13 +17,14 @@ use Cityrova\Modules\Points\AchievementService;
 use Cityrova\Modules\Rewards\RewardService;
 
 /**
- * /admin/merchants — partner shops: the website's interest forms (leads), making a shop a partner with a
- * free start of 3, 6 or 12 months or a paid period, emailing it the link to its own page, approving the
- * offers it makes there, and the team's own offers.
+ * /admin/merchants — partner shops: the website's interest forms (leads), making a shop a partner (a free
+ * start of FREE_MONTHS from the day it is first made active, which the team may extend once by as much again,
+ * or a paid period), emailing it the link to its own page, approving the offers it makes there, and the
+ * team's own offers.
  */
 final class MerchantAdminController
 {
-    public const FREE_MONTHS = [3, 6, 12];
+    public const FREE_MONTHS = 3;
 
     public function index(Request $request): Response
     {
@@ -95,10 +96,10 @@ final class MerchantAdminController
             [$lat, $lng] = [(float) $c[1], (float) $c[2]];
         }
         $free = $m['free_until'];
-        $months = (int) ($in['free_months'] ?? 0);
-        if (in_array($months, self::FREE_MONTHS, true)) {
-            $free = (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Athens')))->modify("+{$months} months")->format('Y-m-d');
-        } elseif (($in['free_months'] ?? '') === 'none') {
+        if ($status === 'active' && $m['status'] !== 'active' && $free === null && $m['paid_until'] === null) {
+            // First made a partner: the free start begins today.
+            $free = self::today()->modify('+' . self::FREE_MONTHS . ' months')->format('Y-m-d');
+        } elseif (!empty($in['free_stop'])) {
             $free = null;
         }
         $paid = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($in['paid_until'] ?? ''));
@@ -116,7 +117,7 @@ final class MerchantAdminController
             ]
         );
         AuditLog::record($this->adminId($request), 'merchant.update', 'merchant', (int) $m['id'], ['status' => $status, 'free_until' => $free], $request->ip());
-        $warn = $status === 'active' && ($lat === null || $city === 0) ? ' Χωρίς πόλη και συντεταγμένες δεν εμφανίζεται σε σεντούκια ούτε σε επιτεύγματα.' : '';
+        $warn = $status === 'active' && $lat === null ? ' Χωρίς συντεταγμένες δεν εμφανίζεται σε σεντούκια (μόνο σε επιτεύγματα).' : '';
         Session::flash('admin_flash', 'Αποθηκεύτηκε.' . $warn);
         return Response::redirect(url('/admin/merchants/' . $m['id']), 303);
     }
@@ -146,6 +147,31 @@ final class MerchantAdminController
         }
         Session::flash('admin_flash', $ok ? 'Η κατάσταση άλλαξε.' : 'Αυτή η αλλαγή δεν επιτρέπεται.');
         return Response::redirect(url('/admin/merchants/' . $m['id']), 303);
+    }
+
+    /** POST /admin/merchants/{id}/extend: once, FREE_MONTHS more of the free start, from its end (or today). */
+    public function extend(Request $request): Response
+    {
+        $m = $this->merchant($request);
+        $ok = false;
+        if ((int) $m['free_extended'] === 0 && $m['free_until'] !== null) {
+            $from = max((string) $m['free_until'], self::today()->format('Y-m-d'));
+            $until = (new \DateTimeImmutable($from))->modify('+' . self::FREE_MONTHS . ' months')->format('Y-m-d');
+            $ok = Database::execute(
+                'UPDATE merchants SET free_until = :f, free_extended = 1, updated_at = UTC_TIMESTAMP() WHERE id = :id AND free_extended = 0',
+                ['f' => $until, 'id' => (int) $m['id']]
+            ) > 0;
+            if ($ok) {
+                AuditLog::record($this->adminId($request), 'merchant.extend', 'merchant', (int) $m['id'], ['free_until' => $until], $request->ip());
+            }
+        }
+        Session::flash('admin_flash', $ok ? 'Η δωρεάν περίοδος παρατάθηκε κατά ' . self::FREE_MONTHS . ' μήνες.' : 'Η δωρεάν περίοδος παρατείνεται μία φορά, όσο υπάρχει.');
+        return Response::redirect(url('/admin/merchants/' . $m['id']), 303);
+    }
+
+    private static function today(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('today', new \DateTimeZone('Europe/Athens'));
     }
 
     public function sendLink(Request $request): Response

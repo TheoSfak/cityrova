@@ -22,3 +22,52 @@ body.shop { background: #f6f3ec; margin: 0; }
 .shop label.check { display: flex; gap: 8px; align-items: flex-start; }
 .shop details { margin: 4px 0; }
 .shop .row { display: flex; gap: 0.75rem; align-items: end; } .shop .row label { flex: 1; } .shop .row input[type=number] { max-width: 6rem; }
+
+/* The scan, the answer and the numbers. */
+.shop__top a { color: inherit; text-decoration: none; }
+.shop__big { display: block; width: 100%; font-size: 20px; padding: 16px; border-radius: 14px; text-align: center; }
+.shop__big--go { background: #15803d; border-color: #15803d; margin: 12px 0 6px; font-size: 22px; }
+.shop__scanner { margin: 12px 0; text-align: center; }
+.shop__scanner video { width: 100%; max-height: 60vh; border-radius: 14px; background: #000; object-fit: cover; }
+.shop__type { display: flex; gap: 8px; align-items: end; margin-top: 10px; }
+.shop__type label { flex: 1; }
+.shop__type .shop__input { width: 100%; }
+.shop__verdict { text-align: center; padding: 22px 16px; border: 3px solid transparent; }
+.shop__verdict p { margin: 4px 0; }
+.shop__verdict-icon { font-size: 56px; line-height: 1; }
+.shop__verdict-text { font-size: 22px; font-weight: 700; }
+.shop__verdict-title { font-size: 20px; font-weight: 600; }
+.shop__verdict--ok { background: #dff5e6; color: #14532d; border-color: #15803d; }
+.shop__verdict--bad { background: #fde4e1; color: #7f1d1d; border-color: #b91c1c; }
+.shop__verdict--warn { background: #fef3c7; color: #78350f; border-color: #d97706; }
+.shop__verdict--grey, .shop__verdict--info { background: #eef1f4; color: #1f2937; border-color: #94a3b8; }
+.shop__chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid #d6d0c4; margin-top: 8px; }
+.shop__bar { flex: 1; height: 100%; display: flex; align-items: flex-end; outline-offset: 2px; }
+.shop__bar i { display: block; width: 100%; background: #14324A; border-radius: 4px 4px 0 0; }
+.shop__bar:hover i, .shop__bar:focus i { background: #2a5f88; }
+.shop__axis { display: flex; justify-content: space-between; margin: 4px 0 8px; }
+.shop__history { list-style: none; padding: 0; margin: 0; }
+.shop__history li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 8px 0; border-top: 1px solid #e5e0d6; font-size: 15px; }
+.shop__history li:first-child { border-top: 0; }
+.shop summary h2.inline { display: inline; }
+.shop__bar i.h0 { height: 0%; }
+.shop__bar i.h5 { height: 5%; }
+.shop__bar i.h10 { height: 10%; }
+.shop__bar i.h15 { height: 15%; }
+.shop__bar i.h20 { height: 20%; }
+.shop__bar i.h25 { height: 25%; }
+.shop__bar i.h30 { height: 30%; }
+.shop__bar i.h35 { height: 35%; }
+.shop__bar i.h40 { height: 40%; }
+.shop__bar i.h45 { height: 45%; }
+.shop__bar i.h50 { height: 50%; }
+.shop__bar i.h55 { height: 55%; }
+.shop__bar i.h60 { height: 60%; }
+.shop__bar i.h65 { height: 65%; }
+.shop__bar i.h70 { height: 70%; }
+.shop__bar i.h75 { height: 75%; }
+.shop__bar i.h80 { height: 80%; }
+.shop__bar i.h85 { height: 85%; }
+.shop__bar i.h90 { height: 90%; }
+.shop__bar i.h95 { height: 95%; }
+.shop__bar i.h100 { height: 100%; }

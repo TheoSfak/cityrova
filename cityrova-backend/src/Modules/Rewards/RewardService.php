@@ -20,14 +20,16 @@ use Cityrova\Support\QrCode;
  * Treasure chests and merchant coupons.
  *
  *  - Chests: each day, the first time the app asks with a position (the start of a walk), three chests are
- *    drawn around it, on public landmarks the person has not walked by yet. When a partner shop near them
- *    has a live offer, one chest sits at the shop and holds its coupon. A chest opens during a walk, within
- *    OPEN_M of it, and pays points; the coupon chest pays its coupon too (or only points, once they ran out).
- *  - Sponsored achievements: an offer tied to an achievement gives its coupon to whoever unlocks it, in the
- *    shop's city (their profile city).
+ *    drawn around it, on public landmarks the person has not walked by yet. They pay points.
+ *  - Shop chests appear along the walk: while a walk is being recorded and the app asks with where the person
+ *    is, a partner shop with a live offer within PASS_M of them gets a chest at its door, holding its coupon
+ *    (one a shop a day, SHOP_CHESTS a day). A chest opens during a walk, within OPEN_M of it; the coupon chest
+ *    pays its coupon too (or only points, once they ran out).
+ *  - Sponsored achievements: an offer tied to an achievement gives its coupon to whoever unlocks it, wherever
+ *    the shop is (a shop in their own city first, when several give a gift for it).
  *  - Each offer sets how many of its coupons one person can get: per_user each week, month or for the whole
  *    offer (per_period; by default one a month). A coupon is good for the offer's valid_days and is used once,
- *    on the shop's own page (/m/{token}). The shop sees counts only, never who.
+ *    on the shop's own page (/m). The shop sees counts only, never who.
  *  - An offer is live while the shop is active and inside its free start or paid period, the offer is
  *    active, today is in its dates, and coupons are left.
  */
@@ -40,23 +42,81 @@ final class RewardService
     public const RING_MIN_M = 250;       // landmark chests lie this far
     public const RING_MAX_M = 1200;      // ... up to this far from where the day began
     public const SPACING_M = 150;        // and this far apart
-    public const SHOP_MAX_M = 2000;      // a coupon chest only for a shop this close
+    public const PASS_M = 250;           // a shop's chest appears when the walk passes this close to it
+    public const SHOP_CHESTS = 3;        // shop chests a day, at most
     public const FOG_RES = 10;
     public const KEEP_CHEST_DAYS = 30;
     public const CHEST_POINTS = [5, 10, 15];
+    public const HISTORY = 30;           // redemptions a shop sees in its list
     public const CATEGORIES = ['cafe', 'food', 'bakery', 'sweets', 'bar', 'shop', 'sport', 'beauty', 'culture', 'other'];
     private const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
     // ------------------------------------------------------------------ chests
 
-    /** GET /chests/today: today's chests, drawn now if a position is given and none were drawn yet. */
+    /**
+     * GET /chests/today: today's chests, drawn now if a position is given and none were drawn yet; with a
+     * position during a walk, a chest at each partner shop the walk passes by.
+     */
     public static function chests(int $userId, ?float $lat, ?float $lng): array
     {
         $day = self::day($userId);
-        if ($lat !== null && $lng !== null && !self::chestRows($userId, $day)) {
-            self::draw($userId, $day, $lat, $lng);
+        if ($lat !== null && $lng !== null) {
+            if (!self::chestRows($userId, $day)) {
+                self::draw($userId, $day, $lat, $lng);
+            }
+            self::passBy($userId, $day, $lat, $lng);
         }
         return self::chestsApi($userId, $day);
+    }
+
+    /** During a recorded walk: a chest at each partner shop with a live offer within PASS_M, once a day each. */
+    private static function passBy(int $userId, string $day, float $lat, float $lng): void
+    {
+        $walking = Database::fetchValue(
+            "SELECT id FROM walking_sessions WHERE user_id = :u AND status IN ('recording','paused') LIMIT 1",
+            ['u' => $userId]
+        );
+        if ($walking === null) {
+            return;
+        }
+        $rows = self::chestRows($userId, $day);
+        $shops = array_filter($rows, static fn (array $r): bool => $r['offer_id'] !== null);
+        if (count($shops) >= self::SHOP_CHESTS) {
+            return;
+        }
+        $had = array_map('intval', array_column(Database::fetchAll(
+            'SELECT DISTINCT o.merchant_id FROM user_chests c JOIN merchant_offers o ON o.id = c.offer_id WHERE c.user_id = :u AND c.local_day = :d',
+            ['u' => $userId, 'd' => $day]
+        ), 'merchant_id'));
+        [$week, $month] = self::periodStarts($day);
+        $offers = Database::fetchAll(
+            "SELECT o.id, o.merchant_id, m.lat, m.lng FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
+             WHERE o.in_chests = 1 AND m.lat IS NOT NULL AND " . self::liveSql() . "
+               AND m.lat BETWEEN :la1 AND :la2 AND m.lng BETWEEN :ln1 AND :ln2
+               AND (SELECT COUNT(*) FROM user_coupons c WHERE c.user_id = :u AND c.offer_id = o.id
+                    AND c.issued_at >= CASE o.per_period WHEN 'week' THEN :wk WHEN 'month' THEN :mo ELSE '1970-01-01' END) < o.per_user
+             ORDER BY o.id",
+            ['u' => $userId, 'wk' => $week, 'mo' => $month, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day] + self::box($lat, $lng, self::PASS_M)
+        );
+        $slot = $rows ? max(array_map(static fn (array $r): int => (int) $r['slot'], $rows)) : 0;
+        $left = self::SHOP_CHESTS - count($shops);
+        shuffle($offers); // a shop with several offers: one of them, by chance
+        foreach ($offers as $o) {
+            if ($left <= 0) {
+                break;
+            }
+            if (in_array((int) $o['merchant_id'], $had, true) || Geo::distance($lat, $lng, (float) $o['lat'], (float) $o['lng']) > self::PASS_M) {
+                continue;
+            }
+            $slot++;
+            if (Database::execute(
+                'INSERT IGNORE INTO user_chests (user_id, local_day, slot, lat, lng, place_id, offer_id, points) VALUES (:u, :d, :s, :la, :ln, NULL, :o, :pt)',
+                ['u' => $userId, 'd' => $day, 's' => $slot, 'la' => round((float) $o['lat'], 6), 'ln' => round((float) $o['lng'], 6), 'o' => (int) $o['id'], 'pt' => self::CHEST_POINTS[0]]
+            ) > 0) {
+                $had[] = (int) $o['merchant_id'];
+                $left--;
+            }
+        }
     }
 
     /** POST /chests/{id}/open: during a walk, at the chest. */
@@ -110,21 +170,6 @@ final class RewardService
     private static function draw(int $userId, string $day, float $lat, float $lng): void
     {
         $spots = [];
-        // A partner shop near here with a live chest offer, one the person has not reached the limit of.
-        [$week, $month] = self::periodStarts($day);
-        $offers = Database::fetchAll(
-            "SELECT o.id, m.lat, m.lng FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
-             WHERE o.in_chests = 1 AND m.lat IS NOT NULL AND " . self::liveSql() . "
-               AND m.lat BETWEEN :la1 AND :la2 AND m.lng BETWEEN :ln1 AND :ln2
-               AND (SELECT COUNT(*) FROM user_coupons c WHERE c.user_id = :u AND c.offer_id = o.id
-                    AND c.issued_at >= CASE o.per_period WHEN 'week' THEN :wk WHEN 'month' THEN :mo ELSE '1970-01-01' END) < o.per_user",
-            ['u' => $userId, 'wk' => $week, 'mo' => $month, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day] + self::box($lat, $lng, self::SHOP_MAX_M)
-        );
-        $offers = array_values(array_filter($offers, static fn (array $o): bool => Geo::distance($lat, $lng, (float) $o['lat'], (float) $o['lng']) <= self::SHOP_MAX_M));
-        if ($offers) {
-            $o = $offers[random_int(0, count($offers) - 1)];
-            $spots[] = ['lat' => (float) $o['lat'], 'lng' => (float) $o['lng'], 'place' => null, 'offer' => (int) $o['id'], 'points' => self::CHEST_POINTS[0]];
-        }
         // Landmarks in the ring, the ones on cells the person has not walked first.
         $places = Database::fetchAll(
             'SELECT id, lat, lng FROM city_places WHERE lat BETWEEN :la1 AND :la2 AND lng BETWEEN :ln1 AND :ln2 LIMIT 600',
@@ -270,14 +315,14 @@ final class RewardService
         });
     }
 
-    /** After an achievement unlocked: a sponsored one gives its coupon (in the person's own city). */
+    /** After an achievement unlocked: a sponsored one gives its coupon, wherever the shop is (own city first). */
     public static function achievementUnlocked(int $userId, string $code): ?int
     {
         $day = self::day($userId);
         $offers = array_column(Database::fetchAll(
             'SELECT o.id FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
-             JOIN user_profiles p ON p.user_id = :u AND p.city_id = m.city_id
-             WHERE o.achievement_code = :c AND ' . self::liveSql() . ' ORDER BY o.id',
+             LEFT JOIN user_profiles p ON p.user_id = :u
+             WHERE o.achievement_code = :c AND ' . self::liveSql() . ' ORDER BY (m.city_id <=> p.city_id) DESC, o.id',
             ['u' => $userId, 'c' => $code, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day]
         ), 'id');
         foreach ($offers as $offerId) {
@@ -291,14 +336,14 @@ final class RewardService
         return null;
     }
 
-    /** achievement code => the shop giving a gift for it, in the person's city. */
+    /** achievement code => the shop giving a gift for it (one in the person's city, when there is). */
     public static function achievementGifts(int $userId): array
     {
         $day = self::day($userId);
         $rows = Database::fetchAll(
             'SELECT o.achievement_code, m.name FROM merchant_offers o JOIN merchants m ON m.id = o.merchant_id
-             JOIN user_profiles p ON p.user_id = :u AND p.city_id = m.city_id
-             WHERE o.achievement_code IS NOT NULL AND ' . self::liveSql() . ' ORDER BY o.id DESC',
+             LEFT JOIN user_profiles p ON p.user_id = :u
+             WHERE o.achievement_code IS NOT NULL AND ' . self::liveSql() . ' ORDER BY (m.city_id <=> p.city_id) ASC, o.id DESC',
             ['u' => $userId, 'd1' => $day, 'd2' => $day, 'd3' => $day, 'd4' => $day]
         );
         $gifts = [];
@@ -381,26 +426,109 @@ final class RewardService
         return Database::fetch("SELECT * FROM merchants WHERE redeem_token = :t AND status IN ('active','paused')", ['t' => $token]);
     }
 
-    /** Marks a coupon used at this shop. Returns ok, used, expired or unknown (and what it was for). */
-    public static function redeem(int $merchantId, string $code): array
+    /**
+     * What a code is, at this shop, without using it: valid, used (and when), expired, other_shop (a real
+     * coupon of another shop: which, it is not told) or unknown; with what the coupon gives.
+     */
+    public static function check(int $merchantId, string $code): array
     {
-        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '');
+        $code = self::normalize($code);
         $row = strlen($code) === 8 ? Database::fetch(
-            'SELECT c.id, c.redeemed_at, c.expires_at, o.title_el FROM user_coupons c JOIN merchant_offers o ON o.id = c.offer_id
-             WHERE c.code = :c AND c.merchant_id = :m',
-            ['c' => $code, 'm' => $merchantId]
+            'SELECT c.id, c.merchant_id, c.redeemed_at, c.expires_at, o.title_el, o.title_en, o.details_el, o.details_en
+             FROM user_coupons c JOIN merchant_offers o ON o.id = c.offer_id WHERE c.code = :c',
+            ['c' => $code]
         ) : null;
         if (!$row) {
-            return ['result' => 'unknown', 'title' => null, 'code' => $code];
+            return ['result' => 'unknown', 'code' => $code, 'title' => null];
         }
+        if ((int) $row['merchant_id'] !== $merchantId) {
+            return ['result' => 'other_shop', 'code' => $code, 'title' => null];
+        }
+        $el = Lang::locale() !== 'en';
+        $out = [
+            'code' => $code,
+            'id' => (int) $row['id'],
+            'title' => (string) (($el ? $row['title_el'] : $row['title_en']) ?: $row['title_el']),
+            'details' => ($el ? $row['details_el'] : $row['details_en']) ?: $row['details_el'],
+            'expires_at' => self::local((string) $row['expires_at']),
+        ];
         if ($row['redeemed_at'] !== null) {
-            return ['result' => 'used', 'title' => (string) $row['title_el'], 'code' => $code, 'at' => (string) $row['redeemed_at']];
+            return ['result' => 'used', 'at' => self::local((string) $row['redeemed_at'])] + $out;
         }
         if (strtotime($row['expires_at'] . ' UTC') <= time()) {
-            return ['result' => 'expired', 'title' => (string) $row['title_el'], 'code' => $code];
+            return ['result' => 'expired'] + $out;
         }
-        $done = Database::execute('UPDATE user_coupons SET redeemed_at = UTC_TIMESTAMP() WHERE id = :id AND redeemed_at IS NULL', ['id' => (int) $row['id']]);
-        return ['result' => $done ? 'ok' : 'used', 'title' => (string) $row['title_el'], 'code' => $code];
+        return ['result' => 'valid'] + $out;
+    }
+
+    /** Marks a coupon used at this shop. The result of check(), with ok in place of valid when it was used now. */
+    public static function redeem(int $merchantId, string $code): array
+    {
+        $r = self::check($merchantId, $code);
+        if ($r['result'] !== 'valid') {
+            return $r;
+        }
+        $done = Database::execute('UPDATE user_coupons SET redeemed_at = UTC_TIMESTAMP() WHERE id = :id AND redeemed_at IS NULL', ['id' => $r['id']]);
+        return $done ? ['result' => 'ok', 'at' => self::local(gmdate('Y-m-d H:i:s'))] + $r : self::check($merchantId, $code);
+    }
+
+    /** The shop's latest redemptions: when, which offer, and the code half hidden. Never who. */
+    public static function redemptions(int $merchantId): array
+    {
+        $el = Lang::locale() !== 'en';
+        return array_map(static fn (array $r): array => [
+            'at' => self::local((string) $r['redeemed_at']),
+            'title' => (string) (($el ? $r['title_el'] : $r['title_en']) ?: $r['title_el']),
+            'code' => substr((string) $r['code'], 0, 4) . '••••',
+        ], Database::fetchAll(
+            'SELECT c.redeemed_at, c.code, o.title_el, o.title_en FROM user_coupons c JOIN merchant_offers o ON o.id = c.offer_id
+             WHERE c.merchant_id = :m AND c.redeemed_at IS NOT NULL ORDER BY c.redeemed_at DESC LIMIT ' . self::HISTORY,
+            ['m' => $merchantId]
+        ));
+    }
+
+    /**
+     * The shop's numbers: totals (coupons given, used, the customers who came: distinct people who used one,
+     * a count only), today's, and the last $days days one by one (Athens days), oldest first.
+     */
+    public static function shopStats(int $merchantId, int $days = 30): array
+    {
+        $zone = new \DateTimeZone('Europe/Athens');
+        $today = new \DateTimeImmutable('today', $zone);
+        $from = $today->modify('-' . ($days - 1) . ' days');
+        $fromUtc = $from->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $byDay = [];
+        for ($d = $from; $d <= $today; $d = $d->modify('+1 day')) {
+            $byDay[$d->format('Y-m-d')] = ['day' => $d->format('Y-m-d'), 'issued' => 0, 'redeemed' => 0];
+        }
+        $bucket = static fn (string $utc): string => (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone($zone)->format('Y-m-d');
+        foreach (Database::fetchAll('SELECT issued_at FROM user_coupons WHERE merchant_id = :m AND issued_at >= :f', ['m' => $merchantId, 'f' => $fromUtc]) as $r) {
+            $k = $bucket((string) $r['issued_at']);
+            if (isset($byDay[$k])) {
+                $byDay[$k]['issued']++;
+            }
+        }
+        foreach (Database::fetchAll('SELECT redeemed_at FROM user_coupons WHERE merchant_id = :m AND redeemed_at >= :f', ['m' => $merchantId, 'f' => $fromUtc]) as $r) {
+            $k = $bucket((string) $r['redeemed_at']);
+            if (isset($byDay[$k])) {
+                $byDay[$k]['redeemed']++;
+            }
+        }
+        $t = Database::fetch(
+            'SELECT COUNT(*) AS issued, COUNT(redeemed_at) AS redeemed, COUNT(DISTINCT CASE WHEN redeemed_at IS NOT NULL THEN user_id END) AS customers,
+                    SUM(redeemed_at IS NULL AND expires_at > UTC_TIMESTAMP()) AS open
+             FROM user_coupons WHERE merchant_id = :m',
+            ['m' => $merchantId]
+        ) ?? [];
+        $last = end($byDay) ?: ['issued' => 0, 'redeemed' => 0];
+        return [
+            'issued' => (int) ($t['issued'] ?? 0),
+            'redeemed' => (int) ($t['redeemed'] ?? 0),
+            'customers' => (int) ($t['customers'] ?? 0),
+            'open' => (int) ($t['open'] ?? 0),
+            'today' => ['issued' => $last['issued'], 'redeemed' => $last['redeemed']],
+            'days' => array_values($byDay),
+        ];
     }
 
     /** What a shop sees: per offer, coupons given and used. Never who. */
@@ -414,6 +542,17 @@ final class RewardService
              FROM merchant_offers o WHERE o.merchant_id = :m ORDER BY o.status = 'active' DESC, o.id DESC",
             ['m' => $merchantId]
         );
+    }
+
+    private static function normalize(string $code): string
+    {
+        return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '');
+    }
+
+    /** A UTC time of the database as Athens local time, "Y-m-d H:i". */
+    private static function local(string $utc): string
+    {
+        return (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Europe/Athens'))->format('Y-m-d H:i');
     }
 
     // ------------------------------------------------------------------ making offers

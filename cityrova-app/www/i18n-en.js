@@ -1595,7 +1595,7 @@ export const EN = {
     'χλμ.': 'km',
     'Τα κουπόνια μου': 'My coupons',
     'Σεντούκια σήμερα: {n} από {all} ανοιχτά': 'Chests today: {n} of {all} opened',
-    '3 σεντούκια θησαυρού θα εμφανιστούν γύρω σου μόλις ξεκινήσεις βόλτα': '3 treasure chests will appear around you as soon as you start a walk',
+    '3 σεντούκια θησαυρού θα εμφανιστούν γύρω σου μόλις ξεκινήσεις βόλτα, κι ένα σε κάθε κατάστημα-συνεργάτη που περνάς': '3 treasure chests will appear around you as soon as you start a walk, and one at each partner shop you pass',
     'Ψάχνω τα σεντούκια της ημέρας…': 'Looking for today\'s chests…',
     'Άνοιξες όλα τα σεντούκια της ημέρας! Αύριο έχει νέα.': 'You opened all of today\'s chests! New ones tomorrow.',
     'Το πιο κοντινό σεντούκι: {d} · στο {shop}': 'Nearest chest: {d} · at {shop}',

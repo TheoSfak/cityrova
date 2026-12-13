@@ -376,13 +376,19 @@ return static function (Router $r): void {
         $r->get('/account-deletion/confirm', [AccountDeletionController::class, 'confirmForm']);
         $r->post('/account-deletion/confirm', [AccountDeletionController::class, 'confirm']);
 
-        // Partner shops: the interest form, and the shop's own page (from the link it was emailed)
+        // Partner shops: the interest form, and the shop's own page (from the emailed link, or email and password)
         $r->post('/partners', [PageController::class, 'partnerLead']);
+        $r->get('/m', [ShopController::class, 'home']);
+        $r->get('/m/check', [ShopController::class, 'typed']);
         $r->get('/m/c/{code:[A-Za-z0-9]{8}}', [ShopController::class, 'code']);
-        $r->get('/m/{token:[a-f0-9]{32}}', [ShopController::class, 'show']);
-        $r->post('/m/{token:[a-f0-9]{32}}/redeem', [ShopController::class, 'redeem']);
-        $r->post('/m/{token:[a-f0-9]{32}}/offers', [ShopController::class, 'offer']);
-        $r->post('/m/{token:[a-f0-9]{32}}/offers/{id:\d+}/status', [ShopController::class, 'status']);
+        $r->get('/m/{token:[a-f0-9]{32}}', [ShopController::class, 'enter']);
+        $r->post('/m/login', [ShopController::class, 'signIn']);
+        $r->post('/m/forgot', [ShopController::class, 'forgot']);
+        $r->post('/m/logout', [ShopController::class, 'logout']);
+        $r->post('/m/password', [ShopController::class, 'password']);
+        $r->post('/m/redeem', [ShopController::class, 'redeem']);
+        $r->post('/m/offers', [ShopController::class, 'offer']);
+        $r->post('/m/offers/{id:\d+}/status', [ShopController::class, 'status']);
 
         $r->get('/verify-email', [AuthPagesController::class, 'verifyEmail']);
         $r->get('/forgot-password', [AuthPagesController::class, 'forgotForm']);
@@ -432,6 +438,7 @@ return static function (Router $r): void {
             $r->post('/merchants/{id:\d+}', [MerchantAdminController::class, 'update'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/offers', [MerchantAdminController::class, 'offer'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/offers/{offerId:\d+}/status', [MerchantAdminController::class, 'offerStatus'], [new AdminAuth('merchants.manage')]);
+            $r->post('/merchants/{id:\d+}/extend', [MerchantAdminController::class, 'extend'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/link', [MerchantAdminController::class, 'sendLink'], [new AdminAuth('merchants.manage')]);
             $r->post('/merchants/{id:\d+}/token', [MerchantAdminController::class, 'newToken'], [new AdminAuth('merchants.manage')]);
             $r->get('/moderation', [ModerationController::class, 'index'], [new AdminAuth('moderation.manage')]);

@@ -90,7 +90,8 @@ final class App
         $response->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->withHeader('X-Request-Id', RequestContext::id())
-            ->withHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
+            // The partner shop's page scans coupon QR codes with the phone's camera; nothing else may use it.
+            ->withHeader('Permissions-Policy', 'geolocation=(), camera=(' . ($request !== null && ($request->path === '/m' || str_starts_with($request->path, '/m/')) ? 'self' : '') . '), microphone=()');
 
         $type = $response->headers['Content-Type'] ?? '';
         if (str_starts_with($type, 'text/html')) {

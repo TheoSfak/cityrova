@@ -96,11 +96,9 @@ const AUDIT_ALLOW = [
     'GET /api/v1/cities/{id}' => 'public city reference data, no user data',
     'POST /api/v1/chests/{id}/open' => "only the caller's own chest of today, 404 for anyone else's (RewardsTest)",
     'GET /api/v1/coupons/{id}' => "only the caller's own coupon, 404 for anyone else's (RewardsTest)",
-    'GET /m/c/{code}' => "a coupon's QR: shows only the code typed in, and redeems nothing without the shop's own page (RewardsTest)",
-    'GET /m/{token}' => "a partner shop's page: random 128-bit secret emailed to the shop, counts only, no user data (RewardsTest)",
-    'POST /m/{token}/redeem' => "the shop's secret; redeems only its own shop's coupons, rate limited (RewardsTest)",
-    'POST /m/{token}/offers' => "the shop's secret; its offers wait for the team's approval (RewardsTest)",
-    'POST /m/{token}/offers/{id}/status' => "the shop's secret; only its own offers, never approval (RewardsTest)",
+    'GET /m/c/{code}' => "a coupon's check at the counter: only for the shop signed in on this phone (its secret in a cookie), says valid/used/expired/another shop's without naming that shop or anyone, redeems nothing, rate limited (RewardsTest)",
+    'GET /m/{token}' => "a partner shop's emailed link: random 128-bit secret, moves it into an HttpOnly cookie and on to /m, no user data (RewardsTest)",
+    'POST /m/offers/{id}/status' => "the shop signed in on this phone (cookie); only its own offers, never approval, CSRF (RewardsTest)",
 ];
 
 T::test('route guards: API auth, admin auth, and every id/slug route audited', function () use ($routes, $norm) {
