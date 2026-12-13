@@ -115,6 +115,11 @@ return static function (Router $r): void {
             $r->post('/me/follow-requests/{id:\d+}/accept', [SocialController::class, 'acceptRequest']);
             $r->delete('/me/follow-requests/{id:\d+}', [SocialController::class, 'declineRequest']);
             $r->get('/me/buddies', [SocialController::class, 'buddies']);
+            $r->get('/me/buddies/follow-back', [SocialController::class, 'followBack']);
+            $r->get('/me/buddy-invite', [SocialController::class, 'myInvite']);
+            $r->post('/me/buddy-invite/reset', [SocialController::class, 'resetInvite']);
+            $r->get('/buddy-invites/{code:[a-z0-9]{10}}', [SocialController::class, 'showInvite']);
+            $r->post('/buddy-invites/{code:[a-z0-9]{10}}/accept', [SocialController::class, 'acceptInvite']);
             $r->get('/me/blocked', [SocialController::class, 'blocked']);
             $r->get('/me/muted', [SocialController::class, 'muted']);
             $r->get('/me/saved-posts', [PostController::class, 'saved']);
@@ -352,6 +357,7 @@ return static function (Router $r): void {
     $r->get('/media/{id:\d+}/{variant:full|thumb}', [MediaController::class, 'show']);
     $r->get('/account/export/{token:[A-Za-z0-9_-]{20,128}}', [ExportDownloadController::class, 'download']);
     $r->get('/@{username:[a-z0-9._]{3,30}}', [PublicProfileController::class, 'user']);
+    $r->get('/b/{code:[a-z0-9]{10}}', [PublicProfileController::class, 'buddyInvite']);
     $r->get('/clubs/{slug:[a-z0-9-]{1,90}}', [PublicProfileController::class, 'club']);
     $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);

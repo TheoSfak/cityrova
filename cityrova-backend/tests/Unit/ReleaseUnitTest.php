@@ -165,7 +165,7 @@ T::test('iOS Universal Links: apple-app-site-association lists the app paths, on
     check_same(['applinks' => ['details' => []]], DeepLinkService::appleAssociation(['gr.cityrova.app', 'abcde12345.gr.cityrova.app']), 'malformed ids are left out');
     $a = DeepLinkService::appleAssociation(['ABCDE12345.gr.cityrova.app']);
     check_same(['ABCDE12345.gr.cityrova.app'], $a['applinks']['details'][0]['appIDs']);
-    check_same([['/' => '/r/*'], ['/' => '/walks/*'], ['/' => '/clubs/*'], ['/' => '/explore/*'], ['/' => '/@*']], $a['applinks']['details'][0]['components']);
+    check_same([['/' => '/r/*'], ['/' => '/walks/*'], ['/' => '/clubs/*'], ['/' => '/explore/*'], ['/' => '/@*'], ['/' => '/b/*']], $a['applinks']['details'][0]['components']);
     check(DeepLinkService::validAppleAppId('ABCDE12345.gr.cityrova.app') && !DeepLinkService::validAppleAppId('ABCDE12345.app'), 'needs a bundle id with a dot');
 });
 

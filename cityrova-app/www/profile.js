@@ -120,9 +120,27 @@ export async function viewRequests() {
             const li = b.closest('[data-row]');
             li.querySelectorAll('button.button').forEach((x) => { x.disabled = true; });
             try {
-                if (b.hasAttribute('data-accept')) await api(`/me/follow-requests/${li.dataset.row}/accept`, { method: 'POST' });
-                else await api(`/me/follow-requests/${li.dataset.row}`, { method: 'DELETE' });
-                li.querySelector('.pair').outerHTML = `<span class="muted small">${b.hasAttribute('data-accept') ? tr('Σε ακολουθεί') : tr('Απορρίφθηκε')}</span>`;
+                if (!b.hasAttribute('data-accept')) {
+                    await api(`/me/follow-requests/${li.dataset.row}`, { method: 'DELETE' });
+                    li.querySelector('.pair').outerHTML = `<span class="muted small">${tr('Απορρίφθηκε')}</span>`;
+                    return;
+                }
+                const rel = (await api(`/me/follow-requests/${li.dataset.row}/accept`, { method: 'POST' })).data.relationship || {};
+                // One more tap makes them a Walking Buddy: follow back right here.
+                li.querySelector('.pair').outerHTML = rel.is_buddy || rel.following === 'accepted'
+                    ? `<span class="muted small">✓ Walking Buddies</span>`
+                    : rel.following === 'pending' ? `<span class="muted small">${tr('Σε ακολουθεί')}</span>`
+                    : `<button type="button" class="button button--route" data-follow-back>${tr('Ακολούθησε πίσω')}</button>`;
+                li.querySelector('[data-follow-back]')?.addEventListener('click', async (ev) => {
+                    ev.target.disabled = true;
+                    try {
+                        const r = await api(`/users/${li.dataset.row}/follow`, { method: 'POST' });
+                        ev.target.outerHTML = `<span class="muted small">${r.data.status === 'accepted' ? '✓ Walking Buddies' : tr('Ζητήθηκε')}</span>`;
+                    } catch (e) {
+                        ev.target.disabled = false;
+                        li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);
+                    }
+                });
             } catch (e) {
                 li.querySelectorAll('button.button').forEach((x) => { x.disabled = false; });
                 li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);

@@ -7,6 +7,7 @@ namespace Cityrova\Api\V1;
 use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Modules\Post\PostService;
+use Cityrova\Modules\Social\BuddyInviteService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
 
@@ -103,7 +104,8 @@ final class SocialController
     public function acceptRequest(Request $r): Response
     {
         GraphService::acceptRequest($r->userId(), (int) $r->param('id'));
-        return Response::ok(['status' => 'accepted']);
+        // How I stand with them now, so the list can offer "Follow back" (one tap to Walking Buddies).
+        return Response::ok(['status' => 'accepted', 'relationship' => GraphService::relationship($r->userId(), (int) $r->param('id'))]);
     }
 
     public function declineRequest(Request $r): Response
@@ -116,6 +118,36 @@ final class SocialController
     {
         [$items, $next] = GraphService::buddies($r->userId(), $r->input('cursor'), $r->input('limit'));
         return Response::ok($items, 200, ['next_cursor' => $next]);
+    }
+
+    /** GET /me/buddies/follow-back — people who follow me and are one tap from being Walking Buddies. */
+    public function followBack(Request $r): Response
+    {
+        return Response::ok(GraphService::followBack($r->userId(), $r->input('limit')));
+    }
+
+    /** GET /me/buddy-invite — my Walking Buddy invite link. */
+    public function myInvite(Request $r): Response
+    {
+        return Response::ok(BuddyInviteService::mine($r->userId()));
+    }
+
+    /** POST /me/buddy-invite/reset — a new link; the old one stops working. */
+    public function resetInvite(Request $r): Response
+    {
+        return Response::ok(BuddyInviteService::reset($r->userId()));
+    }
+
+    /** GET /buddy-invites/{code} — who invites, before the tap. */
+    public function showInvite(Request $r): Response
+    {
+        return Response::ok(BuddyInviteService::preview($r->userId(), (string) $r->param('code')));
+    }
+
+    /** POST /buddy-invites/{code}/accept — follow each other at once. */
+    public function acceptInvite(Request $r): Response
+    {
+        return Response::ok(BuddyInviteService::accept($r->userId(), (string) $r->param('code')));
     }
 
     public function blocked(Request $r): Response

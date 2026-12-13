@@ -12,6 +12,7 @@ use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
 use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Share\OgImageService;
+use Cityrova\Modules\Social\BuddyInviteService;
 use Cityrova\Modules\Social\ProfileViewService;
 use Cityrova\Modules\Walk\CuratedRouteService;
 use Cityrova\Modules\Walk\PlannedRouteService;
@@ -50,6 +51,36 @@ final class PublicProfileController
                 static fn (array $t): bool => $t['web_url'] !== null,
             )) : [],
         ] + self::app('user', $profile['id']) + PageController::playful(), 'layouts/site'))->withHeader('Cache-Control', 'public, max-age=300');
+    }
+
+    /**
+     * /b/{code}: a Walking Buddy invite, for a friend who opened it outside the app (or has no app yet). It shows
+     * only who invites (their name and photo, which are public anyway) and the way in: the store button carries
+     * the invite as the install referrer, so the app opens it after the first sign-in. Never indexed.
+     */
+    public function buddyInvite(Request $request): Response
+    {
+        $code = (string) $request->param('code');
+        $invite = BuddyInviteService::preview(0, $code);
+        $who = (string) ($invite['inviter']['display_name'] ?: '@' . $invite['inviter']['username']);
+        $host = (string) parse_url($invite['url'], PHP_URL_HOST);
+        $path = (string) parse_url($invite['url'], PHP_URL_PATH);
+        $play = self::app('invite', $code);
+        // Chrome on Android: opens the app when it is installed, else the store with the same referrer.
+        $intent = 'intent://' . $host . $path . '#Intent;scheme=https;package=' . config('app.android_package')
+            . ';S.browser_fallback_url=' . rawurlencode($play['playUrl']) . ';end';
+        return Response::html(View::render('public/buddy-invite', [
+            'title' => __('buddy_invite.page_title', ['name' => $who]),
+            'description' => __('buddy_invite.page_description', ['name' => $who]),
+            'canonical' => null,
+            'showAppBanner' => false,
+            'invite' => $invite,
+            'who' => $who,
+            'intentUrl' => $intent,
+        ] + $play + PageController::playful(), 'layouts/site'))
+            ->withHeader('Cache-Control', 'private, no-store')
+            ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->withHeader('Referrer-Policy', 'no-referrer');
     }
 
     public function club(Request $request): Response

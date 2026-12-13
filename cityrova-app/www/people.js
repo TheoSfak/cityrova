@@ -9,10 +9,14 @@ import { avatar } from './profile.js';
 import { bindPosts } from './posts.js';
 import { profileTours } from './tours.js';
 
-/** What the follow button says: following, asked and waiting, or not yet (a private profile is asked). */
-function followLabel(state, isPrivate) {
-    if (state === 'accepted') return tr('Ακολουθείς');
+/**
+ * What the follow button says: following (Walking Buddies when they follow back), asked and waiting, or not yet
+ * (a private profile is asked). Someone who already follows you is one tap from being a Walking Buddy: "Follow back".
+ */
+function followLabel(state, isPrivate, followsYou = false) {
+    if (state === 'accepted') return followsYou ? '✓ Walking Buddies' : tr('Ακολουθείς');
     if (state === 'pending') return tr('Ζητήθηκε');
+    if (followsYou) return tr('Ακολούθησε πίσω');
     return isPrivate ? tr('Αίτημα παρακολούθησης') : tr('Ακολούθησε');
 }
 
@@ -30,6 +34,14 @@ async function changeFollow(who, state) {
     return 'none';
 }
 
+/** On a profile that is not a Walking Buddy yet: what one more step makes you Walking Buddies. */
+function buddyHint(rel, who) {
+    if (rel.following === 'accepted') return tr('Μόλις σε ακολουθήσει κι εκείνος/η, γίνεστε Walking Buddies.');
+    if (rel.following === 'pending') return tr('Μόλις εγκρίνει το αίτημα και σε ακολουθήσει, γίνεστε Walking Buddies.');
+    if (rel.follows_you) return tr('{name} σε ακολουθεί. Ακολούθησέ τον/την πίσω και γίνεστε αμέσως Walking Buddies.', { name: who });
+    return tr('Ακολουθήστε ο ένας τον άλλον και γίνεστε Walking Buddies: βλέπετε πότε περπατάτε και βγαίνετε βόλτα μαζί.');
+}
+
 // ====================================================================== search
 
 /** Why someone is suggested, in a few words. */
@@ -39,12 +51,12 @@ function reason(p) {
     return p.follows_you ? tr('Σε ακολουθεί') : '';
 }
 
-function resultRow(p) {
+export function resultRow(p) {
     const why = p.reason ? reason(p) : p.follows_you ? tr('Σε ακολουθεί') : '';
     return `<li data-row="${p.id}">
         <button type="button" class="person" data-user="${p.id}">${avatar(p, 'mini-avatar')}
             <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${why ? ' · ' + why : ''}</span></span></button>
-        ${p.is_self ? '' : `<button type="button" class="button${p.following === 'none' ? '' : ' button--quiet'}" data-follow>${followLabel(p.following, p.profile_visibility === 'private')}</button>`}
+        ${p.is_self ? '' : `<button type="button" class="button${p.following === 'none' ? (p.follows_you ? ' button--route' : '') : ' button--quiet'}" data-follow>${followLabel(p.following, p.profile_visibility === 'private', p.follows_you)}</button>`}
     </li>`;
 }
 
@@ -53,8 +65,11 @@ function resultRow(p) {
  * Each result opens the profile; its button follows, asks to follow, unfollows or takes the request back.
  * Returns a function that stops a pending search (for when the screen closes).
  */
-/** A list's rows: the person opens their profile; the button follows, asks, unfollows or takes the request back. */
-function bindRows(out, rows) {
+/**
+ * A list's rows: the person opens their profile; the button follows, asks, unfollows or takes the request back.
+ * onChange(person) runs after the button changed someone's state (the Walking Buddies screen redraws its list).
+ */
+export function bindRows(out, rows, onChange) {
     out.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
     out.querySelectorAll('[data-follow]').forEach((b) => b.addEventListener('click', async () => {
         const li = b.closest('[data-row]');
@@ -62,9 +77,12 @@ function bindRows(out, rows) {
         b.disabled = true;
         li.querySelector('.error')?.remove();
         try {
+            const before = p.following;
             p.following = await changeFollow(p, p.following);
-            b.textContent = followLabel(p.following, p.profile_visibility === 'private');
+            b.textContent = followLabel(p.following, p.profile_visibility === 'private', p.follows_you);
             b.classList.toggle('button--quiet', p.following !== 'none');
+            b.classList.toggle('button--route', p.following === 'none' && p.follows_you);
+            if (p.following !== before) onChange?.(p);
         } catch (e) {
             li.insertAdjacentHTML('beforeend', `<span class="error small">${esc(e.message)}</span>`);
         } finally {
@@ -92,7 +110,7 @@ export async function peopleSuggestions(box, section) {
 let lastQuery = ''; // kept so that Back from a person's profile finds the results still there
 
 /** Searches people as they type. With `again`, the screen was reopened by Back and the last search comes back. */
-export function bindPeopleSearch(input, out, again = false) {
+export function bindPeopleSearch(input, out, again = false, onChange) {
     let timer = null;
     let asked = '';
     const run = async (q) => {
@@ -101,7 +119,7 @@ export function bindPeopleSearch(input, out, again = false) {
             const r = await api('/users/search?q=' + encodeURIComponent(q.replace(/^@/, '')));
             if (!out.isConnected || asked !== input.value.trim()) return;
             out.innerHTML = r.data.length ? r.data.map(resultRow).join('') : `<li class="muted small">${tr('Δεν βρέθηκε κανείς.')}</li>`;
-            bindRows(out, r.data);
+            bindRows(out, r.data, onChange);
         } catch (e) {
             if (out.isConnected) out.innerHTML = `<li class="error">${esc(e.message)}</li>`;
         }
@@ -165,10 +183,11 @@ export async function viewUser(id, view = 'user', web = null) {
             <button type="button" data-people="followers" ${can ? '' : 'disabled'}><strong>${count(u.counts?.followers)}</strong><span>${u.counts?.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
             <button type="button" data-people="following" ${can ? '' : 'disabled'}><strong>${count(u.counts?.following)}</strong><span>${tr('ακολουθεί')}</span></button>
         </div>
-        ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>` : ''}
+        ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>`
+            : `<p class="muted small" style="margin-top:1rem">${esc(buddyHint(rel, name(u)))}</p>`}
         <p class="error" id="err" role="alert"></p>
         <div class="row">
-            <button class="button${rel.following === 'accepted' || rel.following === 'pending' ? ' button--quiet' : ' button--route'}" data-follow>${followLabel(rel.following || 'none', isPrivate)}</button>
+            <button class="button${rel.following === 'accepted' || rel.following === 'pending' ? ' button--quiet' : ' button--route'}" data-follow>${followLabel(rel.following || 'none', isPrivate, rel.follows_you)}</button>
             ${rel.is_buddy ? `<button class="button button--route" data-walk>🚶 ${tr('Πάμε βόλτα;')}</button>` : ''}
             ${u.can_message ? `<button class="button" data-message>💬 ${tr('Μήνυμα')}</button>` : ''}
             ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}

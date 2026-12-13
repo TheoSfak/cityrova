@@ -30,6 +30,7 @@ function describe(type, data, actor) {
         case 'new_follower': return ['👤', tr('{name} σε ακολουθεί.', p), actorId && ['user', actorId]];
         case 'follow_request': return ['👤', tr('{name} θέλει να σε ακολουθήσει.', p), ['requests']];
         case 'follow_accepted': return ['👤', tr('{name} αποδέχτηκε το αίτημά σου.', p), actorId && ['user', actorId]];
+        case 'buddy_joined': return ['👟', tr('{name} δέχτηκε την πρόσκλησή σου. Είστε Walking Buddies!', p), actorId && ['user', actorId]];
         case 'post_reaction': return [REACTION[data.reaction] || '👍', tr('{name} αντέδρασε στην ανάρτησή σου.', p), post && ['post', post]];
         case 'post_comment': return ['💬', tr('{name} σχολίασε την ανάρτησή σου.', p), post && ['post', post]];
         case 'comment_reply': return ['💬', tr('{name} σου απάντησε σε ένα σχόλιο.', p), post && ['post', post]];

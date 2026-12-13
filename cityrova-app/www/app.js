@@ -13,6 +13,7 @@ import {
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
 import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
+import { viewBuddies, buddiesCard, viewInvite } from './buddies.js';
 import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
@@ -199,7 +200,7 @@ const SCREENS = {
     googleFinish: [viewGoogleFinish], pendingDeletion: [viewPendingDeletion],
     home: [viewHome], discover: [viewDiscover], record: [viewRecord], map: [viewMap], profile: [viewProfile],
     walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], editProfile: [viewEditProfile, 'profile'],
-    requests: [viewRequests, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
+    requests: [viewRequests, 'profile'], buddies: [viewBuddies, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
     achievements: [viewAchievements, 'profile'], month: [viewMonth, 'profile'],
     tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], squads: [viewSquads, 'discover'], squad: [viewSquad, 'discover'],
     bingo: [viewBingo, 'home'], fog: [viewFog, 'map'], places: [viewPlaces, 'discover'],
@@ -2144,9 +2145,9 @@ async function curatedDetail(route) {
 
 const PENDING = 'crv.pendingLink';
 const REFERRER_CHECKED = 'crv.referrerChecked';
-const LINK_TYPES = /^(route|walk|club|user|city|plan|tour):[1-9]\d{0,17}$/;
+const LINK_TYPES = /^(?:(route|walk|club|user|city|plan|tour):[1-9]\d{0,17}|invite:[a-z0-9]{10})$/;
 
-/** What to ask the server about: an App Link's path, or a Play referrer "type:id"; null for anything else. */
+/** What to ask the server about: an App Link's path, or a Play referrer "type:id" (or "invite:code"); null for anything else. */
 function linkTarget(value) {
     if (!value) return null;
     try {
@@ -2196,6 +2197,7 @@ async function viewLink(target) {
     }
     if (link.type === 'plan') return replace('plan', link.id);
     if (link.type === 'tour') return replace('tour', link.id);
+    if (link.type === 'invite') return viewInvite(link);
     try {
         await ({ route: linkRoute, walk: linkWalk, club: linkClub, user: linkUser })[link.type](link);
     } catch (e) {
@@ -2301,6 +2303,7 @@ async function viewProfile() {
             <button type="button" data-people="following"><strong>${u.counts.following ?? 0}</strong><span>${tr('ακολουθεί')}</span></button>
         </div>
         <div id="requests"></div>
+        <div id="buddies-card" class="buddies-slot"></div>
         <p class="muted small" style="margin-top:0.6rem">${u.profile_visibility === 'public' ? tr('Δημόσιο προφίλ: το βλέπει ο καθένας, και στη σελίδα σου στο cityrova.gr.') : tr('Ιδιωτικό προφίλ: όσοι θέλουν να σε ακολουθήσουν περιμένουν την έγκρισή σου.')}</p>
         <div class="row"><button class="button button--quiet" type="button" data-go="editProfile">${tr('Επεξεργασία προφίλ')}</button></div>
         <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
@@ -2329,6 +2332,7 @@ async function viewProfile() {
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
     achievementSummary(app.querySelector('#ach-sum'));
+    buddiesCard(app.querySelector('#buddies-card'));
     if (u.guide) profileTours(app.querySelector('#my-tours'), u.id, { mine: true });
     walkDays().then((days) => {
         const box = app.querySelector('#week');
@@ -2402,6 +2406,7 @@ async function viewDiscover() {
         <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
             <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <ul class="people people--list people--results" id="people" aria-live="polite"></ul>
+        <button type="button" class="notice notice--button" data-go="buddies">📨 ${tr('Κάλεσε φίλους να γίνετε Walking Buddies')} ›</button>
         <section id="suggest-box" hidden>
             <h2 class="section-title">${tr('Ίσως γνωρίζεις')}</h2>
             <ul class="people people--list people--results" id="suggest"></ul>

@@ -9,6 +9,7 @@ use Cityrova\Core\Http\ValidationException;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Social\BuddyInviteService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
 use Cityrova\Modules\Walk\CuratedRouteService;
@@ -18,16 +19,17 @@ use Cityrova\Modules\Walk\RouteService;
 /**
  * Spec 5.3: what a shared link points at, for the app. Two inputs:
  *  - an Android App Link the app was opened with (https://cityrova.gr/r/{slug}, /walks/{slug},
- *    /clubs/{slug}, /@{username}, /explore/{city}), or its path;
- *  - the Play Install Referrer on first launch, "target_type:target_id" (deferred deep linking).
+ *    /clubs/{slug}, /@{username}, /explore/{city}, /b/{code} for a Walking Buddy invite), or its path;
+ *  - the Play Install Referrer on first launch, "target_type:target_id" (deferred deep linking), or
+ *    "invite:{code}" for a Walking Buddy invite.
  * The same visibility rules as everywhere else apply to the signed-in viewer: anything they could
  * not open in the app (private, removed, blocked) is a plain 404, so a link reveals nothing.
  */
 final class DeepLinkService
 {
-    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan', 'tour'];
+    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan', 'tour', 'invite'];
     /** The path prefixes the apps open (Android manifest, iOS Universal Links); the rest stays on the web. */
-    public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@'];
+    public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@', '/b/'];
     private const MAX_LENGTH = 500;
 
     /**
@@ -63,7 +65,7 @@ final class DeepLinkService
         }
         $referrer = self::referrer($target);
         if ($referrer !== null) {
-            return self::byId($viewerId, $referrer[0], $referrer[1]);
+            return $referrer[0] === 'invite' ? self::invite($viewerId, (string) $referrer[1]) : self::byId($viewerId, $referrer[0], (int) $referrer[1]);
         }
         $path = self::path($target);
         if ($path === null) {
@@ -75,6 +77,7 @@ final class DeepLinkService
             (bool) preg_match('#^/clubs/([a-z0-9-]{1,90})$#', $path, $m) => self::club($viewerId, ClubService::findBySlug($m[1])),
             (bool) preg_match('#^/@([a-z0-9._]{3,30})$#', $path, $m) => self::user(ProfileViewService::byUsername($viewerId, $m[1])),
             (bool) preg_match('#^/explore/([a-z0-9-]{2,80})$#', $path, $m) => self::city(CityService::findActiveBySlug($m[1])),
+            (bool) preg_match('#^/b/(' . BuddyInviteService::CODE_PATTERN . ')$#', $path, $m) => self::invite($viewerId, $m[1]),
             default => throw HttpException::notFound(__('links.not_found')),
         };
     }
@@ -82,7 +85,7 @@ final class DeepLinkService
     /**
      * "route:12" (as Play hands it over, or still URL-encoded, or as a whole "referrer=route%3A12"
      * query); null for anything else, e.g. the "utm_source=google-play&utm_medium=organic" of a plain install.
-     * @return array{0:string,1:int}|null
+     * @return array{0:string,1:int|string}|null
      */
     public static function referrer(string $value): ?array
     {
@@ -94,6 +97,9 @@ final class DeepLinkService
         $value = rawurldecode($value);
         if (preg_match('/^(route|walk|club|user|city|plan|tour):([1-9]\d{0,17})$/', $value, $m)) {
             return [$m[1], (int) $m[2]];
+        }
+        if (preg_match('/^invite:(' . BuddyInviteService::CODE_PATTERN . ')$/', $value, $m)) {
+            return ['invite', $m[1]];
         }
         return null;
     }
@@ -217,6 +223,13 @@ final class DeepLinkService
             'type' => 'user', 'id' => (int) $profile['id'], 'title' => (string) ($profile['display_name'] ?: '@' . $profile['username']),
             'web_url' => $profile['profile_visibility'] === 'public' ? absolute_url('/@' . $profile['username']) : null,
         ];
+    }
+
+    /** A Walking Buddy invite: the app shows who invites and the one button. */
+    private static function invite(int $viewerId, string $code): array
+    {
+        $p = BuddyInviteService::preview($viewerId, $code);
+        return ['type' => 'invite', 'id' => (int) $p['inviter']['id'], 'code' => $code, 'title' => (string) ($p['inviter']['display_name'] ?: '@' . $p['inviter']['username']), 'web_url' => $p['url']];
     }
 
     private static function city(?array $city): array

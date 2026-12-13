@@ -31,7 +31,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Android App Links (spec 5.3): shared routes, walks, clubs, profiles and city pages open in the app.
+            <!-- Android App Links (spec 5.3): shared routes, walks, clubs, profiles, city pages
+                 and Walking Buddy invites (/b/) open in the app.
                  The host comes from the build (cityrovaLinkHost); the site proves the link with
                  /.well-known/assetlinks.json, so other apps cannot claim these URLs. -->
             <intent-filter android:autoVerify="true">
@@ -45,6 +46,7 @@
                 <data android:pathPrefix="/clubs/" />
                 <data android:pathPrefix="/explore/" />
                 <data android:pathPrefix="/@" />
+                <data android:pathPrefix="/b/" />
             </intent-filter>
 
         </activity>

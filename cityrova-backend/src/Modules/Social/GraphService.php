@@ -263,6 +263,25 @@ final class GraphService
         );
     }
 
+    /**
+     * People who follow me and whom I do not follow yet (or asked to and wait): one tap back makes each a
+     * Walking Buddy. Newest followers first; muted and blocked people are left out.
+     * @return list<array>
+     */
+    public static function followBack(int $userId, mixed $limit): array
+    {
+        $rows = Database::fetchAll(
+            "SELECT f.follower_user_id AS id FROM user_follows f JOIN users u ON u.id = f.follower_user_id AND u.status = 'active'
+             WHERE f.followed_user_id = :u AND f.status = 'accepted'
+               AND NOT EXISTS (SELECT 1 FROM user_follows mf WHERE mf.follower_user_id = :u2 AND mf.followed_user_id = f.follower_user_id AND mf.status = 'accepted')
+               AND NOT EXISTS (SELECT 1 FROM user_mutes mm WHERE mm.muter_user_id = :u3 AND mm.muted_user_id = f.follower_user_id)"
+            . self::notBlockedSql('f.follower_user_id', $userId) .
+            ' ORDER BY f.accepted_at DESC LIMIT ' . Cursor::limit($limit, 20, 50),
+            ['u' => $userId, 'u2' => $userId, 'u3' => $userId] + self::notBlockedParams($userId)
+        );
+        return self::withStanding($userId, array_map(static fn ($r) => (int) $r['id'], $rows));
+    }
+
     /** @return array{0:list<array>,1:?string} */
     public static function blocked(int $userId, mixed $cursor, mixed $limit): array
     {
