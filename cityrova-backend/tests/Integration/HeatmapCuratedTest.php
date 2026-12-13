@@ -37,12 +37,22 @@ if (config('app.env') !== 'development') {
 Database::execute('DELETE FROM rate_limits');
 cleanup_test_users();
 $jobsBefore = (int) Database::fetchValue('SELECT COALESCE(MAX(id), 0) FROM jobs');
-$heraklion = CityService::findActiveBySlug('heraklion');
-$cityId = (int) $heraklion['id'];
+/*
+ * A test city of its own out in the Libyan Sea, so the k ≥ 5 counts see only this file's walkers: a real
+ * walk in the development database (say, one recorded on the Heraklion harbour front) would add one.
+ */
+Database::execute("DELETE FROM cities WHERE slug = 'e2e-heat-city'");
+$cityId = Database::insert(
+    "INSERT INTO cities (slug, name, name_en, country_code, timezone, center_lat, center_lng, population, is_active, created_at)
+     VALUES ('e2e-heat-city', 'Θερμούπολη', 'Heatton', 'GR', 'Europe/Athens', 34.0, 25.6, 50000, 1, UTC_TIMESTAMP())"
+);
 
-/** Heraklion harbour front, walking east. */
-const HC_LAT = 35.3431;
-const HC_LNG = 25.1375;
+/**
+ * Near the test city's centre, walking east. The start sits where its resolution-9 cell ends 125 m along
+ * (before the 200 m trim) and the walk never comes back into it, so "start cells are never counted" holds.
+ */
+const HC_LAT = 34.0;
+const HC_LNG = 25.611;
 
 function hc_east(float $meters, float $lat = HC_LAT): float
 {
@@ -207,7 +217,7 @@ T::test('curated team routes: GPX → draft → published, photos through the me
     $input = ['title' => 'Ενετικά τείχη e2e', 'description' => 'Δοκιμαστική διαδρομή', 'city_id' => $cityId, 'difficulty' => 'easy', 'status' => 'draft'];
     $id = CuratedRouteService::createTeam($admin, $input, $gpx);
     $teamRoutes[] = $id;
-    check_same([], array_filter(CuratedRouteService::list($u[1], ['city' => 'heraklion']), static fn ($r) => $r['id'] === $id), 'drafts are hidden');
+    check_same([], array_filter(CuratedRouteService::list($u[1], ['city' => 'e2e-heat-city']), static fn ($r) => $r['id'] === $id), 'drafts are hidden');
     $slug = (string) Database::fetchValue('SELECT slug FROM walking_routes WHERE id = :id', ['id' => $id]);
     check_same(null, CuratedRouteService::publicTeamBySlug($slug));
 
@@ -249,7 +259,7 @@ T::test('community routes: featured as published, gone when made private; discov
     $slug = (string) Database::fetchValue('SELECT slug FROM walking_routes WHERE id = :id', ['id' => $routeId]);
     check_same($routeId, CuratedRouteService::feature($admin, absolute_url('/r/' . $slug)));
     check_throws(fn () => CuratedRouteService::feature($admin, $slug), ValidationException::class, 'already curated');
-    $find = static fn (int $viewer) => array_values(array_filter(CuratedRouteService::list($viewer, ['city' => 'heraklion']), static fn ($r) => $r['id'] === $routeId))[0] ?? null;
+    $find = static fn (int $viewer) => array_values(array_filter(CuratedRouteService::list($viewer, ['city' => 'e2e-heat-city']), static fn ($r) => $r['id'] === $routeId))[0] ?? null;
     $c = $find($u[1]);
     check_same(['community', $u[6]], [$c['source'], $c['author']['id']]);
     check($c['start']['lng'] > hc_east(150), 'the line starts after the masked start');
@@ -293,4 +303,5 @@ foreach ($teamRoutes as $id) {
 Database::execute("DELETE FROM jobs WHERE id > :id AND job IN ('walk.process', 'walk.remask', 'heatmap.city', 'media.process')", ['id' => $jobsBefore]);
 cleanup_test_users();
 HeatmapService::rebuild(); // leave the derived data without the test walkers
+Database::execute("DELETE FROM cities WHERE slug = 'e2e-heat-city'");
 Database::execute('DELETE FROM rate_limits');
