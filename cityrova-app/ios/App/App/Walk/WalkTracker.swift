@@ -164,7 +164,7 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
                 kept.forEach { self.remember($0) }
                 for loc in kept {
                     let at = Int64(loc.timestamp.timeIntervalSince1970 * 1000)
-                    if let event = self.watch.onFix(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude, at: at, accuracy: loc.horizontalAccuracy) {
+                    if let event = self.watch.onFix(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude, at: at, accuracy: loc.horizontalAccuracy, speed: loc.speed >= 0 ? loc.speed : nil) {
                         self.onWatch(event)
                     }
                 }
@@ -286,12 +286,25 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
             alert(WalkWatch.text("still_title"), WalkWatch.text("still_text").replacingOccurrences(of: "{n}", with: String(minutes)))
         case .end(let since):
             endWalk(at: since)
-        case .vehicle:
+        case .vehicle(let since):
             alert(WalkWatch.text("vehicle_title"), WalkWatch.text("vehicle_text"))
+            recount { self.store.inVehicle($0, since: since) }
+        case .walking(let since):
+            cancelAlert()
+            recount { self.store.onFoot($0, since: since) }
         case .moving:
             cancelAlert()
         }
         refresh()
+    }
+
+    /// Changes the live distance on the store's queue, then shows it.
+    private func recount(_ change: @escaping (String) -> WalkStore.Session?) {
+        guard let id = clientId else { return }
+        io.async {
+            guard let s = change(id) else { return }
+            DispatchQueue.main.async { self.publish(s, fix: nil) }
+        }
     }
 
     /// A forgotten walk ends by itself, at the moment the walker stopped, as the app's own finish does.
@@ -348,15 +361,18 @@ final class WalkTracker: NSObject, CLLocationManagerDelegate {
 /**
  * Counterpart of android/.../walk/WalkWatch.kt, kept in this file so the Xcode project needs no new entry.
  * Standing still: no move of more than stillM for askMs asks "Still walking?"; unanswered and still not moving
- * at endMs, the walk ends by itself at the moment the walker stopped. A vehicle: faster than walking
- * (vehicleMps) over vehicleMs on two fixes in a row says so once. Nothing is sent anywhere. Main thread only.
+ * at endMs, the walk ends by itself at the moment the walker stopped. A vehicle: the GPS's own speed above
+ * dopplerMps for dopplerMs, or faster than walking (vehicleMps) over vehicleMs on two fixes in a row, says so
+ * once with the time the drive began, so the live distance drops it; resetMs at walking pace says the walker is
+ * on foot again. Nothing is sent anywhere. Main thread only.
  */
 final class WalkWatch {
 
     enum Event {
         case ask(since: Int64)
         case end(since: Int64)
-        case vehicle
+        case vehicle(since: Int64)
+        case walking(since: Int64)
         case moving
     }
 
@@ -366,6 +382,9 @@ final class WalkWatch {
     static let vehicleMps = 3.0
     static let vehicleMs: Int64 = 120_000
     static let resetMs: Int64 = 5 * 60_000
+    /// 16 km/h: a brisk jog at most, never a walk.
+    static let dopplerMps = 4.5
+    static let dopplerMs: Int64 = 30_000
     private static let maxAccuracyM = 50.0
 
     private struct Fix {
@@ -381,6 +400,7 @@ final class WalkWatch {
     private var wasFast = false
     private var vehicleTold = false
     private var slowSince: Int64?
+    private var speedSince: Int64?
 
     /// "still" while a question is open, "vehicle" after a drive was noticed, otherwise nil.
     var state: String? {
@@ -391,7 +411,7 @@ final class WalkWatch {
     /// When the walker stopped, while a question is open.
     var stillSince: Int64? { asked && !kept ? anchor?.at : nil }
 
-    func onFix(lat: Double, lng: Double, at: Int64, accuracy: Double) -> Event? {
+    func onFix(lat: Double, lng: Double, at: Int64, accuracy: Double, speed: Double? = nil) -> Event? {
         if accuracy < 0 || accuracy > Self.maxAccuracyM { return nil }
         let fix = Fix(lat: lat, lng: lng, at: at)
         var event: Event?
@@ -403,6 +423,20 @@ final class WalkWatch {
             asked = false
             kept = false
         }
+        // The GPS's own speed: a car shows within half a minute. A stop at the lights starts the count again.
+        if let speed {
+            if speed > Self.dopplerMps {
+                let since = speedSince ?? at
+                speedSince = since
+                slowSince = nil
+                if !vehicleTold && at - since >= Self.dopplerMs {
+                    vehicleTold = true
+                    event = .vehicle(since: since)
+                }
+            } else {
+                speedSince = nil
+            }
+        }
         fixes.append(fix)
         while fixes.count > 2 && at - fixes[1].at >= Self.vehicleMs { fixes.removeFirst() }
         if let start = fixes.first, at - start.at >= Self.vehicleMs {
@@ -412,16 +446,32 @@ final class WalkWatch {
                 slowSince = nil
                 if wasFast && !vehicleTold {
                     vehicleTold = true
-                    event = .vehicle
+                    event = .vehicle(since: driveStart())
                 }
-            } else {
+            } else if speedSince == nil {
                 let since = slowSince ?? at
                 slowSince = since
-                if vehicleTold && at - since >= Self.resetMs { vehicleTold = false }
+                if vehicleTold && at - since >= Self.resetMs {
+                    vehicleTold = false
+                    event = .walking(since: since)
+                }
             }
             wasFast = fastNow
         }
         return event
+    }
+
+    /// Where the drive in the window began: the first fix from which the next-but-one is already faster than
+    /// walking, as the server trims its own windows, so the walking before it still counts.
+    private func driveStart() -> Int64 {
+        if fixes.count > 2 {
+            for k in 0..<(fixes.count - 2) {
+                let a = fixes[k], b = fixes[k + 2]
+                let dt = Double(b.at - a.at) / 1000
+                if dt > 0 && Geo.distance(a.lat, a.lng, b.lat, b.lng) / dt > Self.vehicleMps { return a.at }
+            }
+        }
+        return fixes.first?.at ?? 0
     }
 
     /// Called every few seconds while recording, also when no fix arrives.
@@ -446,6 +496,7 @@ final class WalkWatch {
         wasFast = false
         vehicleTold = false
         slowSince = nil
+        speedSince = nil
     }
 
     /// The notification texts, in the phone's language (Greek or English), as on Android.

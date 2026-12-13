@@ -56,6 +56,16 @@ class WalkStore private constructor(context: Context) :
     /** Consecutive too-fast fixes per walk, for the live estimate only. */
     private val jumpRuns = HashMap<String, Int>()
 
+    /**
+     * The live estimate's recent moves per walk ([at] to metres), so a drive noticed late can be taken back out,
+     * and whether a vehicle is holding the count. In memory only: the server works out the real figures.
+     */
+    private class Moves {
+        val steps = ArrayDeque<Pair<Long, Double>>()
+        var inVehicle = false
+    }
+    private val moves = HashMap<String, Moves>()
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE session (
@@ -156,6 +166,7 @@ class WalkStore private constructor(context: Context) :
                 putNull("last_lat"); putNull("last_lng"); putNull("last_ts") // no distance across the pause
             })
             addOp(clientId, "resume", now)
+            moves.remove(clientId)
         }
     }
 
@@ -200,6 +211,8 @@ class WalkStore private constructor(context: Context) :
             update(clientId, ContentValues().apply { put("state", "done") })
             delete("kv", "k = ?", arrayOf(stepsKey(clientId)))
         }
+        moves.remove(clientId)
+        jumpRuns.remove(clientId)
     }
 
     // ------------------------------------------------------------------ points
@@ -227,7 +240,10 @@ class WalkStore private constructor(context: Context) :
                     if (run >= LIVE_REANCHOR_AFTER) anchor = Triple(lat, lng, at)
                 } else if (dt > 0 && d >= LIVE_MIN_STEP_M) {
                     jumpRuns[clientId] = 0
-                    distance += d
+                    val m = moves.getOrPut(clientId) { Moves() }
+                    m.steps.addLast(at to d)
+                    while (m.steps.first().first < at - LIVE_KEEP_MS) m.steps.removeFirst()
+                    if (!m.inVehicle) distance += d
                     anchor = Triple(lat, lng, at)
                 }
             }
@@ -252,6 +268,35 @@ class WalkStore private constructor(context: Context) :
                 put("last_lat", anchor.first); put("last_lng", anchor.second); put("last_ts", anchor.third)
             })
         }
+        return session(clientId)
+    }
+
+    /**
+     * In a vehicle since [since]: the metres counted from then on come back out, and none count until [onFoot].
+     * Returns the updated session, or null when not recording.
+     */
+    @Synchronized
+    fun inVehicle(clientId: String, since: Long): Session? {
+        val s = session(clientId) ?: return null
+        if (s.state != "recording") return null
+        val m = moves.getOrPut(clientId) { Moves() }
+        if (m.inVehicle) return s
+        m.inVehicle = true
+        val driven = m.steps.filter { it.first > since }.sumOf { it.second }
+        update(clientId, ContentValues().apply { put("distance", (s.distance - driven).coerceAtLeast(0.0)) })
+        return session(clientId)
+    }
+
+    /** On foot again since [since], after [inVehicle]: the metres moved since then count. */
+    @Synchronized
+    fun onFoot(clientId: String, since: Long): Session? {
+        val s = session(clientId) ?: return null
+        if (s.state != "recording") return null
+        val m = moves[clientId] ?: return s
+        if (!m.inVehicle) return s
+        m.inVehicle = false
+        val walked = m.steps.filter { it.first > since }.sumOf { it.second }
+        update(clientId, ContentValues().apply { put("distance", s.distance + walked) })
         return session(clientId)
     }
 
@@ -399,6 +444,8 @@ class WalkStore private constructor(context: Context) :
         private const val LIVE_MAX_SPEED_MPS = 8.0
         private const val LIVE_MIN_STEP_M = 3.0
         private const val LIVE_REANCHOR_AFTER = 3
+        /** Longer than any look back: the vehicle check's window and its RESET_MS at walking pace. */
+        private const val LIVE_KEEP_MS = 10 * 60_000L
 
         @Volatile private var instance: WalkStore? = null
 

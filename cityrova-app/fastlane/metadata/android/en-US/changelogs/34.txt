@@ -1,0 +1,1 @@
+Fix: when you get into a car or a bus, the app now notices within half a minute and the ride no longer adds to your walk.

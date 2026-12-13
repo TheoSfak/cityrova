@@ -98,7 +98,13 @@ class WalkTrackingService : Service() {
                 }
                 main.post {
                     fixes.forEach { remember(it) }
-                    fixes.forEach { loc -> watch.onFix(loc.latitude, loc.longitude, loc.time, if (loc.hasAccuracy()) loc.accuracy else null)?.let { onWatch(it) } }
+                    fixes.forEach { loc ->
+                        watch.onFix(
+                            loc.latitude, loc.longitude, loc.time,
+                            if (loc.hasAccuracy()) loc.accuracy else null,
+                            if (loc.hasSpeed()) loc.speed else null,
+                        )?.let { onWatch(it) }
+                    }
                     session?.let { publish(it, fixes.lastOrNull()) }
                 }
             }
@@ -208,14 +214,27 @@ class WalkTrackingService : Service() {
                 listOf(R.string.watch_finish to ACTION_WATCH_FINISH, R.string.watch_keep to ACTION_WATCH_KEEP),
             )
             is WalkWatch.Event.End -> endWalk(event.since, auto = true)
-            WalkWatch.Event.Vehicle -> alert(
-                getString(R.string.watch_vehicle_title),
-                getString(R.string.watch_vehicle_text),
-                listOf(R.string.watch_pause to ACTION_WATCH_PAUSE, R.string.watch_finish to ACTION_WATCH_FINISH),
-            )
+            is WalkWatch.Event.Vehicle -> {
+                alert(
+                    getString(R.string.watch_vehicle_title),
+                    getString(R.string.watch_vehicle_text),
+                    listOf(R.string.watch_pause to ACTION_WATCH_PAUSE, R.string.watch_finish to ACTION_WATCH_FINISH),
+                )
+                recount { store.inVehicle(it, event.since) }
+            }
+            is WalkWatch.Event.Walking -> {
+                cancelAlert()
+                recount { store.onFoot(it, event.since) }
+            }
             WalkWatch.Event.Moving -> cancelAlert()
         }
         refresh()
+    }
+
+    /** Changes the live distance on the store's thread, then shows it. */
+    private fun recount(change: (String) -> WalkStore.Session?) {
+        val id = clientId ?: return
+        io.execute { change(id)?.let { s -> main.post { publish(s) } } }
     }
 
     /** Ends the walk from the phone itself: at the moment the walker stopped (or now), as the app's own finish does. */

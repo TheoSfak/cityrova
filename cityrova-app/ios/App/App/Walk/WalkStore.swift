@@ -86,6 +86,11 @@ final class WalkStore {
     private let lock = NSRecursiveLock()
     /// Consecutive too-fast fixes per walk, for the live estimate only.
     private var jumpRuns: [String: Int] = [:]
+    /// The live estimate's recent moves per walk (time, metres), so a drive noticed late can be taken back out,
+    /// and the walks a vehicle is holding the count for. In memory only: the server works out the real figures.
+    private var moves: [String: [(at: Int64, m: Double)]] = [:]
+    private var vehicleHeld: Set<String> = []
+    private static let liveKeepMs: Int64 = 10 * 60_000
 
     private static let sessionColumns = "client_session_id, server_id, state, started_at, finished_at, segment, next_seq, recorded, distance, active_ms, segment_started_at, last_lat, last_lng, last_ts, live_cheers"
 
@@ -200,6 +205,8 @@ final class WalkStore {
                      [s.segment + 1, now, clientId])
                 addOp(clientId, "resume", now)
             }
+            moves[clientId] = nil
+            vehicleHeld.remove(clientId)
         }
     }
 
@@ -240,6 +247,9 @@ final class WalkStore {
                 exec("UPDATE session SET state = 'done' WHERE client_session_id = ?", [clientId])
                 exec("DELETE FROM kv WHERE k = ?", [Self.stepsKey(clientId)])
             }
+            moves[clientId] = nil
+            vehicleHeld.remove(clientId)
+            jumpRuns[clientId] = nil
         }
     }
 
@@ -267,7 +277,10 @@ final class WalkStore {
                         if run >= Self.liveReanchorAfter { anchor = (lat, lng, at) }
                     } else if dt > 0 && d >= Self.liveMinStepM {
                         jumpRuns[clientId] = 0
-                        distance += d
+                        var recent = (moves[clientId] ?? []).filter { $0.at >= at - Self.liveKeepMs }
+                        recent.append((at, d))
+                        moves[clientId] = recent
+                        if !vehicleHeld.contains(clientId) { distance += d }
                         anchor = (lat, lng, at)
                     }
                 } else {
@@ -281,6 +294,29 @@ final class WalkStore {
                 exec("UPDATE session SET next_seq = ?, recorded = ?, distance = ?, last_lat = ?, last_lng = ?, last_ts = ? WHERE client_session_id = ?",
                      [seq + 1, s.recorded + 1, distance, anchor.0, anchor.1, anchor.2, clientId])
             }
+            return session(clientId)
+        }
+    }
+
+    /// In a vehicle since `since`: the metres counted from then on come back out, and none count until onFoot.
+    func inVehicle(_ clientId: String, since: Int64) -> Session? {
+        locked {
+            guard let s = session(clientId), s.state == "recording" else { return nil }
+            if vehicleHeld.contains(clientId) { return s }
+            vehicleHeld.insert(clientId)
+            let driven = (moves[clientId] ?? []).filter { $0.at > since }.reduce(0.0) { $0 + $1.m }
+            exec("UPDATE session SET distance = ? WHERE client_session_id = ?", [max(0.0, s.distance - driven), clientId])
+            return session(clientId)
+        }
+    }
+
+    /// On foot again since `since`, after inVehicle: the metres moved since then count.
+    func onFoot(_ clientId: String, since: Int64) -> Session? {
+        locked {
+            guard let s = session(clientId), s.state == "recording" else { return nil }
+            guard vehicleHeld.remove(clientId) != nil else { return s }
+            let walked = (moves[clientId] ?? []).filter { $0.at > since }.reduce(0.0) { $0 + $1.m }
+            exec("UPDATE session SET distance = ? WHERE client_session_id = ?", [s.distance + walked, clientId])
             return session(clientId)
         }
     }
