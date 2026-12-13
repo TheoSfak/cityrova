@@ -1465,3 +1465,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
     .tabs button { color: #90A5B0; }
 }
 .linkish.muted { color: var(--ink-soft); font-weight: 500; }
+
+/* Find walkers: filters, and how each person walks */
+.walker-filters { margin-top: 0.8rem; background: var(--paper); border-radius: 14px; padding: 0.6rem 0.9rem 0.8rem; }
+.walker-filters summary { font-weight: 600; cursor: pointer; padding: 0.2rem 0; }
+.walker-filters .chips { margin-top: 0.3rem; }
+.filter-label { margin: 0.8rem 0 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
+.walker-facts { color: var(--ink-soft); }
+.walker-match { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+.walker-match .tag--match { margin-left: 0; align-self: auto; font-size: 0.72rem; background: #CDE7E2; color: var(--sea); }

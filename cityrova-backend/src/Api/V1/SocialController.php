@@ -10,6 +10,7 @@ use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\BuddyInviteService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
+use Cityrova\Modules\Social\WalkerDiscovery;
 
 /** Profiles of other people, follows, requests, blocks and mutes. */
 final class SocialController
@@ -23,6 +24,16 @@ final class SocialController
     public function suggested(Request $r): Response
     {
         return Response::ok(GraphService::suggested($r->userId(), $r->input('limit')));
+    }
+
+    /** GET /users/discover — Find walkers: people to walk with, filtered and ordered by how well they match. */
+    public function discover(Request $r): Response
+    {
+        [$items, $meta] = WalkerDiscovery::discover($r->userId(), [
+            'city' => $r->input('city'), 'pace' => $r->input('pace'), 'age' => $r->input('age'), 'when' => $r->input('when'),
+            'open' => $r->input('open'), 'cursor' => $r->input('cursor'), 'limit' => $r->input('limit'),
+        ]);
+        return Response::ok($items, 200, $meta);
     }
 
     public function show(Request $r): Response

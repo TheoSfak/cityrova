@@ -42,6 +42,22 @@ function buddyHint(rel, who) {
     return tr('Ακολουθήστε ο ένας τον άλλον και γίνεστε Walking Buddies: βλέπετε πότε περπατάτε και βγαίνετε βόλτα μαζί.');
 }
 
+// ====================================================================== how someone walks
+
+/** Pace and times of day, as a profile says them (Find walkers, migration 0037). */
+export const PACE = { relaxed: tr('Χαλαρή βόλτα'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορο περπάτημα') };
+export const TIMES = { morning: tr('Πρωί'), midday: tr('Μεσημέρι'), evening: tr('Απόγευμα'), weekend: tr('Σαββατοκύριακο') };
+
+/** "Moderate pace · Morning, Weekend · Looking for Walking Buddies", or '' when they said nothing. */
+export function walkerLine(w) {
+    if (!w) return '';
+    const parts = [];
+    if (w.pace) parts.push(PACE[w.pace]);
+    if (w.times?.length) parts.push(w.times.map((t) => TIMES[t]).join(', '));
+    if (w.open_to_walk) parts.push('👋 ' + tr('Ψάχνει Walking Buddies'));
+    return parts.join(' · ');
+}
+
 // ====================================================================== search
 
 /** Why someone is suggested, in a few words. */
@@ -51,11 +67,23 @@ function reason(p) {
     return p.follows_you ? tr('Σε ακολουθεί') : '';
 }
 
+const MATCH = { pace: tr('Ίδιος ρυθμός'), age: tr('Κοντινή ηλικία'), times: tr('Ίδιες ώρες') };
+
+/** Find walkers' extra lines: how they walk, age range, km this month, and what matches you. */
+function walkerRows(p) {
+    const w = p.walker;
+    if (!w) return '';
+    const facts = [walkerLine(w), w.age_range, w.km_30d ? tr('{n} km τον τελευταίο μήνα', { n: w.km_30d }) : ''].filter(Boolean);
+    const match = (p.match || []).map((m) => `<span class="tag tag--match">✓ ${MATCH[m]}</span>`).join(' ');
+    return (facts.length ? `<span class="small walker-facts">${esc(facts.join(' · '))}</span>` : '')
+        + (match ? `<span class="walker-match">${match}</span>` : '');
+}
+
 export function resultRow(p) {
     const why = p.reason ? reason(p) : p.follows_you ? tr('Σε ακολουθεί') : '';
     return `<li data-row="${p.id}">
         <button type="button" class="person" data-user="${p.id}">${avatar(p, 'mini-avatar')}
-            <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${why ? ' · ' + why : ''}</span></span></button>
+            <span><strong>${esc(name(p))}</strong><span class="muted small">@${esc(p.username)}${why ? ' · ' + why : ''}</span>${walkerRows(p)}</span></button>
         ${p.is_self ? '' : `<button type="button" class="button${p.following === 'none' ? (p.follows_you ? ' button--route' : '') : ' button--quiet'}" data-follow>${followLabel(p.following, p.profile_visibility === 'private', p.follows_you)}</button>`}
     </li>`;
 }
@@ -178,6 +206,7 @@ export async function viewUser(id, view = 'user', web = null) {
                 ${rel.follows_you ? `<span class="tag">${tr('Σε ακολουθεί')}</span>` : ''}</div>
         </header>
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
+        ${walkerLine(u.walker) ? `<p class="walker-facts" style="margin-top:0.6rem">🚶 ${esc(walkerLine(u.walker))}</p>` : ''}
         <div class="stats stats--links">
             <button type="button" data-jump ${can ? '' : 'disabled'}><strong>${count(u.counts?.posts)}</strong><span>${u.counts?.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></button>
             <button type="button" data-people="followers" ${can ? '' : 'disabled'}><strong>${count(u.counts?.followers)}</strong><span>${u.counts?.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>

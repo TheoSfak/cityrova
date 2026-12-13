@@ -8,6 +8,7 @@ import {
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly,
 } from './app.js';
 import { renderBlocked, forgetMe } from './social.js';
+import { PACE, TIMES } from './people.js';
 
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -174,6 +175,7 @@ export async function viewEditProfile() {
     }
     if (!isCurrent('editProfile')) return;
     const p = me.profile;
+    const walker = p.walker || {};
     const pic = { url: p.avatar_url, remove: false };
     app.innerHTML = `${backButton}
         <h1>${tr('Επεξεργασία προφίλ')}</h1>
@@ -196,7 +198,7 @@ export async function viewEditProfile() {
             <fieldset class="choices">
                 <legend>${tr('Ποιος βλέπει το προφίλ σου')}</legend>
                 <label class="check"><input type="radio" name="profile_visibility" value="public" ${p.profile_visibility === 'public' ? 'checked' : ''}>
-                    <span><strong>${tr('Δημόσιο')}</strong><br><span class="muted small">${tr('Ο καθένας βλέπει τις αναρτήσεις σου και μπορεί να σε ακολουθήσει. Το προφίλ σου φαίνεται και στο cityrova.gr.')}</span></span></label>
+                    <span><strong>${tr('Δημόσιο')}</strong><br><span class="muted small">${tr('Ο καθένας βλέπει τις αναρτήσεις σου και μπορεί να σε ακολουθήσει. Το προφίλ σου φαίνεται και στο cityrova.gr και στο «Βρες περιπατητές».')}</span></span></label>
                 <label class="check"><input type="radio" name="profile_visibility" value="private" ${p.profile_visibility === 'private' ? 'checked' : ''}>
                     <span><strong>${tr('Ιδιωτικό')}</strong><br><span class="muted small">${tr('Εγκρίνεις εσύ ποιος σε ακολουθεί· μόνο αυτοί βλέπουν τις αναρτήσεις σου. Το όνομα, η φωτογραφία και τα λίγα λόγια φαίνονται σε όλους.')}</span></span></label>
             </fieldset>
@@ -204,6 +206,19 @@ export async function viewEditProfile() {
                 <option value="hidden">${tr('Να μη φαίνεται')}</option>
                 <option value="age_range">${tr('Να φαίνεται η ηλικιακή ομάδα (π.χ. 25-34)')}</option>
             </select></label>
+            <small class="field-hint">${tr('Αν φαίνεται, σε βρίσκουν όσοι ψάχνουν περιπατητές της ηλικίας σου. Η ημερομηνία γέννησης δεν φαίνεται ποτέ.')}</small>
+            <fieldset class="choices">
+                <legend>${tr('Πώς περπατάς')}</legend>
+                <p class="muted small">${tr('Προαιρετικά. Σε βοηθά να βρεις Walking Buddies που σου ταιριάζουν, και φαίνεται στο προφίλ σου.')}</p>
+                <label>${tr('Ρυθμός')} <select name="walk_pace">
+                    <option value="">${tr('Δεν θέλω να το πω')}</option>
+                    ${Object.entries(PACE).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}
+                </select></label>
+                <p class="small" style="margin:0.6rem 0 0.2rem">${tr('Πότε περπατάς συνήθως')}</p>
+                ${Object.entries(TIMES).map(([k, v]) => `<label class="check"><input type="checkbox" name="walk_times" value="${k}" ${walker.times?.includes(k) ? 'checked' : ''}> <span>${esc(v)}</span></label>`).join('')}
+                <label class="check" style="margin-top:0.6rem"><input type="checkbox" name="open_to_walk" ${walker.open_to_walk ? 'checked' : ''}>
+                    <span><strong>👋 ${tr('Ψάχνω Walking Buddies')}</strong><br><span class="muted small">${tr('Σε βρίσκουν στο «Βρες περιπατητές», ακόμη και με ιδιωτικό προφίλ. Φαίνονται μόνο το όνομα, η φωτογραφία, τα λίγα λόγια και όσα γράφεις εδώ.')}</span></span></label>
+            </fieldset>
             <p class="error" id="err" role="alert"></p>
             <div class="row"><button class="button button--route" type="submit">${tr('Αποθήκευση')}</button></div>
         </form>`;
@@ -211,6 +226,7 @@ export async function viewEditProfile() {
     const form = app.querySelector('#edit');
     const err = app.querySelector('#err');
     form.age_visibility.value = p.age_visibility || 'hidden';
+    form.walk_pace.value = walker.pace || '';
     loadCityOptions(form.city_id, p.city ?? null);
 
     // Photo: previewed at once, uploaded on save.
@@ -278,6 +294,9 @@ export async function viewEditProfile() {
             city_id: f.get('city_id') ? Number(f.get('city_id')) : null,
             profile_visibility: f.get('profile_visibility'),
             age_visibility: f.get('age_visibility'),
+            walk_pace: f.get('walk_pace') || null,
+            walk_times: f.getAll('walk_times'),
+            open_to_walk: form.open_to_walk.checked,
         };
         const local = {};
         if (body.display_name.length < 2) local.display_name = tr('Γράψε τουλάχιστον 2 χαρακτήρες.');

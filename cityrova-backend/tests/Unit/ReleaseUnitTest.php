@@ -135,6 +135,7 @@ T::test('SQL: only reviewed fragments are spliced into query text', function () 
         'table',                                             // from a match / constant map
         'order',                                             // a fixed ORDER BY chosen by a match
         'tooOld',                                            // NotificationService::housekeeping: fixed age conditions from constants
+        'scoreSql', 'from',                                  // WalkerDiscovery: filters and score from whitelisted values, :named params
     ];
     $found = [];
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(CITYROVA_ROOT . '/src', FilesystemIterator::SKIP_DOTS));

@@ -30,6 +30,7 @@ final class ProfileViewService
         $row = Database::fetch(
             'SELECT u.id, u.status, u.created_at, p.username, p.display_name, p.bio, p.date_of_birth, p.age_visibility,
                     p.city_id, p.profile_visibility, p.avatar_media_id, p.cover_media_id, p.guide_since,
+                    p.walk_pace, p.walk_times, p.open_to_walk,
                     am.status AS avatar_status, cm.status AS cover_status
              FROM users u JOIN user_profiles p ON p.user_id = u.id
              LEFT JOIN media_files am ON am.id = p.avatar_media_id
@@ -62,6 +63,8 @@ final class ProfileViewService
             'cover_url' => $row['cover_media_id'] && $row['cover_status'] === 'ready' ? MediaUrl::sign((int) $row['cover_media_id'], 'full') : null,
             'profile_visibility' => $row['profile_visibility'],
             'guide' => $row['guide_since'] !== null,
+            // How they like to walk: shown to everyone, like the bio.
+            'walker' => WalkerDiscovery::walkerOf($row),
             'member_since' => substr((string) $row['created_at'], 0, 7),
             'counts' => [
                 'followers' => (int) $counts['followers'],

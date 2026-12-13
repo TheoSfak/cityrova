@@ -89,6 +89,9 @@ const AUDIT_ALLOW = [
     'GET /r/{slug}' => 'public routes of public profiles only (SocialWalksApiTest, ExploreApiTest)',
     'GET /r/{slug}/qr' => 'QR sheet of a published tour on a shared route only, 404 otherwise (ToursTest)',
     'GET /explore/{slug}' => 'aggregated, anonymous city page (ExploreApiTest)',
+    'GET /api/v1/buddy-invites/{code}' => "an invite link the inviter shares on purpose: random 10-character code, shows only the inviter's card, 404 when blocked either way (BuddyInvitesTest)",
+    'POST /api/v1/buddy-invites/{code}/accept' => "the invite link's own action: makes the caller and the inviter buddies, rate limited, 404 when blocked (BuddyInvitesTest)",
+    'GET /b/{code}' => "an invite link's web page: the inviter's public card and the app links only (BuddyInvitesTest)",
     'GET /explore/country/{code}' => 'public list of a country\'s cities, no user data',
     'GET /api/v1/cities/{id}' => 'public city reference data, no user data',
     'POST /api/v1/chests/{id}/open' => "only the caller's own chest of today, 404 for anyone else's (RewardsTest)",
@@ -486,7 +489,15 @@ T::test('unauthenticated: every protected API route answers 401', function () us
             Database::execute('DELETE FROM rate_limits');
         }
         // A value each parameter's pattern accepts, so the route matches and only auth decides.
-        $path = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', static fn (array $m): string => str_contains($m[2] ?? '', '\d') ? '1' : 'abc1', $r['path']);
+        // A sample value the placeholder's own pattern accepts (an invite code is exactly 10 characters).
+        $path = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', static function (array $m): string {
+            foreach (['1', 'abc1', 'abc1abc1ab'] as $sample) {
+                if (!isset($m[2]) || preg_match('~^(?:' . $m[2] . ')$~', $sample)) {
+                    return $sample;
+                }
+            }
+            return 'abc1';
+        }, $r['path']);
         $status = http($r['method'], $base . $path, in_array($r['method'], ['POST', 'PUT', 'PATCH'], true) ? [] : null)['status'];
         if ($status !== 401) {
             $wrong[] = $r['method'] . ' ' . $norm($r['path']) . " → $status";

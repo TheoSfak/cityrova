@@ -395,7 +395,7 @@ final class GraphService
      * @param list<int> $ids
      * @return list<array>
      */
-    private static function withStanding(int $viewerId, array $ids): array
+    public static function withStanding(int $viewerId, array $ids): array
     {
         $cards = UserCards::load($ids);
         $following = $followsYou = $visibility = [];

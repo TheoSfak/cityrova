@@ -14,6 +14,7 @@ import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPe
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
 import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
 import { viewBuddies, buddiesCard, viewInvite } from './buddies.js';
+import { viewWalkers } from './walkers.js';
 import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
@@ -209,7 +210,7 @@ const SCREENS = {
     coupons: [viewCoupons, 'record'], coupon: [viewCoupon, 'record'],
     friends: [viewFriends, 'map'], plans: [viewPlans, 'map'], plan: [viewPlan, 'map'], planner: [viewPlanner, 'map'],
     messages: [viewMessages, 'home'], thread: [viewThread, 'home'], follow: [viewFollow, 'home'], ping: [viewPing, 'home'], pingNew: [viewPingNew, 'home'], notifications: [viewNotifications, 'home'],
-    challenges: [viewChallenges, 'discover'], challenge: [viewChallenge, 'discover'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
+    walkers: [viewWalkers, 'discover'], challenges: [viewChallenges, 'discover'], challenge: [viewChallenge, 'discover'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
     link: [viewLink, 'stays'], post: [viewPost, 'stays'], compose: [viewCompose, 'stays'], user: [viewUser, 'stays'], people: [viewPeople, 'stays'],
     event: [viewEvent, 'stays'], eventEdit: [viewEventEdit, 'stays'], eventChat: [viewEventChat, 'stays'], eventPeople: [viewEventPeople, 'stays'],
     club: [viewClub, 'stays'], clubEdit: [viewClubEdit, 'stays'], clubMembers: [viewClubMembers, 'stays'],
@@ -2406,6 +2407,7 @@ async function viewDiscover() {
         <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
             <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <ul class="people people--list people--results" id="people" aria-live="polite"></ul>
+        <button type="button" class="notice notice--button" data-go="walkers">👟 ${tr('Βρες περιπατητές να περπατήσετε μαζί')} ›</button>
         <button type="button" class="notice notice--button" data-go="buddies">📨 ${tr('Κάλεσε φίλους να γίνετε Walking Buddies')} ›</button>
         <section id="suggest-box" hidden>
             <h2 class="section-title">${tr('Ίσως γνωρίζεις')}</h2>

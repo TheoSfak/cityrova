@@ -75,6 +75,7 @@ export async function viewBuddies() {
             <div class="invite-card__link"><code id="invite-url">…</code><button type="button" class="linkish" data-copy>${tr('Αντιγραφή')}</button></div>
             <p class="small" id="invite-msg" role="status"></p>
         </section>
+        <button type="button" class="notice notice--button" data-go-walkers>👟 ${tr('Βρες περιπατητές να περπατήσετε μαζί')} ›</button>
         <section id="back-box" hidden>
             <h2 class="section-title">${tr('Σε ακολουθούν: ένα πάτημα και γίνεστε buddies')}</h2>
             <ul class="people people--list people--results" id="back"></ul>
@@ -88,6 +89,7 @@ export async function viewBuddies() {
         <ul class="people people--list" id="mine"><li class="muted">${tr('Φόρτωση…')}</li></ul>
         <p style="margin-top:1.5rem"><button type="button" class="linkish small muted" data-reset>${tr('Νέο link πρόσκλησης (το παλιό σταματά να ισχύει)')}</button></p>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
+    app.querySelector('[data-go-walkers]').addEventListener('click', () => show('walkers'));
     const msg = app.querySelector('#invite-msg');
     const urlBox = app.querySelector('#invite-url');
     const say = (text, error = false) => { msg.textContent = text; msg.className = 'small ' + (error ? 'error' : 'muted'); };

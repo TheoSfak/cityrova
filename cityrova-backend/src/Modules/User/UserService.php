@@ -142,6 +142,7 @@ final class UserService
             'SELECT u.id, u.email, u.email_verified_at, u.status, u.locale, u.google_sub, u.password_hash, u.created_at,
                     p.username, p.display_name, p.bio, p.date_of_birth, p.age_visibility, p.city_id,
                     p.avatar_media_id, p.cover_media_id, p.profile_visibility, p.guide_since,
+                    p.walk_pace, p.walk_times, p.open_to_walk,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
                     s.allow_live_cheers, s.allow_messages_from, s.contribute_city_heatmap, s.show_achievements,
                     s.leaderboard_opt_in, s.leaderboard_name, s.monthly_recap, s.city_battle_nudges, s.bingo_buddies
@@ -186,6 +187,8 @@ final class UserService
                 'avatar_url' => self::readyMediaUrl($row['avatar_media_id'], 'thumb'),
                 'cover_url' => self::readyMediaUrl($row['cover_media_id'], 'full'),
                 'profile_visibility' => $row['profile_visibility'],
+                // How they like to walk, for Find walkers (all optional).
+                'walker' => \Cityrova\Modules\Social\WalkerDiscovery::walkerOf($row),
             ],
             'privacy' => [
                 'default_route_visibility' => $row['default_route_visibility'],
@@ -225,6 +228,8 @@ final class UserService
             'avatar_media_id' => 'nullable|int',
             'cover_media_id' => 'nullable|int',
         ]);
+        // Pace, times and "looking for Walking Buddies": checked apart, since times is a list.
+        $data += \Cityrova\Modules\Social\WalkerDiscovery::validateProfile($input);
         foreach (['avatar_media_id', 'cover_media_id'] as $field) {
             if (!empty($data[$field])) {
                 MediaService::requireOwned($userId, $data[$field], $field);
