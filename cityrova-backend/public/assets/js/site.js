@@ -52,6 +52,8 @@
             entry.target.classList.add('in-view');
             observer.unobserve(entry.target);
         });
-    }, { threshold: .18, rootMargin: '0px 0px -60px 0px' });
+    // Any part of a panel 60px inside the screen counts, however tall it is. A share of it (threshold) would never
+    // be reached by a panel several screens tall on a phone, which then stayed invisible: a huge empty gap.
+    }, { threshold: 0, rootMargin: '0px 0px -60px 0px' });
     panels.forEach(function (panel) { observer.observe(panel); });
 })();
