@@ -163,14 +163,11 @@ final class ExploreController
     /** /sitemap.xml: the public pages worth indexing. */
     public function sitemap(Request $request): Response
     {
-        // Each URL with the day it last changed (lastmod): a page's own view files for the static pages,
-        // the routes' and heatmaps' own dates for the explorer, so the date only moves when the page does.
+        // lastmod only where the date is real: the routes' and heatmaps' own dates. The static pages get
+        // none, because a deploy rewrites every file and their file dates would all be the deploy day.
         $urls = [];
-        foreach (['/' => ['site/el/home', 'site/en/home'], '/how-it-works' => 'how-it-works', '/organisers' => 'organisers',
-            '/partners' => 'partners', '/help' => 'help', '/about' => 'about', '/safety' => 'safety',
-            '/privacy' => 'privacy', '/terms' => 'terms'] as $path => $views) {
-            $views = is_array($views) ? $views : ['pages/el/' . $views, 'pages/en/' . $views];
-            $urls[absolute_url($path)] = self::viewsChanged($views);
+        foreach (['/', '/how-it-works', '/organisers', '/partners', '/help', '/about', '/safety', '/privacy', '/terms'] as $path) {
+            $urls[absolute_url($path)] = null;
         }
         $routeChanged = [];
         foreach (Database::fetchAll(
@@ -217,15 +214,5 @@ final class ExploreController
         }
         $xml .= "</urlset>\n";
         return Response::text($xml, 200, 'application/xml')->withHeader('Cache-Control', 'public, max-age=3600');
-    }
-
-    /** The day the newest of these view files (paths under Views, without .php) was changed, or null. */
-    private static function viewsChanged(array $views): ?string
-    {
-        $newest = 0;
-        foreach ($views as $v) {
-            $newest = max($newest, (int) @filemtime(dirname(__DIR__) . '/Views/' . $v . '.php'));
-        }
-        return $newest > 0 ? gmdate('Y-m-d', $newest) : null;
     }
 }
