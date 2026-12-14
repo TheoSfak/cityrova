@@ -20,6 +20,7 @@ final class HomeController
         return Response::html(View::render('site/' . Lang::locale() . '/home', [
             'title' => '',
             'canonical' => absolute_url('/'),
+            'googleSiteVerification' => 'VntEw-cohZWVjRtNj6whJaC07ngM9Kjr2p5J0h1pvQM',
             'playUrl' => $playUrl,
             'qrSvg' => QrCode::svg($playUrl, '#14324A', 2, __('site.qr_title')),
             'showAppBanner' => $request->isAndroid(),

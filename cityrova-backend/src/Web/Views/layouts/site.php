@@ -21,6 +21,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
     <title><?= e($pageTitle) ?></title>
     <meta name="description" content="<?= e($pageDescription) ?>">
     <meta name="theme-color" content="#14324A">
+    <?php if (!empty($googleSiteVerification)): ?><meta name="google-site-verification" content="<?= e($googleSiteVerification) ?>"><?php endif; ?>
     <?php if ($canonical): ?><link rel="canonical" href="<?= e(with_lang($canonical, $locale)) ?>">
     <link rel="alternate" hreflang="el" href="<?= e(with_lang($canonical, 'el')) ?>">
     <link rel="alternate" hreflang="en" href="<?= e(with_lang($canonical, 'en')) ?>">
