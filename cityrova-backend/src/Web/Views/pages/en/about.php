@@ -47,7 +47,7 @@ $support = config('app.support_email');
     </div>
 </section>
 
-<section class="panel panel--mint" aria-labelledby="contact-title">
+<section class="panel panel--mint" id="contact" aria-labelledby="contact-title">
     <div class="panel__inner">
         <div class="mail-card">
             <p class="sticker sticker--pink mail-card__sticker" aria-hidden="true">👋 Say hi</p>

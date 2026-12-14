@@ -129,6 +129,18 @@ T::test('public City Explorer, sitemap and the curated /r/ page', function () us
     check_same(200, $sitemap['status']);
     check(str_starts_with($sitemap['headers']['content-type'] ?? '', 'application/xml'), 'XML');
     check(str_contains($sitemap['body'], '/explore/heraklion</loc>') && str_contains($sitemap['body'], '/r/' . $x['slug'] . '</loc>'), 'city and route listed');
+    check((bool) preg_match('#/r/' . preg_quote($x['slug'], '#') . '</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod>#', $sitemap['body']), 'route has its lastmod');
+    check((bool) preg_match('#/explore/heraklion</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod>#', $sitemap['body']), 'city has its lastmod');
+    // For AI agents: the home page's JSON-LD and Link header, llms.txt and the /contact link
+    $home = http('GET', "$base/");
+    check(str_contains($home['headers']['link'] ?? '', '/llms.txt>; rel="describedby"'), 'Link header to llms.txt');
+    check((bool) preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $home['body'], $ld), 'JSON-LD on the home page');
+    $types = array_column(json_decode($ld[1], true)['@graph'] ?? [], '@type');
+    check($types === ['Organization', 'WebSite', 'MobileApplication'], 'Organization, WebSite and MobileApplication');
+    check(str_contains($home['body'], '/contact"'), 'contact linked from the home page');
+    $llms = http('GET', "$base/llms.txt");
+    check_same(200, $llms['status']);
+    check(str_starts_with($llms['body'], "# CITYROVA\n") && str_contains($llms['body'], '/explore)'), 'llms.txt');
 
     $r = http('GET', "$base/r/{$x['slug']}", null, ['Accept' => 'text/html']);
     check_same(200, $r['status']);

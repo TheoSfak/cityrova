@@ -92,6 +92,7 @@ return [
     'site.nav_help' => 'Βοήθεια',
     'site.nav_about' => 'Σχετικά',
     'site.nav_contact' => 'Επικοινωνία',
+    'site.nav_contact' => 'Επικοινωνία',
     'site.menu' => 'Μενού',
     'site.lang_switch' => 'Read in English',
     'site.footer_app' => 'Η εφαρμογή',

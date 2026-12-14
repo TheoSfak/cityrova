@@ -87,6 +87,7 @@ return [
     'site.nav_help' => 'Help',
     'site.nav_about' => 'About',
     'site.nav_contact' => 'Contact',
+    'site.nav_contact' => 'Contact',
     'site.menu' => 'Menu',
     'site.lang_switch' => 'Διάβασε στα ελληνικά',
     'site.footer_app' => 'The app',

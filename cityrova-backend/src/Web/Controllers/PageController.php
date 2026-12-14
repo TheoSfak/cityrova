@@ -93,10 +93,57 @@ final class PageController
         return $this->info('about', __('site.nav_about'), __('site.desc_about'));
     }
 
+    /** /contact: the contact card on the About page (one place for the addresses). */
+    public function contact(Request $request): Response
+    {
+        $lang = ($request->query['lang'] ?? '') === 'en' ? '?lang=en' : '';
+        return Response::redirect(url('/about') . $lang . '#contact', 301);
+    }
+
+    /** /llms.txt (llmstxt.org): a short Markdown summary of the site for AI agents, with its key pages. */
+    public function llms(Request $request): Response
+    {
+        $page = static fn (string $path, string $name, string $what): string => '- [' . $name . '](' . absolute_url($path) . '): ' . $what;
+        $lines = [
+            '# CITYROVA',
+            '',
+            '> CITYROVA is a social walking app for Android: invite friends for a walk, find group walks and Walking Clubs in your city, record walks and keep the moments. It covers more than 1,100 cities in the EU, the EEA, Switzerland and the United Kingdom, in Greek and English. Free to download.',
+            '',
+            'The site is in Greek by default; add `?lang=en` to any page for English. Profiles are private by default and nobody\'s live location is shown. Contact: ' . config('app.support_email') . '.',
+            '',
+            '## Key pages',
+            '',
+            $page('/', 'Home', 'what CITYROVA is and the download link'),
+            $page('/how-it-works', 'How it works', 'walks with buddies, recording walks, moments, group walks'),
+            $page('/explore', 'Cities', 'the public City Explorer: curated walking routes and walking heatmaps per city'),
+            $page('/explore/ranking', 'City ranking', 'which cities walk the most'),
+            $page('/organisers', 'For organisers', 'organising group walks and Walking Clubs'),
+            $page('/partners', 'For businesses', 'shops giving coupons to walkers through treasure chests'),
+            $page('/safety', 'Safety Center', 'privacy zones, blocking and reporting, meeting new people'),
+            $page('/help', 'Help', 'frequently asked questions'),
+            $page('/about', 'About and contact', 'who runs CITYROVA and how to reach us'),
+            '',
+            '## App',
+            '',
+            '- [CITYROVA on Google Play](' . PlayStore::url() . '): the Android app',
+            '',
+            '## Legal',
+            '',
+            $page('/privacy', 'Privacy Policy', 'what data is kept and why'),
+            $page('/terms', 'Terms of Use', 'the rules for using CITYROVA'),
+            '',
+            '## Optional',
+            '',
+            '- [Sitemap](' . absolute_url('/sitemap.xml') . '): every public page, including each city and curated route',
+        ];
+        return Response::text(implode("\n", $lines) . "\n")->withHeader('Cache-Control', 'public, max-age=86400');
+    }
+
     public function robots(Request $request): Response
     {
         $lines = config('app.env') === 'production'
-            ? ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /m/', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
+            // Content-Signal (contentsignals.org): search engines and AI answers may use the pages, AI training may not.
+            ? ['User-agent: *', 'Content-Signal: search=yes, ai-input=yes, ai-train=no', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /account-deletion/confirm', 'Disallow: /reset-password', 'Disallow: /m/', 'Disallow: /verify-email', 'Sitemap: ' . absolute_url('/sitemap.xml')]
             : ['User-agent: *', 'Disallow: /'];
         return Response::text(implode("\n", $lines) . "\n");
     }

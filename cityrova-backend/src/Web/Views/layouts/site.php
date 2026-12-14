@@ -37,6 +37,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
     <meta property="og:image:alt" content="<?= e($pageTitle) ?>">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
+    <?php if (!empty($jsonLd)): ?><script type="application/ld+json"><?= \Cityrova\Support\StructuredData::encode($jsonLd) ?></script><?php endif; ?>
     <?php foreach ($styles ?? [] as $style): ?><link rel="stylesheet" href="<?= e(asset($style)) ?>"><?php endforeach; ?>
     <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
     <script src="<?= e(asset('js/site.js')) ?>" defer></script>
@@ -111,6 +112,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
                 <h2 class="site-footer__tag site-footer__tag--blush">💗 CITYROVA</h2>
                 <ul>
                     <li><a href="<?= e(url('/about')) ?>"><?= e(__('site.nav_about')) ?></a></li>
+                    <li><a href="<?= e(url('/contact')) ?>"><?= e(__('site.nav_contact')) ?></a></li>
                     <li><a href="<?= e(url('/privacy')) ?>"><?= e(__('site.nav_privacy')) ?></a></li>
                     <li><a href="<?= e(url('/terms')) ?>"><?= e(__('site.nav_terms')) ?></a></li>
                     <?php if ($gaId): ?><li><button type="button" class="site-footer__link" data-consent-open><?= e(__('site.consent_settings')) ?></button></li><?php endif; ?>

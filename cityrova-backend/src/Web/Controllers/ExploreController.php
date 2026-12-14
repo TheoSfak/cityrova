@@ -163,22 +163,69 @@ final class ExploreController
     /** /sitemap.xml: the public pages worth indexing. */
     public function sitemap(Request $request): Response
     {
-        $urls = array_map('absolute_url', ['/', '/how-it-works', '/organisers', '/partners', '/explore', '/explore/ranking', '/help', '/about', '/safety', '/privacy', '/terms']);
-        foreach (CityService::countries() as $country) {
-            $urls[] = absolute_url('/explore/country/' . strtolower($country['code']));
+        // Each URL with the day it last changed (lastmod): a page's own view files for the static pages,
+        // the routes' and heatmaps' own dates for the explorer, so the date only moves when the page does.
+        $urls = [];
+        foreach (['/' => ['site/el/home', 'site/en/home'], '/how-it-works' => 'how-it-works', '/organisers' => 'organisers',
+            '/partners' => 'partners', '/help' => 'help', '/about' => 'about', '/safety' => 'safety',
+            '/privacy' => 'privacy', '/terms' => 'terms'] as $path => $views) {
+            $views = is_array($views) ? $views : ['pages/el/' . $views, 'pages/en/' . $views];
+            $urls[absolute_url($path)] = self::viewsChanged($views);
         }
+        $routeChanged = [];
+        foreach (Database::fetchAll(
+            "SELECT c.route_id, GREATEST(c.updated_at, r.updated_at) AS changed
+             FROM curated_routes c JOIN walking_routes r ON r.id = c.route_id WHERE c.status = 'published'"
+        ) as $row) {
+            $routeChanged[(int) $row['route_id']] = (string) $row['changed'];
+        }
+        $heatChanged = [];
+        foreach (Database::fetchAll(
+            'SELECT city_id, MAX(computed_at) AS changed FROM city_heatmap_aggregates WHERE is_publishable = 1 GROUP BY city_id'
+        ) as $row) {
+            $heatChanged[(int) $row['city_id']] = (string) $row['changed'];
+        }
+        $explore = null;
+        $countries = [];
+        $cityUrls = [];
         // Only cities with something on their page: an empty city page is not worth indexing.
         foreach (self::featured(null) as $c) {
-            $urls[] = absolute_url('/explore/' . $c['slug']);
+            $cityDate = $heatChanged[(int) $c['id']] ?? null;
+            $routeUrls = [];
             foreach (CuratedRouteService::forCity((int) $c['id']) as $r) {
-                $urls[] = $r['web_url'];
+                $d = $routeChanged[(int) $r['id']] ?? null;
+                $routeUrls[$r['web_url']] = $d;
+                $cityDate = max($cityDate, $d);
             }
+            $cityUrls[absolute_url('/explore/' . $c['slug'])] = $cityDate;
+            $cityUrls += $routeUrls;
+            $cc = strtolower((string) $c['country_code']);
+            $countries[$cc] = max($countries[$cc] ?? null, $cityDate);
+            $explore = max($explore, $cityDate);
         }
+        $urls[absolute_url('/explore')] = $explore;
+        $urls[absolute_url('/explore/ranking')] = $explore;
+        foreach (CityService::countries() as $country) {
+            $cc = strtolower($country['code']);
+            $urls[absolute_url('/explore/country/' . $cc)] = $countries[$cc] ?? null;
+        }
+        $urls += $cityUrls;
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach (array_unique($urls) as $u) {
-            $xml .= '  <url><loc>' . htmlspecialchars($u, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</loc></url>\n";
+        foreach ($urls as $u => $changed) {
+            $xml .= '  <url><loc>' . htmlspecialchars($u, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc>'
+                . ($changed ? '<lastmod>' . substr((string) $changed, 0, 10) . '</lastmod>' : '') . "</url>\n";
         }
         $xml .= "</urlset>\n";
         return Response::text($xml, 200, 'application/xml')->withHeader('Cache-Control', 'public, max-age=3600');
+    }
+
+    /** The day the newest of these view files (paths under Views, without .php) was changed, or null. */
+    private static function viewsChanged(array $views): ?string
+    {
+        $newest = 0;
+        foreach ($views as $v) {
+            $newest = max($newest, (int) @filemtime(dirname(__DIR__) . '/Views/' . $v . '.php'));
+        }
+        return $newest > 0 ? gmdate('Y-m-d', $newest) : null;
     }
 }

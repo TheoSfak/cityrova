@@ -354,6 +354,8 @@ return static function (Router $r): void {
     $r->get('/partners', [PageController::class, 'partners']);
     $r->get('/help', [PageController::class, 'help']);
     $r->get('/about', [PageController::class, 'about']);
+    $r->get('/contact', [PageController::class, 'contact']);
+    $r->get('/llms.txt', [PageController::class, 'llms']);
     $r->get('/robots.txt', [PageController::class, 'robots']);
     $r->get('/.well-known/assetlinks.json', [WellKnownController::class, 'assetLinks']);
     $r->get('/.well-known/apple-app-site-association', [WellKnownController::class, 'appleAppSiteAssociation']);

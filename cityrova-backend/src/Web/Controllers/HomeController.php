@@ -10,6 +10,7 @@ use Cityrova\Core\Lang;
 use Cityrova\Core\View;
 use Cityrova\Support\PlayStore;
 use Cityrova\Support\QrCode;
+use Cityrova\Support\StructuredData;
 
 final class HomeController
 {
@@ -25,7 +26,11 @@ final class HomeController
             'bodyClass' => 'home fun',
             'styles' => ['css/playful.css', 'css/home.css', 'css/home-motion.css'],
             'scripts' => ['js/home-motion.js'],
-        ]));
+            'jsonLd' => StructuredData::home(),
+        ]))
+            // RFC 8288: point agents at the plain-text summary of the site and at the sitemap.
+            ->withHeader('Link', '<' . absolute_url('/llms.txt') . '>; rel="describedby"; type="text/markdown", <'
+                . absolute_url('/sitemap.xml') . '>; rel="sitemap"; type="application/xml"');
     }
 
     /** Standalone QR image of the Play Store link (for print/social). */
