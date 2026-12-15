@@ -34,6 +34,11 @@ final class EventController
         return Response::ok(EventService::update($r->userId(), $this->id($r), $r->body));
     }
 
+    public function repeat(Request $r): Response
+    {
+        return Response::ok(EventService::repeat($r->userId(), $this->id($r), $r->body), 201);
+    }
+
     public function cancel(Request $r): Response
     {
         EventService::cancel($r->userId(), $this->id($r));
@@ -44,7 +49,7 @@ final class EventController
     public function join(Request $r): Response
     {
         $event = EventService::join($r->userId(), $this->id($r), $r->body);
-        return Response::ok($event, ($event['my_participation']['status'] ?? null) === 'pending' ? 202 : 200);
+        return Response::ok($event, in_array($event['my_participation']['status'] ?? null, ['pending', 'waitlist'], true) ? 202 : 200);
     }
 
     public function leave(Request $r): Response

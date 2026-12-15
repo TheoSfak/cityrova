@@ -2,6 +2,8 @@
 /** @var array $mail MailSettings::current() without the password */
 /** @var array $routing RoutingService::status() */
 /** @var ?string $gaId Analytics::id() */
+/** @var array $ops */
+/** @var array $diagnostics */
 /** @var array $admin */
 /** @var array $old */
 /** @var array $errors */
@@ -11,6 +13,11 @@ $v = static fn (string $k, mixed $d) => array_key_exists($k, $old) ? $old[$k] : 
 $err = static fn (string $k): string => isset($errors[$k]) ? '<span class="error">' . e($errors[$k]) . '</span>' : '';
 $enabled = $old ? !empty($old['smtp_enabled']) : $mail['driver'] === 'smtp';
 $encryptions = ['ssl' => 'SSL (θύρα 465)', 'tls' => 'STARTTLS (θύρα 587)', 'none' => 'Καμία (μόνο για δοκιμές)'];
+$fmtBytes = static function (int $b): string {
+    if ($b < 1024) return $b . ' B';
+    if ($b < 1048576) return number_format($b / 1024, 1, ',', '.') . ' KB';
+    return number_format($b / 1048576, 2, ',', '.') . ' MB';
+};
 ?>
 <header class="page-head">
     <div>
@@ -20,6 +27,88 @@ $encryptions = ['ssl' => 'SSL (θύρα 465)', 'tls' => 'STARTTLS (θύρα 587)
 </header>
 <?php if ($flash): ?><p class="alert" role="status"><?= e($flash) ?></p><?php endif; ?>
 <?php if ($testError): ?><p class="alert alert--error" role="alert">Το δοκιμαστικό email δεν στάλθηκε: <?= e($testError) ?></p><?php endif; ?>
+
+<section class="card" id="ops">
+    <h2>Λειτουργικός έλεγχος &amp; Ανακοίνωση εφαρμογής</h2>
+    <p class="muted">Άμεσοι διακόπτες λειτουργίας πλατφόρμας και προαιρετικό banner ανακοίνωσης στη ροή της εφαρμογής.</p>
+    <form method="post" action="<?= e(url('/admin/settings/ops')) ?>" class="stack">
+        <?= \Cityrova\Core\Csrf::field() ?>
+        <label class="check">
+            <input type="checkbox" name="registration_enabled" value="1"<?= !empty($ops['registration_enabled']) ? ' checked' : '' ?>>
+            Επιτρέπονται νέες εγγραφές (email/password)
+        </label>
+        <label>Εσωτερική σημείωση ομάδας (team runbook / κατάσταση)
+            <textarea name="team_note" rows="2" maxlength="1000" placeholder="π.χ. Προγραμματισμένη συντήρηση Κυριακή 03:00"><?= e((string) ($ops['team_note'] ?? '')) ?></textarea>
+        </label>
+        <h3>Banner ανακοίνωσης στην εφαρμογή</h3>
+        <label class="check">
+            <input type="checkbox" name="announcement_enabled" value="1"<?= !empty($ops['announcement_enabled']) ? ' checked' : '' ?>>
+            Εμφάνιση banner ανακοίνωσης στη ροή των χρηστών
+        </label>
+        <div class="form-grid form-grid--2">
+            <label>Τίτλος ανακοίνωσης
+                <input type="text" name="announcement_title" value="<?= e((string) ($ops['announcement_title'] ?? '')) ?>" maxlength="120" placeholder="π.χ. Νέα πρόκληση Σαββατοκύριακου!">
+            </label>
+            <label>Ύφος (tone)
+                <select name="announcement_tone">
+                    <option value="info"<?= ($ops['announcement_tone'] ?? 'info') === 'info' ? ' selected' : '' ?>>Πληροφορία (teal)</option>
+                    <option value="promo"<?= ($ops['announcement_tone'] ?? '') === 'promo' ? ' selected' : '' ?>>Πρόσκληση / Event (lemon)</option>
+                    <option value="warn"<?= ($ops['announcement_tone'] ?? '') === 'warn' ? ' selected' : '' ?>>Ειδοποίηση / Συντήρηση (warn)</option>
+                </select>
+            </label>
+        </div>
+        <label>Κείμενο ανακοίνωσης
+            <textarea name="announcement_body" rows="2" maxlength="500" placeholder="Σύντομο μήνυμα που κλείνει από τον χρήστη."><?= e((string) ($ops['announcement_body'] ?? '')) ?></textarea>
+        </label>
+        <div class="actions"><button class="btn" type="submit">Αποθήκευση ελέγχων</button></div>
+    </form>
+</section>
+
+<section class="card" id="diagnostics">
+    <h2>Υγεία συστήματος &amp; Διαγνωστικά</h2>
+    <div class="columns">
+        <div>
+            <dl class="facts">
+                <dt>Περιβάλλον</dt><dd><code><?= e($diagnostics['app_env']) ?></code> · <?= e($diagnostics['app_url']) ?></dd>
+                <dt>PHP / MariaDB</dt><dd><?= e($diagnostics['php_version']) ?> · <?= e($diagnostics['db_version']) ?></dd>
+                <dt>Push driver</dt><dd><code><?= e($diagnostics['push_driver']) ?></code></dd>
+                <dt>Google Sign-In</dt><dd><?= (int) $diagnostics['google_clients'] ?> client ID(s)</dd>
+                <dt>Rate limits</dt>
+                <dd>
+                    <?= (int) $diagnostics['rate_limits'] ?> ενεργές εγγραφές
+                    <?php if (($diagnostics['rate_limits'] ?? 0) > 0): ?>
+                        <form method="post" action="<?= e(url('/admin/settings/rate-limits/clear')) ?>" class="inline" data-confirm="Καθαρισμός όλων των rate limits;">
+                            <?= \Cityrova\Core\Csrf::field() ?>
+                            <button class="btn btn--small btn--quiet" type="submit">Καθαρισμός</button>
+                        </form>
+                    <?php endif; ?>
+                </dd>
+            </dl>
+        </div>
+        <div>
+            <h3>Χρήση αποθηκευτικού χώρου</h3>
+            <table class="table">
+                <thead><tr><th>Φάκελος</th><th class="num">Αρχεία</th><th class="num">Μέγεθος</th></tr></thead>
+                <tbody>
+                <?php foreach ($diagnostics['storage'] as $dir => $st): ?>
+                    <tr><td><code>storage/<?= e($dir) ?></code></td><td class="num"><?= (int) $st['files'] ?></td><td class="num"><?= e($fmtBytes((int) $st['bytes'])) ?></td></tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php if ($diagnostics['system_state']): ?>
+        <h3>Κατάσταση προγραμματισμένων εργασιών (<code>system_state</code>)</h3>
+        <table class="table">
+            <thead><tr><th>Κλειδί</th><th>Τιμή</th><th>Ενημερώθηκε (UTC)</th></tr></thead>
+            <tbody>
+            <?php foreach ($diagnostics['system_state'] as $st): ?>
+                <tr><td><code><?= e($st['state_key']) ?></code></td><td class="small"><?= e($st['state_value']) ?></td><td class="small"><?= e($st['updated_at']) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+</section>
 
 <section class="card">
     <h2>Email (SMTP)</h2>
@@ -37,28 +126,30 @@ $encryptions = ['ssl' => 'SSL (θύρα 465)', 'tls' => 'STARTTLS (θύρα 587)
     <form method="post" action="<?= e(url('/admin/settings/mail')) ?>" class="stack" autocomplete="off">
         <?= \Cityrova\Core\Csrf::field() ?>
         <label class="check"><input type="checkbox" name="smtp_enabled" value="1"<?= $enabled ? ' checked' : '' ?>> Αποστολή email μέσω SMTP</label>
-        <label>Κύριο email αποστολής (From) <span class="muted">το βλέπουν οι παραλήπτες ως αποστολέα, π.χ. no-reply@cityrova.gr</span>
-            <input type="email" name="from_address" value="<?= e((string) $v('from_address', $mail['from_address'])) ?>" maxlength="255" required><?= $err('from_address') ?>
-        </label>
-        <label>Όνομα αποστολέα
-            <input type="text" name="from_name" value="<?= e((string) $v('from_name', $mail['from_name'])) ?>" maxlength="100" required><?= $err('from_name') ?>
-        </label>
-        <label>Διακομιστής SMTP <span class="muted">Hostinger: smtp.hostinger.com</span>
-            <input type="text" name="host" value="<?= e((string) $v('host', $mail['host'])) ?>" maxlength="255" placeholder="smtp.hostinger.com" spellcheck="false"><?= $err('host') ?>
-        </label>
-        <label>Κρυπτογράφηση
-            <select name="encryption">
-                <?php foreach ($encryptions as $key => $label): ?>
-                    <option value="<?= $key ?>"<?= $v('encryption', $mail['encryption']) === $key ? ' selected' : '' ?>><?= e($label) ?></option>
-                <?php endforeach; ?>
-            </select><?= $err('encryption') ?>
-        </label>
-        <label>Θύρα <span class="muted">Hostinger: 465 με SSL</span>
-            <input type="number" name="port" min="1" max="65535" value="<?= e((string) $v('port', $mail['port'])) ?>" required><?= $err('port') ?>
-        </label>
-        <label>Όνομα χρήστη SMTP <span class="muted">συνήθως ολόκληρη η διεύθυνση του mailbox</span>
-            <input type="text" name="username" value="<?= e((string) $v('username', $mail['username'])) ?>" maxlength="255" autocomplete="off" spellcheck="false"><?= $err('username') ?>
-        </label>
+        <div class="form-grid form-grid--2">
+            <label>Κύριο email αποστολής (From) <span class="muted">π.χ. no-reply@cityrova.gr</span>
+                <input type="email" name="from_address" value="<?= e((string) $v('from_address', $mail['from_address'])) ?>" maxlength="255" required><?= $err('from_address') ?>
+            </label>
+            <label>Όνομα αποστολέα
+                <input type="text" name="from_name" value="<?= e((string) $v('from_name', $mail['from_name'])) ?>" maxlength="100" required><?= $err('from_name') ?>
+            </label>
+            <label>Διακομιστής SMTP <span class="muted">Hostinger: smtp.hostinger.com</span>
+                <input type="text" name="host" value="<?= e((string) $v('host', $mail['host'])) ?>" maxlength="255" placeholder="smtp.hostinger.com" spellcheck="false"><?= $err('host') ?>
+            </label>
+            <label>Κρυπτογράφηση
+                <select name="encryption">
+                    <?php foreach ($encryptions as $key => $label): ?>
+                        <option value="<?= $key ?>"<?= $v('encryption', $mail['encryption']) === $key ? ' selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                </select><?= $err('encryption') ?>
+            </label>
+            <label>Θύρα <span class="muted">Hostinger: 465 με SSL</span>
+                <input type="number" name="port" min="1" max="65535" value="<?= e((string) $v('port', $mail['port'])) ?>" required><?= $err('port') ?>
+            </label>
+            <label>Όνομα χρήστη SMTP <span class="muted">συνήθως ολόκληρη η διεύθυνση του mailbox</span>
+                <input type="text" name="username" value="<?= e((string) $v('username', $mail['username'])) ?>" maxlength="255" autocomplete="off" spellcheck="false"><?= $err('username') ?>
+            </label>
+        </div>
         <label>Κωδικός SMTP
             <span class="muted"><?= $mail['has_password'] ? 'Υπάρχει αποθηκευμένος κωδικός· αφήστε το κενό για να τον κρατήσετε.' : 'Δεν υπάρχει αποθηκευμένος κωδικός.' ?> Αποθηκεύεται κρυπτογραφημένος και δεν εμφανίζεται ξανά.</span>
             <input type="password" name="password" value="" maxlength="255" autocomplete="new-password"><?= $err('password') ?>

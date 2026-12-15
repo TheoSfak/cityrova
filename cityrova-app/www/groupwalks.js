@@ -33,6 +33,7 @@ function myState(e) {
     if (p?.role === 'organizer') return tr('Την οργανώνεις');
     if (p?.status === 'going') return tr('Είσαι μέσα');
     if (p?.status === 'pending') return tr('Περιμένει έγκριση');
+    if (p?.status === 'waitlist') return tr('Στη λίστα αναμονής');
     if (p?.status === 'invited') return tr('Σε προσκάλεσαν');
     return null;
 }
@@ -263,6 +264,7 @@ export async function viewEvent(id, view = 'event', web = null) {
     const state = e.status === 'cancelled' ? tr('Η βόλτα ακυρώθηκε.')
         : organizer ? null
         : me?.status === 'going' ? (e.phase === 'ended' ? null : tr('Είσαι μέσα.')) : me?.status === 'pending' ? tr('Το αίτημά σου περιμένει την έγκριση του/της οργανωτή.')
+        : me?.status === 'waitlist' ? tr('Είσαι στη λίστα αναμονής. Θα ειδοποιηθείς αν ανοίξει θέση.')
         : me?.status === 'invited' ? tr('Σε προσκάλεσαν σε αυτή τη βόλτα.') : null;
     const phase = e.status === 'cancelled' ? null : e.phase === 'live' ? tr('Η βόλτα γίνεται τώρα.') : e.phase === 'ended' ? tr('Η βόλτα έχει γίνει.') : null;
     const spots = e.max_participants ? tr('από {max} θέσεις', { max: e.max_participants }) : e.participant_count === 1 ? tr('συμμετέχει') : tr('συμμετέχουν');
@@ -271,7 +273,7 @@ export async function viewEvent(id, view = 'event', web = null) {
     const album = e.can?.album && (e.phase === 'live' || e.phase === 'ended');
     // Only a public walk that is still to come has a page anyone can open.
     const shareable = web && e.visibility === 'public' && e.status !== 'cancelled' && e.phase === 'upcoming';
-    const leaveText = me?.status === 'pending' ? tr('Ακύρωση αιτήματος') : me?.status === 'invited' ? tr('Δεν θα έρθω') : tr('Αποχώρηση');
+    const leaveText = me?.status === 'pending' ? tr('Ακύρωση αιτήματος') : me?.status === 'waitlist' ? tr('Αποχώρηση από αναμονή') : me?.status === 'invited' ? tr('Δεν θα έρθω') : tr('Αποχώρηση');
     app.innerHTML = `${backButton}
         <h1>${esc(e.title)}</h1>
         <p class="muted small" style="margin-top:0.3rem">${esc(when(e.starts_at))}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
@@ -290,12 +292,12 @@ export async function viewEvent(id, view = 'event', web = null) {
         ${e.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(e.description)}</p>` : ''}
         ${state ? `<p class="notice" style="margin-top:1rem">${state}</p>` : ''}
         ${phase ? `<p class="notice" style="margin-top:1rem">${phase}</p>` : ''}
-        ${e.is_full && !going && !organizer && e.phase === 'upcoming' ? `<p class="notice" style="margin-top:1rem">${tr('Η βόλτα γέμισε.')}</p>` : ''}
+        ${e.is_full && !going && !organizer && me?.status !== 'waitlist' && e.phase === 'upcoming' ? `<p class="notice" style="margin-top:1rem">${e.can?.waitlist ? tr('Η βόλτα γέμισε — μπες στη λίστα αναμονής αν ανοίξει θέση.') : tr('Η βόλτα γέμισε.')}</p>` : ''}
         <div id="requests"></div>
         <p class="error" id="err" role="alert"></p>
-        ${e.can?.join ? `<form id="join" style="margin-top:1rem">
+        ${(e.can?.join || e.can?.waitlist) ? `<form id="join" data-waitlist="${e.can?.waitlist ? '1' : '0'}" style="margin-top:1rem">
             ${e.safety_notice ? `<p class="muted small">${esc(e.safety_notice)}</p><label class="check" style="margin-top:0.5rem"><input type="checkbox" name="ack" required> ${tr('Το κατάλαβα')}</label>` : ''}
-            <button class="button button--route" type="submit">${me?.status === 'invited' ? tr('Θα έρθω') : e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
+            <button class="button button--route" type="submit">${e.can?.waitlist ? tr('Μπες στη λίστα αναμονής') : me?.status === 'invited' ? tr('Θα έρθω') : e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
         </form>` : ''}
         <div class="row">
             ${e.can?.chat ? `<button class="button" data-chat>💬 ${tr('Συζήτηση')}${e.chat?.unread_count ? ` (${e.chat.unread_count})` : ''}</button>` : ''}
@@ -305,6 +307,7 @@ export async function viewEvent(id, view = 'event', web = null) {
         ${me?.thanked_organizer ? `<p class="muted small">${tr('Ευχαρίστησες τον/την οργανωτή.')}</p>` : ''}
         ${organizer ? `<div class="row">
             ${e.can?.edit ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία βόλτας')}</button>` : ''}
+            ${e.can?.repeat ? `<button class="button button--quiet" data-repeat>🔁 ${tr('Επανάληψη την επόμενη εβδομάδα')}</button>` : ''}
             ${e.can?.cancel ? `<button class="button button--danger" data-cancel>${tr('Ακύρωση βόλτας')}</button>` : ''}
         </div>` : ''}
         ${album ? `<h2 class="section-title">${tr('Άλμπουμ της βόλτας')}</h2><div id="album"><p class="muted">${tr('Φόρτωση…')}</p></div>` : ''}
@@ -342,9 +345,22 @@ export async function viewEvent(id, view = 'event', web = null) {
     app.querySelector('[data-chat]')?.addEventListener('click', () => show('eventChat', e.id));
     app.querySelector('[data-people]')?.addEventListener('click', () => show('eventPeople', e.id));
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('eventEdit', { id: e.id }));
+    app.querySelector('[data-repeat]')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        err.textContent = '';
+        try {
+            const r = await api('/walk-events/' + e.id + '/repeat', { method: 'POST', body: {} });
+            show('event', r.data.id);
+        } catch (x) {
+            err.textContent = firstError(x);
+            btn.disabled = false;
+        }
+    });
     act('[data-thank]', () => api('/walk-events/' + e.id + '/thanks', { method: 'POST' }));
     act('[data-leave]', async () => {
         const ask = me?.status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;')
+            : me?.status === 'waitlist' ? tr('Να γίνει δεκτή η αποχώρηση από τη λίστα αναμονής;')
             : me?.status === 'invited' ? tr('Να απορριφθεί η πρόσκληση;') : tr('Να αποχωρήσεις από τη βόλτα;');
         if (!confirm(ask)) return false;
         await api('/walk-events/' + e.id + '/participation', { method: 'DELETE' });
@@ -359,7 +375,9 @@ export async function viewEvent(id, view = 'event', web = null) {
         btn.disabled = true;
         err.textContent = '';
         try {
-            await api('/walk-events/' + e.id + '/join-requests', { method: 'POST', body: { safety_ack: !!ev.target.ack?.checked } });
+            const body = { safety_ack: !!ev.target.ack?.checked };
+            if (ev.target.dataset.waitlist === '1') body.waitlist = true;
+            await api('/walk-events/' + e.id + '/join-requests', { method: 'POST', body });
             redraw();
         } catch (x) {
             err.textContent = firstError(x);
@@ -480,6 +498,7 @@ export async function viewEventPeople(id) {
         <p class="error" id="err" role="alert"></p>
         ${manage ? `<div class="row"><button class="button button--route" data-invite>＋ ${tr('Πρόσκληση')}</button></div><div id="picker"></div>` : ''}
         ${manage ? `<h2 class="section-title">${tr('Αιτήματα')}</h2><div id="pending"></div>
+            <h2 class="section-title">${tr('Λίστα αναμονής')}</h2><div id="waitlist"></div>
             <h2 class="section-title">${tr('Προσκεκλημένοι')}</h2><div id="invited"></div>` : ''}
         <h2 class="section-title">${tr('Έρχονται')}</h2><div id="going"></div>`;
     back();
@@ -525,6 +544,7 @@ export async function viewEventPeople(id) {
             <button type="button" class="button" data-do="approve:${p.user.id}">${tr('Έγκριση')}</button>
             <button type="button" class="button button--quiet" data-do="decline:${p.user.id}">${tr('Απόρριψη')}</button></span>`);
         load('invited', app.querySelector('#invited'), tr('Δεν έχεις προσκαλέσει κανέναν.'), remove);
+        load('waitlist', app.querySelector('#waitlist'), tr('Κανείς σε αναμονή.'), remove);
     }
     load('going', app.querySelector('#going'), tr('Κανείς ακόμη.'), manage ? remove : () => '');
     app.querySelector('[data-invite]')?.addEventListener('click', (ev) => {

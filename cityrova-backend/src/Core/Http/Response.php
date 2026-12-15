@@ -59,6 +59,33 @@ class Response
         return new self($text, $status, ['Content-Type' => $type . '; charset=utf-8']);
     }
 
+    /** RFC 4180 CSV download with formula-injection protection and UTF-8 BOM. */
+    public static function csv(string $filename, array $columns, iterable $rows): self
+    {
+        $safeCell = static function (mixed $value): string {
+            $s = $value === null ? '' : (string) $value;
+            if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+                return "'" . $s;
+            }
+            return $s;
+        };
+        $fh = fopen('php://temp', 'r+b');
+        fwrite($fh, "\xEF\xBB\xBF");
+        fputcsv($fh, array_map($safeCell, $columns));
+        foreach ($rows as $row) {
+            fputcsv($fh, array_map($safeCell, $row));
+        }
+        rewind($fh);
+        $csv = (string) stream_get_contents($fh);
+        fclose($fh);
+        $cleanName = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) ?: 'export.csv';
+        return new self($csv, 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $cleanName . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function withHeader(string $name, string $value): self
     {
         $this->headers[$name] = $value;

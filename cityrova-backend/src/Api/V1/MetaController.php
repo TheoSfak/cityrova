@@ -11,6 +11,7 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Core\Http\ValidationException;
 use Cityrova\Modules\City\CityRankingService;
 use Cityrova\Modules\City\CityService;
+use Cityrova\Modules\Settings\SettingsStore;
 
 final class MetaController
 {
@@ -28,6 +29,28 @@ final class MetaController
             'time' => gmdate('Y-m-d\TH:i:s\Z'),
             'api_version' => 'v1',
         ], $db === 'ok' ? 200 : 503);
+    }
+
+    /** GET /meta/announcement: optional admin-configured in-app banner. */
+    public function announcement(Request $request): Response
+    {
+        $ops = SettingsStore::all('ops.');
+        $enabled = ($ops['ops.announcement_enabled'] ?? '0') === '1';
+        $title = (string) ($ops['ops.announcement_title'] ?? '');
+        $body = (string) ($ops['ops.announcement_body'] ?? '');
+        if (!$enabled || ($title === '' && $body === '')) {
+            return Response::ok(null)->withHeader('Cache-Control', 'public, max-age=60');
+        }
+        $tone = in_array($ops['ops.announcement_tone'] ?? '', ['info', 'warn', 'promo'], true)
+            ? (string) $ops['ops.announcement_tone'] : 'info';
+        $updated = (string) ($ops['ops.announcement_updated_at'] ?? '');
+        return Response::ok([
+            'id' => substr(hash('sha256', $title . '|' . $body . '|' . $updated), 0, 12),
+            'title' => $title,
+            'body' => $body,
+            'tone' => $tone,
+            'updated_at' => $updated !== '' ? $updated : null,
+        ])->withHeader('Cache-Control', 'public, max-age=60');
     }
 
     /** GET /countries: the countries the app is open in, each with how many cities it has. */

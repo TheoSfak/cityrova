@@ -126,16 +126,27 @@ final class ReportService
     // ------------------------------------------------------------------ admin queue
 
     /** Open reports grouped by target, most-reported first. */
-    public static function queue(string $status = 'open', int $limit = 50): array
+    public static function queue(string $status = 'open', int $limit = 50, ?string $type = null, ?string $reason = null): array
     {
         $status = in_array($status, ['open', 'actioned', 'dismissed'], true) ? $status : 'open';
+        $clauses = ['status = :s'];
+        $params = ['s' => $status];
+        if ($type !== null && in_array($type, self::TARGETS, true)) {
+            $clauses[] = 'target_type = :t';
+            $params['t'] = $type;
+        }
+        if ($reason !== null && in_array($reason, self::REASONS, true)) {
+            $clauses[] = 'reason = :r';
+            $params['r'] = $reason;
+        }
+        $whereSql = implode(' AND ', $clauses);
         $rows = Database::fetchAll(
-            'SELECT target_type, target_id, MAX(target_user_id) AS target_user_id, COUNT(*) AS reports,
+            "SELECT target_type, target_id, MAX(target_user_id) AS target_user_id, COUNT(*) AS reports,
                     GROUP_CONCAT(DISTINCT reason ORDER BY reason) AS reasons, MIN(id) AS first_id, MAX(created_at) AS last_at
-             FROM user_reports WHERE status = :s
+             FROM user_reports WHERE {$whereSql}
              GROUP BY target_type, target_id
-             ORDER BY reports DESC, last_at DESC LIMIT ' . max(1, min(200, $limit)),
-            ['s' => $status]
+             ORDER BY reports DESC, last_at DESC LIMIT " . max(1, min(200, $limit)),
+            $params
         );
         return array_map(static fn (array $r): array => $r + ['preview' => self::preview($r['target_type'], (int) $r['target_id'])], $rows);
     }

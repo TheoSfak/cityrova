@@ -55,7 +55,7 @@ $norm = static fn (string $path): string => preg_replace('/\{(\w+):(?:[^{}]|\{[^
 
 /** Public API endpoints (no token). Everything else under /api/v1 must require ApiAuth. */
 const AUDIT_PUBLIC_API = [
-    'GET /api/v1/health', 'GET /api/v1/countries', 'GET /api/v1/cities', 'GET /api/v1/cities/ranking', 'GET /api/v1/cities/{id}', 'GET /api/v1/map/config',
+    'GET /api/v1/health', 'GET /api/v1/meta/announcement', 'GET /api/v1/countries', 'GET /api/v1/cities', 'GET /api/v1/cities/ranking', 'GET /api/v1/cities/{id}', 'GET /api/v1/map/config',
     'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/google', 'POST /api/v1/auth/refresh',
     'POST /api/v1/auth/forgot-password', 'POST /api/v1/auth/reset-password', 'POST /api/v1/auth/resend-verification',
     'GET /api/v1/auth/username-available',
@@ -197,6 +197,7 @@ function audit_matrix(array $o): array
         // Private group walk.
         ['B', 'GET', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), null],
         ['B', 'PATCH', '/api/v1/walk-events/{id}', '/api/v1/walk-events/' . $v('E'), ['title' => 'hacked walk']],
+        ['B', 'POST', '/api/v1/walk-events/{id}/repeat', '/api/v1/walk-events/' . $v('E') . '/repeat', null],
         ['B', 'POST', '/api/v1/walk-events/{id}/cancel', '/api/v1/walk-events/' . $v('E') . '/cancel', null],
         ['B', 'POST', '/api/v1/walk-events/{id}/join-requests', '/api/v1/walk-events/' . $v('E') . '/join-requests', ['safety_ack' => true]],
         ['B', 'GET', '/api/v1/walk-events/{id}/join-requests', '/api/v1/walk-events/' . $v('E') . '/join-requests', null],

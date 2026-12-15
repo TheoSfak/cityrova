@@ -87,7 +87,10 @@ T::test('achievements API: list with progress, setting, profile field, share onc
     check_same(false, $list['json']['data']['show_on_profile']);
 
     $notes = http('GET', "$base/api/v1/notifications", null, $h);
-    check_same(['achievement_unlocked', 'first_walk'], [$notes['json']['data'][0]['type'], $notes['json']['data'][0]['data']['achievement']]);
+    $unlocked = array_values(array_filter(
+        array_map(static fn ($n) => ($n['type'] ?? '') === 'achievement_unlocked' ? ($n['data']['achievement'] ?? null) : null, $notes['json']['data'] ?? [])
+    ));
+    check(in_array('first_walk', $unlocked, true), 'first_walk notification sent');
 
     check_same(null, http('GET', "$base/api/v1/users/{$u}", null, $hx)['json']['data']['achievements']);
     $me = http('PATCH', "$base/api/v1/profile/me/privacy", ['show_achievements' => true], $h);

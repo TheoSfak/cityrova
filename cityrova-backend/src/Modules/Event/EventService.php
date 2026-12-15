@@ -256,9 +256,43 @@ final class EventService
                     updated_at = UTC_TIMESTAMP() WHERE id = :id',
             ['id' => $eventId]
         );
-        foreach (self::memberIds($eventId, ['going', 'pending', 'invited'], $userId) as $memberId) {
+        foreach (self::memberIds($eventId, ['going', 'pending', 'invited', 'waitlist'], $userId) as $memberId) {
             NotificationService::notify($memberId, 'event_cancelled', $userId, self::payload($event));
         }
+    }
+
+    /** Creates the next occurrence of a walk (+7 days by default, or starts_at). */
+    public static function repeat(int $organizerId, int $eventId, array $input = []): array
+    {
+        $src = self::requireOrganizer($organizerId, $eventId);
+        if (!empty($input['starts_at']) && is_string($input['starts_at'])) {
+            $startsAt = $input['starts_at'];
+        } else {
+            $ts = self::ts($src['starts_at']) + 7 * 86400;
+            $minTs = time() + (self::MIN_LEAD_MINUTES + 1) * 60;
+            while ($ts < $minTs) {
+                $ts += 7 * 86400;
+            }
+            $startsAt = gmdate('Y-m-d\TH:i:s\Z', $ts);
+        }
+        return self::create($organizerId, [
+            'title' => (string) $src['title'],
+            'description' => $src['description'],
+            'club_id' => $src['club_id'] !== null ? (int) $src['club_id'] : null,
+            'city_id' => (int) $src['city_id'],
+            'visibility' => (string) $src['visibility'],
+            'meeting_point_label' => (string) $src['meeting_point_label'],
+            'meeting_lat' => (float) $src['meeting_lat'],
+            'meeting_lng' => (float) $src['meeting_lng'],
+            'starts_at' => $startsAt,
+            'expected_duration_minutes' => (int) $src['expected_duration_minutes'],
+            'expected_distance_meters' => $src['expected_distance_meters'] !== null ? (int) $src['expected_distance_meters'] : null,
+            'pace' => (string) $src['pace'],
+            'max_participants' => $src['max_participants'] !== null ? (int) $src['max_participants'] : null,
+            'requires_approval' => (bool) $src['requires_approval'],
+            'share_to_feed' => !empty($input['share_to_feed']),
+            'public_place_confirmed' => true,
+        ]);
     }
 
     /** Invites people the organizer is connected with (a follow either way). @return array{invited:int, skipped:list<int>} */
@@ -333,16 +367,20 @@ final class EventService
 
     public static function removeParticipant(int $organizerId, int $eventId, int $userId): void
     {
-        self::requireOrganizer($organizerId, $eventId);
+        $event = self::requireOrganizer($organizerId, $eventId);
         $p = self::participant($eventId, $userId);
-        if (!$p || $userId === $organizerId || !in_array($p['status'], ['going', 'pending', 'invited'], true)) {
+        if (!$p || $userId === $organizerId || !in_array($p['status'], ['going', 'pending', 'invited', 'waitlist'], true)) {
             throw HttpException::notFound(__('events.not_participant'));
         }
+        $wasGoing = $p['status'] === 'going';
         Database::execute(
             'UPDATE walk_event_participants SET status = \'removed\', decided_at = UTC_TIMESTAMP() WHERE id = :id',
             ['id' => (int) $p['id']]
         );
         self::recount($eventId);
+        if ($wasGoing && self::phase($event) === 'upcoming') {
+            self::admitQueue($eventId, $organizerId, 'waitlist', 1);
+        }
     }
 
     // ------------------------------------------------------------------ participants
@@ -359,7 +397,7 @@ final class EventService
         }
         self::requireUpcoming($event);
         $existing = self::participant($eventId, $userId);
-        if ($existing && in_array($existing['status'], ['going', 'pending'], true)) {
+        if ($existing && in_array($existing['status'], ['going', 'pending', 'waitlist'], true)) {
             return self::show($userId, $eventId);
         }
         if ($existing && in_array($existing['status'], ['declined', 'removed'], true)) {
@@ -371,11 +409,21 @@ final class EventService
         }
         RateLimiter::enforce('event-join:' . $userId, 30, 3600);
         $invited = $existing && $existing['status'] === 'invited';
-        $status = $event['requires_approval'] && !$invited ? 'pending' : 'going';
+        $wantWaitlist = in_array($input['waitlist'] ?? null, [true, 1, '1', 'true', 'yes', 'on'], true);
+        $initialStatus = $event['requires_approval'] && !$invited ? 'pending' : 'going';
 
-        Database::transaction(static function () use ($eventId, $userId, $status, $ack): void {
+        $finalStatus = Database::transaction(static function () use ($eventId, $userId, $initialStatus, $ack, $wantWaitlist): string {
+            $status = $initialStatus;
             if ($status === 'going') {
-                self::lockCapacity($eventId);
+                try {
+                    self::lockCapacity($eventId);
+                } catch (HttpException $e) {
+                    if ($wantWaitlist && $e->errorCode === 'EVENT_FULL') {
+                        $status = 'waitlist';
+                    } else {
+                        throw $e;
+                    }
+                }
             }
             Database::execute(
                 'INSERT INTO walk_event_participants (event_id, user_id, role, status, safety_ack_at, requested_at, decided_at)
@@ -385,31 +433,39 @@ final class EventService
                 ['e' => $eventId, 'u' => $userId, 's' => $status, 's2' => $status, 'ack' => $ack ? 1 : 0]
             );
             self::recount($eventId);
+            return $status;
         });
-        NotificationService::notify(
-            (int) $event['organizer_user_id'],
-            $status === 'going' ? 'event_joined' : 'event_join_request',
-            $userId,
-            self::payload($event)
-        );
+        if ($finalStatus !== 'waitlist') {
+            NotificationService::notify(
+                (int) $event['organizer_user_id'],
+                $finalStatus === 'going' ? 'event_joined' : 'event_join_request',
+                $userId,
+                self::payload($event)
+            );
+        }
         return self::show($userId, $eventId);
     }
 
-    /** Leave, withdraw a request or turn down an invitation. The organizer cancels instead. */
+    /** Leave, withdraw a request, leave a waitlist or turn down an invitation. The organizer cancels instead. */
     public static function leave(int $userId, int $eventId): void
     {
+        $event = self::find($eventId);
         $p = self::participant($eventId, $userId);
-        if (!$p || !in_array($p['status'], ['going', 'pending', 'invited'], true)) {
+        if (!$event || !$p || !in_array($p['status'], ['going', 'pending', 'invited', 'waitlist'], true)) {
             throw HttpException::notFound(__('events.not_participant'));
         }
         if ($p['role'] === 'organizer') {
             throw new HttpException(409, 'ORGANIZER_CANNOT_LEAVE', __('events.organizer_cannot_leave'));
         }
+        $wasGoing = $p['status'] === 'going';
         Database::execute(
             'UPDATE walk_event_participants SET status = \'left\', decided_at = UTC_TIMESTAMP() WHERE id = :id',
             ['id' => (int) $p['id']]
         );
         self::recount($eventId);
+        if ($wasGoing && self::phase($event) === 'upcoming') {
+            self::admitQueue($eventId, (int) $event['organizer_user_id'], 'waitlist', 1);
+        }
     }
 
     /** «Thank the Organizer»: once per participant, after the walk. */
@@ -438,7 +494,7 @@ final class EventService
     {
         $event = self::requireVisible($viewerId, $eventId);
         $isOrganizer = (int) $event['organizer_user_id'] === $viewerId;
-        $status = in_array($status, ['going', 'pending', 'invited'], true) ? $status : 'going';
+        $status = in_array($status, ['going', 'pending', 'invited', 'waitlist'], true) ? $status : 'going';
         if ($status !== 'going' && !$isOrganizer) {
             throw HttpException::forbidden(__('events.organizer_only'));
         }
@@ -509,7 +565,7 @@ final class EventService
                 return [[], null];
             }
             $where[] = 'EXISTS (SELECT 1 FROM walk_event_participants mp WHERE mp.event_id = e.id AND mp.user_id = :me AND mp.status IN ('
-                . ($scope === 'mine' ? "'going','pending','invited'" : "'going'") . '))';
+                . ($scope === 'mine' ? "'going','pending','invited','waitlist'" : "'going'") . '))';
             $params['me'] = $viewerId;
             $where[] = $scope === 'mine'
                 ? "((e.status = 'scheduled' AND e.ends_at > UTC_TIMESTAMP()) OR (e.status <> 'removed' AND e.chat_closes_at > UTC_TIMESTAMP()))"
@@ -728,9 +784,13 @@ final class EventService
                 'safety_notice' => $needsAck ? __('events.safety_notice') : null,
                 'can' => [
                     'join' => $viewerId > 0 && !$isOrganizer && $phase === 'upcoming'
-                        && !in_array($myStatus, ['going', 'pending', 'declined', 'removed'], true)
+                        && !in_array($myStatus, ['going', 'pending', 'waitlist', 'declined', 'removed'], true)
                         && (!$full || ($e['requires_approval'] && $myStatus !== 'invited')),
-                    'leave' => !$isOrganizer && in_array($myStatus, ['going', 'pending', 'invited'], true),
+                    'waitlist' => $viewerId > 0 && !$isOrganizer && $phase === 'upcoming'
+                        && $full && !$e['requires_approval']
+                        && !in_array($myStatus, ['going', 'pending', 'waitlist', 'declined', 'removed'], true),
+                    'leave' => !$isOrganizer && in_array($myStatus, ['going', 'pending', 'invited', 'waitlist'], true),
+                    'repeat' => $isOrganizer && $e['status'] !== 'removed',
                     'edit' => $isOrganizer && $phase === 'upcoming',
                     'cancel' => $isOrganizer && in_array($phase, ['upcoming', 'live'], true),
                     'invite' => $isOrganizer && $phase === 'upcoming',
@@ -917,12 +977,27 @@ final class EventService
     /** When approval is switched off, waiting requests are admitted in order while there is room. */
     private static function admitPending(int $eventId, int $organizerId): void
     {
+        self::admitQueue($eventId, $organizerId, 'pending', PHP_INT_MAX);
+    }
+
+    /** Admits queued participants (`pending` or `waitlist`) in FIFO order up to capacity. */
+    private static function admitQueue(int $eventId, int $organizerId, string $fromStatus, int $maxAdmit): void
+    {
         $event = self::find($eventId);
-        $pending = Database::fetchAll(
-            'SELECT id, user_id FROM walk_event_participants WHERE event_id = :e AND status = \'pending\' ORDER BY requested_at, id',
-            ['e' => $eventId]
+        if (!$event) {
+            return;
+        }
+        $queued = Database::fetchAll(
+            'SELECT p.id, p.user_id FROM walk_event_participants p
+             JOIN users u ON u.id = p.user_id AND u.status = \'active\'
+             WHERE p.event_id = :e AND p.status = :s ORDER BY p.requested_at ASC, p.id ASC',
+            ['e' => $eventId, 's' => $fromStatus]
         );
-        foreach ($pending as $p) {
+        $admitted = 0;
+        foreach ($queued as $p) {
+            if ($admitted >= $maxAdmit) {
+                break;
+            }
             try {
                 Database::transaction(static function () use ($eventId, $p): void {
                     self::lockCapacity($eventId);
@@ -935,6 +1010,7 @@ final class EventService
             } catch (HttpException) {
                 break; // full
             }
+            $admitted++;
             NotificationService::notify((int) $p['user_id'], 'event_approved', $organizerId, self::payload($event));
         }
     }

@@ -150,18 +150,18 @@ try {
     for (const tone of ['light', 'dark']) {
         write(join(brand, `logo-on-${tone}.png`), decode(render(art('logo.html') + '?tone=' + tone, 1600, 560)), true, [1600, 560]);
     }
+    const SHOTS = [
+        '1_feed.png', '2_groupwalk.png', '3_discover.png', '4_map.png',
+        '5_walk.png', '6_club.png', '7_points.png', '8_safety.png',
+    ];
     for (const [locale, lang] of Object.entries(LOCALES)) {
         const images = join(root, 'fastlane', 'metadata', 'android', locale, 'images');
         write(join(images, 'icon.png'), icon, true, [512, 512]);
         write(join(images, 'featureGraphic.png'), decode(render(art('feature.html') + '?lang=' + lang, 1024, 500)), false, [1024, 500]);
-        // The emulator's screenshots come with an alpha channel, which Play refuses: they are opaque, so drop it.
         const shots = join(images, 'phoneScreenshots');
-        for (const f of existsSync(shots) ? readdirSync(shots).filter((n) => n.endsWith('.png')) : []) {
-            const png = readFileSync(join(shots, f));
-            if (png[25] !== 6) continue;
-            const image = decode(png);
-            if (image.px.some((v, i) => i % 4 === 3 && v !== 255)) throw new Error(`${locale}/${f}: has see-through pixels`);
-            write(join(shots, f), image, false, [image.width, image.height]);
+        for (let idx = 0; idx < SHOTS.length; idx++) {
+            const url = art('shot.html') + `?slide=${idx + 1}&lang=${lang}`;
+            write(join(shots, SHOTS[idx]), decode(render(url, 1080, 1920)), false, [1080, 1920]);
         }
     }
 } finally {

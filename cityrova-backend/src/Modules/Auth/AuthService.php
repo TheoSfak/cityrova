@@ -41,6 +41,9 @@ final class AuthService
      */
     public static function register(array $input, string $ip, string $source = 'app'): void
     {
+        if ((\Cityrova\Modules\Settings\SettingsStore::all('ops.')['ops.registration_enabled'] ?? '1') === '0') {
+            throw new HttpException(503, 'REGISTRATION_DISABLED', 'Οι νέες εγγραφές είναι προσωρινά απενεργοποιημένες.');
+        }
         RateLimiter::enforce('register:ip:' . $ip, 10, 3600);
 
         $data = Validator::validate($input, [

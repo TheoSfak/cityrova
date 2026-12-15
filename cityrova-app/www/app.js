@@ -7,7 +7,7 @@
 import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
 import {
     viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
-    loadBadge, renderFollowing, liveShare, liveShareLabel, liveShareSheet,
+    loadBadge, renderFollowing, liveShare, liveShareLabel, liveShareSheet, buddies, sheet,
     reportSheet, blockUser, myId, myProfile, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
@@ -78,6 +78,10 @@ const store = {
     set tokens(v) { v ? localStorage.setItem('crv.tokens', JSON.stringify(v)) : localStorage.removeItem('crv.tokens'); },
     get liveCheers() { return localStorage.getItem('crv.liveCheers') === '1'; },
     set liveCheers(v) { localStorage.setItem('crv.liveCheers', v ? '1' : '0'); },
+    get safetyPreset() { return localStorage.getItem('crv.safetyPreset') === '1'; },
+    set safetyPreset(v) { localStorage.setItem('crv.safetyPreset', v ? '1' : '0'); },
+    get safetyBuddies() { try { const a = JSON.parse(localStorage.getItem('crv.safetyBuddies')); return Array.isArray(a) ? a : []; } catch { return []; } },
+    set safetyBuddies(v) { localStorage.setItem('crv.safetyBuddies', JSON.stringify(Array.isArray(v) ? v : [])); },
 };
 
 // ------------------------------------------------------------------ helpers
@@ -810,6 +814,8 @@ function viewHome() {
             <button type="button" data-go="messages"><span class="quick__icon quick__icon--sea">${ICON.chat}</span>${tr('Μηνύματα')}<b class="badge" id="dm-badge" hidden></b></button>
             <button type="button" data-go="events"><span class="quick__icon quick__icon--aegean">${ICON.group}</span>${tr('Ομαδικές')}</button>
         </nav>
+        <div id="ann"></div>
+        <section id="welcome" class="welcome"></section>
         <section id="pings" class="pings"></section>
         <section id="week-box" class="week-box" aria-label="${tr('Αυτή την εβδομάδα')}"></section>
         <section id="out" class="following" aria-label="${tr('Σου δείχνουν πού είναι')}"></section>
@@ -846,6 +852,8 @@ function viewHome() {
     };
     pollLive();
     loadBadge();
+    loadAnnouncement();
+    loadWelcomeChecklist();
     loadPings(app.querySelector('#pings'));
     weekBox(app.querySelector('#week-box'));
     loadTags();
@@ -911,6 +919,72 @@ async function loadTags() {
             } catch (e) { app.querySelector('#err').textContent = e.message; }
         }));
     } catch { /* the feed still loads */ }
+}
+
+async function loadWelcomeChecklist() {
+    const box = app.querySelector('#welcome');
+    if (!box) return;
+    let doneFlag = false;
+    try { doneFlag = localStorage.getItem('crv.welcomeDone') === '1'; } catch {}
+    if (doneFlag) return;
+    try {
+        const [me, days, clubs] = await Promise.all([
+            myProfile(),
+            walkDays().catch(() => []),
+            api('/clubs?mine=1&limit=1').then((r) => r.data || []).catch(() => []),
+        ]);
+        if (!me || current !== 'home' || days.length > 0) return;
+        const steps = [
+            { done: Boolean(me.profile?.city_id || me.profile?.city), label: tr('Διάλεξε την πόλη σου'), go: 'editProfile' },
+            { done: clubs.length > 0, label: tr('Μπες σε ένα Walking Club'), go: 'clubs' },
+            { done: Boolean(store.safetyPreset && store.safetyBuddies.length), label: tr('Ρύθμισε check-in ασφαλείας'), go: 'record' },
+            { done: days.length > 0, label: tr('Κάνε την πρώτη σου βόλτα'), go: 'record' },
+        ];
+        const doneCount = steps.filter((s) => s.done).length;
+        box.innerHTML = `<details class="welcome__box" open>
+            <summary class="welcome__sum">
+                <span><strong>${tr('Πρώτα βήματα')}</strong> <span class="muted small">(${doneCount}/${steps.length})</span></span>
+            </summary>
+            <ul class="welcome__list">${steps.map((s) => `<li>
+                <button type="button" class="welcome__item${s.done ? ' welcome__item--done' : ''}" data-welcome-go="${s.go}">
+                    <span class="welcome__check" aria-hidden="true">${s.done ? '✓' : ''}</span>
+                    <span>${esc(s.label)}</span>
+                    <span class="muted" aria-hidden="true">›</span>
+                </button>
+            </li>`).join('')}</ul>
+            <button type="button" class="linkish small welcome__dismiss" data-welcome-dismiss>${tr('Κλείσιμο')}</button>
+        </details>`;
+        box.querySelectorAll('[data-welcome-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.welcomeGo)));
+        box.querySelector('[data-welcome-dismiss]')?.addEventListener('click', () => {
+            try { localStorage.setItem('crv.welcomeDone', '1'); } catch {}
+            box.innerHTML = '';
+        });
+    } catch { /* welcome checklist is optional */ }
+}
+
+async function loadAnnouncement() {
+    const box = app.querySelector('#ann');
+    if (!box) return;
+    try {
+        const r = await api('/meta/announcement');
+        const a = r.data;
+        if (!a || !a.id || current !== 'home') return;
+        let dismissed = null;
+        try { dismissed = localStorage.getItem('crv_ann_dismissed'); } catch {}
+        if (dismissed === String(a.id)) return;
+        const tone = ['info', 'promo', 'warn'].includes(a.tone) ? a.tone : 'info';
+        box.innerHTML = `<aside class="ann ann--${tone}" role="region">
+            <div class="ann__body">
+                ${a.title ? `<strong class="ann__title">${esc(a.title)}</strong>` : ''}
+                ${a.body ? `<p class="ann__text">${esc(a.body)}</p>` : ''}
+            </div>
+            <button type="button" class="ann__close" aria-label="${tr('Κλείσιμο')}">×</button>
+        </aside>`;
+        box.querySelector('.ann__close')?.addEventListener('click', () => {
+            try { localStorage.setItem('crv_ann_dismissed', String(a.id)); } catch {}
+            box.innerHTML = '';
+        });
+    } catch { /* announcement is optional */ }
 }
 
 async function loadFeed() {
@@ -1012,9 +1086,26 @@ function mediaUrl(u) {
 let live = { state: 'idle', elapsedMs: 0, distanceMeters: 0, points: 0 };
 let liveAt = Date.now();
 
+let safetyAppliedFor = null;
+
+function applySafetyPreset(s) {
+    if (!store.safetyPreset || !store.safetyBuddies.length) return;
+    if ((s.state !== 'recording' && s.state !== 'paused') || !s.serverId || !s.clientSessionId) return;
+    if (safetyAppliedFor === s.clientSessionId) return;
+    safetyAppliedFor = s.clientSessionId;
+    api('/walk-sessions/' + s.serverId + '/live-location', {
+        method: 'PUT',
+        body: { viewer_ids: store.safetyBuddies },
+    }).then((r) => {
+        Object.assign(liveShare, { sessionId: s.serverId, count: r.data.viewers.length });
+        if (current === 'record') renderRecorder();
+    }).catch(() => { safetyAppliedFor = null; });
+}
+
 function setLive(s) {
     live = { ...live, ...s };
     liveAt = Date.now();
+    applySafetyPreset(live);
     followTick(live);
     // A tour's stops: the recorder's last fix, asked for only while a tour is on.
     tourTick(live, () => (Recorder ? Recorder.status().then((x) => x.lastFix || null) : Promise.resolve(null)));
@@ -1114,6 +1205,11 @@ function renderRecorder() {
                 ${followBanner(true)}`
             : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
                     <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
+               <div class="safety-preset">
+                   <label class="switch"><input type="checkbox" data-safety ${store.safetyPreset ? 'checked' : ''}>
+                       <span>🛡️ ${tr('Έλεγχος ασφαλείας: κοινοποίηση live τοποθεσίας')}</span></label>
+                   <button type="button" class="linkish small safety-preset__pick" data-safety-pick>${tr('Επιλογή ατόμων')}${store.safetyBuddies.length ? ` (${store.safetyBuddies.length})` : ''}</button>
+               </div>
                ${missionSlot()}
                ${chestSlot()}
                ${coachButton()}
@@ -1135,6 +1231,16 @@ function renderRecorder() {
     });
     app.querySelector('[data-moment]')?.addEventListener('click', () => momentSheet({ sessionId: live.serverId, live: true }));
     app.querySelector('[data-live]')?.addEventListener('change', (e) => toggleLive(e.target));
+    app.querySelector('[data-safety]')?.addEventListener('change', (e) => {
+        if (e.target.checked && !store.safetyBuddies.length) {
+            e.target.checked = false;
+            safetyPresetSheet();
+            return;
+        }
+        store.safetyPreset = e.target.checked;
+        renderRecorder();
+    });
+    app.querySelector('[data-safety-pick]')?.addEventListener('click', () => safetyPresetSheet());
     app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
     mountChests(active, s.clientSessionId);
     if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
@@ -1182,6 +1288,33 @@ async function toggleLive(input) {
         await Recorder.setLiveCheers({ enabled: !on }).catch(() => {});
         err.textContent = e.code === 'CHEERS_DISABLED' ? tr('Τα live cheers είναι κλειστά στις ρυθμίσεις απορρήτου σου (στο site).') : e.message;
     }
+}
+
+async function safetyPresetSheet() {
+    const el = sheet(`<h2>🛡️ ${tr('Έλεγχος ασφαλείας')}</h2>
+        <p class="muted small">${tr('Διάλεξε ποιοι Walking Buddies θα βλέπουν αυτόματα το σημείο σου όταν ξεκινάς βόλτα.')}</p>
+        <div id="safety-who"><p class="muted small">${tr('Φόρτωση…')}</p></div>
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--route" data-save>${tr('Αποθήκευση')}</button>
+            <button class="button button--quiet" data-close>${tr('Άκυρο')}</button></div>`);
+    const out = el.querySelector('.error');
+    try {
+        const people = await buddies();
+        const saved = new Set(store.safetyBuddies);
+        el.querySelector('#safety-who').innerHTML = people.length
+            ? `<div class="picker">${people.map((u) => `<label class="check"><input type="checkbox" name="sv" value="${u.id}" ${saved.has(u.id) ? 'checked' : ''}><span>${esc(name(u))}</span></label>`).join('')}</div>`
+            : `<p class="notice">${tr('Μόνο Walking Buddies (ακολουθείτε ο ένας τον άλλον) μπορούν να δουν πού περπατάς.')}</p>`;
+    } catch (e) {
+        out.textContent = e.message;
+        return;
+    }
+    el.querySelector('[data-save]').addEventListener('click', () => {
+        const ids = [...el.querySelectorAll('input[name=sv]:checked')].map((i) => Number(i.value));
+        store.safetyBuddies = ids;
+        store.safetyPreset = ids.length > 0;
+        el.remove();
+        if (current === 'record') renderRecorder();
+    });
 }
 
 function syncLabel(s) {

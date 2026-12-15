@@ -183,5 +183,45 @@ T::test('admin moderation shows a reported walk', function () use ($base, $as, &
     Database::execute("DELETE FROM user_reports WHERE target_type = 'event' AND target_id = :id", ['id' => $w['event']['id']]);
 });
 
+T::test('API group walks: repeat walk (+7 days) & waitlist auto-promotion', function () use ($base, $as, $who, $password) {
+    $cid = make_user('wapiwait', 'public', $password);
+    $tokC = http('POST', "$base/api/v1/auth/login", ['email' => user_email($cid), 'password' => $password])['json']['data']['tokens']['access_token'];
+    $asC = ['Authorization' => 'Bearer ' . $tokC];
+
+    $capEvent = http('POST', "$base/api/v1/walk-events", [
+        'title' => 'E2E API Περιορισμένες Θέσεις',
+        'city_id' => 1,
+        'visibility' => 'public',
+        'meeting_point_label' => 'Πλατεία',
+        'meeting_lat' => 35.3378,
+        'meeting_lng' => 25.1270,
+        'starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400),
+        'expected_duration_minutes' => 60,
+        'max_participants' => 2,
+        'public_place_confirmed' => true,
+    ], $as('org'));
+    check_same(201, $capEvent['status']);
+    $eid = $capEvent['json']['data']['id'];
+
+    // Non-waitlist join fails 409 EVENT_FULL once full, waitlist=true queues on waitlist
+    check_same(200, http('POST', "$base/api/v1/walk-events/$eid/join-requests", ['safety_ack' => true], $as('eva'))['status']);
+    check_same(409, http('POST', "$base/api/v1/walk-events/$eid/join-requests", ['safety_ack' => true], $asC)['status']);
+    $wl = http('POST', "$base/api/v1/walk-events/$eid/join-requests", ['safety_ack' => true, 'waitlist' => true], $asC);
+    check_same(202, $wl['status']);
+    check_same('waitlist', $wl['json']['data']['my_participation']['status']);
+
+    // Leaving frees the spot and automatically promotes the waitlisted walker to going
+    check_same(200, http('DELETE', "$base/api/v1/walk-events/$eid/participation", null, $as('eva'))['status']);
+    $promoted = http('GET', "$base/api/v1/walk-events/$eid", null, $asC);
+    check_same('going', $promoted['json']['data']['my_participation']['status']);
+
+    // Repeat creates a fresh walk +7 days later
+    $rep = http('POST', "$base/api/v1/walk-events/$eid/repeat", [], $as('org'));
+    check_same(201, $rep['status']);
+    check($rep['json']['data']['id'] !== $eid, 'repeated walk gets new id');
+    check_same('E2E API Περιορισμένες Θέσεις', $rep['json']['data']['title']);
+    check_same(1, $rep['json']['data']['participant_count']);
+});
+
 cleanup_test_users();
 Database::execute('DELETE FROM rate_limits');

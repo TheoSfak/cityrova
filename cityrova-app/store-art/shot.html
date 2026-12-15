@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<!-- Renders a 1080×1920 Google Play showcase card combining lifestyle photography + CITYROVA UI.
+     Used by scripts/store-art.mjs with ?slide=1..8&lang=el|en. -->
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<style>
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0; width: 1080px; height: 1920px; overflow: hidden;
+        font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+        position: relative;
+    }
+    @font-face {
+        font-family: "Commissioner";
+        src: url("../../cityrova-backend/public/assets/fonts/commissioner-latin.woff2") format("woff2");
+        font-weight: 400 900;
+    }
+
+    /* Themes */
+    .card { width: 1080px; height: 1920px; position: relative; overflow: hidden; }
+    .theme-navy { background: #14324A; color: #FFFFFF; }
+    .theme-sea { background: #186A78; color: #FFFFFF; }
+    .theme-lemon { background: #F5CE42; color: #14324A; }
+    .theme-chalk { background: #EEF2EF; color: #14324A; }
+    .theme-pink { background: #B82964; color: #FFFFFF; }
+
+    /* Mode A: Hero full-bleed lifestyle photo with bottom gradient + compact floating phone */
+    .mode-hero .photo-bg {
+        position: absolute; inset: 0; width: 1080px; height: 1420px;
+        object-fit: cover; object-position: center 20%;
+    }
+    .mode-hero .photo-scrim {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg,
+            rgba(14, 36, 54, 0.72) 0%,
+            rgba(14, 36, 54, 0.14) 22%,
+            rgba(14, 36, 54, 0.00) 42%,
+            rgba(20, 50, 74, 0.48) 62%,
+            rgba(20, 50, 74, 0.98) 76%,
+            #14324A 100%);
+    }
+    .mode-hero.theme-sea .photo-scrim {
+        background: linear-gradient(180deg,
+            rgba(14, 52, 60, 0.74) 0%,
+            rgba(14, 52, 60, 0.12) 22%,
+            rgba(14, 52, 60, 0.00) 42%,
+            rgba(24, 106, 120, 0.55) 62%,
+            rgba(24, 106, 120, 0.98) 76%,
+            #186A78 100%);
+    }
+    .mode-hero.theme-pink .photo-scrim {
+        background: linear-gradient(180deg,
+            rgba(74, 16, 40, 0.72) 0%,
+            rgba(74, 16, 40, 0.12) 22%,
+            rgba(74, 16, 40, 0.00) 42%,
+            rgba(184, 41, 100, 0.52) 62%,
+            rgba(184, 41, 100, 0.98) 76%,
+            #B82964 100%);
+    }
+    .mode-hero .top-bar {
+        position: absolute; top: 56px; left: 64px; right: 64px; z-index: 3;
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand-pill {
+        display: inline-flex; align-items: center; gap: 12px;
+        background: rgba(20, 50, 74, 0.78); backdrop-filter: blur(10px);
+        color: #fff; padding: 12px 24px; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-family: "Commissioner", sans-serif; font-weight: 800; font-size: 26px; letter-spacing: .06em;
+    }
+    .sticker {
+        display: inline-flex; align-items: center; gap: 10px;
+        padding: 13px 26px; border-radius: 999px; font-weight: 800; font-size: 26px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, .26);
+    }
+    .sticker--lemon { background: #F2C230; color: #14324A; }
+    .sticker--pink { background: #E0457E; color: #FFFFFF; }
+    .sticker--mint { background: #DDF0E6; color: #14324A; }
+    .sticker--white { background: #FFFFFF; color: #14324A; }
+
+    .mode-hero .bottom-copy {
+        position: absolute; left: 64px; bottom: 82px; width: 510px; z-index: 4;
+    }
+    .mode-hero .eyebrow {
+        display: inline-block; font-size: 23px; font-weight: 800; letter-spacing: .04em;
+        text-transform: uppercase; color: #F2C230; margin: 0 0 16px;
+    }
+    .mode-hero h1 {
+        font-family: "Commissioner", "Segoe UI", sans-serif;
+        font-size: 68px; font-weight: 800; line-height: 1.06; margin: 0 0 22px;
+        letter-spacing: -0.02em; text-shadow: 0 4px 20px rgba(0, 0, 0, .28);
+    }
+    .mode-hero p.sub {
+        font-size: 31px; line-height: 1.38; margin: 0; color: rgba(255, 255, 255, .92);
+    }
+    .mode-hero .phone-wrap {
+        position: absolute; right: 54px; bottom: -26px; width: 410px; z-index: 4;
+        transform: rotate(2.5deg);
+    }
+
+    /* Mode B: Top bold copy + large central phone + floating lifestyle photo snap */
+    .mode-showcase .header {
+        padding: 88px 68px 0; position: relative; z-index: 3; text-align: left;
+    }
+    .mode-showcase .eyebrow {
+        display: inline-flex; align-items: center; gap: 10px;
+        padding: 10px 22px; border-radius: 999px; font-size: 24px; font-weight: 800;
+        background: rgba(255, 255, 255, .18); margin: 0 0 22px;
+    }
+    .theme-chalk .eyebrow { background: #DCE7E2; color: #14324A; }
+    .theme-lemon .eyebrow { background: rgba(20, 50, 74, .12); color: #14324A; }
+    .mode-showcase h1 {
+        font-family: "Commissioner", "Segoe UI", sans-serif;
+        font-size: 66px; font-weight: 800; line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em;
+    }
+    .mode-showcase p.sub {
+        font-size: 30px; line-height: 1.35; margin: 0; opacity: .9; max-width: 900px;
+    }
+    .mode-showcase .stage {
+        position: absolute; left: 0; right: 0; bottom: 0; top: 440px;
+    }
+    .mode-showcase .phone-wrap {
+        position: absolute; left: 68px; top: 96px; width: 590px; z-index: 3;
+    }
+    .mode-showcase .snap-card {
+        position: absolute; right: 54px; top: 24px; width: 430px; z-index: 4;
+        background: #FFFFFF; padding: 14px 14px 20px; border-radius: 30px;
+        box-shadow: 0 28px 65px rgba(10, 26, 40, .34);
+        transform: rotate(3.2deg);
+    }
+    .mode-showcase .snap-card img {
+        width: 100%; height: 470px; object-fit: cover; object-position: center 20%;
+        border-radius: 20px; display: block;
+    }
+    .mode-showcase .snap-card--low {
+        top: auto; bottom: 62px; transform: rotate(-2.8deg);
+    }
+    .mode-showcase .snap-caption {
+        margin: 12px 8px 0; font-size: 22px; font-weight: 700; color: #14324A;
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .mode-showcase .float-sticker {
+        position: absolute; right: 64px; bottom: 130px; z-index: 5;
+        transform: rotate(-3deg);
+    }
+
+    /* Phone device frame */
+    .phone {
+        background: #0B1926; padding: 14px; border-radius: 46px;
+        box-shadow: 0 32px 72px rgba(8, 20, 32, .48), 0 0 0 2px rgba(255, 255, 255, .18);
+    }
+    .phone img {
+        width: 100%; height: auto; display: block; border-radius: 34px;
+    }
+
+    /* Subtle decorative trail */
+    .bg-trail {
+        position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: .24;
+    }
+</style>
+</head>
+<body>
+<div class="card theme-navy mode-hero" id="card">
+    <svg class="bg-trail" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M-40 1380 C240 1290 360 1480 620 1380 C840 1295 930 1160 1120 1210" fill="none" stroke="#F2C230" stroke-width="14" stroke-linecap="round" stroke-dasharray="28 24"/>
+    </svg>
+    <div id="mount"></div>
+</div>
+<script>
+const p = new URLSearchParams(location.search);
+const lang = p.get('lang') === 'en' ? 'en' : 'el';
+const slide = Math.max(1, Math.min(8, parseInt(p.get('slide') || '1', 10)));
+document.documentElement.lang = lang;
+
+const brandBadge = `<span class="brand-pill"><svg width="26" height="30" viewBox="18 12 64 75" aria-hidden="true"><path d="M24 18C24 37 44 39 44 53V82" fill="none" stroke="#E0457E" stroke-width="12" stroke-linecap="round"/><path d="M76 18C76 37 56 39 56 53V82" fill="none" stroke="#F2C230" stroke-width="12" stroke-linecap="round"/><circle cx="24" cy="18" r="6" fill="#EEF2EF"/><circle cx="76" cy="18" r="6" fill="#EEF2EF"/></svg>CITYROVA</span>`;
+
+const SLIDES = {
+    1: {
+        mode: 'hero', theme: 'navy',
+        photo: 'photos/friends-laughing-phone.jpg', photoPos: 'center 16%',
+        screen: `raw-screens/${lang}/1_feed.png`,
+        el: { sticker: '3 φίλοι είπαν «Μέσα!»', stickerClass: 'sticker--lemon', eyebrow: 'Βόλτες με παρέα', title: 'Πάμε μια βόλτα;', sub: 'Φώναξε τους φίλους σου τελευταία στιγμή και βγείτε έξω.' },
+        en: { sticker: '3 friends said "I\'m in!"', stickerClass: 'sticker--lemon', eyebrow: 'Walks with friends', title: 'Up for a walk?', sub: 'Ping your buddies on the spot and head out together.' },
+    },
+    2: {
+        mode: 'hero', theme: 'sea',
+        photo: 'photos/city-walk-talking.jpg', photoPos: 'center 18%',
+        screen: `raw-screens/${lang}/2_groupwalk.png`,
+        el: { sticker: 'Ομαδικές βόλτες', stickerClass: 'sticker--pink', eyebrow: 'Γνώρισε κόσμο στην πόλη', title: 'Περπάτα με παρέα', sub: 'Μπες σε ομαδικές βόλτες γειτονιάς και Walking Clubs.' },
+        en: { sticker: 'Group walks', stickerClass: 'sticker--pink', eyebrow: 'Meet people locally', title: 'Walk in good company', sub: 'Join neighbourhood group walks and local Walking Clubs.' },
+    },
+    3: {
+        mode: 'hero', theme: 'navy',
+        photo: 'photos/square-map-pointing.jpg', photoPos: 'center 18%',
+        screen: `raw-screens/${lang}/3_discover.png`,
+        el: { sticker: 'Ανακάλυψε διαδρομές', stickerClass: 'sticker--mint', eyebrow: 'Η πόλη αλλιώς', title: 'Βρες νέες γειτονιές', sub: 'Επιλεγμένες διαδρομές, ξεναγήσεις και κάρτες τοπόσημων.' },
+        en: { sticker: 'Explore routes', stickerClass: 'sticker--mint', eyebrow: 'See the city fresh', title: 'Discover new streets', sub: 'Curated walks, audio-free stop tours and city landmark cards.' },
+    },
+    4: {
+        mode: 'hero', theme: 'pink',
+        photo: 'photos/seaside-walk-banner.jpg', photoPos: '62% 20%',
+        screen: `raw-screens/${lang}/4_map.png`,
+        el: { sticker: 'Χάρτης πόλης', stickerClass: 'sticker--lemon', eyebrow: 'Συλλογικός & ανώνυμος', title: 'Δες πού περπατάει η πόλη', sub: 'Ζωντανά σεντούκια, ομίχλη εξερεύνησης και αγαπημένα σημεία.' },
+        en: { sticker: 'City heatmap', stickerClass: 'sticker--lemon', eyebrow: 'Aggregated & private', title: 'See where the city walks', sub: 'Clear the fog of war, unlock neighbourhoods and find spots.' },
+    },
+    5: {
+        mode: 'showcase', theme: 'chalk',
+        photo: '../../cityrova-backend/public/assets/img/people/pexels-5588358-1200.webp', photoPos: 'center 18%',
+        screen: `raw-screens/${lang}/5_walk.png`,
+        snapLow: false,
+        el: { eyebrow: 'GPS & Live Cheers', title: 'Κάθε βόλτα μετράει', sub: 'Κατέγραψε απόσταση, ρυθμό και στιγμές, με ενθάρρυνση από φίλους.', caption: '«Μπράβο!» live από buddies', sticker: '👏 Φωτιά & Καρδιά', stickerClass: 'sticker--pink' },
+        en: { eyebrow: 'GPS & Live Cheers', title: 'Every walk counts', sub: 'Track distance, pace and moments while friends cheer you on live.', caption: 'Live cheers from buddies', sticker: '👏 Kudos & Fire', stickerClass: 'sticker--pink' },
+    },
+    6: {
+        mode: 'showcase', theme: 'sea',
+        photo: '../../cityrova-backend/public/assets/img/people/pexels-6147271-1200.webp', photoPos: 'center 18%',
+        screen: `raw-screens/${lang}/6_club.png`,
+        snapLow: true,
+        el: { eyebrow: 'Walking Clubs', title: 'Κοινότητες της γειτονιάς', sub: 'Ανοιχτά ή ιδιωτικά clubs με δική τους ροή, μέλη και βόλτες.', caption: 'Καφές & περπάτημα μαζί', sticker: '11 / 20 θέσεις', stickerClass: 'sticker--lemon' },
+        en: { eyebrow: 'Walking Clubs', title: 'Neighbourhood crews', sub: 'Open or private clubs with their own feed, events and challenges.', caption: 'Coffee & city strolls', sticker: '11 / 20 spots', stickerClass: 'sticker--lemon' },
+    },
+    7: {
+        mode: 'showcase', theme: 'lemon',
+        photo: '../../cityrova-backend/public/assets/img/people/pexels-5225107-1200.webp', photoPos: '32% 14%',
+        screen: `../../cityrova-backend/public/assets/img/screens/${lang}/7_points.webp`,
+        snapLow: false,
+        el: { eyebrow: 'Πόντοι & Επιβραβεύσεις', title: 'Περπάτα, κέρδισε, μοιράσου', sub: 'Μάζεψε πόντους, ξεκλείδωσε επιτεύγματα και κουπόνια σε τοπικά μαγαζιά.', caption: 'Μαζί με την παρέα σου', sticker: '🎁 Σεντούκια & Κουπόνια', stickerClass: 'sticker--white' },
+        en: { eyebrow: 'Points & Rewards', title: 'Walk, earn, celebrate', sub: 'Collect points, unlock badges and win local partner shop coupons.', caption: 'Exploring together', sticker: '🎁 Chests & Coupons', stickerClass: 'sticker--white' },
+    },
+    8: {
+        mode: 'showcase', theme: 'navy',
+        photo: '../../cityrova-backend/public/assets/img/people/pexels-5560299-1200.webp', photoPos: 'center 18%',
+        screen: `../../cityrova-backend/public/assets/img/screens/${lang}/10_safety.webp`,
+        snapLow: true,
+        el: { eyebrow: 'Απόρρητο από την αρχή', title: 'Η τοποθεσία σου μένει δική σου', sub: 'Ζώνες απορρήτου, αυτόματη περικοπή αρχής/τέλους και έλεγχος προφίλ.', caption: 'Ασφαλείς βόλτες παντού', sticker: '🔒 Ζώνες απορρήτου', stickerClass: 'sticker--mint' },
+        en: { eyebrow: 'Privacy by default', title: 'Your location stays yours', sub: 'Privacy zones, trimmed route ends and full profile controls.', caption: 'Safe walks everywhere', sticker: '🔒 Privacy zones', stickerClass: 'sticker--mint' },
+    },
+};
+
+const s = SLIDES[slide];
+const t = s[lang];
+const card = document.getElementById('card');
+card.className = `card theme-${s.theme} mode-${s.mode}`;
+const mount = document.getElementById('mount');
+
+if (s.mode === 'hero') {
+    mount.innerHTML = `
+        <img class="photo-bg" src="${s.photo}" style="object-position:${s.photoPos}" alt="">
+        <div class="photo-scrim"></div>
+        <div class="top-bar">
+            ${brandBadge}
+            <span class="sticker ${t.stickerClass}">${t.sticker}</span>
+        </div>
+        <div class="bottom-copy">
+            <p class="eyebrow">${t.eyebrow}</p>
+            <h1>${t.title}</h1>
+            <p class="sub">${t.sub}</p>
+        </div>
+        <div class="phone-wrap">
+            <div class="phone"><img src="${s.screen}" alt=""></div>
+        </div>
+    `;
+} else {
+    mount.innerHTML = `
+        <div class="header">
+            <p class="eyebrow">${t.eyebrow}</p>
+            <h1>${t.title}</h1>
+            <p class="sub">${t.sub}</p>
+        </div>
+        <div class="stage">
+            <div class="phone-wrap">
+                <div class="phone"><img src="${s.screen}" alt=""></div>
+            </div>
+            <figure class="snap-card ${s.snapLow ? 'snap-card--low' : ''}">
+                <img src="${s.photo}" style="object-position:${s.photoPos}" alt="">
+                <figcaption class="snap-caption"><span>${t.caption}</span></figcaption>
+            </figure>
+            ${s.snapLow ? '' : `<span class="sticker ${t.stickerClass} float-sticker">${t.sticker}</span>`}
+        </div>
+    `;
+}
+</script>
+</body>
+</html>

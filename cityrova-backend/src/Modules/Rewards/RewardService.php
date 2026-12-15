@@ -700,7 +700,72 @@ final class RewardService
 
     public static function housekeeping(): int
     {
-        return Database::execute('DELETE FROM user_chests WHERE local_day < UTC_DATE() - INTERVAL ' . self::KEEP_CHEST_DAYS . ' DAY');
+        $purged = Database::execute('DELETE FROM user_chests WHERE local_day < UTC_DATE() - INTERVAL ' . self::KEEP_CHEST_DAYS . ' DAY');
+        self::sendPartnerNudges();
+        return $purged;
+    }
+
+    /** Queues one-time reminder emails to active partners whose free trial ends within 7 days or whose offer is low on stock. */
+    public static function sendPartnerNudges(): int
+    {
+        $sent = 0;
+        $today = new \DateTimeImmutable('today', new \DateTimeZone('Europe/Athens'));
+        $todayStr = $today->format('Y-m-d');
+        $soonStr = $today->modify('+7 days')->format('Y-m-d');
+
+        $expiring = Database::fetchAll(
+            "SELECT id, name, contact_email, free_until, redeem_token
+             FROM merchants
+             WHERE status = 'active'
+               AND free_until IS NOT NULL
+               AND paid_until IS NULL
+               AND free_reminder_sent_at IS NULL
+               AND free_until BETWEEN :today AND :soon",
+            ['today' => $todayStr, 'soon' => $soonStr]
+        );
+        foreach ($expiring as $m) {
+            if (!filter_var((string) $m['contact_email'], FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+            \Cityrova\Modules\Mail\Mailer::queue((string) $m['contact_email'], 'mail.partner_free_ending_subject', 'partner_free_ending', [
+                'name' => (string) $m['name'],
+                'free_until' => (string) $m['free_until'],
+                'url' => absolute_url('/m/' . $m['redeem_token']),
+            ], 'el');
+            Database::execute('UPDATE merchants SET free_reminder_sent_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => (int) $m['id']]);
+            $sent++;
+        }
+
+        $lowStock = Database::fetchAll(
+            "SELECT o.id AS offer_id, o.title_el, o.stock, o.issued,
+                    m.name, m.contact_email, m.redeem_token
+             FROM merchant_offers o
+             JOIN merchants m ON m.id = o.merchant_id
+             WHERE m.status = 'active'
+               AND o.status = 'active'
+               AND o.ends_on >= :today
+               AND o.stock >= 10
+               AND o.stock > o.issued
+               AND (o.stock - o.issued) <= 5
+               AND o.low_stock_notified_at IS NULL",
+            ['today' => $todayStr]
+        );
+        foreach ($lowStock as $row) {
+            if (!filter_var((string) $row['contact_email'], FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+            \Cityrova\Modules\Mail\Mailer::queue((string) $row['contact_email'], 'mail.partner_low_stock_subject', 'partner_low_stock', [
+                'name' => (string) $row['name'],
+                'offer_title' => (string) $row['title_el'],
+                'remaining' => max(0, (int) $row['stock'] - (int) $row['issued']),
+                'stock' => (int) $row['stock'],
+                'url' => absolute_url('/m/' . $row['redeem_token']),
+            ], 'el');
+            Database::execute('UPDATE merchant_offers SET low_stock_notified_at = UTC_TIMESTAMP() WHERE id = :id', ['id' => (int) $row['offer_id']]);
+            $sent++;
+        }
+
+        return $sent;
     }
 
     public static function export(int $userId): array
