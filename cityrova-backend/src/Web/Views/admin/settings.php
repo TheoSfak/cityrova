@@ -60,6 +60,24 @@ $fmtBytes = static function (int $b): string {
         <label>Κείμενο ανακοίνωσης
             <textarea name="announcement_body" rows="2" maxlength="500" placeholder="Σύντομο μήνυμα που κλείνει από τον χρήστη."><?= e((string) ($ops['announcement_body'] ?? '')) ?></textarea>
         </label>
+        <h3>Προϋποθέσεις δημιουργίας &amp; Ξεναγών</h3>
+        <div class="form-grid form-grid--2">
+            <label>Ελάχιστες έγκυρες βόλτες — Ιδιωτική ομαδική βόλτα
+                <input type="number" name="gate_event_private_walks" min="0" max="100" value="<?= (int) ($ops['gates']['gate_event_private_walks'] ?? 1) ?>">
+            </label>
+            <label>Ελάχιστες έγκυρες βόλτες — Δημόσια / Club βόλτα
+                <input type="number" name="gate_event_public_walks" min="0" max="100" value="<?= (int) ($ops['gates']['gate_event_public_walks'] ?? 3) ?>">
+            </label>
+            <label>Ελάχιστες έγκυρες βόλτες — Walking Club
+                <input type="number" name="gate_club_walks" min="0" max="100" value="<?= (int) ($ops['gates']['gate_club_walks'] ?? 5) ?>">
+            </label>
+            <label>Ελάχιστες έγκυρες βόλτες — Αίτηση ξεναγού
+                <input type="number" name="gate_guide_walks" min="0" max="100" value="<?= (int) ($ops['gates']['gate_guide_walks'] ?? 10) ?>">
+            </label>
+            <label>Ελάχιστες σχεδιασμένες διαδρομές — Αίτηση ξεναγού
+                <input type="number" name="gate_guide_routes" min="0" max="20" value="<?= (int) ($ops['gates']['gate_guide_routes'] ?? 1) ?>">
+            </label>
+        </div>
         <div class="actions"><button class="btn" type="submit">Αποθήκευση ελέγχων</button></div>
     </form>
 </section>

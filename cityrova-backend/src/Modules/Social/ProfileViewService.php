@@ -63,6 +63,7 @@ final class ProfileViewService
             'cover_url' => $row['cover_media_id'] && $row['cover_status'] === 'ready' ? MediaUrl::sign((int) $row['cover_media_id'], 'full') : null,
             'profile_visibility' => $row['profile_visibility'],
             'guide' => $row['guide_since'] !== null,
+            'level' => \Cityrova\Modules\Points\PointsService::levelsForUsers([$userId])[$userId] ?? 1,
             // How they like to walk: shown to everyone, like the bio.
             'walker' => WalkerDiscovery::walkerOf($row),
             'member_since' => substr((string) $row['created_at'], 0, 7),

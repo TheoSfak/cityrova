@@ -75,6 +75,7 @@ final class ClubService
         if (!empty($data['avatar_media_id'])) {
             MediaService::requireOwned($userId, $data['avatar_media_id'], 'avatar_media_id');
         }
+        \Cityrova\Modules\Account\EligibilityService::requireForClub($userId);
         RateLimiter::enforce('club-create:' . $userId, 5, 86400);
         $clubId = Database::transaction(static function () use ($userId, $data): int {
             $clubId = Database::insert(

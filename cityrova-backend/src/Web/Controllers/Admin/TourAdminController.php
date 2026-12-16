@@ -59,10 +59,20 @@ final class TourAdminController
             $params
         );
 
+        $applications = Database::fetchAll(
+            "SELECT ga.*, p.username, p.display_name, c.name AS city_name
+             FROM guide_applications ga
+             JOIN user_profiles p ON p.user_id = ga.user_id
+             LEFT JOIN cities c ON c.id = ga.city_id
+             ORDER BY FIELD(ga.status, 'pending', 'approved', 'declined'), ga.id DESC
+             LIMIT 100"
+        );
+
         return Response::html(View::render('admin/tours', [
             'title' => __('admin.tours'),
             'admin' => $request->attributes['admin'],
             'tours' => $tours,
+            'applications' => $applications,
             'cities' => CityService::active(),
             'q' => $q,
             'status' => $status,
@@ -187,5 +197,21 @@ final class TourAdminController
             Session::flash('admin_flash', 'Σφάλμα: ' . $e->getMessage());
         }
         return Response::redirect(url('/admin/tours/' . $id), 303);
+    }
+
+    public function reviewApplication(Request $request): Response
+    {
+        $appId = (int) $request->param('id');
+        $decision = (string) ($request->body['decision'] ?? '');
+        $note = trim((string) ($request->body['review_note'] ?? ''));
+        \Cityrova\Modules\Walk\GuideApplicationService::review(
+            (int) $request->attributes['admin']['id'],
+            $appId,
+            $decision,
+            $note !== '' ? $note : null,
+            $request->ip()
+        );
+        Session::flash('admin_flash', $decision === 'approve' ? 'Η αίτηση εγκρίθηκε και ο χρήστης έγινε ξεναγός.' : 'Η αίτηση απορρίφθηκε.');
+        return Response::redirect(url('/admin/tours'), 303);
     }
 }

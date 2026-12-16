@@ -1440,7 +1440,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
     .ping__open, .ping__author, .stats span, .hero .bell .badge,
     .sharing-on .link, .follow, .tour-link, .tour-banner, .live-card__join,
     .locate button, .friend-pin__name, .turf-label__in, .ppin--open,
-    .out-card__join, .chest-line__coupons, .toast, .ann { color: var(--ink-on-tint); }
+    .out-card__join, .chest-line__coupons, .toast, .ann, .xp-badge, .gate-card { color: var(--ink-on-tint); }
     .ping__facts, .follow__line small, .tour-banner small { color: var(--ink-soft-on-tint); }
     .squad-weeks .squad-weeks--met, .squad-weeks .squad-weeks--rested,
     .stop__done, .ranking-card, .month-badges li { color: var(--ink-on-tint); }
@@ -1497,3 +1497,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--bougainvillea); 
 
 .safety-preset { display: flex; flex-direction: column; gap: 0.2rem; }
 .safety-preset__pick { align-self: flex-start; padding-left: 2.1rem; }
+
+.xp-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; background: #EAF3FC; color: var(--sea); margin: 0.25rem 0; }
+.xp-card { margin: 0.85rem 0 0; padding: 0.8rem 0.95rem; border-radius: 14px; background: var(--card, #fff); border: 1px solid rgba(20,50,74,0.1); }
+.xp-card__top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.45rem; font-size: 0.92rem; }
+.xp-bar { height: 7px; border-radius: 999px; background: rgba(20,50,74,0.1); overflow: hidden; }
+.xp-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--sea), var(--coral, #F47A5E)); }
+
+.gate-card { margin: 0.8rem 0; padding: 0.85rem 0.95rem; border-radius: 14px; background: #FFF5DE; border: 1px solid #F4DB9C; }
+.gate-list { list-style: none; margin: 0.55rem 0 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.88rem; }
+.gate-item { display: flex; align-items: center; gap: 0.45rem; }
+.gate-item--met { color: var(--sea); font-weight: 600; }

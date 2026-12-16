@@ -19,12 +19,12 @@ import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, e
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { loadPings, viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
-import { viewAchievements, achievementSummary, achievementBlock, celebrate } from './points.js';
+import { viewAchievements, achievementSummary, achievementBlock, celebrate, levelBadge, xpCard } from './points.js';
 import { rankingCard, rankingSheet, citiesSheet } from './leaderboard.js';
 import { viewMonth } from './month.js';
 import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
-import { viewTours, viewTour, viewTourEdit, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
+import { viewTours, viewTour, viewTourEdit, viewGuideApply, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
 import { viewSquads, viewSquad, weekBox } from './squads.js';
 import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
@@ -207,7 +207,7 @@ const SCREENS = {
     walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], editProfile: [viewEditProfile, 'profile'],
     requests: [viewRequests, 'profile'], buddies: [viewBuddies, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
     achievements: [viewAchievements, 'profile'], month: [viewMonth, 'profile'],
-    tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], squads: [viewSquads, 'discover'], squad: [viewSquad, 'discover'],
+    tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], guideApply: [viewGuideApply, 'profile'], squads: [viewSquads, 'discover'], squad: [viewSquad, 'discover'],
     bingo: [viewBingo, 'home'], fog: [viewFog, 'map'], places: [viewPlaces, 'discover'],
     // The city battle is a sheet over Discover (a city_close notification opens it).
     cities: [(id) => { viewDiscover(); citiesSheet(Number(id) || null); }, 'discover'],
@@ -2414,10 +2414,14 @@ function bindWalkRows() {
 
 async function viewProfile() {
     app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
-    let u, walks;
+    let u, walks, me;
     try {
         const id = await myId();
-        [u, walks] = await Promise.all([api('/users/' + id).then((r) => r.data), api('/walk-sessions?limit=3').then((r) => r.data).catch(() => null)]);
+        [u, walks, me] = await Promise.all([
+            api('/users/' + id).then((r) => r.data),
+            api('/walk-sessions?limit=3').then((r) => r.data).catch(() => null),
+            myProfile().catch(() => null),
+        ]);
     } catch (e) {
         if (current === 'profile') app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
         return;
@@ -2427,8 +2431,10 @@ async function viewProfile() {
         <header class="me me--cover">
             ${avatar(u)}
             <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
+                ${levelBadge(u.level)}
                 <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}</p></div>
         </header>
+        ${xpCard(me?.profile?.xp_level)}
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
         <section class="week" id="week" aria-label="${tr('Η εβδομάδα σου')}" hidden></section>
         <div class="stats stats--links">
@@ -2454,6 +2460,7 @@ async function viewProfile() {
             <button type="button" data-go="saved"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🔖</i><span>${tr('Αποθηκευμένα')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="messages"><span class="menu__main"><i class="menu__ico" aria-hidden="true">💬</i><span>${tr('Μηνύματα')}</span></span><span aria-hidden="true">›</span></button>
             <button type="button" data-go="safety"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
+            ${u.guide ? '' : `<button type="button" data-go="guideApply"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎙️</i><span>${tr('Γίνε πιστοποιημένος ξεναγός')}</span></span><span aria-hidden="true">›</span></button>`}
             <button type="button" data-go="settings"><span class="menu__main"><i class="menu__ico" aria-hidden="true">⚙️</i><span>${tr('Ρυθμίσεις')}</span></span><span aria-hidden="true">›</span></button>
         </nav>
         <h2 class="section-title">Walking Clubs</h2>

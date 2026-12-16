@@ -1,5 +1,6 @@
 <?php
 /** @var list<array> $tours */
+/** @var list<array> $applications */
 /** @var list<array> $cities */
 /** @var string $q */
 /** @var string $status */
@@ -34,6 +35,39 @@ $hasFilters = $q !== '' || $status !== '' || $moderation !== '' || $cityId > 0;
     </form>
 </header>
 <?php if ($flash): ?><p class="alert" role="status"><?= e($flash) ?></p><?php endif; ?>
+
+<?php if (!empty($applications)): ?>
+<section class="panel">
+    <h2>Αιτήσεις ξεναγών (<?= count(array_filter($applications, static fn ($a) => $a['status'] === 'pending')) ?> σε αναμονή)</h2>
+    <table class="table table--rows">
+        <thead><tr><th>Χρήστης</th><th>Πόλη</th><th>Περιγραφή / Θεματολογία</th><th>Κατάσταση</th><th>Ενέργειες</th></tr></thead>
+        <tbody>
+        <?php foreach ($applications as $a): ?>
+            <tr>
+                <td><a href="<?= e(url('/admin/users/' . (int) $a['user_id'])) ?>"><strong><?= e((string) $a['display_name']) ?></strong></a><br><span class="muted small">@<?= e((string) $a['username']) ?></span></td>
+                <td><?= e($a['city_name'] ?? '—') ?></td>
+                <td class="small"><?= e((string) $a['pitch']) ?><?php if (!empty($a['sample_topics'])): ?><br><span class="muted">Θέματα: <?= e((string) $a['sample_topics']) ?></span><?php endif; ?></td>
+                <td><span class="badge<?= $a['status'] === 'approved' ? ' badge--active' : ($a['status'] === 'pending' ? ' badge--warn' : '') ?>"><?= e($a['status']) ?></span></td>
+                <td>
+                    <?php if ($a['status'] === 'pending'): ?>
+                        <form method="post" action="<?= e(url('/admin/guide-applications/' . (int) $a['id'] . '/review')) ?>" class="inline">
+                            <?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="decision" value="approve">
+                            <button class="btn btn--ok btn--small" type="submit">Έγκριση</button>
+                        </form>
+                        <form method="post" action="<?= e(url('/admin/guide-applications/' . (int) $a['id'] . '/review')) ?>" class="inline">
+                            <?= \Cityrova\Core\Csrf::field() ?><input type="hidden" name="decision" value="decline">
+                            <button class="btn btn--danger btn--small" type="submit">Απόρριψη</button>
+                        </form>
+                    <?php else: ?>
+                        <span class="muted small"><?= e((string) ($a['reviewed_at'] ?? '')) ?></span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</section>
+<?php endif; ?>
 
 <?php if (!$tours): ?>
     <p class="empty">Δεν βρέθηκαν ξεναγήσεις.</p>

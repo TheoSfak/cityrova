@@ -114,6 +114,12 @@ $km = number_format(($activity['meters'] ?? 0) / 1000, 1, ',', '.');
                 <input type="hidden" name="action" value="<?= !empty($isGuide) ? 'revoke' : 'grant' ?>">
                 <button class="btn btn--small <?= !empty($isGuide) ? '' : 'btn--quiet' ?>" type="submit"><?= !empty($isGuide) ? '✓ Ξεναγός · Αφαίρεση' : 'Πιστοποίηση ως ξεναγού' ?></button>
             </form>
+            <?php $isTrusted = !empty($profile['creator_trusted_at']); ?>
+            <form method="post" action="<?= e(url('/admin/users/' . (int) $user['id'] . '/creator-trust')) ?>" class="inline">
+                <?= Csrf::field() ?>
+                <input type="hidden" name="action" value="<?= $isTrusted ? 'revoke' : 'grant' ?>">
+                <button class="btn btn--small <?= $isTrusted ? '' : 'btn--quiet' ?>" type="submit"><?= $isTrusted ? '✓ Αξιόπιστος διοργανωτής · Αφαίρεση' : 'Αξιόπιστος διοργανωτής (clubs/βόλτες)' ?></button>
+            </form>
         <?php endif; ?>
 
         <?php if (RoleService::can($adminRoles, 'roles.manage')): ?>

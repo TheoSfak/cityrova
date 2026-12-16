@@ -10,6 +10,7 @@ import { avatar, mediaReady } from './profile.js';
 import { bindPosts } from './posts.js';
 import { eventCard, bindEventCards } from './groupwalks.js';
 import { shareButton } from './sharecard.js';
+import { renderGateCard } from './points.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = (fallback = 'discover') => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
@@ -387,17 +388,23 @@ export async function viewClubEdit(arg = {}) {
     const editing = !!arg.id;
     let c = null;
     let myCity = null;
+    let elig = null;
     try {
         if (editing) c = (await api('/clubs/' + arg.id)).data;
-        else myCity = await api('/users/' + (await myId())).then((r) => r.data.city ?? null).catch(() => null);
+        else [myCity, elig] = await Promise.all([
+            api('/users/' + (await myId())).then((r) => r.data.city ?? null).catch(() => null),
+            api('/profile/me/eligibility').then((r) => r.data).catch(() => null),
+        ]);
     } catch (x) {
         app.innerHTML = `${backButton}<p class="notice" style="margin-top:1rem">${esc(x.message)}</p>`;
         back();
         return;
     }
     if (!isCurrent('clubEdit')) return;
+    const locked = !editing && elig && !elig.club.eligible;
     app.innerHTML = `${backButton}
         <h1>${editing ? tr('Επεξεργασία club') : tr('Νέο Walking Club')}</h1>
+        ${locked ? renderGateCard(tr('Πώς ξεκλειδώνει η δημιουργία Walking Club'), elig.club) : ''}
         <form id="club" class="stack-form" novalidate>
             <div class="avatar-pick">${c ? clubAvatar(c, 'me__avatar') : '<span class="me__avatar" aria-hidden="true">🚶</span>'}
                 <label class="photo-pick"><input type="file" name="photo" accept="image/*"><span>${tr('Εικόνα του club')}</span></label></div>
@@ -409,7 +416,7 @@ export async function viewClubEdit(arg = {}) {
                 <label><input type="radio" name="visibility" value="private" ${c?.visibility === 'private' ? 'checked' : ''}><span>${tr('Ιδιωτικό: εγκρίνετε όποιον ζητά, και οι αναρτήσεις φαίνονται μόνο στα μέλη')}</span></label>
             </fieldset>
             <p class="error" id="err" role="alert"></p>
-            <div class="row"><button class="button button--route" type="submit">${editing ? tr('Αποθήκευση') : tr('Δημιουργία club')}</button></div>
+            <div class="row"><button class="button button--route" type="submit" ${locked ? 'disabled' : ''}>${editing ? tr('Αποθήκευση') : tr('Δημιουργία club')}</button></div>
         </form>
         ${c?.can_delete ? `<h2 class="section-title">${tr('Διαγραφή club')}</h2>
             <p class="muted small">${tr('Η διαγραφή είναι οριστική. Πριν γίνει, θα δεις τι ακριβώς χάνεται.')}</p>

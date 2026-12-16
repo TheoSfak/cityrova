@@ -69,6 +69,8 @@ function describe(type, data, actor) {
             ? tr('{name} περπάτησε τη διαδρομή σου «{title}» σε {time}.', { ...p, time: clock(Number(data.seconds) * 1000) })
             : tr('{name} περπάτησε τη διαδρομή σου «{title}».', p), num(data.route_id) && ['plan', num(data.route_id)]];
         case 'tour_completed': return ['🎧', tr('{name} ολοκλήρωσε την ξενάγησή σου «{title}».', p), num(data.tour_id) && ['tour', num(data.tour_id)]];
+        case 'guide_approved': return ['🎙️', tr('Συγχαρητήρια! Έγινες πιστοποιημένος ξεναγός στο CITYROVA.', p), ['guideApply']];
+        case 'guide_declined': return ['🎙️', tr('Η αίτησή σου για ξεναγός εξετάστηκε. Δες λεπτομέρειες στο προφίλ σου.', p), ['guideApply']];
         case 'challenge_invite': return ['🏁', tr('{name} σε προσκαλεί στην πρόκληση «{title}».', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'challenge_completed': return ['🏁', tr('Ολοκλήρωσες την πρόκληση «{title}»!', p), num(data.challenge_id) && ['challenge', num(data.challenge_id)]];
         case 'achievement_unlocked': {

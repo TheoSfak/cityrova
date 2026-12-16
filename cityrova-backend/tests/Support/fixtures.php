@@ -9,7 +9,7 @@ use Cityrova\Modules\Media\MediaService;
 use Cityrova\Modules\User\UserService;
 
 /** Creates a verified test user directly (no HTTP); emails end in @cityrova.test so cleanup finds them. */
-function make_user(string $tag, string $visibility = 'public', ?string $password = null): int
+function make_user(string $tag, string $visibility = 'public', ?string $password = null, bool $trusted = true): int
 {
     $suffix = bin2hex(random_bytes(3));
     $id = UserService::create([
@@ -21,7 +21,10 @@ function make_user(string $tag, string $visibility = 'public', ?string $password
         'city_id' => 1,
         'email_verified' => true,
     ]);
-    Database::execute('UPDATE user_profiles SET profile_visibility = :v WHERE user_id = :u', ['v' => $visibility, 'u' => $id]);
+    Database::execute(
+        'UPDATE user_profiles SET profile_visibility = :v' . ($trusted ? ', creator_trusted_at = UTC_TIMESTAMP()' : '') . ' WHERE user_id = :u',
+        ['v' => $visibility, 'u' => $id]
+    );
     $GLOBALS['__test_user_ids'][] = $id;
     return $id;
 }

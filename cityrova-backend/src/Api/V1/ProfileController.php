@@ -23,6 +23,11 @@ final class ProfileController
         return Response::ok(UserService::me($request->userId()));
     }
 
+    public function eligibility(Request $request): Response
+    {
+        return Response::ok(\Cityrova\Modules\Account\EligibilityService::summary($request->userId()));
+    }
+
     public function update(Request $request): Response
     {
         UserService::updateProfile($request->userId(), $request->body);

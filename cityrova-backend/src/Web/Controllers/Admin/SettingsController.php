@@ -42,6 +42,7 @@ final class SettingsController
                 'announcement_title' => (string) ($ops['ops.announcement_title'] ?? ''),
                 'announcement_body' => (string) ($ops['ops.announcement_body'] ?? ''),
                 'announcement_tone' => (string) ($ops['ops.announcement_tone'] ?? 'info'),
+                'gates' => \Cityrova\Modules\Account\EligibilityService::thresholds(),
             ],
             'diagnostics' => [
                 'php_version' => PHP_VERSION,
@@ -133,6 +134,13 @@ final class SettingsController
             ? (string) $request->body['announcement_tone'] : 'info';
         $annUpdated = ($annEnabled === '1' && ($annTitle !== '' || $annBody !== '')) ? gmdate('Y-m-d\TH:i:s\Z') : null;
 
+        $gatePuts = [];
+        foreach (\Cityrova\Modules\Account\EligibilityService::DEFAULTS as $gk => $def) {
+            $raw = $request->body[$gk] ?? $def;
+            $val = max(0, min(100, is_numeric($raw) ? (int) $raw : $def));
+            $gatePuts['ops.' . $gk] = (string) $val;
+        }
+
         SettingsStore::put([
             'ops.registration_enabled' => $regEnabled,
             'ops.team_note' => $note !== '' ? $note : null,
@@ -141,7 +149,7 @@ final class SettingsController
             'ops.announcement_body' => $annBody !== '' ? $annBody : null,
             'ops.announcement_tone' => $annTone,
             'ops.announcement_updated_at' => $annUpdated,
-        ], $adminId);
+        ] + $gatePuts, $adminId);
         AuditLog::record($adminId, 'settings.ops', 'settings', null, [
             'registration_enabled' => $regEnabled === '1',
             'announcement_enabled' => $annEnabled === '1',

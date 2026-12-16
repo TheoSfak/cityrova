@@ -375,6 +375,21 @@ final class UserController
         return Response::redirect(url('/admin/users/' . $id), 303);
     }
 
+    public function setCreatorTrust(Request $request): Response
+    {
+        $id = (int) $request->param('id');
+        $admin = $request->attributes['admin'];
+        $trust = ($request->body['action'] ?? '') === 'grant';
+        $this->guardTarget($id, null);
+        Database::execute(
+            'UPDATE user_profiles SET creator_trusted_at = ' . ($trust ? 'UTC_TIMESTAMP()' : 'NULL') . ', updated_at = UTC_TIMESTAMP() WHERE user_id = :u',
+            ['u' => $id]
+        );
+        AuditLog::record((int) $admin['id'], $trust ? 'admin.creator_trust_granted' : 'admin.creator_trust_revoked', 'user', $id, [], $request->ip());
+        Session::flash('admin_flash', __('admin.saved'));
+        return Response::redirect(url('/admin/users/' . $id), 303);
+    }
+
     private function guardTarget(int $id, ?int $selfId): void
     {
         $user = UserService::findById($id);

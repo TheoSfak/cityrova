@@ -2,7 +2,7 @@
 // Profiles open as the "user" screen from anywhere in the app; shared links reach the same screen through "link".
 
 import { tr } from './i18n.js';
-import { achievementBadges } from './points.js';
+import { achievementBadges, levelBadge } from './points.js';
 import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawPostMaps } from './app.js';
 import { reportSheet, blockUser, openConversation, myId } from './social.js';
 import { avatar } from './profile.js';
@@ -202,6 +202,7 @@ export async function viewUser(id, view = 'user', web = null) {
         <header class="me" style="margin-top:0.5rem">
             ${avatar(u)}
             <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
+                ${levelBadge(u.level)}
                 <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}${u.age_range ? ' · ' + esc(u.age_range) : ''}</p>
                 ${rel.follows_you ? `<span class="tag">${tr('Σε ακολουθεί')}</span>` : ''}</div>
         </header>

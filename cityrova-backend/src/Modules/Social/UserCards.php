@@ -6,6 +6,7 @@ namespace Cityrova\Modules\Social;
 
 use Cityrova\Core\Database;
 use Cityrova\Modules\Media\MediaUrl;
+use Cityrova\Modules\Points\PointsService;
 
 /** Batched "who is this" cards (username, name, avatar) for feeds, comments, lists. */
 final class UserCards
@@ -27,9 +28,11 @@ final class UserCards
              WHERE p.user_id IN ({$in})",
             $params
         );
+        $levels = PointsService::levelsForUsers($userIds);
         $cards = [];
         foreach ($rows as $row) {
-            $cards[(int) $row['user_id']] = self::card($row);
+            $uid = (int) $row['user_id'];
+            $cards[$uid] = self::card($row, $levels[$uid] ?? 1);
         }
         return $cards;
     }
@@ -39,7 +42,7 @@ final class UserCards
         return self::load([$userId])[$userId] ?? null;
     }
 
-    public static function card(array $row): array
+    public static function card(array $row, ?int $level = null): array
     {
         $avatar = $row['avatar_media_id'] !== null && ($row['avatar_status'] ?? 'ready') === 'ready'
             ? MediaUrl::sign((int) $row['avatar_media_id'], 'thumb')
@@ -51,12 +54,13 @@ final class UserCards
             'avatar_url' => $avatar,
             // A walking-tour guide verified by the team.
             'guide' => !empty($row['guide_since']),
+            'level' => $level ?? 1,
         ];
     }
 
     /** Placeholder for content whose author no longer has a profile. */
     public static function unknown(int $userId): array
     {
-        return ['id' => $userId, 'username' => null, 'display_name' => __('social.deleted_user'), 'avatar_url' => null, 'guide' => false];
+        return ['id' => $userId, 'username' => null, 'display_name' => __('social.deleted_user'), 'avatar_url' => null, 'guide' => false, 'level' => 1];
     }
 }

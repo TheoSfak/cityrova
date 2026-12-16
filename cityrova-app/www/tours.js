@@ -12,7 +12,7 @@ import { app, api, esc, name, show, replace, goBack, isCurrent, onLeave, km, dat
 import { sheet, reportSheet, myProfile } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { drawPlan, setFollow, followed } from './routes.js';
-import { celebrate } from './points.js';
+import { celebrate, renderGateCard } from './points.js';
 
 const TOUR = 'crv.tour';
 /** The app opens a stop this close (the server accepts a little more, for GPS drift). */
@@ -588,4 +588,53 @@ async function uploadOne(file) {
     const id = (await api('/media', { method: 'POST', body: up })).data.id;
     await mediaReady(id);
     return id;
+}
+
+/** Verified guide self-application screen on Profile. */
+export async function viewGuideApply() {
+    app.innerHTML = `${back}<h1>🎙️ ${tr('Γίνε πιστοποιημένος ξεναγός')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]')?.addEventListener('click', () => goBack('profile'));
+    let elig;
+    try {
+        elig = (await api('/profile/me/eligibility')).data;
+    } catch (e) {
+        if (isCurrent('guideApply')) app.innerHTML = `${back}<h1>🎙️ ${tr('Γίνε πιστοποιημένος ξεναγός')}</h1><p class="error">${esc(e.message)}</p>`;
+        app.querySelector('[data-back]')?.addEventListener('click', () => goBack('profile'));
+        return;
+    }
+    if (!isCurrent('guideApply')) return;
+    const g = elig.guide;
+    const statusHtml = g.is_guide ? `<p class="notice">${tr('Είσαι ήδη πιστοποιημένος ξεναγός! Μπορείς να φτιάχνεις ξεναγήσεις από τις διαδρομές σου.')}</p>`
+        : g.application?.status === 'pending' ? `<p class="notice">${tr('Η αίτησή σου εξετάζεται από την ομάδα μας. Θα ενημερωθείς μόλις εγκριθεί.')}</p>`
+        : g.application?.status === 'declined' ? `<p class="notice">${tr('Η προηγούμενη αίτησή σου απορρίφθηκε.')}${g.application.review_note ? ' ' + esc(g.application.review_note) : ''}</p>`
+        : '';
+    app.innerHTML = `${back}
+        <h1>🎙️ ${tr('Γίνε πιστοποιημένος ξεναγός')}</h1>
+        <p class="muted small">${tr('Οι ξεναγοί φτιάχνουν θεματικές διαδρομές με στάσεις, ιστορίες και κουίζ στην πόλη τους.')}</p>
+        ${statusHtml}
+        ${!g.is_guide && !g.eligible ? renderGateCard(tr('Προϋποθέσεις αίτησης ξεναγού'), g) : ''}
+        ${!g.is_guide && g.eligible && g.application?.status !== 'pending' ? `<form id="guide-app" class="stack-form" style="margin-top:1rem">
+            <label>${tr('Τι ξεναγήσεις θέλεις να φτιάξεις; (τουλάχιστον 20 χαρακτήρες)')}
+                <textarea name="pitch" rows="4" minlength="20" maxlength="2000" required placeholder="${tr('π.χ. Θέλω να φτιάξω διαδρομές για τη βυζαντινή ιστορία και το street art της πόλης.')}"></textarea></label>
+            <label>${tr('Θεματικές ετικέτες (προαιρετικό)')}
+                <input name="sample_topics" maxlength="300" placeholder="${tr('Ιστορία, Αρχιτεκτονική, Γαστρονομία')}"></label>
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route" type="submit">${tr('Υποβολή αίτησης')}</button>
+        </form>` : ''}`;
+    app.querySelector('[data-back]')?.addEventListener('click', () => goBack('profile'));
+    const form = app.querySelector('#guide-app');
+    form?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const err = app.querySelector('#err');
+        const btn = form.querySelector('button[type=submit]');
+        err.textContent = '';
+        btn.disabled = true;
+        try {
+            await api('/guide-applications', { method: 'POST', body: { pitch: form.pitch.value.trim(), sample_topics: form.sample_topics.value.trim() || null } });
+            viewGuideApply();
+        } catch (x) {
+            err.textContent = Object.values(x.fields || {})[0] || x.message;
+            btn.disabled = false;
+        }
+    });
 }

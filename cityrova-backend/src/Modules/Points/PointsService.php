@@ -194,6 +194,69 @@ final class PointsService
         ];
     }
 
+    /** Google Local Guides-style Walker XP levels (1 to 10). */
+    public const LEVELS = [
+        1 => 0,
+        2 => 30,
+        3 => 100,
+        4 => 250,
+        5 => 500,
+        6 => 1000,
+        7 => 2000,
+        8 => 3500,
+        9 => 6000,
+        10 => 10000,
+    ];
+
+    /** @return array{level:int, floor_xp:int, next_xp:?int, pct:int} */
+    public static function levelFromXp(int $xp): array
+    {
+        $xp = max(0, $xp);
+        $level = 1;
+        foreach (self::LEVELS as $lvl => $threshold) {
+            if ($xp >= $threshold) {
+                $level = $lvl;
+            }
+        }
+        $floor = self::LEVELS[$level];
+        $next = self::LEVELS[$level + 1] ?? null;
+        $pct = $next === null ? 100 : (int) min(100, max(0, round((($xp - $floor) / max(1, $next - $floor)) * 100)));
+        return ['level' => $level, 'floor_xp' => $floor, 'next_xp' => $next, 'pct' => $pct];
+    }
+
+    /** @return array{level:int, floor_xp:int, next_xp:?int, pct:int, xp:int} */
+    public static function levelSummary(int $userId): array
+    {
+        $xp = self::total($userId);
+        return self::levelFromXp($xp) + ['xp' => $xp];
+    }
+
+    /**
+     * Batch XP level lookup for public profile cards (does not expose raw point totals).
+     * @param list<int> $userIds
+     * @return array<int, int>
+     */
+    public static function levelsForUsers(array $userIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+        if (!$ids) {
+            return [];
+        }
+        [$in, $params] = Database::in($ids, 'lv');
+        $rows = Database::fetchAll(
+            "SELECT user_id, COALESCE(SUM(points_delta), 0) AS xp FROM points_ledger WHERE user_id IN ({$in}) GROUP BY user_id",
+            $params
+        );
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = 1;
+        }
+        foreach ($rows as $r) {
+            $out[(int) $r['user_id']] = self::levelFromXp((int) $r['xp'])['level'];
+        }
+        return $out;
+    }
+
     public static function total(int $userId): int
     {
         return (int) Database::fetchValue('SELECT COALESCE(SUM(points_delta), 0) FROM points_ledger WHERE user_id = :u', ['u' => $userId]);

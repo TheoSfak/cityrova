@@ -10,6 +10,7 @@ import {
 import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { shareButton } from './sharecard.js';
+import { renderGateCard } from './points.js';
 
 export const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
 const WHO_SEES = {
@@ -775,13 +776,15 @@ export async function viewEventEdit(arg = {}) {
     let e = null;
     let clubs = [];
     let myCity = null;
+    let elig = null;
     try {
         if (editing) e = (await api('/walk-events/' + arg.id)).data;
         else {
             const me = await myId();
-            [clubs, myCity] = await Promise.all([
+            [clubs, myCity, elig] = await Promise.all([
                 api('/clubs?mine=1&limit=50').then((r) => r.data.filter((c) => c.membership?.status === 'active')).catch(() => []),
                 api('/users/' + me).then((r) => r.data.city ?? null).catch(() => null),
+                api('/profile/me/eligibility').then((r) => r.data).catch(() => null),
             ]);
         }
     } catch (x) {
@@ -796,6 +799,7 @@ export async function viewEventEdit(arg = {}) {
     const clubFirst = arg.club && clubs.some((c) => c.id === arg.club);
     app.innerHTML = `${backButton}
         <h1>${editing ? tr('Επεξεργασία βόλτας') : tr('Νέα ομαδική βόλτα')}</h1>
+        <div id="ev-gate"></div>
         <form id="ev" class="stack-form" novalidate>
             <label>${tr('Τίτλος')} <input name="title" maxlength="100" required value="${esc(e?.title || '')}" placeholder="${tr('π.χ. Κυριακάτικη βόλτα στο λιμάνι')}"></label>
             <label>${tr('Περιγραφή (προαιρετικά)')} <textarea name="description" maxlength="2000" rows="4" placeholder="${tr('Διαδρομή, τι να φέρουν, για ποιους είναι')}">${esc(e?.description || '')}</textarea></label>
@@ -831,10 +835,17 @@ export async function viewEventEdit(arg = {}) {
     const err = app.querySelector('#err');
     if (!editing) {
         await loadCityOptions(form.city_id, myCity);
+        const gateBox = app.querySelector('#ev-gate');
+        const subBtn = form.querySelector('button[type=submit]');
         const sync = () => {
             const vis = form.querySelector('input[name=visibility]:checked')?.value;
             app.querySelector('#club-pick')?.toggleAttribute('hidden', vis !== 'club');
             app.querySelector('#share').hidden = vis === 'private';
+            if (elig && gateBox) {
+                const gate = vis === 'private' ? elig.event_private : elig.event_public;
+                gateBox.innerHTML = gate.eligible ? '' : renderGateCard(tr('Πώς ξεκλειδώνει η οργάνωση ομαδικής βόλτας'), gate);
+                if (subBtn) subBtn.disabled = !gate.eligible;
+            }
         };
         form.querySelectorAll('input[name=visibility]').forEach((r) => r.addEventListener('change', sync));
         sync();

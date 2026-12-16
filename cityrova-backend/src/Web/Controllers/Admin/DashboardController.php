@@ -59,7 +59,8 @@ final class DashboardController
                 (SELECT COUNT(*) FROM merchants WHERE status = 'lead') AS merchant_leads,
                 (SELECT COUNT(*) FROM merchant_offers WHERE status = 'pending') AS offers_pending,
                 (SELECT COUNT(*) FROM user_coupons) AS coupons_issued,
-                (SELECT COUNT(*) FROM user_coupons WHERE redeemed_at IS NOT NULL) AS coupons_redeemed"
+                (SELECT COUNT(*) FROM user_coupons WHERE redeemed_at IS NOT NULL) AS coupons_redeemed,
+                (SELECT COUNT(*) FROM guide_applications WHERE status = 'pending') AS guide_apps_pending"
         ) ?? [];
 
         $byCity = Database::fetchAll(

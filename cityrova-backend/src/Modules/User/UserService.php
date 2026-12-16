@@ -177,6 +177,8 @@ final class UserService
                 'username' => $row['username'],
                 'display_name' => $row['display_name'],
                 'guide' => $row['guide_since'] !== null,
+                'level' => \Cityrova\Modules\Points\PointsService::levelsForUsers([$userId])[$userId] ?? 1,
+                'xp_level' => \Cityrova\Modules\Points\PointsService::levelSummary($userId),
                 'bio' => $row['bio'],
                 // date_of_birth is returned only to its owner, never on public endpoints.
                 'date_of_birth' => $row['date_of_birth'],

@@ -77,6 +77,60 @@ const GROUPS = {
 const TIER_COLOURS = { bronze: ['#C98A5B', '#8A5530'], silver: ['#C9D3DA', '#7D8B96'], gold: ['#F2C230', '#C98A12'], platinum: ['#9FE3E0', '#5A7BB7'] };
 const MAX_PINS = 3;
 
+export const LEVELS = {
+    1: ['🌱', tr('Νέος Περιπατητής')],
+    2: ['👟', tr('Περιπατητής Γειτονιάς')],
+    3: ['🥾', tr('Εξερευνητής Πόλης')],
+    4: ['🧭', tr('Γνώστης της Πόλης')],
+    5: ['🗺️', tr('Οδηγός Παρέας')],
+    6: ['🏛️', tr('Πρεσβευτής Περιοχής')],
+    7: ['🌟', tr('Πρωτοπόρος Πόλης')],
+    8: ['🏅', tr('Μάστερ Διαδρομών')],
+    9: ['👑', tr('Θρύλος της Πόλης')],
+    10: ['💎', tr('Κορυφαίος CITYROVA')],
+};
+
+export function levelBadge(level) {
+    const n = Number(level) || 1;
+    const [icon, title] = LEVELS[n] || LEVELS[1];
+    return `<span class="xp-badge" title="${esc(title)}">${icon} ${tr('Επίπεδο {n}', { n })} · ${esc(title)}</span>`;
+}
+
+export function xpCard(xpLevel) {
+    if (!xpLevel) return '';
+    const n = Number(xpLevel.level) || 1;
+    const [icon, title] = LEVELS[n] || LEVELS[1];
+    const next = xpLevel.next_xp ? tr('Επόμενο επίπεδο στα {n} XP', { n: xpLevel.next_xp }) : tr('Ανώτατο επίπεδο!');
+    return `<section class="xp-card" aria-label="${tr('Επίπεδο XP')}">
+        <div class="xp-card__top"><strong>${icon} ${tr('Επίπεδο {n}', { n })} · ${esc(title)}</strong><span class="muted small">${xpLevel.xp ?? 0} XP</span></div>
+        <div class="xp-bar" aria-hidden="true"><i style="width:${Number(xpLevel.pct || 0)}%"></i></div>
+        <p class="muted small" style="margin:0.25rem 0 0">${esc(next)}</p>
+    </section>`;
+}
+
+export function renderGateCard(title, gate) {
+    if (!gate || gate.eligible) return '';
+    const labelFor = (c) => {
+        switch (c.key) {
+            case 'email_verified': return tr('Επιβεβαιωμένο email');
+            case 'city': return tr('Πόλη στο προφίλ');
+            case 'valid_walks': return tr('{have}/{need} έγκυρες βόλτες', { have: c.have, need: c.need });
+            case 'walks_or_buddy': return tr('{have}/{need} έγκυρες βόλτες (ή 1 με παρέα)', { have: c.have, need: c.need });
+            case 'social_walk': return tr('1 βόλτα με Walking Buddy ή ομαδική');
+            case 'social_or_host': return tr('1 βόλτα με παρέα ή διοργάνωση');
+            case 'planned_routes': return tr('{have}/{need} σχεδιασμένη διαδρομή', { have: c.have, need: c.need });
+            default: return c.key;
+        }
+    };
+    return `<section class="gate-card" role="status">
+        <strong>🔒 ${esc(title)}</strong>
+        <ul class="gate-list">${(gate.checks || []).map((c) => `
+            <li class="gate-item${c.met ? ' gate-item--met' : ''}">
+                <span>${c.met ? '✓' : '○'}</span><span>${esc(labelFor(c))}</span>
+            </li>`).join('')}</ul>
+    </section>`;
+}
+
 /** A round badge in its tier's colours; a locked one is grey, a locked secret one a question mark. */
 export function badge(code, tier, { locked = false, secret = false, size = '' } = {}) {
     const icon = locked && secret ? '❔' : ACHIEVEMENTS[code]?.[0] ?? '🏅';
@@ -155,9 +209,9 @@ function nextUp(items) {
 export async function viewAchievements() {
     app.innerHTML = `${backButton}<h1>${tr('Επιτεύγματα και πόντοι')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
-    let list, points;
+    let list, points, me;
     try {
-        [list, points] = await Promise.all([api('/achievements').then((r) => r.data), api('/points?limit=20')]);
+        [list, points, me] = await Promise.all([api('/achievements').then((r) => r.data), api('/points?limit=20'), myProfile().catch(() => null)]);
     } catch (e) {
         if (!isCurrent('achievements')) return;
         app.innerHTML = `${backButton}<h1>${tr('Επιτεύγματα και πόντοι')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
@@ -174,6 +228,7 @@ export async function viewAchievements() {
     const groups = Object.keys(GROUPS).map((g) => [g, items.filter((a) => a.group === g)]).filter(([, l]) => l.length);
     app.innerHTML = `${backButton}
         <h1>${tr('Επιτεύγματα και πόντοι')}</h1>
+        ${xpCard(me?.profile?.xp_level)}
         <section class="trophy" aria-label="${tr('Επιτεύγματα')}">
             <p class="trophy__count"><strong>${done}</strong> ${tr('από {all} επιτεύγματα', { all: items.length })}</p>
             ${bar(Math.round((done / items.length) * 100))}

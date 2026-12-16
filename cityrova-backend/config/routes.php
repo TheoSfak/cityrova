@@ -91,6 +91,7 @@ return static function (Router $r): void {
             $r->post('/auth/logout-all', [AuthController::class, 'logoutAll']);
 
             $r->get('/profile/me', [ProfileController::class, 'me']);
+            $r->get('/profile/me/eligibility', [ProfileController::class, 'eligibility']);
             $r->patch('/profile/me', [ProfileController::class, 'update']);
             $r->patch('/profile/me/privacy', [ProfileController::class, 'updatePrivacy']);
             $r->post('/profile/me/password', [ProfileController::class, 'changePassword']);
@@ -290,6 +291,7 @@ return static function (Router $r): void {
             $r->post('/tours/{id:\d+}/stops/{stop:\d+}/unlock', [TourController::class, 'unlock']);
             $r->post('/tours/{id:\d+}/stops/{stop:\d+}/answer', [TourController::class, 'answer']);
             $r->put('/tours/{id:\d+}/rating', [TourController::class, 'rate']);
+            $r->post('/guide-applications', [TourController::class, 'applyGuide']);
 
             // Challenges (Phase 8)
             $r->get('/challenges', [ChallengeController::class, 'index']);
@@ -426,6 +428,7 @@ return static function (Router $r): void {
             $r->post('/users/{id:\d+}/logout-all', [UserController::class, 'logoutAll'], [new AdminAuth('users.manage')]);
             $r->post('/users/{id:\d+}/roles', [UserController::class, 'setRole'], [new AdminAuth('roles.manage')]);
             $r->post('/users/{id:\d+}/guide', [UserController::class, 'setGuide'], [new AdminAuth('users.manage')]);
+            $r->post('/users/{id:\d+}/creator-trust', [UserController::class, 'setCreatorTrust'], [new AdminAuth('users.manage')]);
             $r->get('/audit', [AuditController::class, 'index'], [new AdminAuth('audit.view')]);
             $r->get('/jobs', [JobController::class, 'index'], [new AdminAuth('jobs.manage')]);
             $r->post('/jobs/retry-failed', [JobController::class, 'retryFailed'], [new AdminAuth('jobs.manage')]);
@@ -463,6 +466,7 @@ return static function (Router $r): void {
             $r->post('/tours/{id:\d+}/moderate', [TourAdminController::class, 'moderate'], [new AdminAuth('routes.curate')]);
             $r->post('/tours/{id:\d+}/stops', [TourAdminController::class, 'addStop'], [new AdminAuth('routes.curate')]);
             $r->post('/tours/{id:\d+}/stops/{stopId:\d+}/delete', [TourAdminController::class, 'deleteStop'], [new AdminAuth('routes.curate')]);
+            $r->post('/guide-applications/{id:\d+}/review', [TourAdminController::class, 'reviewApplication'], [new AdminAuth('routes.curate')]);
             $r->get('/challenges', [ChallengeAdminController::class, 'index'], [new AdminAuth('challenges.manage')]);
             $r->post('/challenges', [ChallengeAdminController::class, 'store'], [new AdminAuth('challenges.manage')]);
             $r->get('/challenges/{id:\d+}', [ChallengeAdminController::class, 'show'], [new AdminAuth('challenges.manage')]);

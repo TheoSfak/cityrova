@@ -77,6 +77,11 @@ final class TourController
         return Response::ok(TourService::rate($r->userId(), $this->id($r), $r->body));
     }
 
+    public function applyGuide(Request $r): Response
+    {
+        return Response::ok(\Cityrova\Modules\Walk\GuideApplicationService::apply($r->userId(), $r->body), 201);
+    }
+
     private function id(Request $r): int
     {
         return (int) $r->param('id');

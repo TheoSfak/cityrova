@@ -26,6 +26,9 @@ if ($can('merchants.manage') && (($ops['offers_pending'] ?? 0) > 0 || ($ops['mer
 if ($can('users.manage') && ($walks['suspicious'] ?? 0) > 0) {
     $alerts[] = ['tone' => 'warn', 'href' => url('/admin/walks', ['validation' => 'suspicious']), 'label' => $fmt($walks['suspicious']) . ' ύποπτες βόλτες'];
 }
+if ($can('routes.curate') && ($ops['guide_apps_pending'] ?? 0) > 0) {
+    $alerts[] = ['tone' => 'warn', 'href' => url('/admin/tours'), 'label' => $fmt($ops['guide_apps_pending']) . ' αιτήσεις ξεναγών'];
+}
 ?>
 <header class="page-head">
     <div>

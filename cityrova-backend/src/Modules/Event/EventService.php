@@ -108,6 +108,7 @@ final class EventService
         if ($clubId) {
             self::requireClubMember($userId, $clubId);
         }
+        \Cityrova\Modules\Account\EligibilityService::requireForEvent($userId, $data['visibility']);
         RateLimiter::enforce('event-create:' . $userId, 10, 86400);
 
         $duration = $data['expected_duration_minutes'];
