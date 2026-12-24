@@ -120,7 +120,8 @@ Changes in the server, the app and the privacy policy (live on cityrova.gr since
 - [ ] Tell people in the app that the policy changed, as its section 10 promises: the announcement banner in the admin settings. **(you)**
 - [x] The app sends the position for `/chests/today` in the body of the request, not in its address. The server still accepts the old way.
 - [x] That change is in the 0.20.1 (38) build of 2026-12-24. Up to 0.20.0 the app sends the position in the address.
-- [x] 0.20.1 (38) is in Play internal testing since 2026-12-24, 12:23.
+- [x] 0.20.1 (38) is in Play internal testing since 2026-12-24, 12:23, and was sent to closed testing the same day.
+- [x] Google approved it for closed testing the same day.
 - [ ] The data export does not include a person's guide application. Add it.
 
 ### 6. Release and the production form
@@ -134,7 +135,8 @@ Changes in the server, the app and the privacy policy (live on cityrova.gr since
 - [ ] Run `docs/PHONE_TEST_SHEET.md` on a real phone. No result is filled in there, and many features are marked "not yet on a real phone".
 - [x] Which version the closed testers had: Play Console shows 0.19.5 (36) on the closed track, last updated 18 December 2026. On 13 December it still had 0.9.1 (10).
 - [ ] 12 testers opted in for 14 days in a row. On 24 December the Play dashboard showed exactly 12, for 9 days, so about 29 December if none of them leaves. Add a few more as a reserve. **(you)**
-- [ ] Put the new build on the **closed** track and give testers a few days with it, before applying. This track goes through Google's review and needs your go-ahead.
+- [x] The new build for the **closed** track: 0.20.1 (38) was sent for Google's review on 2026-12-24, on your go-ahead.
+- [ ] It was approved the same day: give testers a few days with it before applying.
 - [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
 
 | Question | Problem in the draft | What to do |

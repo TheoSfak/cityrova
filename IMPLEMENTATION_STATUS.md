@@ -3066,8 +3066,8 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Privacy policy, Greek and English, version 2026-12-24: chests, coupons, partner shops, guide applications, "near me", the age group, and the 90 and 30 days.
 - **Checks:** the full server suite passes (303), with a new test for old walks and privacy zones; `npm run check` passes; the policy page was looked at in Greek on phone and desktop widths. The chest request was checked with the app's own code and a made-up position, not on a phone. Live: the policy text matches in both languages and `POST /chests/today` answers; that migration 0041 ran there is not confirmed (admin, Jobs, run the housekeeping: it fails if the column is missing).
 
-## App 0.20.1 (versionCode 38) released to internal testing ✅ (not yet in closed testing, not yet tried on a real phone)
-- Released to Play internal testing on 2026-12-24, 12:23, with the notes in both languages. Closed testing still has 36 (0.19.5). Play's only warning is the known one about native debug symbols.
+## App 0.20.1 (versionCode 38) released to internal and closed testing ✅ (not yet tried on a real phone)
+- Released to Play internal testing on 2026-12-24, 12:23, with the notes in both languages. Sent to closed testing (Alpha) the same day, full roll-out, in place of 36 (0.19.5). Google approved it the same day: released to the closed testers at 12:55. Play's only warning is the known one about native debug symbols.
 - Carries the chest change: the position for `/chests/today` goes in the body of the request. Nothing else in the app changed since 0.20.0.
 - "What's new" (`changelogs/38.txt`, both languages) keeps the 0.20.0 text and adds one line, because closed testing still has 0.19.5.
 - **Checks:** `npm run check`, `npm run release-check` and the Android unit tests pass; same upload key as 0.20.0; the APK and the bundle hold the new `chests.js`. Emulator, test build, local server: a made-up walk got its three chests, found one and opened it (+10 points), and the server log has no address with a position. The signed 0.20.0 updated to the signed 0.20.1 and opens.
