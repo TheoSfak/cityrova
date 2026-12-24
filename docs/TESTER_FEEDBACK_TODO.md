@@ -82,15 +82,16 @@ Every point was checked against the code at commit `1336115` (app 0.19.5, versio
 | Short description | 77 | 76 | 80 |
 | Full description | 3,197 | 2,997 | 4,000 |
 
-New texts written 2026-12-24 (they were 2,229 and 1,993 characters). **Publish them together with the next build**, not before: levels are only in that one.
+New texts written 2026-12-24 (they were 2,229 and 1,993 characters). Texts and screenshots were put in Play Console and sent to Google for review the same day, after 0.20.1 (which has the levels) reached the closed testers.
 
-- [ ] Compare the listing in Play Console with these files (it is not public yet, so only you can see it). **(you)** The testers say the description "lacks sufficient text", so an older or shorter text may be live.
+- [x] Compare the listing in Play Console with these files (2026-12-24): Play had exactly our old texts, the ones the testers called too short. They are replaced now, and the new ones match the files character for character.
+- [x] Play's "AI asset declaration": screenshots 1–4 in both languages and both feature graphics are labelled as AI-made (owner's decision, 2026-12-24). See `docs/PLAY_RELEASE.md`, "Store listing".
 - [x] Keyword research. Found on Play and in Google suggestions: in Greek "περπάτημα" is the word people use, while "βόλτα" shows dog walking and games and "ομαδικές βόλτες" shows motorbike apps; in English "walking groups" and "walk with friends" are the real phrases. Checked, Greek: περπάτημα, βόλτα, παρέα για περπάτημα, ομαδικές βόλτες, πεζοπορία, διαδρομές, GPS. English: walking app, walking buddy, walking group, walk tracker, walking club, city walks, walking challenge.
 - [x] Titles: "CITYROVA: Περπάτημα με παρέα" and "CITYROVA: Walk with Friends".
 - [x] Rewrite the full description to about 3,000–3,800 characters. Put the main keywords in the first two lines, in normal sentences, without lists of keywords (Play forbids keyword stuffing).
 - [x] Add what exists but is not mentioned: walking tours with stops, voice coach, squads, weekly bingo, mission of the day, battle of the cities, place cards, fog of war, racing your past self, group walk waitlist and weekly repeat, streaks and levels.
 - [x] Mention treasure chests and shop coupons: in the description and in captions 7 (both languages) and 4 (Greek). The owner confirmed on 2026-12-24 that real shops will give coupons.
-- [ ] Before publishing: at least one shop with an approved offer is live (Admin → Shops), and a lawyer has read the partner terms (`/partners#terms`). **(you)**
+- [ ] Before the app goes public (production): at least one shop with an approved offer is live (Admin → Shops), and a lawyer has read the partner terms (`/partners#terms`). **(you)**
 - [x] Do not write "step counter": steps are used only against cheating.
 - [x] Screenshot captions (done 2026-12-24): no. 3 no longer promises curated routes; no. 4 (Greek) and no. 7 keep the chests and coupons, in clearer words.
 - [x] **App screens taken again** (2026-12-24, emulator, made-up accounts, Greek and English) and all eight images per language redrawn. No. 3 now shows the place cards its caption talks about.

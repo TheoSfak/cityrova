@@ -107,12 +107,14 @@ Everything for the listing is in `cityrova-app/fastlane/metadata/android/`, one 
   - `short_description.txt` (80);
   - `full_description.txt` (4000);
   - `changelogs/9.txt`: the "What's new" text for versionCode 9 (500).
-  - Rewritten 2026-12-24 for the next build (levels are not in versionCode 36). Chests and coupons are in, so at least one real shop must be live when the listing goes public; curated routes are left out until some exist; tours are mentioned only "where a verified guide has made one".
+  - Rewritten 2026-12-24 and sent to Play the same day, in both languages, with the new screenshots (levels are in since versionCode 37). Chests and coupons are in, so at least one real shop must be live when the listing goes public; curated routes are left out until some exist; tours are mentioned only "where a verified guide has made one".
   - The texts promise only what the app does now. They do not mention Google sign-in (it works only once it is switched on, `OWNER_SWITCH_ON.md`), and they say that background location is used only while recording a walk the user started.
 - **Graphics** (`images/`):
   - `icon.png`: 512×512, 32-bit PNG;
   - `featureGraphic.png`: 1024×500, 24-bit PNG, with the tagline in each language;
   - `phoneScreenshots/1_…8_….png`: 1080×1920, drawn from `store-art/shot.html` with the app screens in `store-art/raw-screens/{el,en}/`. They show the feed with a "Πάμε βόλτα;" invitation, a group walk, the place cards, the city map, a walk with its private and shareable line, a club, achievements and points, and the Safety Center with a home zone.
+- **AI-made photos:** the four files in `store-art/photos/` are AI-generated (their embedded C2PA certificate, signed by Google, says "trainedAlgorithmicMedia"). They are in screenshots 1–4 and in the feature graphic, so in Play's "AI asset declaration" those are labelled as AI-made, in both languages. Screenshots 5–8 use real Pexels photos and the icon is drawn, so they are not labelled. Do the same whenever these images are uploaded again.
+- **Uploading images in Play Console:** an upload goes straight into the language that is open, and a new upload cancels one still in progress. Send one file at a time, in order.
 - **Category:** Health & Fitness. **Contact email:** `SUPPORT_EMAIL`. **Website:** `https://cityrova.gr`.
 - **Checks and redraws:**
   - `npm run check` runs `scripts/store-check.mjs`. It checks text lengths, the size and alpha of each image, 2–8 screenshots per language with sides 320–3840 px and at most 2:1, the changelog for the current versionCode, and that no text carries a `[DEV]` marker.
