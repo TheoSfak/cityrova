@@ -112,14 +112,15 @@ Changes to make in the form, then "Save" and send for review:
 - [ ] Precise location: add **Advertising or marketing** before the first paying shop. Its chest appears because of where the person walks.
 - [ ] Other info: add **App functionality** (city, walking pace and times on the profile). Device or other IDs: add **App functionality** (messages and invitations arrive as notifications).
 
-Changes in the server, the app and the privacy policy (made and tested on 2026-12-24, live only after a push):
+Changes in the server, the app and the privacy policy (live on cityrova.gr since 2026-12-24, commit `409f722`):
 
 - [x] Raw GPS points are now deleted 90 days after the walk (`WalkSessionService::KEEP_POINTS_DAYS`, part of the worker's housekeeping). Distance, time and route stay. When a privacy zone changes, an old walk is masked again from its saved route.
 - [x] Deleting an account now deletes its guide application too. Migration `0041_points_retention.sql` does it once for accounts already deleted.
-- [x] The policy (Greek and English, version 2026-12-24) now covers chests and coupons, partner shops, guide applications, "near me" in group walks, and the age group a person can choose to show. If it goes live on another day, change `privacy_version` in `config/auth.php`.
+- [x] The policy (Greek and English, version 2026-12-24) now covers chests and coupons, partner shops, guide applications, "near me" in group walks, and the age group a person can choose to show.
 - [ ] Tell people in the app that the policy changed, as its section 10 promises: the announcement banner in the admin settings. **(you)**
 - [x] The app sends the position for `/chests/today` in the body of the request, not in its address. The server still accepts the old way.
-- [ ] Put that change on phones with the next app version. Up to 0.20.0 the app still sends the position in the address.
+- [x] That change is in the 0.20.1 (38) build of 2026-12-24. Up to 0.20.0 the app sends the position in the address.
+- [x] 0.20.1 (38) is in Play internal testing since 2026-12-24, 12:23.
 - [ ] The data export does not include a person's guide application. Add it.
 
 ### 6. Release and the production form

@@ -1,0 +1,4 @@
+New: a short tour of the app, XP levels, guide applications, and help and contact in Settings.
+Safer: Back asks before the app closes or something you are writing is lost, and the safety check-in tells you who does not see your walk.
+Fix: you are no longer signed out for no reason.
+More private: your position for treasure chests is now sent in a more protected way.
