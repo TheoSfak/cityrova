@@ -443,7 +443,7 @@ export async function viewChallenges() {
         <div id="list"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>
         <div class="row"><button class="button button--route" data-new>${tr('＋ Πρόκληση με Walking Buddies')}</button></div>
         <p class="muted small" style="margin-top:1rem">${tr('Μετρούν μόνο ολοκληρωμένες βόλτες που πέρασαν τον έλεγχο. Η κατάταξη φαίνεται μόνο σε όσους συμμετέχουν, με όνομα και πρόοδο, ποτέ διαδρομές.')}</p>`;
-    bindBack('discover');
+    bindBack('profile');
     app.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { challengeFilter = b.dataset.filter; show('challenges'); }));
     app.querySelector('[data-new]').addEventListener('click', () => createChallengeSheet());
     const box = app.querySelector('#list');

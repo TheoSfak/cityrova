@@ -28,7 +28,7 @@ export async function viewCoupons() {
     app.innerHTML = `${backButton}<h1>${tr('🎟️ Τα κουπόνια μου')}</h1>
         <p class="muted">${tr('Δώρα και εκπτώσεις από καταστήματα της πόλης σου. Τα βρίσκεις σε σεντούκια θησαυρού στις βόλτες σου και με κάποια επιτεύγματα.')}</p>
         <div id="coupon-list"><p class="muted">${tr('Φόρτωση…')}</p></div>`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('record'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     const box = app.querySelector('#coupon-list');
     let d;
     try {

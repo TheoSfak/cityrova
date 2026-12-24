@@ -38,7 +38,7 @@ const DISTANCE = new Set(['km_10', 'long_5']);
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
 const linesText = (n) => (n === 1 ? tr('1 γραμμή') : tr('{n} γραμμές', { n }));
-const daysLeft = (n) => (n <= 1 ? tr('Τελευταία μέρα') : tr('Ξεμένουν {n} μέρες', { n }));
+const daysLeft = (n) => (n <= 1 ? tr('Τελευταία μέρα') : tr('Απομένουν {n} μέρες', { n }));
 /** "Χειμώνας 2026–27", "Άνοιξη 2027". */
 const seasonName = (s) => `${SEASONS[s.name]?.[1] || ''} ${s.name === 'winter' ? `${s.year}–${String(s.year + 1).slice(2)}` : s.year}`; // esc-check: a key of SEASONS picks our own text; callers escape the result
 const progressText = (q) => (DISTANCE.has(q.code) ? tr('{done} από {goal} km', { done: km(q.progress), goal: km(q.goal).replace(/[.,]00$/, '') }) : `${q.progress}/${q.goal}`);
@@ -57,14 +57,14 @@ export function bingoMini(b) {
 
 export async function viewBingo() {
     app.innerHTML = `${backButton}<h1>${tr('Μπίνγκο της εβδομάδας')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     let b;
     try {
         b = (await api('/bingo')).data;
     } catch (e) {
         if (!isCurrent('bingo')) return;
         app.innerHTML = `${backButton}<h1>${tr('Μπίνγκο της εβδομάδας')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
-        app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
+        app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
         return;
     }
     if (!isCurrent('bingo')) return;
@@ -95,7 +95,7 @@ export async function viewBingo() {
         ${b.stamps.length ? `<ul class="stamps">${b.stamps.map((s) => `<li class="stamp stamp--${esc(s.name)}"><span class="stamp__icon" aria-hidden="true">${/* esc-check: our own icon */ SEASONS[s.name]?.[0] || '⭐'}</span>
             <strong>${esc(seasonName(s))}</strong><span class="muted small">${s.cards === 1 ? tr('1 γεμάτη κάρτα') : tr('{n} γεμάτες κάρτες', { n: s.cards })}</span></li>`).join('')}</ul>` : ''}
         ${b.stamps.some((s) => s.key === b.season.key) ? '' : `<p class="muted small">${tr('Γέμισε μια κάρτα για τη σφραγίδα: {season}.', { season: esc(seasonName(b.season)) })}</p>`}`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     app.querySelectorAll('[data-sq]').forEach((el) => el.addEventListener('click', () => squareSheet(b.squares[Number(el.dataset.sq)])));
     app.querySelectorAll('.bingo-buddies [data-user]').forEach((el) => el.addEventListener('click', () => show('user', Number(el.dataset.user))));
     app.querySelector('[data-story]')?.addEventListener('click', (e) => storyCard(b, e.target, app.querySelector('#err')));

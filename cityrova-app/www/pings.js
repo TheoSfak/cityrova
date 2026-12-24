@@ -54,7 +54,7 @@ const answerButtons = (p) => Object.entries(ANSWER).map(([k, t]) =>
     + (p.my_response === 'in' ? '' : `<button type="button" class="button button--quiet" data-answer="soon">${tr('⏱️ Σε 15′')}</button>`);
 
 /** "soon" is a "Μέσα!" that also tells the chat when: one tap instead of an answer and a message. */
-async function answer(p, status) {
+export async function answerPing(p, status) {
     if (status === 'soon') {
         const r = (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: 'in' } })).data;
         await api(`/pings/${p.id}/messages`, { method: 'POST', body: { body: '⏱️ ' + tr('Μέσα! Είμαι εκεί σε 15 λεπτά') } }).catch(() => {});
@@ -116,21 +116,22 @@ function quickRow(p) {
     </div>`;
 }
 
-export async function loadPings(box) {
+export async function loadPings(box, onList) {
     let list;
     try {
         list = (await api('/pings')).data;
     } catch { return; /* the rest of the Feed still loads */ }
     if (!box.isConnected) return;
     box.innerHTML = list.length ? `<h2 class="section-title">${tr('Πάμε μια βόλτα;')}</h2>${list.map(pingCard).join('')}` : '';
+    onList?.(list);
     box.querySelectorAll('[data-ping]').forEach((card) => {
         const p = list.find((x) => x.id === Number(card.dataset.ping));
         card.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => show('ping', p.id)));
         card.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
             card.querySelectorAll('[data-answer]').forEach((x) => { x.disabled = true; });
             try {
-                await answer(p, b.dataset.answer);
-                loadPings(box);
+                await answerPing(p, b.dataset.answer);
+                loadPings(box, onList);
             } catch (x) {
                 card.querySelector('[data-err]').textContent = firstError(x);
                 card.querySelectorAll('[data-answer]').forEach((y) => { y.disabled = false; });
@@ -319,7 +320,7 @@ export async function viewPing(id) {
             head.querySelectorAll('[data-answer]').forEach((x) => { x.disabled = true; });
             err.textContent = '';
             try {
-                p = await answer(p, b.dataset.answer);
+                p = await answerPing(p, b.dataset.answer);
                 drawHead();
                 drawChat();
             } catch (x) {

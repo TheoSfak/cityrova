@@ -82,7 +82,7 @@ export async function viewPlaces(arg) {
     const openId = /^\d+$/.test(String(arg || '')) ? String(arg) : null;
     const slug = openId ? null : arg || null;
     app.innerHTML = `${backButton}<h1>${tr('Κάρτες τόπων')}</h1><div id="pl-body"><p class="muted">${tr('Φόρτωση…')}</p></div>`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('discover'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     let d;
     try {
         d = (await api('/places' + (slug ? '?city=' + encodeURIComponent(slug) : ''))).data;
@@ -118,7 +118,7 @@ export async function viewPlaces(arg) {
         ${d.ready ? '' : `<p class="notice">${tr('Τα αξιοθέατα της πόλης έρχονται σε λίγα λεπτά. Οι βόλτες που έκανες ήδη θα ξεκλειδώσουν τις κάρτες τους μόλις φτάσουν.')}</p>`}
         ${d.ready && !d.total ? `<p class="notice">${tr('Δεν βρήκαμε αξιοθέατα σε αυτή την πόλη στο OpenStreetMap.')}</p>` : ''}
         <p class="muted small">${tr('Περπάτησε σε απόσταση περίπου 100 μέτρων από ένα αξιοθέατο για να ξεκλειδώσεις την κάρτα του. Οι σπάνιες έχουν και την ιστορία τους.')}</p>
-        <div class="chip-row" style="margin:0.6rem 0">
+        <div class="chip-row" style="margin:0.6rem 0;justify-content:flex-start">
             <button type="button" class="chip-button" data-filter="all">${tr('Όλες')}</button>
             <button type="button" class="chip-button" data-filter="mine">${tr('Ξεκλειδωμένες')}</button>
             <button type="button" class="chip-button" data-filter="rare">★ ${tr('Σπάνιες')}</button>

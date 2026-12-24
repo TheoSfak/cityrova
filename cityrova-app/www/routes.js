@@ -98,7 +98,7 @@ export async function viewPlanner(editId) {
             <button type="button" class="button button--quiet button--small" data-loop disabled>⟲ ${tr('Κύκλος')}</button>
             <button type="button" class="button button--quiet button--small" data-clear disabled>✕ ${tr('Καθαρισμός')}</button>
         </div>
-        <label class="switch"><input type="checkbox" data-streets checked><span>${tr('Η γραμμή ακολουθεί δρόμους και μονοπάτια')}</span></label>
+        <label class="switch" style="margin-bottom:0.8rem"><input type="checkbox" data-streets checked><span>${tr('Η γραμμή ακολουθεί δρόμους και μονοπάτια')}</span></label>
         <p class="notice small" id="note" hidden></p>
         <p class="error" id="err" role="alert"></p>
         <button class="button button--route wide" data-save disabled>${tr('Αποθήκευση')}</button>`;

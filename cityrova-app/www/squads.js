@@ -19,7 +19,7 @@ const MAX_INVITES = 4;
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const bar = (pct) => `<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
 const weeksText = (n) => (n === 1 ? tr('1 εβδομάδα στη σειρά') : tr('{n} εβδομάδες στη σειρά', { n }));
-const daysLeft = (n) => (n <= 1 ? tr('Τελευταία μέρα της εβδομάδας') : tr('Ξεμένουν {n} μέρες', { n }));
+const daysLeft = (n) => (n <= 1 ? tr('Τελευταία μέρα της εβδομάδας') : tr('Απομένουν {n} μέρες', { n }));
 const errorOf = (x) => Object.values(x.fields || {})[0] || x.message;
 
 /** "12,40 από 20 km": the week's pooled distance. */
@@ -77,7 +77,7 @@ function bindSquadCards(box, onChange) {
 
 // ====================================================================== the Feed's "This week"
 
-/** The Feed's box: the bingo card at a glance, the city explored, squad invitations and each squad's week. */
+/** The Feed's box: squad invitations, then in one row that scrolls sideways the bingo card, each squad's week and the city explored. */
 export async function weekBox(box) {
     if (!box) return;
     const [bingo, squads, fog] = await Promise.all([
@@ -88,9 +88,12 @@ export async function weekBox(box) {
     if (!box.isConnected || (!bingo && !squads)) return;
     box.innerHTML = `<div class="section-head"><h2 class="section-title">${tr('Αυτή την εβδομάδα')}</h2>
             <button type="button" class="linkish" data-squads>${tr('Παρέες')} ›</button></div>
-        ${bingo ? bingoMini(bingo) : ''}
-        ${fog?.city ? fogMini(fog) : ''}
-        ${(squads || []).map(squadCard).join('')}
+        ${(squads || []).filter((x) => x.my_status === 'invited').map(squadCard).join('')}
+        <div class="week-box__strip">
+            ${bingo ? bingoMini(bingo) : ''}
+            ${(squads || []).filter((x) => x.my_status !== 'invited').map(squadCard).join('')}
+            ${fog?.city ? fogMini(fog) : ''}
+        </div>
         ${squads && !squads.length ? `<button type="button" class="notice notice--button" data-new-squad>👯 ${tr('Φτιάξε μια παρέα με Walking Buddies: ένας κοινός στόχος κάθε εβδομάδα.')}</button>` : ''}`;
     box.querySelector('[data-bingo]')?.addEventListener('click', () => show('bingo'));
     box.querySelector('[data-fog]')?.addEventListener('click', () => show('fog'));
@@ -107,7 +110,7 @@ export async function viewSquads() {
         <div id="list"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>
         <div class="row"><button class="button button--route" data-new>${tr('＋ Νέα παρέα')}</button></div>
         <p class="muted small" style="margin-top:1rem">${tr('Τα μέλη βλέπουν μόνο τα χιλιόμετρα της εβδομάδας και αν περπάτησε ο καθένας, ποτέ διαδρομές, μέρη ή ώρες.')}</p>`;
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('discover'));
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     app.querySelector('[data-new]').addEventListener('click', () => squadSheet());
     const box = app.querySelector('#list');
     try {

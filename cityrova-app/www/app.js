@@ -7,25 +7,28 @@
 import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
 import {
     viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
-    loadBadge, renderFollowing, seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
-    reportSheet, blockUser, myId, myProfile, forgetMe,
+    seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
+    reportSheet, blockUser, myId, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
-import { viewUser, bindPeopleSearch, peopleSuggestions } from './people.js';
+import { viewUser } from './people.js';
 import { viewBuddies, buddiesCard, viewInvite } from './buddies.js';
 import { viewWalkers } from './walkers.js';
-import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople, eventCard, bindEventCards } from './groupwalks.js';
+import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
-import { loadPings, viewPing, viewPingNew } from './pings.js';
-import { viewNotifications, loadNoteBadge, setUpPush, startPush, pushToken } from './notifications.js';
-import { viewAchievements, achievementSummary, achievementBlock, celebrate, levelBadge, xpCard } from './points.js';
-import { rankingCard, rankingSheet, citiesSheet } from './leaderboard.js';
+import { viewPing, viewPingNew } from './pings.js';
+import { viewNotifications, setUpPush, startPush, pushToken } from './notifications.js';
+import { viewAchievements, achievementBlock, celebrate, levelBadge } from './points.js';
+import { rankingSheet, citiesSheet } from './leaderboard.js';
 import { viewMonth } from './month.js';
-import { viewFriends, renderOut, loadSharing, stopSending } from './whereabouts.js';
+import { viewHome } from './home.js';
+import { viewDiscover, viewExplore } from './explore.js';
+import { viewPlay } from './playhub.js';
+import { viewFriends, loadSharing, stopSending } from './whereabouts.js';
 import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
-import { viewTours, viewTour, viewTourEdit, viewGuideApply, tourTick, tourBanner, bindTour, loadTours, profileTours } from './tours.js';
-import { viewSquads, viewSquad, weekBox } from './squads.js';
+import { viewTours, viewTour, viewTourEdit, viewGuideApply, tourTick, tourBanner, bindTour, profileTours } from './tours.js';
+import { viewSquads, viewSquad } from './squads.js';
 import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
 import { viewPlaces } from './places.js';
@@ -36,7 +39,7 @@ import { chestSlot, mountChests } from './chests.js';
 import { viewCoupons, viewCoupon } from './coupons.js';
 import { closeSheet, confirmSheet, mayLeave } from './leave.js';
 import { keep, kept } from './keep.js';
-import { introOnce, startIntro, introLeft, introBack, hint, hintDone } from './walkthrough.js';
+import { startIntro, introLeft, introBack, hint, hintDone } from './walkthrough.js';
 
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
@@ -265,14 +268,15 @@ const SCREENS = {
     walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], editProfile: [viewEditProfile, 'profile'],
     requests: [viewRequests, 'profile'], buddies: [viewBuddies, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
     achievements: [viewAchievements, 'profile'], month: [viewMonth, 'profile'],
-    tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], guideApply: [viewGuideApply, 'profile'], squads: [viewSquads, 'discover'], squad: [viewSquad, 'discover'],
-    bingo: [viewBingo, 'home'], fog: [viewFog, 'map'], places: [viewPlaces, 'discover'],
-    // The city battle is a sheet over Discover (a city_close notification opens it).
-    cities: [(id) => { viewDiscover(); citiesSheet(Number(id) || null); }, 'discover'],
-    coupons: [viewCoupons, 'record'], coupon: [viewCoupon, 'record'],
+    tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], guideApply: [viewGuideApply, 'profile'], squads: [viewSquads, 'profile'], squad: [viewSquad, 'profile'],
+    bingo: [viewBingo, 'profile'], fog: [viewFog, 'map'], places: [viewPlaces, 'profile'],
+    // The city battle is a sheet over the Profile's Game side (a city_close notification opens it).
+    cities: [(id) => { show('profile', 'play'); citiesSheet(Number(id) || null); }, 'profile'],
+    coupons: [viewCoupons, 'profile'], coupon: [viewCoupon, 'profile'],
+    explore: [viewExplore, 'discover'],
     friends: [viewFriends, 'map'], plans: [viewPlans, 'map'], plan: [viewPlan, 'map'], planner: [viewPlanner, 'map'],
     messages: [viewMessages, 'home'], thread: [viewThread, 'home'], follow: [viewFollow, 'home'], ping: [viewPing, 'home'], pingNew: [viewPingNew, 'home'], notifications: [viewNotifications, 'home'],
-    walkers: [viewWalkers, 'discover'], challenges: [viewChallenges, 'discover'], challenge: [viewChallenge, 'discover'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
+    walkers: [viewWalkers, 'discover'], challenges: [viewChallenges, 'profile'], challenge: [viewChallenge, 'profile'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
     link: [viewLink, 'stays'], post: [viewPost, 'stays'], compose: [viewCompose, 'stays'], user: [viewUser, 'stays'], people: [viewPeople, 'stays'],
     event: [viewEvent, 'stays'], eventEdit: [viewEventEdit, 'stays'], eventChat: [viewEventChat, 'stays'], eventPeople: [viewEventPeople, 'stays'],
     club: [viewClub, 'stays'], clubEdit: [viewClubEdit, 'stays'], clubMembers: [viewClubMembers, 'stays'],
@@ -336,10 +340,19 @@ function render(view, arg, tab) {
     currentArg = arg;
     currentTab = tab;
     tabs.hidden = AUTH_VIEWS.has(view);
+    night(view === 'record');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
     SCREENS[view][0](arg);
     window.scrollTo(0, 0);
     bootDone();
+}
+
+/** The Walk tab is dark, whatever the phone's theme: the page, the tab bar and the phone's own status bar with it. */
+const SystemBars = native ? window.capacitorExports.SystemBars : null;
+function night(on) {
+    if (document.body.classList.contains('night') === on) return;
+    document.body.classList.toggle('night', on);
+    SystemBars?.setStyle({ style: on ? 'DARK' : 'DEFAULT' }).catch(() => { /* an older WebView keeps its bars */ });
 }
 
 /** Swaps the current screen for another without leaving it below (a form that opens what it made). */
@@ -357,6 +370,8 @@ function onLeave(fn) {
 }
 
 const isCurrent = (view) => current === view;
+/** Whether the screen is being drawn for someone coming Back to it. */
+const isReturning = () => returning;
 /** Whether the screen on show is this view with this argument (a push about the chat already open). */
 const isShowing = (view, arg) => current === view && sameArg(currentArg, arg);
 
@@ -438,9 +453,11 @@ function fieldErrors(form, fields) {
 
 function viewLogin(arg = {}) {
     app.innerHTML = `
-        <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
-        ${arg.notice ? `<p class="notice" style="margin-top:1.5rem">${esc(arg.notice)}</p>` : ''}
-        <h1 style="margin-top:2.5rem">${tr('Σύνδεση')}</h1>
+        <header class="cover cover--hello"><img src="img/sea-wide.webp" alt="">
+            <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
+            <p class="display">${tr('Βόλτες με παρέα, στην πόλη σου')}</p></header>
+        ${arg.notice ? `<p class="notice" style="margin-top:1rem">${esc(arg.notice)}</p>` : ''}
+        <h1 style="margin-top:1rem">${tr('Σύνδεση')}</h1>
         <form id="login" novalidate>
             <label>Email <input name="email" type="email" autocomplete="username" value="${esc(arg.email || '')}" required></label>
             <label>${tr('Κωδικός')} <input name="password" type="password" autocomplete="current-password" required></label>
@@ -824,6 +841,20 @@ export const ICON = {
     walk: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2-6 3 3v3M9 11l3-3 3 3 3 1M12 8l-1 5-3 2"/></svg>',
     chat: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     group: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.5-3 3-5 6-5s5.5 2 6 5M15 14.5c3 0 5 1.5 5.5 4.5"/></svg>',
+    check: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    pin: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.8a6.5 6.5 0 0 1 13 0C18.500 15.400 12 21 12 21z"/><circle cx="12" cy="10.200" r="2.300"/></svg>',
+    shield: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.600v5.400c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6.100z"/><path d="M9 12l2.200 2.200L15.200 10"/></svg>',
+    heart: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.500C5 15 4 11.500 4 9.300A4 4 0 0 1 12 7.800a4 4 0 0 1 8 1.500c0 2.200-1 5.700-8 10.200z"/></svg>',
+    flag: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/></svg>',
+    back: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg>',
+    down: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>',
+    search: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></svg>',
+    pen: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 19.500l1-4L16 5l3 3L8.500 18.500z"/><path d="M13.500 7.500l3 3"/></svg>',
+    map: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.200l5.500-2 6 2 5.500-2v13.600l-5.500 2-6-2-5.500 2z"/><path d="M9 4.200v13.600M15 6.200v13.600"/></svg>',
+    gift: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="9" width="15" height="11" rx="1.500"/><path d="M4.500 13h15M12 9v11M12 9C9 9 7.500 7.500 8 6s3-1 4 3c1-4 3.500-4.500 4-3s-1 3-4 3z"/></svg>',
+    cup: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4h9v5a4.500 4.500 0 0 1-9 0zM7.500 5.500h-3c0 3 1 4.500 3.300 4.700M16.500 5.500h3c0 3-1 4.500-3.300 4.700M12 13.500V17M8.500 20h7M9.500 20c0-2 1-3 2.500-3s2.500 1 2.500 3"/></svg>',
+    gear: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h9M17.500 7.500H20M4 16.500h2.500M11 16.500h9"/><circle cx="15.200" cy="7.500" r="2.300"/><circle cx="8.700" cy="16.500" r="2.300"/></svg>',
+    steps: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.200 3.500c1.600 0 2.400 1.700 2.400 3.800s-.7 3.700-2.400 3.700S5.800 9.400 5.800 7.300 6.600 3.500 8.200 3.500z"/><path d="M6.200 13.400h4v1.100a2 2 0 0 1-4 0z"/><path d="M15.800 7.500c1.600 0 2.400 1.700 2.400 3.800s-.7 3.700-2.400 3.700-2.400-1.600-2.400-3.700.8-3.800 2.400-3.800z"/><path d="M13.800 17.400h4v1.100a2 2 0 0 1-4 0z"/></svg>',
     flame: '<svg class="icon-svg icon-svg--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-9.5z"/></svg>',
 };
 
@@ -858,71 +889,7 @@ function lastWeek(days) {
     return out;
 }
 
-// ------------------------------------------------------------------ home: live cheers, co-walk tags, feed
-
-function viewHome() {
-    app.innerHTML = `
-        <header class="hero">
-            <div class="hero__hello"><span>${new Date().getHours() < 12 ? tr('Καλημέρα') : tr('Καλησπέρα')}</span><h1 id="hello-name">&nbsp;</h1></div>
-            <span class="streak" id="streak" hidden></span>
-            <button type="button" class="bell" data-go="notifications" aria-label="${tr('Ειδοποιήσεις')}">${ICON.bell}<b class="badge" id="note-badge" hidden></b></button>
-        </header>
-        <nav class="quick" aria-label="${tr('Συντομεύσεις')}">
-            <button type="button" data-go="compose"><span class="quick__icon quick__icon--coral">${ICON.plus}</span>${tr('Ανάρτηση')}</button>
-            <button type="button" data-go="pingNew"><span class="quick__icon quick__icon--lemon">${ICON.walk}</span>${tr('Πάμε βόλτα;')}</button>
-            <button type="button" data-go="messages"><span class="quick__icon quick__icon--sea">${ICON.chat}</span>${tr('Μηνύματα')}<b class="badge" id="dm-badge" hidden></b></button>
-            <button type="button" data-go="events"><span class="quick__icon quick__icon--aegean">${ICON.group}</span>${tr('Ομαδικές')}</button>
-        </nav>
-        <div id="ann"></div>
-        <section id="welcome" class="welcome"></section>
-        <section id="pings" class="pings"></section>
-        <section id="week-box" class="week-box" aria-label="${tr('Αυτή την εβδομάδα')}"></section>
-        <section id="out" class="following" aria-label="${tr('Σου δείχνουν πού είναι')}"></section>
-        <section id="following" class="following" aria-label="${tr('Σου δείχνουν πού περπατούν')}"></section>
-        <section id="live" class="live" aria-label="${tr('Περπατούν τώρα')}"></section>
-        <section id="tags" aria-label="${tr('Προσκλήσεις συνοδοιπόρου')}"></section>
-        <h2 class="section-title">${tr('Ροή')}</h2>
-        <div id="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <p class="error" id="err" role="alert"></p>`;
-    app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
-    myProfile().then((me) => {
-        const h = app.querySelector('#hello-name');
-        if (me && h && current === 'home') h.textContent = name(me.profile);
-    });
-    walkDays().then((days) => {
-        const n = streakOf(days);
-        const el = app.querySelector('#streak');
-        if (!el || current !== 'home' || n < 2) return;
-        el.innerHTML = `${ICON.flame}${tr('{n} μέρες στη σειρά', { n })}`;
-        el.hidden = false;
-    }).catch(() => { /* no streak shown offline */ });
-    let timer = null;
-    const pollLive = async () => {
-        if (backgrounded()) { timer = setTimeout(pollLive, BG_RECHECK_MS); return; }
-        try {
-            const [r, shared, out] = await Promise.all([api('/live-walks'), api('/live-locations').catch(() => null), api('/shared-locations').catch(() => null)]);
-            if (current !== 'home') return;
-            renderLive(r.data);
-            if (shared) renderFollowing(shared.data);
-            if (out) renderOut(out.data);
-            loadNoteBadge();
-            timer = setTimeout(pollLive, r.meta?.poll_after_ms || 30000);
-        } catch { if (current === 'home') timer = setTimeout(pollLive, 60000); }
-    };
-    pollLive();
-    loadBadge();
-    // A new account's introduction goes first; the announcement and new badges come once it is over.
-    const intro = introOnce();
-    intro.then((on) => { if (!on) loadAnnouncement(); });
-    loadWelcomeChecklist();
-    loadPings(app.querySelector('#pings'));
-    weekBox(app.querySelector('#week-box'));
-    loadTags();
-    loadFeed();
-    // New badges unlocked since the app last looked (a confirmed co-walk, older walks counted now…).
-    setTimeout(async () => { if (!(await intro) && current === 'home') celebrate(); }, 1200);
-    cleanup = () => clearTimeout(timer);
-}
+// ------------------------------------------------------------------ for the Feed (home.js): live cheers, co-walk tags, feed
 
 function renderLive(walks) {
     const box = app.querySelector('#live');
@@ -982,55 +949,6 @@ async function loadTags() {
     } catch { /* the feed still loads */ }
 }
 
-async function loadWelcomeChecklist() {
-    const box = app.querySelector('#welcome');
-    if (!box) return;
-    if (store.welcomeDone) return;
-    try {
-        const [me, days, clubs, friends] = await Promise.all([
-            myProfile(),
-            walkDays(),
-            api('/clubs?mine=1&limit=1').then((r) => r.data || []).catch(() => []),
-            buddies().catch(() => []),
-        ]);
-        if (!me || current !== 'home' || !box.isConnected) return;
-        // For newcomers: not for someone who already walked before ever seeing it, nor after a few days of walks.
-        if ((days.size > 0 && own('welcomeSeen') !== '1') || days.size >= 3) return;
-        const steps = [
-            { done: Boolean(me.profile?.city_id || me.profile?.city), label: tr('Διάλεξε την πόλη σου'), go: 'editProfile', arg: 'city' },
-            { done: friends.length > 0, label: tr('Βρες τον πρώτο σου Walking Buddy'), go: 'walkers' },
-            { done: clubs.length > 0, label: tr('Μπες σε ένα Walking Club'), go: 'clubs' },
-            { done: Boolean(store.safetyPreset && store.safetyBuddies.length), label: tr('Ρύθμισε check-in ασφαλείας'), go: 'record' },
-            { done: days.size > 0, label: tr('Κάνε την πρώτη σου βόλτα'), go: 'record' },
-        ];
-        const doneCount = steps.filter((s) => s.done).length;
-        if (doneCount === steps.length) {
-            box.innerHTML = `<p class="notice" role="status">🎉 ${tr('Έτοιμος! Έκανες όλα τα πρώτα βήματα.')}</p>`;
-            store.welcomeDone = true;
-            return;
-        }
-        own('welcomeSeen', '1');
-        box.innerHTML = `<details class="welcome__box" open>
-            <summary class="welcome__sum">
-                <span><strong>${tr('Πρώτα βήματα')}</strong> <span class="muted small">(${doneCount}/${steps.length})</span></span>
-            </summary>
-            <ul class="welcome__list">${steps.map((s) => `<li>
-                <button type="button" class="welcome__item${s.done ? ' welcome__item--done' : ''}" data-welcome-go="${s.go}" data-welcome-arg="${s.arg ?? ''}">
-                    <span class="welcome__check" aria-hidden="true">${s.done ? '✓' : ''}</span>
-                    <span>${esc(s.label)}</span>
-                    <span class="muted" aria-hidden="true">›</span>
-                </button>
-            </li>`).join('')}</ul>
-            <button type="button" class="linkish small welcome__dismiss" data-welcome-dismiss>${tr('Κλείσιμο')}</button>
-        </details>`;
-        box.querySelectorAll('[data-welcome-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.welcomeGo, b.dataset.welcomeArg || undefined)));
-        box.querySelector('[data-welcome-dismiss]')?.addEventListener('click', () => {
-            store.welcomeDone = true;
-            box.innerHTML = '';
-        });
-    } catch { /* welcome checklist is optional */ }
-}
-
 async function loadAnnouncement() {
     const box = app.querySelector('#ann');
     if (!box) return;
@@ -1065,9 +983,18 @@ async function loadFeed() {
             box.innerHTML = `<p class="notice">${tr('Η ροή σου είναι άδεια. Βρες ανθρώπους στην Ανακάλυψη ή μοιράσου την επόμενη βόλτα σου.')}</p>`;
             return;
         }
-        box.innerHTML = r.data.map((p) => postCard(p)).join('');
-        drawPostMaps(box, r.data);
-        bindPosts(box, r.data, { onGone: () => { if (current === 'home') loadFeed(); } });
+        // The two newest with a photo open the feed side by side; the rest follow as whole cards.
+        const two = r.data.slice(0, 8).filter((p) => postPhotos(p).length).slice(0, 2);
+        const peek = two.length === 2 ? app.querySelector('#peek') : null;
+        if (peek) {
+            peek.innerHTML = two.map((p) => `<button type="button" class="peek__tile" data-peek="${p.id}">
+                <img src="${esc(mediaUrl(postPhotos(p)[0].thumb_url))}" alt=""><span>${avatar(p.author, 'mini-avatar')}${esc(name(p.author))}${p.walk ? ', ' + km(p.walk.distance_meters) + ' km' : ''}</span></button>`).join('');
+            peek.querySelectorAll('[data-peek]').forEach((b) => b.addEventListener('click', () => show('post', Number(b.dataset.peek))));
+        }
+        const rest = peek ? r.data.filter((p) => !two.includes(p)) : r.data;
+        box.innerHTML = rest.map((p) => postCard(p)).join('');
+        drawPostMaps(box, rest);
+        bindPosts(box, rest, { onGone: () => { if (current === 'home') loadFeed(); } });
     } catch (e) {
         if (box) box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
     }
@@ -1100,8 +1027,8 @@ function postCard(p, opts = {}) {
     const comments = p.comment_count === 0 ? tr('Σχόλιο') : p.comment_count === 1 ? tr('1 σχόλιο') : tr('{n} σχόλια', { n: p.comment_count });
     return `<article class="post post--more" data-post-id="${p.id}">
         <button type="button" class="post__more" data-more aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>
-        <header><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· <button type="button" class="post__club" data-club-of>${esc(p.club.name)}</button></span>` : ''}${p.type === 'club_announcement' ? ` <span class="tag">📣 ${tr('Ανακοίνωση')}</span>` : ''}
-            <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></header>
+        <header>${avatar(p.author, 'mini-avatar')}<div><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· <button type="button" class="post__club" data-club-of>${esc(p.club.name)}</button></span>` : ''}${p.type === 'club_announcement' ? ` <span class="tag">📣 ${tr('Ανακοίνωση')}</span>` : ''}
+            <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></div></header>
         ${p.type === 'achievement' && p.achievement ? achievementBlock(p.achievement) : ''}
         ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${esc(p.text)}</p>` : ''}
         ${p.walk_event ? `<button type="button" class="post__event" data-event-of>
@@ -1120,8 +1047,8 @@ function postCard(p, opts = {}) {
             </div>
             ${w.route.title ? `<p class="small"><strong>${esc(w.route.title)}</strong></p>` : ''}
             ${(w.moments || []).filter((m) => m.caption).slice(0, opts.full ? 50 : 2).map((m) => `<p class="small muted">${m.vibe_tag ? VIBES[m.vibe_tag][0] + ' ' : ''}${esc(m.caption)}</p>`).join('')}` : ''}
-        ${shown.length ? `<div class="thumbs">${shown.map((m, i) => `<span class="thumb">
-            <img src="${esc(mediaUrl(m.thumb_url))}" alt="" loading="lazy" data-photo="${i}">
+        ${shown.length ? `<div class="thumbs thumbs--${Math.min(shown.length, 4)}${opts.full ? ' thumbs--all' : ''}">${shown.map((m, i) => `<span class="thumb">
+            <img src="${esc(mediaUrl(shown.length === 1 ? m.url || m.thumb_url : m.thumb_url))}" alt="" loading="lazy" data-photo="${i}">
             ${i === 3 && !opts.full && photos.length > 4 ? `<span class="thumb__more" aria-hidden="true">+${photos.length - 4}</span>` : ''}
             ${removable(m) ? `<button type="button" class="thumb__x" data-unphoto="${m.id}" aria-label="${tr('Αφαίρεση φωτογραφίας')}">×</button>` : ''}
         </span>`).join('')}</div>` : ''}
@@ -1294,73 +1221,120 @@ function renderClock() {
     if (el) el.textContent = clock(live.elapsedMs + (live.state === 'recording' ? Date.now() - liveAt : 0));
 }
 
-function renderRecorder() {
-    if (!native) {
-        app.innerHTML = `<h1>${tr('Βόλτα')}</h1><p class="notice">${tr('Η καταγραφή χρειάζεται την εφαρμογή για κινητό.')}</p>`;
-        return;
+/** Whether "Make it a game" is open; the screen is redrawn often, and it stays as the person left it. */
+let gameOpen = false;
+let watchers = { at: 0, list: [] };
+
+/** What to say over the Start button, by the time of day. */
+function niceTime() {
+    const h = new Date().getHours();
+    return h >= 5 && h < 12 ? tr('Ωραίο πρωί για βόλτα') : h >= 12 && h < 17 ? tr('Ωραία μέρα για βόλτα')
+        : h >= 17 && h < 20 ? tr('Ωραίο απόγευμα για βόλτα') : tr('Ωραία βραδιά για βόλτα');
+}
+
+/** The Walk tab before a walk: one big Start, who will see you, and everything playful folded in one row. */
+function idleHtml(s) {
+    const people = store.safetyPreset ? store.safetyBuddies : [];
+    const names = people.map((p) => p.name).filter(Boolean);
+    return `
+        <header class="go__head"><h1>${niceTime()}</h1></header>
+        ${hint('record')}
+        ${tourBanner(false) || followBanner(false)}
+        <div class="go">
+            <button type="button" class="go__start" data-act="start">${ICON.steps}<span>${tr('Ξεκίνα')}</span></button>
+            <span class="go__faces" id="faces" aria-hidden="true"></span>
+        </div>
+        <p class="error" id="err" role="alert"></p>
+        <div id="result"></div>
+        <button type="button" class="go__who" data-safety-pick>${people.length
+            ? esc(tr('Θα σε βλέπουν: {names}', { names: names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '') : String(people.length) }))
+            : tr('Κανείς δεν θα βλέπει πού είσαι')}<span>${people.length ? tr('Αλλαγή') : tr('Διάλεξε άτομα')}</span></button>
+        <div class="pills">
+            <label class="pill"><input type="checkbox" data-safety ${store.safetyPreset ? 'checked' : ''}>${ICON.shield}
+                <span><strong>${tr('Ασφάλεια')}</strong><span>${people.length ? (people.length === 1 ? tr('1 άτομο') : tr('{n} άτομα', { n: people.length })) : tr('Live τοποθεσία')}</span></span></label>
+            <label class="pill"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>${ICON.heart}
+                <span><strong>Cheers</strong><span>${tr('Χωρίς τοποθεσία')}</span></span></label>
+        </div>
+        <details class="game" data-game ${gameOpen ? 'open' : ''}>
+            <summary><span><strong>${tr('Κάν’ το παιχνίδι')}</strong><span>${tr('Αποστολές, σεντούκια, προπονητής, κόντρα')}</span></span>${ICON.down}</summary>
+            ${missionSlot()}
+            ${chestSlot()}
+            ${coachButton()}
+            ${ghostButton()}
+        </details>
+        <details class="privacy"><summary>${tr('Η αρχή και το τέλος δεν φαίνονται ποτέ σε άλλους')}</summary>
+            <p>${platform === 'ios'
+                ? tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα· με την οθόνη κλειστή, το iPhone δείχνει την ένδειξη τοποθεσίας. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')
+                : tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα, με ορατή ειδοποίηση. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')}</p>
+            <p>${tr('Με τα Cheers, οι Walking Buddies σου μαθαίνουν ότι περπατάς (μόνο απόσταση). Με την Ασφάλεια, όσοι διάλεξες βλέπουν πού είσαι.')}</p></details>
+        ${s.pending ? `<p class="sync"><span>${syncLabel(s)}</span><span>${s.pending} ${tr('σε αναμονή')}</span></p>` : ''}`;
+}
+
+/** The faces of the people who will see the walk, on the ring around Start. */
+async function bindIdle() {
+    app.querySelector('[data-game]').addEventListener('toggle', (e) => { gameOpen = e.target.open; });
+    const chosen = new Set(store.safetyPreset ? store.safetyBuddies.map((p) => p.id) : []);
+    if (!chosen.size) return;
+    if (Date.now() - watchers.at > 300000) {
+        watchers = { at: Date.now(), list: await buddies().catch(() => []) };
     }
-    const s = live;
-    const active = s.state === 'recording' || s.state === 'paused';
+    const box = app.querySelector('#faces');
+    if (box) box.innerHTML = watchers.list.filter((u) => chosen.has(u.id)).slice(0, 3).map((u) => avatar(u, 'mini-avatar')).join('');
+}
+
+/** The Walk tab during a walk: the distance, pause and end right under it, then everything else. */
+function activeHtml(s) {
     const paceNow = s.distanceMeters > 50 ? (s.elapsedMs / 1000) / (s.distanceMeters / 1000) : null;
-    app.innerHTML = `
-        <div class="brand">${WORDMARK}<span class="brand__note">${active ? '' : tr('Έτοιμος για βόλτα;')}</span></div>
-        ${active ? '' : hint('record')}
+    return `
         <section class="recorder">
             <div class="dial ${s.state === 'paused' ? 'dial--paused' : ''}">
-                <p class="state state--${esc(s.state)}"><i></i>${s.state === 'recording' ? tr('Καταγραφή') : s.state === 'paused' ? tr('Παύση') : tr('Έτοιμο')}</p>
+                <p class="state state--${esc(s.state)}"><i></i>${s.state === 'recording' ? tr('Καταγραφή') : tr('Παύση')}</p>
                 <p class="dial__distance">${km(s.distanceMeters || 0)}<small>km</small></p>
                 <div class="dial__facts">
                     <div><strong data-clock>${clock(s.elapsedMs || 0)}</strong><span>${tr('χρόνος')}</span></div>
                     <div><strong>${pace(paceNow)}</strong><span>${tr('ρυθμός /km')}</span></div>
-                    <div><strong>${s.points || 0}</strong><span>${tr('σημεία GPS')}</span></div>
                 </div>
                 <svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
-                    <defs><linearGradient id="wave" x1="0" x2="1"><stop offset="0" stop-color="#F47A5E"/><stop offset="0.55" stop-color="#E0457E"/><stop offset="1" stop-color="#F2C230"/></linearGradient></defs>
-                    <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? 'url(#wave)' : 'rgba(255,255,255,0.22)'}" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? '#F0407F' : 'rgba(255,255,255,0.22)'}" stroke-width="6" stroke-linecap="round"/>
                 </svg>
             </div>
-            ${active ? '' : tourBanner(false) || followBanner(false)}
-            ${active ? `
-                ${watchBanner(s)}
-                ${safetyNote(s)}
-                ${ghostLive(s)}
-                ${chestSlot()}
-                ${walkMapSlot()}
-                <div id="cheers" aria-live="polite"></div>
-                <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
-                <button class="button button--quiet wide" data-share-live>${esc(liveShareLabel(s.serverId))}</button>
-                <div class="controls">
-                    ${s.state === 'recording'
-                        ? `<button class="button button--quiet" data-act="pause">${tr('⏸ Παύση')}</button>`
-                        : `<button class="button" data-act="resume">${tr('▶ Συνέχεια')}</button>`}
-                    <button class="button button--route" data-act="finish">${tr('Τέλος')}</button>
-                    <button class="button button--danger wide" data-act="cancel">${tr('Ακύρωση βόλτας')}</button>
-                </div>
-                <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
-                    <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
-                ${coachButton()}
-                ${missionSlot()}
-                ${tourBanner(true)}
-                ${followBanner(true)}`
-            : `<label class="switch"><input type="checkbox" data-live ${store.liveCheers ? 'checked' : ''}>
-                    <span>${tr('Ειδοποίησε τους Walking Buddies μου ότι περπατάω (χωρίς τοποθεσία, μόνο απόσταση)')}</span></label>
-               <div class="safety-preset">
-                   <label class="switch"><input type="checkbox" data-safety ${store.safetyPreset ? 'checked' : ''}>
-                       <span>🛡️ ${tr('Έλεγχος ασφαλείας: κοινοποίηση live τοποθεσίας')}</span></label>
-                   <button type="button" class="linkish small safety-preset__pick" data-safety-pick>${tr('Επιλογή ατόμων')}${store.safetyBuddies.length ? ` (${store.safetyBuddies.length})` : ''}</button>
-               </div>
-               ${missionSlot()}
-               ${chestSlot()}
-               ${coachButton()}
-               ${ghostButton()}
-               <button class="button button--route start" data-act="start">${tr('Ξεκίνα βόλτα')}</button>
-               <p class="muted small">${platform === 'ios'
-                   ? tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα· με την οθόνη κλειστή, το iPhone δείχνει την ένδειξη τοποθεσίας. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')
-                   : tr('Η διαδρομή καταγράφεται μόνο όσο τρέχει η βόλτα, με ορατή ειδοποίηση. Η αρχή και το τέλος της, και οι ζώνες απορρήτου σου, δεν εμφανίζονται ποτέ σε άλλους.')}</p>`}
-            <p class="sync"><span>${syncLabel(s)}</span><span>${s.pending ? s.pending + (' ' + tr('σε αναμονή')) : ''}</span></p>
+            ${watchBanner(s)}
+            ${safetyNote(s)}
+            <div class="controls">
+                ${s.state === 'recording'
+                    ? `<button class="button button--quiet" data-act="pause">${tr('⏸ Παύση')}</button>`
+                    : `<button class="button button--quiet" data-act="resume">${tr('▶ Συνέχεια')}</button>`}
+                <button class="button button--route" data-act="finish">${tr('Τέλος')}</button>
+            </div>
             <p class="error" id="err" role="alert"></p>
             <div id="result"></div>
+            <div id="cheers" aria-live="polite"></div>
+            <div class="during">
+                <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
+                <button class="button button--quiet" data-share-live>${esc(liveShareLabel(s.serverId))}</button>
+            </div>
+            ${ghostLive(s)}
+            ${chestSlot()}
+            ${walkMapSlot()}
+            <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
+                <span>${tr('Οι Walking Buddies μου βλέπουν ότι περπατάω και μου στέλνουν cheers')}</span></label>
+            ${coachButton()}
+            ${missionSlot()}
+            ${tourBanner(true)}
+            ${followBanner(true)}
+            <p class="sync"><span>${syncLabel(s)}</span><span>${s.pending ? s.pending + (' ' + tr('σε αναμονή')) : `${s.points || 0} ${tr('σημεία GPS')}`}</span></p>
+            <button class="button button--danger wide" data-act="cancel">${tr('Ακύρωση βόλτας')}</button>
         </section>`;
+}
+
+function renderRecorder() {
+    if (!native) {
+        app.innerHTML = `<header class="go__head"><h1>${tr('Βόλτα')}</h1></header><p class="notice">${tr('Η καταγραφή χρειάζεται την εφαρμογή για κινητό.')}</p>`;
+        return;
+    }
+    const s = live;
+    const active = s.state === 'recording' || s.state === 'paused';
+    app.innerHTML = active ? activeHtml(s) : idleHtml(s);
     app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
     app.querySelector('[data-watch="finish"]')?.addEventListener('click', () => act('finish', { at: live.stillSince }));
     app.querySelector('[data-watch="keep"]')?.addEventListener('click', async () => {
@@ -1388,6 +1362,7 @@ function renderRecorder() {
     bindFollow(app, renderRecorder);
     bindTour(app, renderRecorder);
     if (active) renderCheers();
+    if (!active) bindIdle();
     if (lastResult) renderResult(lastResult);
 }
 
@@ -2215,9 +2190,9 @@ function fitTo(map, bounds, center) {
     else map.setView([35.3387, 25.1442], 13);
 }
 
-/** The Map tab's header: one row of tabs, the fog being one of them. */
+/** The Map tab's header: its name with the city beside it, and one row of tabs, the fog being one of them. */
 export function mapHeader(active) {
-    return `<h1>${tr('Χάρτης')}</h1>
+    return `<header class="bar"><h1>${tr('Χάρτης')}</h1>${active === 'city' || active === 'curated' ? cityButton() : ''}</header>
         <div class="segments segments--4" role="tablist">
             ${[['me', tr('Εγώ')], ['fog', tr('Ομίχλη')], ['city', tr('Πόλη')], ['curated', tr('Επιλεγμένες')]].map(([k, t]) =>
                 `<button type="button" role="tab" data-seg="${k}" aria-selected="${k === active}">${t}</button>`).join('')}
@@ -2232,11 +2207,12 @@ export function bindMapHeader(view) {
         mapState.seg = b.dataset.seg;
         show('map');
     }));
+    cityButton(() => show('map'));
     const wrap = app.querySelector('.lmap-wrap');
     if (!wrap) return;
     wrap.insertAdjacentHTML('beforeend', `
         <button type="button" class="map-friends" data-friends>📍 ${tr('Φίλοι')}</button>
-        <button type="button" class="map-fab" data-plans aria-label="${esc(tr('Διαδρομές'))}" title="${esc(tr('Διαδρομές'))}">✏️</button>`);
+        <button type="button" class="map-friends map-friends--right" data-plans>✏️ ${tr('Διαδρομές')}</button>`);
     wrap.querySelector('[data-friends]').addEventListener('click', () => show('friends'));
     wrap.querySelector('[data-plans]').addEventListener('click', () => show('plans'));
     friendsOnMap().then((n) => {
@@ -2269,10 +2245,7 @@ async function viewMap() {
         <div id="map-body"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
     bindMapHeader('map');
     try {
-        if (seg !== 'me') {
-            cities ??= (await api('/cities')).data;
-            mapState.city ??= await homeCity();
-        }
+        if (seg !== 'me') await ensureCity();
         if (current !== 'map' || mapState.seg !== seg) return;
         await ({ me: mapPersonal, city: mapCity, curated: mapCurated })[seg]();
     } catch (e) {
@@ -2286,28 +2259,7 @@ async function homeCity() {
     const own = await api('/profile/me').then((r) => r.data.profile?.city?.slug).catch(() => null);
     const walked = own ? null : await api('/walk-sessions?limit=1').then((r) => r.data[0]?.city?.slug).catch(() => null);
     const slug = own || walked;
-    return cities.some((c) => c.slug === slug) ? slug : cities[0]?.slug ?? null;
-}
-
-/** Country, then city, for the map: a new country opens on its largest city. */
-async function cityPicker(onChange) {
-    const tools = app.querySelector('#map-tools');
-    if (!cities?.length) return;
-    const code = cities.find((c) => c.slug === mapState.city)?.country_code;
-    const [countries, inCountry] = await Promise.all([loadCountries(), code ? loadCitiesIn(code) : []]).catch(() => [[], []]);
-    if (current !== 'map' || mapState.seg === 'me' || !countries.length) return;
-    tools.innerHTML = `
-        <label class="city-pick">${tr('Χώρα')} <select data-country>${countries.map((c) =>
-            `<option value="${esc(c.code)}"${c.code === code ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-        <label class="city-pick">${tr('Πόλη')} <select data-city>${inCountry.map((c) =>
-            `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(cityName(c))}</option>`).join('')}</select></label>`;
-    tools.querySelector('[data-country]').addEventListener('change', async (e) => {
-        const first = (await loadCitiesIn(e.target.value).catch(() => []))[0];
-        if (!first) return;
-        mapState.city = first.slug;
-        onChange();
-    });
-    tools.querySelector('[data-city]').addEventListener('change', (e) => { mapState.city = e.target.value; onChange(); });
+    return cities.some((c) => c.slug === slug) ? slug : null; // not known yet: they are asked, not given a stranger's city
 }
 
 async function mapPersonal() {
@@ -2334,12 +2286,14 @@ async function mapPersonal() {
         ${d.truncated ? `<p class="muted small">${tr('Εμφανίζονται οι πιο πρόσφατες βόλτες της περιόδου.')}</p>` : ''}`;
 }
 
+/** The city and curated maps, before there is a city to show. */
+function noCity() {
+    app.querySelector('.lmap-wrap').hidden = true;
+    app.querySelector('#map-body').innerHTML = `<p class="notice">${tr('Διάλεξε πόλη πάνω δεξιά για να δεις τον χάρτη και τις διαδρομές της.')}</p>`;
+}
+
 async function mapCity() {
-    cityPicker(() => show('map'));
-    if (!mapState.city) {
-        app.querySelector('#map-body').innerHTML = `<p class="notice">${tr('Δεν υπάρχουν ενεργές πόλεις.')}</p>`;
-        return;
-    }
+    if (!mapState.city) return noCity();
     const q = encodeURIComponent(mapState.city);
     const [h, cur, map] = await Promise.all([
         api('/heatmap/city?period=all&city=' + q), api('/routes/curated?city=' + q), leafletMap(app.querySelector('#lmap')),
@@ -2357,11 +2311,7 @@ async function mapCity() {
 }
 
 async function mapCurated() {
-    cityPicker(() => show('map'));
-    if (!mapState.city) {
-        app.querySelector('#map-body').innerHTML = `<p class="notice">${tr('Δεν υπάρχουν ενεργές πόλεις.')}</p>`;
-        return;
-    }
+    if (!mapState.city) return noCity();
     const [r, map] = await Promise.all([api('/routes/curated?city=' + encodeURIComponent(mapState.city)), leafletMap(app.querySelector('#lmap'))]);
     if (current !== 'map') return;
     const bounds = window.L.latLngBounds([]);
@@ -2372,15 +2322,7 @@ async function mapCurated() {
         body.innerHTML = `<p class="notice">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`;
         return;
     }
-    body.innerHTML = `<ul class="curated">${r.data.map((c) => `
-        <li><button type="button" data-route="${c.id}">
-            ${c.cover ? `<img src="${esc(mediaUrl(c.cover.thumb_url))}" alt="">` : '<span class="curated__noimg"></span>'}
-            <span class="curated__text">
-                <strong>${esc(c.title || tr('Διαδρομή'))}</strong>
-                <span class="muted small">${km(c.distance_meters)} km${c.estimated_minutes ? ' · ~' + c.estimated_minutes + (' ' + tr('λεπ.')) : ''}${c.difficulty ? ' · ' + esc(DIFFICULTY[c.difficulty] || '') : ''}</span>
-                <span class="muted small">${c.author ? (tr('από') + ' ') + esc(name(c.author)) : tr('Από την ομάδα CITYROVA')}</span>
-            </span>
-        </button></li>`).join('')}</ul>`;
+    body.innerHTML = curatedList(r.data);
     body.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => {
         const route = r.data.find((c) => c.id === Number(b.dataset.route));
         const layer = layers.get(route.id);
@@ -2557,58 +2499,68 @@ function bindWalkRows() {
     app.querySelectorAll('[data-id]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); show('walk', Number(a.dataset.id)); }));
 }
 
-async function viewProfile() {
-    app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
-    let u, walks, me;
+/** The Profile's two sides: "me" (who I am, my walks, clubs and posts) and "play" (everything that is a game). */
+const profileHead = (side) => `<header class="bar bar--switch">
+        <div class="segments segments--2" role="tablist">
+            <button type="button" role="tab" data-side="me" aria-selected="${side === 'me'}">${tr('Εγώ')}</button>
+            <button type="button" role="tab" data-side="play" aria-selected="${side === 'play'}">${tr('Παιχνίδι')}</button>
+        </div>
+        <button type="button" class="round round--soft" data-settings aria-label="${tr('Ρυθμίσεις')}">${ICON.gear}</button></header>`;
+
+async function viewProfile(arg) {
+    const side = arg === 'play' ? 'play' : 'me';
+    // Still this side of the Profile: switching sides redraws the same screen.
+    const alive = () => current === 'profile' && (currentArg === 'play' ? 'play' : 'me') === side;
+    app.innerHTML = `${profileHead(side)}<div id="side"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
+    app.querySelectorAll('[data-side]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.side !== side) show('profile', b.dataset.side === 'play' ? 'play' : undefined);
+    }));
+    app.querySelector('[data-settings]').addEventListener('click', () => show('settings'));
+    const root = app.querySelector('#side');
+    if (side === 'play') return viewPlay(root);
+    let u, walks;
     try {
         const id = await myId();
-        [u, walks, me] = await Promise.all([
+        [u, walks] = await Promise.all([
             api('/users/' + id).then((r) => r.data),
             api('/walk-sessions?limit=3').then((r) => r.data).catch(() => null),
-            myProfile().catch(() => null),
         ]);
     } catch (e) {
-        if (current === 'profile') app.innerHTML = `<h1>${tr('Προφίλ')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
+        if (alive()) root.innerHTML = `<p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
         return;
     }
-    if (current !== 'profile') return;
-    app.innerHTML = `
-        <header class="me me--cover">
+    if (!alive()) return;
+    const row = (go, icon, label) => `<button type="button" data-go="${go}"><span class="menu__main"><i class="menu__ico" aria-hidden="true">${icon}</i><span>${label}</span></span><span aria-hidden="true">›</span></button>`;
+    root.innerHTML = `
+        <header class="me me--big">
             ${avatar(u)}
-            <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
-                ${levelBadge(u.level)}
-                <p class="muted small">@${esc(u.username)}${u.city ? ' · ' + esc(cityName(u.city)) : ''}</p></div>
+            <div><h1>${esc(name(u))}</h1>
+                <p class="muted">@${esc(u.username)}${u.city ? ', ' + esc(cityName(u.city)) : ''}</p>
+                ${levelBadge(u.level)}${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}</div>
         </header>
-        ${xpCard(me?.profile?.xp_level)}
         ${u.bio ? `<p style="margin-top:1rem;white-space:pre-line">${esc(u.bio)}</p>` : ''}
-        <section class="week" id="week" aria-label="${tr('Η εβδομάδα σου')}" hidden></section>
         <div class="stats stats--links">
             <button type="button" data-jump><strong>${u.counts.posts ?? 0}</strong><span>${u.counts.posts === 1 ? tr('ανάρτηση') : tr('αναρτήσεις')}</span></button>
             <button type="button" data-people="followers"><strong>${u.counts.followers ?? 0}</strong><span>${u.counts.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
             <button type="button" data-people="following"><strong>${u.counts.following ?? 0}</strong><span>${tr('ακολουθεί')}</span></button>
         </div>
         <div id="requests"></div>
+        <section class="week" id="week" aria-label="${tr('Η εβδομάδα σου')}" hidden></section>
         <div id="buddies-card" class="buddies-slot"></div>
-        <p class="muted small" style="margin-top:0.6rem">${u.profile_visibility === 'public' ? tr('Δημόσιο προφίλ: το βλέπει ο καθένας, και στη σελίδα σου στο cityrova.gr.') : tr('Ιδιωτικό προφίλ: όσοι θέλουν να σε ακολουθήσουν περιμένουν την έγκρισή σου.')}</p>
-        <div class="row"><button class="button button--quiet" type="button" data-go="editProfile">${tr('Επεξεργασία προφίλ')}</button></div>
-        <h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
+        <div class="section-head"><h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
+            <button type="button" class="linkish" data-go="walks">${tr('Όλες')} ›</button></div>
         ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
         <section id="my-tours" hidden></section>
         <nav class="menu" aria-label="${tr('Προφίλ')}">
-            <button type="button" data-go="achievements"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Επιτεύγματα και πόντοι')}<span class="menu__sub muted small" id="ach-sum"></span></span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="month"><span class="menu__main"><i class="menu__ico" aria-hidden="true">📅</i><span>${tr('Ο μήνας μου')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="squads"><span class="menu__main"><i class="menu__ico" aria-hidden="true">👯</i><span>${tr('Οι παρέες μου')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="bingo"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎲</i><span>${tr('Μπίνγκο της εβδομάδας')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="fog"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🌫️</i><span>${tr('Εξερεύνηση πόλης')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="places"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🃏</i><span>${tr('Κάρτες τόπων')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="walks"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🚶</i><span>${tr('Όλες οι βόλτες μου')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="saved"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🔖</i><span>${tr('Αποθηκευμένα')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="messages"><span class="menu__main"><i class="menu__ico" aria-hidden="true">💬</i><span>${tr('Μηνύματα')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="safety"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
-            ${u.guide ? '' : `<button type="button" data-go="guideApply"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎙️</i><span>${tr('Γίνε πιστοποιημένος ξεναγός')}</span></span><span aria-hidden="true">›</span></button>`}
-            <button type="button" data-go="settings"><span class="menu__main"><i class="menu__ico" aria-hidden="true">⚙️</i><span>${tr('Ρυθμίσεις')}</span></span><span aria-hidden="true">›</span></button>
+            ${row('safety', '🛡️', tr('Κέντρο Ασφάλειας'))}
+            ${row('month', '📅', tr('Ο μήνας μου'))}
+            ${row('saved', '🔖', tr('Αποθηκευμένα'))}
+            ${row('editProfile', '✏️', tr('Επεξεργασία προφίλ'))}
+            ${u.guide ? '' : row('guideApply', '🎙️', tr('Γίνε πιστοποιημένος ξεναγός'))}
         </nav>
-        <h2 class="section-title">Walking Clubs</h2>
+        <p class="muted small" style="margin-top:0.6rem">${u.profile_visibility === 'public' ? tr('Δημόσιο προφίλ: το βλέπει ο καθένας, και στη σελίδα σου στο cityrova.gr.') : tr('Ιδιωτικό προφίλ: όσοι θέλουν να σε ακολουθήσουν περιμένουν την έγκρισή σου.')}</p>
+        <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
+            <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
         <div id="my-clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <h2 class="section-title" id="my-posts-title">${tr('Οι αναρτήσεις μου')}</h2>
         <div id="my-posts"><p class="muted">${tr('Φόρτωση…')}</p></div>
@@ -2617,12 +2569,11 @@ async function viewProfile() {
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, mine: true })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#my-posts-title').scrollIntoView({ behavior: 'smooth' }));
-    achievementSummary(app.querySelector('#ach-sum'));
     buddiesCard(app.querySelector('#buddies-card'));
     if (u.guide) profileTours(app.querySelector('#my-tours'), u.id, { mine: true });
     walkDays().then((days) => {
         const box = app.querySelector('#week');
-        if (current !== 'profile' || !box) return;
+        if (!alive() || !box) return;
         const week = lastWeek(days);
         const n = streakOf(days);
         const walked = week.filter((d) => d.walked).length;
@@ -2636,7 +2587,7 @@ async function viewProfile() {
     }).catch(() => { /* the week stays hidden offline */ });
 
     api('/me/follow-requests?limit=100').then((r) => {
-        if (current !== 'profile' || !r.data.length) return;
+        if (!alive() || !r.data.length) return;
         const n = r.data.length + (r.meta?.next_cursor ? '+' : '');
         app.querySelector('#requests').innerHTML = `<button type="button" class="notice notice--button" data-go-requests>
             ${r.data.length === 1 && !r.meta?.next_cursor ? tr('1 άτομο θέλει να σε ακολουθήσει') : tr('{n} άτομα θέλουν να σε ακολουθήσουν', { n })} ›</button>`;
@@ -2644,11 +2595,11 @@ async function viewProfile() {
     }).catch(() => {});
 
     api('/clubs?mine=1&limit=20').then((r) => {
-        if (current !== 'profile') return;
+        if (!alive()) return;
         const box = app.querySelector('#my-clubs');
         box.innerHTML = r.data.length ? `<ul class="cards">${r.data.map(clubCard).join('')}</ul>` : `<p class="muted">${tr('Δεν είσαι μέλος σε κανένα Walking Club. Θα τα βρεις στην Ανακάλυψη.')}</p>`;
         bindClubCards(box);
-    }).catch((e) => { if (current === 'profile') app.querySelector('#my-clubs').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+    }).catch((e) => { if (alive()) app.querySelector('#my-clubs').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
 
     // My posts, newest first, 10 at a time.
     const box = app.querySelector('#my-posts');
@@ -2660,18 +2611,18 @@ async function viewProfile() {
         moreBtn.disabled = true;
         try {
             const r = await api('/users/' + u.id + '/posts?limit=10' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
-            if (current !== 'profile') return;
+            if (!alive()) return;
             if (!shown) box.innerHTML = '';
             box.insertAdjacentHTML('beforeend', r.data.map((p) => postCard(p)).join(''));
             drawPostMaps(box, r.data);
             mine.push(...r.data);
-            bindPosts(box, mine, { onGone: () => { if (current === 'profile') show('profile'); } });
+            bindPosts(box, mine, { onGone: () => { if (alive()) show('profile'); } });
             shown += r.data.length;
             cursor = r.meta?.next_cursor || null;
             moreBtn.parentElement.hidden = !cursor;
             if (!shown) box.innerHTML = `<p class="muted">${tr('Δεν έχεις αναρτήσει ακόμη. Όταν μοιράζεσαι μια βόλτα, εμφανίζεται εδώ.')}</p>`;
         } catch (e) {
-            if (current === 'profile') box.insertAdjacentHTML('beforeend', `<p class="error">${esc(e.message)}</p>`);
+            if (alive()) box.insertAdjacentHTML('beforeend', `<p class="error">${esc(e.message)}</p>`);
         } finally {
             moreBtn.disabled = false;
         }
@@ -2680,86 +2631,84 @@ async function viewProfile() {
     page();
 }
 
-// ------------------------------------------------------------------ discover tab
+// ------------------------------------------------------------------ the city, and its curated routes (Discover, the Feed, the map)
 
-/**
- * Discover: find people (and people you may know), group walks, Walking Clubs, the city's curated routes and
- * challenges. Each section shows a few, with the whole list one tap away.
- */
-async function viewDiscover() {
-    app.innerHTML = `
-        <h1>${tr('Ανακάλυψη')}</h1>
-        <label class="search" style="margin-top:1.2rem"><span class="visually-hidden">${tr('Βρες ανθρώπους')}</span>
-            <input type="search" id="people-q" placeholder="${tr('Βρες ανθρώπους με όνομα ή @username')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-        <ul class="people people--list people--results" id="people" aria-live="polite"></ul>
-        <button type="button" class="notice notice--button" data-go="walkers">👟 ${tr('Βρες περιπατητές να περπατήσετε μαζί')} ›</button>
-        <button type="button" class="notice notice--button" data-go="buddies">📨 ${tr('Κάλεσε φίλους να γίνετε Walking Buddies')} ›</button>
-        <section id="suggest-box" hidden>
-            <h2 class="section-title">${tr('Ίσως γνωρίζεις')}</h2>
-            <ul class="people people--list people--results" id="suggest"></ul>
-        </section>
-        <div class="section-head"><h2 class="section-title">${tr('Ομαδικές βόλτες')}</h2>
-            <button type="button" class="linkish" data-go="events">${tr('Όλες')} ›</button></div>
-        <div id="events"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <div class="row"><button type="button" class="button button--route" data-new-walk>＋ ${tr('Νέα ομαδική βόλτα')}</button></div>
-        <section id="ranking-box" hidden></section>
-        <div class="section-head"><h2 class="section-title">Walking Clubs</h2>
-            <button type="button" class="linkish" data-go="clubs">${tr('Όλα')} ›</button></div>
-        <div id="clubs"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <section id="tours-box" hidden><div class="section-head"><h2 class="section-title">🎧 ${tr('Ξεναγήσεις')}</h2>
-            <button type="button" class="linkish" data-go="tours">${tr('Όλες')} ›</button></div>
-            <div id="tours"></div></section>
-        <div class="section-head"><h2 class="section-title">${tr('Επιλεγμένες διαδρομές')}</h2>
-            <button type="button" class="linkish" data-curated>${tr('Στον χάρτη')} ›</button></div>
-        <div id="curated"><p class="muted">${tr('Φόρτωση…')}</p></div>
-        <nav class="menu" style="margin-top:1.2rem">
-            <button type="button" data-go="challenges"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏅</i><span>${tr('Προκλήσεις')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="squads"><span class="menu__main"><i class="menu__ico" aria-hidden="true">👯</i><span>${tr('Παρέες')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="bingo"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🎲</i><span>${tr('Μπίνγκο της εβδομάδας')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="fog"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🌫️</i><span>${tr('Εξερεύνηση πόλης')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-go="places"><span class="menu__main"><i class="menu__ico" aria-hidden="true">🃏</i><span>${tr('Κάρτες τόπων')}</span></span><span aria-hidden="true">›</span></button>
-        </nav>`;
-    app.querySelector('[data-curated]').addEventListener('click', () => { mapState.seg = 'curated'; show('map'); });
-    app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
-    app.querySelector('[data-new-walk]').addEventListener('click', () => show('eventEdit', {}));
+/** Makes sure there is a city to show: the person's own, unless they picked another. */
+async function ensureCity() {
+    cities ??= (await api('/cities')).data;
+    mapState.city ??= await homeCity();
+    return mapState.city;
+}
 
-    // People: searched as typed; each result can be followed from the list.
-    onLeave(bindPeopleSearch(app.querySelector('#people-q'), app.querySelector('#people'), returning));
-    peopleSuggestions(app.querySelector('#suggest'), app.querySelector('#suggest-box'));
-    loadTours(app.querySelector('#tours'), app.querySelector('#tours-box'));
-    rankingCard(app.querySelector('#ranking-box'));
+/** The city as a button. Without an argument, its HTML; with one, fills it in and binds it (onChange: another was picked). */
+function cityButton(onChange) {
+    if (!onChange) return `<button type="button" class="city-button" data-city-button hidden aria-label="${tr('Άλλαξε πόλη')}"><span></span>${ICON.down}</button>`;
+    const b = app.querySelector('[data-city-button]');
+    if (!b) return null;
+    b.addEventListener('click', () => citySheet(onChange));
+    ensureCity().then(async () => {
+        const at = cities.find((c) => c.slug === mapState.city)
+            ?? (mapState.country ? await loadCitiesIn(mapState.country).catch(() => []) : []).find((c) => c.slug === mapState.city);
+        if (!b.isConnected) return;
+        b.querySelector('span').textContent = at ? cityName(at) : tr('Διάλεξε πόλη');
+        b.hidden = false;
+    }).catch(() => { /* offline: no city to change */ });
+    return null;
+}
 
-    const fill = (id, html) => {
-        if (current !== 'discover') return null;
-        const box = app.querySelector(id);
-        box.innerHTML = html;
-        return box;
-    };
-    api('/walk-events?scope=upcoming&limit=5').then((r) => {
-        const box = fill('#events', r.data.length ? `<ul class="cards">${r.data.map(eventCard).join('')}</ul>`
-            : `<p class="muted">${tr('Δεν υπάρχει ομαδική βόλτα στο πρόγραμμα που να μπορείς να δεις.')}</p>`);
-        if (box) bindEventCards(box);
-    }).catch((e) => fill('#events', `<p class="error">${esc(e.message)}</p>`));
-    api('/clubs?limit=5').then((r) => {
-        const box = fill('#clubs', r.data.length ? `<ul class="cards">${r.data.map(clubCard).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχει ακόμη Walking Club.')}</p>`);
-        if (box) bindClubCards(box);
-    }).catch((e) => fill('#clubs', `<p class="error">${esc(e.message)}</p>`));
-    (async () => {
-        cities ??= (await api('/cities')).data;
-        mapState.city ??= await homeCity();
-        if (!mapState.city) return fill('#curated', `<p class="muted">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`);
-        const r = await api('/routes/curated?city=' + encodeURIComponent(mapState.city));
-        const list = r.data.slice(0, 3);
-        const box = fill('#curated', list.length ? `<ul class="curated">${list.map((c) => `
-            <li><button type="button" data-route="${c.id}">
-                ${c.cover ? `<img src="${esc(mediaUrl(c.cover.thumb_url))}" alt="">` : '<span class="curated__noimg"></span>'}
-                <span class="curated__text">
-                    <strong>${esc(c.title || tr('Διαδρομή'))}</strong>
-                    <span class="muted small">${km(c.distance_meters)} km${c.estimated_minutes ? ' · ~' + c.estimated_minutes + (' ' + tr('λεπ.')) : ''}${c.difficulty ? ' · ' + esc(DIFFICULTY[c.difficulty] || '') : ''}</span>
-                </span>
-            </button></li>`).join('')}</ul>` : `<p class="muted">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`);
-        box?.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => curatedDetail(list.find((c) => c.id === Number(b.dataset.route)))));
-    })().catch((e) => fill('#curated', `<p class="error">${esc(e.message)}</p>`));
+/** Country, then city: a new country opens on its largest city. */
+async function citySheet(onChange) {
+    const el = sheet(`<h2>${tr('Διάλεξε πόλη')}</h2><form class="stack-form" data-city-form><p class="muted">${tr('Φόρτωση…')}</p></form>`);
+    const form = el.querySelector('form');
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const slug = form.city?.value;
+        if (!slug) return;
+        Object.assign(mapState, { city: slug, country: form.country.value });
+        el.remove();
+        onChange();
+    });
+    try {
+        await ensureCity();
+        const code = mapState.country || cities.find((c) => c.slug === mapState.city)?.country_code;
+        const [countries, inCountry] = await Promise.all([loadCountries(), code ? loadCitiesIn(code) : []]);
+        const options = (list) => list.map((c) => `<option value="${esc(c.slug)}"${c.slug === mapState.city ? ' selected' : ''}>${esc(cityName(c))}</option>`).join('');
+        form.innerHTML = `<label>${tr('Χώρα')} <select name="country">${countries.map((c) =>
+            `<option value="${esc(c.code)}"${c.code === code ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+            <label>${tr('Πόλη')} <select name="city">${options(inCountry)}</select></label>
+            <div class="row"><button class="button button--route" type="submit">${tr('Δείξε την πόλη')}</button>
+                <button class="button button--quiet" type="button" data-close>${tr('Κλείσιμο')}</button></div>`;
+        form.country.addEventListener('change', async () => { form.city.innerHTML = options(await loadCitiesIn(form.country.value).catch(() => [])); });
+    } catch (e) {
+        form.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    }
+}
+
+/** The curated routes of the city on show. */
+async function curatedNearby() {
+    const city = await ensureCity();
+    return city ? (await api('/routes/curated?city=' + encodeURIComponent(city))).data : [];
+}
+
+function curatedList(list) {
+    return `<ul class="curated">${list.map((c) => `
+        <li><button type="button" data-route="${c.id}">
+            <img src="${c.cover ? esc(mediaUrl(c.cover.url || c.cover.thumb_url)) : 'img/path.webp'}" alt="" loading="lazy">
+            <span class="curated__text">
+                <strong>${esc(c.title || tr('Διαδρομή'))}</strong>
+                <span class="small">${km(c.distance_meters)} km${c.estimated_minutes ? ' · ~' + c.estimated_minutes + (' ' + tr('λεπ.')) : ''}${c.difficulty ? ' · ' + esc(DIFFICULTY[c.difficulty] || '') : ''}</span>
+                <span class="small">${c.author ? (tr('από') + ' ') + esc(name(c.author)) : tr('Από την ομάδα CITYROVA')}</span>
+            </span>
+        </button></li>`).join('')}</ul>`;
+}
+
+const bindCurated = (box, list) => box.querySelectorAll('[data-route]').forEach((b) =>
+    b.addEventListener('click', () => curatedDetail(list.find((c) => c.id === Number(b.dataset.route)))));
+
+/** The Map tab on one of its sides. */
+function openMap(seg) {
+    mapState.seg = seg;
+    show('map');
 }
 
 // ------------------------------------------------------------------ settings
@@ -2809,7 +2758,8 @@ function viewSettings() {
         <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>
             <button class="button button--quiet" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
         <p class="error" id="signout-err" role="alert"></p>
-        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA</p>`;
+        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA</p>
+        <p class="muted small">${tr('Οι φωτογραφίες στα μενού είναι από το Pexels, και κάποιες φτιάχτηκαν με AI.')}</p>`;
     // The version this build was made with (build.gradle), and its number in brackets.
     AppPlugin?.getInfo().then((i) => {
         const line = app.querySelector('#app-version');
@@ -2923,7 +2873,8 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
-    decode, clock, drawLine, Share, Files, Recorder, own,
+    decode, clock, drawLine, Share, Files, Recorder, own, store, walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement, loadFeed,
+    curatedNearby, curatedList, bindCurated, curatedDetail, cityButton, openMap, isReturning,
 };
 
 // ------------------------------------------------------------------ Android's Back button
