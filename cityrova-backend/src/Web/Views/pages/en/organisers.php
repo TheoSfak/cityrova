@@ -75,7 +75,7 @@ $support = config('app.support_email');
         </div>
         <div class="phone-pair">
             <figure class="phone"><?= $screen('2_groupwalk', 'A group walk: the time, the meeting point, the pace, the distance and the places left.') ?></figure>
-            <figure class="phone"><?= $screen('3_discover', 'Discover: where people in your city find group walks and Walking Clubs.') ?></figure>
+            <figure class="phone"><?= $screen('3_discover', 'Discover: where people in your city find the next group walks.') ?></figure>
             <p class="sticker sticker--pink sticker--a" aria-hidden="true">🙋 I’m going!</p>
         </div>
     </div>

@@ -179,10 +179,45 @@ T::test('refresh rotates tokens and detects reuse', function () use ($base, &$st
     check_same(200, $r['status']);
     $new = $r['json']['data']['tokens'];
     check($new['refresh_token'] !== $old, 'rotated');
+    $newer = http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $new['refresh_token']]);
+    check_same(200, $newer['status'], 'the replacement was saved and used');
+    $new = $newer['json']['data']['tokens'];
     $reuse = http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $old]);
     check_same(401, $reuse['status'], 'old token rejected');
     $afterReuse = http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $new['refresh_token']]);
     check_same(401, $afterReuse['status'], 'whole family revoked after reuse');
+});
+
+T::test('a replaced refresh token still works while its replacement was never used', function () use ($base, $email, $password) {
+    $refresh = fn (string $t) => http('POST', "$base/api/v1/auth/refresh", ['refresh_token' => $t]);
+    $login = fn () => http('POST', "$base/api/v1/auth/login", ['email' => $email, 'password' => $password])['json']['data']['tokens'];
+    // The app closed before saving what it got, twice in a row: the old token goes on working.
+    $first = $login()['refresh_token'];
+    $lost = $refresh($first)['json']['data']['tokens']['refresh_token'];
+    check_same(200, $refresh($first)['status'], 'the first replacement was lost');
+    $again = $refresh($first);
+    check_same(200, $again['status'], 'and the second');
+    $kept = $again['json']['data']['tokens'];
+    check_same(200, http('GET', "$base/api/v1/profile/me", null, ['Authorization' => 'Bearer ' . $kept['access_token']])['status']);
+    $next = $refresh($kept['refresh_token']);
+    check_same(200, $next['status'], 'the session goes on from the one that was kept');
+    // Now that the replacement was used, the old one is refused and ends the session.
+    check_same(401, $refresh($first)['status'], 'old token after its replacement was used');
+    check_same(401, $refresh($next['json']['data']['tokens']['refresh_token'])['status'], 'the session is over');
+
+    // Two holders: whoever comes second is refused, and both are out.
+    $stolen = $login()['refresh_token'];
+    $owner = $refresh($stolen)['json']['data']['tokens']['refresh_token'];
+    $thief = $refresh($stolen)['json']['data']['tokens']['refresh_token'];
+    check_same(401, $refresh($owner)['status'], 'a cancelled replacement is refused');
+    check_same(401, $refresh($thief)['status'], 'and ends the other session too');
+
+    // Signed out: the token before the last one does not bring the session back.
+    $before = $login()['refresh_token'];
+    $last = $refresh($before)['json']['data']['tokens'];
+    check_same(200, http('POST', "$base/api/v1/auth/logout", ['refresh_token' => $last['refresh_token']], ['Authorization' => 'Bearer ' . $last['access_token']])['status']);
+    check_same(401, $refresh($before)['status'], 'no way back after signing out');
+    check($lost !== $kept['refresh_token'], 'each renewal gives a new token');
 });
 
 T::test('logout-all invalidates existing access tokens immediately', function () use ($base, $email, $password) {

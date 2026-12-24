@@ -54,7 +54,11 @@ final class LiveLocationService
         ];
     }
 
-    /** PUT /walk-sessions/{id}/live-location {viewer_ids:[…]} — the full list; [] stops sharing. */
+    /**
+     * PUT /walk-sessions/{id}/live-location {viewer_ids:[…]} — the full list; [] stops sharing.
+     * Someone in it who is no longer a buddy is left out and named in skipped_ids, so that one person's
+     * unfollow never keeps the others from seeing the walk. A list with nobody left in it is refused.
+     */
     public static function share(int $ownerId, int $sessionId, array $input): array
     {
         $session = WalkSessionService::owned($ownerId, $sessionId);
@@ -67,11 +71,13 @@ final class LiveLocationService
             throw new ValidationException(['viewer_ids' => __('live.viewers_invalid', ['max' => self::MAX_VIEWERS])]);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
-        foreach ($ids as $viewerId) {
-            if ($viewerId === $ownerId || !GraphService::areBuddies($ownerId, $viewerId) || GraphService::blockedEither($ownerId, $viewerId)) {
-                throw new ValidationException(['viewer_ids' => __('live.buddies_only')]);
-            }
+        $allowed = array_values(array_filter($ids, static fn (int $viewerId): bool => $viewerId !== $ownerId
+            && GraphService::areBuddies($ownerId, $viewerId) && !GraphService::blockedEither($ownerId, $viewerId)));
+        $skipped = array_values(array_diff($ids, $allowed));
+        if ($ids !== [] && $allowed === []) {
+            throw new ValidationException(['viewer_ids' => __('live.buddies_only')]);
         }
+        $ids = $allowed;
         RateLimiter::enforce('live-share:' . $ownerId, 30, 3600);
 
         $current = array_map('intval', array_column(Database::fetchAll(
@@ -99,7 +105,7 @@ final class LiveLocationService
         foreach ($added as $viewerId) {
             NotificationService::notify($viewerId, 'live_location_shared', $ownerId, ['session_id' => $sessionId]);
         }
-        return self::viewers($ownerId, $sessionId);
+        return self::viewers($ownerId, $sessionId) + ['skipped_ids' => $skipped];
     }
 
     /** GET /live-locations — walks shared with me right now, each with its latest allowed position. */

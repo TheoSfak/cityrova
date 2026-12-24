@@ -30,7 +30,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
         <div class="hero__stage">
             <div class="collage">
                 <figure class="snap"><?= $photo('5560293', 'Three friends in bright clothes look at their phones in front of a graffiti wall.', false, '(max-width: 900px) 92vw, 640px') ?></figure>
-                <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation with the answers “I’m in!” and “Maybe”, and a friend who is walking right now.', false) ?></figure>
+                <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation with the answers “I’m in!” and “Maybe”, and the weekly bingo.', false) ?></figure>
                 <p class="sticker sticker--count" aria-hidden="true">3 friends said “I’m in!”</p>
                 <p class="sticker sticker--lemon sticker--live" aria-hidden="true"><span class="live-dot"></span>Eleni is walking now</p>
             </div>
@@ -156,7 +156,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('5225107', 'A couple in a park point at something in the distance, phone in hand.') ?></figure>
-            <figure class="phone phone--second"><?= $screen('3_discover', 'The Discover screen: people search, group walks and Walking Clubs.') ?></figure>
+            <figure class="phone phone--second"><?= $screen('3_discover', 'The Discover screen: people search and the next group walks.') ?></figure>
             <figure class="phone"><?= $screen('4_map', 'The city map, with hexagons showing where people walk.') ?></figure>
             <p class="sticker sticker--mint" aria-hidden="true">📍 Where to today?</p>
         </div>

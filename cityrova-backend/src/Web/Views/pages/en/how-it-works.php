@@ -13,7 +13,7 @@
         <div class="page-hero__stage">
             <div class="collage">
                 <figure class="snap"><?= $photo('5560606', 'Five friends in bright clothes walk together down a city street.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
-                <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation and a friend who is walking right now.', false) ?></figure>
+                <figure class="phone"><?= $screen('1_feed', 'The CITYROVA feed: an “Up for a walk?” invitation from a friend and the weekly bingo.', false) ?></figure>
                 <p class="sticker sticker--lemon sticker--a" aria-hidden="true">🚶 7 stops, one walk</p>
             </div>
         </div>
@@ -36,7 +36,7 @@
                     <p>Your city decides what you see first: group walks, clubs, the city map and featured routes. You can change it at any time in your profile.</p>
                 </div>
                 <div class="route-step__media">
-                    <figure class="phone"><?= $screen('3_discover', 'Discover: the group walks and Walking Clubs in your city.') ?></figure>
+                    <figure class="phone"><?= $screen('3_discover', 'Discover: people search and the next group walks in your city.') ?></figure>
                     <p class="sticker sticker--lemon" aria-hidden="true">🏙️ Your city first</p>
                 </div>
             </li>
@@ -61,7 +61,7 @@
                     <p>The invitation expires on its own, so it never hangs around.</p>
                 </div>
                 <div class="route-step__media">
-                    <figure class="phone"><?= $screen('8_ping', 'Writing an “Up for a walk?” invitation: what’s the plan, the area and for how long it stays open.') ?></figure>
+                    <figure class="phone"><?= $screen('8_ping', 'A new “Up for a walk?” invitation: ready ideas in one tap, or write your own.') ?></figure>
                     <p class="sticker sticker--pink" aria-hidden="true">“I’m in!”</p>
                 </div>
             </li>

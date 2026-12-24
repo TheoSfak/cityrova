@@ -1,0 +1,214 @@
+# Tester feedback: todo list
+
+Written 2026-12-24 from two Testers Community reports:
+
+- `cityrova_feedback.pdf`: what the testers found.
+- `cityrova_production.pdf`: draft answers for Play's "Apply for production" form.
+
+Every point was checked against the code at commit `1336115` (app 0.19.5, versionCode 36). Tasks 1, 2, 3 and 9 are done in the code (2026-12-24), not yet released.
+
+**What the testers said:** no crashes and no bugs. They ask for three improvements (store text, walkthrough, exit confirmation) and give five general recommendations.
+
+**Priority:** P0 = before applying for production. P1 = same release if possible. P2 = after.
+**Size:** S = up to about 50 lines. M = one new module or screen. L = app, server and admin together.
+
+## Overview
+
+| # | Task | From | Priority | Size | State today |
+|---|---|---|---|---|---|
+| 1 | Exit confirmation on Back | Report §3 | P0 | S | ✅ Done |
+| 2 | Walkthrough for new users | Report §2 | P0 | M | ✅ Done |
+| 3 | Fix the "First steps" checklist | Found in code | P0 | S | ✅ Done |
+| 9 | Safety check that can fail silently, and settings that stay after sign-out | Found in code | P0 | S | ✅ Done |
+| 4 | Store listing (ASO) | Report §1 | P0 | S | Half of the 4,000 characters used, many features not mentioned |
+| 5 | Data safety: declare steps | Found in docs | P0 | S | Missing from our checklist |
+| 6 | Release and production form | Production PDF | P0 | M | Waits for 4 and 5 |
+| 7 | In-app feedback, help and contact | Recommendation 1 | P1 | L | Nothing in the app |
+| 8 | Privacy explanations | Recommendation 2 | P1 | M | Good texts, scattered; no policy link after sign-up |
+| 10 | Performance and error monitoring | Recommendation 4 | P1 | M | Nothing for errors in the app's screens |
+| 11 | Visual consistency | Recommendation 3 | P2 | M | Shared palette, but uneven dialogs and styles |
+| 12 | Community engagement | Recommendation 5 | P2 | M | Features exist; new users do not see them |
+
+---
+
+## P0: before applying for production
+
+### 1. Exit confirmation on the Back button ✅ done 2026-12-24
+
+- [x] On the Feed, on sign-in and on the "account pending deletion" screen, Back asks "Θέλεις να βγεις από την εφαρμογή;" with "Έξοδος" and "Άκυρο" (`confirmExit()` in `app.js`). Back again closes the question and stays.
+- [x] While a walk is recording or paused, the question says that the walk goes on, and Exit only puts the app in the background.
+- [x] Back closes the treasure chest opening, and does nothing until the first screen is drawn.
+- [x] Back, "‹ Πίσω" and the tabs ask before they throw away typed text or a drawn route (`leave.js`). Chats, comments, searches and settings do not ask.
+- [x] Checked on the emulator, with a real recording. Back was sent as a key press.
+- [ ] Try it on a real phone, with gesture and with 3-button navigation (`PHONE_TEST_SHEET.md`, M58 and M59).
+
+**Note:** Android's own guidance prefers no exit question. It is here because the testers asked for it and the draft production answers say it was added.
+
+### 2. Walkthrough for new users ✅ done 2026-12-24
+
+- [x] `walkthrough.js`: seven steps over the real screens, with the part they talk about lit up, a count, "Επόμενο" and "Παράλειψη". The last step opens the profile at the city field, or just ends for someone who has a city.
+- [x] By itself once per account, only for accounts up to 14 days old without walks. It does not start during a walk or over a link or a tapped notification; one that comes in the middle closes it, and it starts again on the next visit to the Feed.
+- [x] The announcement and the new badges wait until it ends.
+- [x] Back goes to the previous step, and from the first one closes it.
+- [x] Settings: "Δες ξανά την ξενάγηση της εφαρμογής".
+- [x] Hints after it, closed with one tap: Walk (location and notifications, before the phone asks), Map, a Walking Club, Safety Center.
+- [x] Greek and English, light and dark mode, 320 px, larger text, reduced motion; focus moves to the box and the screen behind it is closed to a screen reader.
+- [ ] Try it on a real phone with a new account, and once with TalkBack (`PHONE_TEST_SHEET.md`, M60 and M61).
+
+### 3. Fix the "First steps" checklist ✅ done 2026-12-24
+
+- [x] The first walk is ticked (`days.size`), and the card ends by itself: "Έτοιμος!" once when every step is done, and it goes away after three days with a walk. People who already walked before ever seeing it do not get it.
+- [x] Readable in dark mode, and the XP card too (`var(--paper)` instead of the undefined `--card`).
+- [x] Closing it counts per account, not per phone.
+- [x] New step: find your first Walking Buddy.
+
+### 9. Safety check that can fail silently, and settings that stay after sign-out ✅ done 2026-12-24
+
+- [x] **Server:** someone in the list who is no longer a buddy is left out and named in `skipped_ids`; the others see the walk. A list with nobody left is still refused. This also helps phones that have today's app.
+- [x] **App:** the Walk screen names who sees the walk, and warns when someone, or everyone, does not, with a button to choose again.
+- [x] Without a connection it says that nobody sees the walk yet, and tries again every 30 seconds.
+- [x] Set once per walk: if the app restarts during a walk, sharing that the walker stopped by hand no longer starts again.
+- [x] Up to 10 people, the server's limit. More than 10 used to make the whole check fail.
+- [x] The safety check, its people, the cheers setting and the closed checklist are kept per account.
+- [ ] Try it on two real phones (`PHONE_TEST_SHEET.md`, M56 and M57).
+
+### 4. Store listing (ASO)
+
+**Today** (`cityrova-app/fastlane/metadata/android/`):
+
+| Text | Greek | English | Play allows |
+|---|---|---|---|
+| Title | 28 | 27 | 30 |
+| Short description | 77 | 76 | 80 |
+| Full description | 3,197 | 2,997 | 4,000 |
+
+New texts written 2026-12-24 (they were 2,229 and 1,993 characters). **Publish them together with the next build**, not before: levels are only in that one.
+
+- [ ] Compare the listing in Play Console with these files (it is not public yet, so only you can see it). **(you)** The testers say the description "lacks sufficient text", so an older or shorter text may be live.
+- [x] Keyword research. Found on Play and in Google suggestions: in Greek "περπάτημα" is the word people use, while "βόλτα" shows dog walking and games and "ομαδικές βόλτες" shows motorbike apps; in English "walking groups" and "walk with friends" are the real phrases. Checked, Greek: περπάτημα, βόλτα, παρέα για περπάτημα, ομαδικές βόλτες, πεζοπορία, διαδρομές, GPS. English: walking app, walking buddy, walking group, walk tracker, walking club, city walks, walking challenge.
+- [x] Titles: "CITYROVA: Περπάτημα με παρέα" and "CITYROVA: Walk with Friends".
+- [x] Rewrite the full description to about 3,000–3,800 characters. Put the main keywords in the first two lines, in normal sentences, without lists of keywords (Play forbids keyword stuffing).
+- [x] Add what exists but is not mentioned: walking tours with stops, voice coach, squads, weekly bingo, mission of the day, battle of the cities, place cards, fog of war, racing your past self, group walk waitlist and weekly repeat, streaks and levels.
+- [x] Mention treasure chests and shop coupons: in the description and in captions 7 (both languages) and 4 (Greek). The owner confirmed on 2026-12-24 that real shops will give coupons.
+- [ ] Before publishing: at least one shop with an approved offer is live (Admin → Shops), and a lawyer has read the partner terms (`/partners#terms`). **(you)**
+- [x] Do not write "step counter": steps are used only against cheating.
+- [x] Screenshot captions (done 2026-12-24): no. 3 no longer promises curated routes; no. 4 (Greek) and no. 7 keep the chests and coupons, in clearer words.
+- [x] **App screens taken again** (2026-12-24, emulator, made-up accounts, Greek and English) and all eight images per language redrawn. No. 3 now shows the place cards its caption talks about.
+- [x] The website's ten screens per language (`cityrova-backend/public/assets/img/screens`) replaced too, with their picture descriptions (2026-12-24). Pushed the same day.
+- [ ] `npm run check`, then paste into Play Console. **(you)**
+
+### 5. Data safety: declare steps
+
+- [ ] The app asks for `ACTIVITY_RECOGNITION` and sends each walk's total steps to the server. The privacy policy says so, but the Data safety table in `docs/PLAY_RELEASE.md` has no row for it. Add one: Fitness info, collected, not shared, optional, for fraud prevention.
+- [ ] Check that the Data safety form in Play Console says the same, and check whether Play's health apps declaration needs an answer. **(you)**
+- [ ] In the same pass, check the newer features against the table: coupons, chests, partner shops, guide applications.
+
+### 6. Release and the production form
+
+- [ ] Next build: versionCode 37 or higher, version 0.20.0, in `build.gradle` and `package.json`, with `changelogs/<versionCode>.txt` in both languages.
+- [ ] It must also carry commit `1336115` (levels, eligibility rules, guide applications), which changed the app after 0.19.5 was tagged as 36. Run `npm run sync` first: the copied files in `android/` are older than `www/`.
+- [x] **Sign-out bug** (done 2026-12-24): people could be signed out for no reason, when the app closed soon after it renewed the session, when the reply was lost, or when a renewal could not reach the server. The server now accepts a replaced token until its replacement is used (this also helps phones with today's app), and the app keeps a second copy of the session that is on the disk at once (`keep.js`) and signs out only when the server refuses the session. To try on a phone: M62 and M63.
+- [ ] Settings shows "CITYROVA 0.9": `VERSION` in `app.js` was never raised. Read it from the build instead.
+- [ ] `PointsApiTest` fails when run between about 05:00 and 09:00, because its walk also unlocks "early bird". Give the test walk a fixed hour.
+- [ ] Decide on the uncommitted `debugSymbolLevel 'SYMBOL_TABLE'` in `build.gradle`. Keep it: it answers Play's "missing native debug symbols" warning.
+- [ ] Run `docs/PHONE_TEST_SHEET.md` on a real phone. No result is filled in there, and many features are marked "not yet on a real phone".
+- [ ] Check which version the closed testers had. On 13 December the closed track still had 0.9.1 (10) while internal testing had 0.19.4 (35). If that did not change, the report describes a much older app. **(you)**
+- [ ] Check on the Play dashboard that 12 testers have been opted in for 14 days in a row. On 12 December there were 2. **(you)**
+- [ ] Put the new build on the **closed** track and give testers a few days with it, before applying. This track goes through Google's review and needs your go-ahead.
+- [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
+
+| Question | Problem in the draft | What to do |
+|---|---|---|
+| 1. Recruiting | Says you also reached "walking enthusiasts" | Keep only if true. You can name your own tester list if they joined the closed test |
+| 3. Engagement | General words | Add facts: number of testers, days, which screens they used |
+| 4. Feedback | Says "surveys" and "usability testing sessions" | Say how it really came: the provider's written report, plus anything you received directly |
+| 7. Installs | 10k–100k | Your own estimate |
+| 8. Changes | Says the three changes are done | True only after tasks 1, 2 and 4 are released. Add the safety check, checklist and dark mode fixes |
+| 9. Ready | General words | Name the checks: server tests, the phone test sheet, crash-free results in Android vitals |
+| 10. What was different | Applies to a second application | Answer only if Play shows it |
+
+---
+
+## P1: same release if possible
+
+### 7. In-app feedback, help and contact
+
+**Today:** the app links to Help and Contact on the website, but has no feedback form.
+
+Quick part (S), worth doing even if the rest waits:
+
+- [x] Settings: a "Υποστήριξη" / "Support" group with links to Help, Contact, Terms and Privacy (done 2026-12-24). The app's links to the website now also always open in the app's language. To try on a phone: M64.
+
+Full part (L):
+
+- [ ] App: "Στείλε μας τη γνώμη σου" / "Send feedback" in Settings: type (problem, idea, other), text, optional 1–5 rating, optional screenshot. Attach app version, Android version and screen name, and say so on the form.
+- [ ] Ask once after the walkthrough and once after the third walk; never during a walk.
+- [ ] Server: migration `0041_feedback.sql`, `POST /api/v1/feedback` with sign-in, validation and a rate limit.
+- [ ] Admin: a Feedback page with status (new, read, done), filters, and a tile on the dashboard. New permission.
+- [ ] Include it in the data export and in account deletion.
+- [ ] Privacy policy (el/en) and Data safety: add feedback.
+- [ ] Tests: API, limits, export, deletion, and the access audit.
+- [ ] Later: Google's in-app review prompt after a good moment, separate from this form.
+
+### 8. Privacy explanations
+
+**Today:** Safety Center explains zones, mute, block, export and deletion well. The Walk screen explains recording below the Start button. The privacy policy is linked only in the sign-up form.
+
+- [ ] New screen "Ποιος βλέπει τι" / "Who sees what", from Safety Center and Settings: a table of walk, route, live location, "Δείξε πού είμαι", profile, messages and city map, each with who sees it and where to change it.
+- [ ] A short explanation (ⓘ) next to: live location safety check, cheers notice, "Δείξε πού είμαι", city map contribution, city ranking, profile visibility.
+- [ ] Explain location, notifications and physical activity **before** each system question, with "Όχι τώρα" / "Not now". Location and notifications are asked together now; ask for each when it is needed.
+- [ ] When permission is refused, show how to turn it on, with a button to the phone's settings.
+- [ ] Before the first post with a route, suggest a home privacy zone if there is none.
+- [ ] Link the full privacy policy from Safety Center and Settings.
+- [ ] Check every text against `pages/el/privacy.php` and `pages/en/privacy.php`.
+
+### 10. Performance and error monitoring
+
+**Today:** Play Console's Android vitals covers native crashes and freezes. Errors in the app's screens (JavaScript) reach nobody: there is no `error` or `unhandledrejection` handler.
+
+- [ ] Catch both and send a small report: message, place in the code, screen, app and Android version. No personal data, no location, no text the user typed. Limit per session.
+- [ ] Server: store grouped errors, delete after 30 days, show in Admin with counts per version.
+- [ ] Measure cold start, time to first Feed, and API failures, as totals only.
+- [ ] Admin funnel: signed up → verified → walkthrough finished or skipped → city chosen → first follow or club → first walk → back after 7 days. The dashboard already has a funnel to extend.
+- [ ] Update the privacy policy and Data safety (diagnostics).
+- [ ] Weekly routine: Android vitals, error list, funnel, feedback. **(you)**
+
+---
+
+## P2: after
+
+### 11. Visual consistency
+
+**Today:** colours come from one shared palette, with a dark theme. The uneven parts:
+
+- [ ] About 50 questions and messages use the system's `confirm()`, `alert()` and `prompt()`, which look different from the app. `confirmSheet()` is there now (`leave.js`). Add `noticeSheet()` and `promptSheet()` and replace them, dangerous actions first.
+- [ ] The Back button is copied in 12 files. Make one shared component.
+- [ ] 178 inline `style="…"` attributes in the screens, mostly spacing. Move them to classes.
+- [ ] Unify the empty, loading and error states: icon, one sentence, one button. Errors get "Δοκίμασε ξανά" / "Try again".
+- [ ] Walk through every screen in light and dark, Greek and English, normal and largest font, and note differences with screenshots.
+- [ ] Add a check to `npm run check` for CSS variables that are used but not defined. It would have caught the dark mode bug of task 3.
+
+### 12. Community engagement
+
+**Today:** challenges, group walks, clubs, squads, bingo, missions, city battle and buddies all exist. The problem is that a new user does not meet them: the empty Feed is one sentence with no button (`app.js:996`), and challenges, squads and bingo are at the bottom of Discover.
+
+- [ ] Empty Feed: buttons for "Βρες περιπατητές", "Ομαδικές βόλτες" and "Walking Clubs", plus the city's next group walk and most active club.
+- [ ] Discover: move challenges higher and show the current official one with its end date and number of people.
+- [ ] Announcements: add an optional button that opens a screen (challenge, group walk, club). Today they have only title and text.
+- [ ] One official challenge every month, made from Admin, with an announcement and a share card. **(you, monthly)**
+- [ ] A welcome challenge for new users: first walk, first buddy, first cheer.
+- [ ] Seed the first cities with real group walks and clubs before production. **(you)**
+
+---
+
+## Suggested order
+
+1. ~~Tasks 9 and 3: bug fixes, the safety check first.~~ Done.
+2. ~~Task 1, with the shared `confirmSheet()`.~~ Done.
+3. ~~Task 2~~ (done), ~~the sign-out bug (task 6)~~ (done), ~~the quick part of task 7~~ (done).
+4. Tasks 4 and 5: ~~store texts, captions and app screens~~ (done), and forms.
+5. Task 8 and task 10 if they fit in the same release.
+6. Task 6: build, phone test, closed track, then the production form.
+7. Full task 7, then 11 and 12.
+
+For every task: Greek and English texts, `npm run check`, server tests where the server changes, a check in light and dark mode, and a new row in `PHONE_TEST_SHEET.md`.

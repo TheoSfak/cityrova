@@ -12,6 +12,9 @@ use Cityrova\Modules\Admin\AuditLog;
 
 /**
  * Short-lived JWT access tokens + opaque, hashed refresh tokens with rotation and reuse detection.
+ * A replaced refresh token still works while the one that replaced it has never been used: the app may have closed,
+ * or lost its connection, before it could save the new one. The new one is then cancelled, so if somebody else holds
+ * either of them, the second to use theirs is refused and the device session ends for both.
  * Access tokens carry the user's token_version ("tv"); bumping it revokes every access token at once.
  */
 final class TokenService
@@ -60,12 +63,20 @@ final class TokenService
         ];
     }
 
-    /** Rotates a refresh token. Reusing an already-rotated token revokes its whole family. */
+    /**
+     * Rotates a refresh token. Presenting one that was already replaced revokes its whole family, unless the
+     * replacement is still waiting to be used (see above).
+     */
     public static function refresh(string $refreshToken, ?string $ip): array
     {
         // The transaction only commits a successful rotation. Revocations triggered by a
         // rejected token are written after it, so throwing the 401 cannot roll them back.
         $outcome = Database::transaction(static function () use ($refreshToken, $ip): array {
+            // One renewal at a time for each person, so two tokens of a family are never judged side by side.
+            Database::fetch(
+                'SELECT id FROM users WHERE id = (SELECT user_id FROM refresh_tokens WHERE token_hash = :h) FOR UPDATE',
+                ['h' => token_hash($refreshToken)]
+            );
             $row = Database::fetch(
                 'SELECT r.*, u.status FROM refresh_tokens r JOIN users u ON u.id = r.user_id
                  WHERE r.token_hash = :h FOR UPDATE',
@@ -74,14 +85,27 @@ final class TokenService
             if (!$row) {
                 return ['reject' => 'invalid'];
             }
+            $unused = null;
             if ($row['revoked_at'] !== null) {
-                return ['reject' => $row['revoked_reason'] === 'rotated' ? 'reuse' : 'invalid', 'row' => $row];
+                if (!in_array($row['revoked_reason'], ['rotated', 'superseded'], true)) {
+                    return ['reject' => 'invalid', 'row' => $row];
+                }
+                $unused = $row['revoked_reason'] === 'rotated' ? self::unusedReplacement($row) : null;
+                if ($unused === null) {
+                    return ['reject' => 'reuse', 'row' => $row];
+                }
             }
             if (strtotime($row['expires_at'] . ' UTC') <= time()) {
                 return ['reject' => 'invalid'];
             }
             if (!in_array($row['status'], ['active', 'pending_deletion'], true)) {
                 return ['reject' => 'inactive', 'row' => $row];
+            }
+            if ($unused !== null) {
+                Database::execute(
+                    'UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP(), revoked_reason = \'superseded\' WHERE id = :id',
+                    ['id' => $unused]
+                );
             }
             Database::execute(
                 'UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP(), revoked_reason = \'rotated\', last_used_at = UTC_TIMESTAMP()
@@ -106,6 +130,25 @@ final class TokenService
             throw new HttpException(403, 'ACCOUNT_INACTIVE', __('auth.account_inactive'));
         }
         throw new HttpException(401, 'INVALID_REFRESH_TOKEN', __('auth.invalid_refresh'));
+    }
+
+    /** The id of the live token that replaced this one, if none given since has ever been used; else null. */
+    private static function unusedReplacement(array $row): ?int
+    {
+        $later = Database::fetchAll(
+            'SELECT id, last_used_at, revoked_at FROM refresh_tokens WHERE family_id = :f AND id > :id ORDER BY id DESC FOR UPDATE',
+            ['f' => $row['family_id'], 'id' => (int) $row['id']]
+        );
+        // The newest one is revoked after a sign-out, a password change or a block: nothing to go back to.
+        if (!$later || $later[0]['revoked_at'] !== null) {
+            return null;
+        }
+        foreach ($later as $t) {
+            if ($t['last_used_at'] !== null) {
+                return null;
+            }
+        }
+        return (int) $later[0]['id'];
     }
 
     /** Logs out one device: revokes the family the given refresh token belongs to. */

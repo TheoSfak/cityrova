@@ -30,7 +30,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
         <div class="hero__stage">
             <div class="collage">
                 <figure class="snap"><?= $photo('5560293', 'Τρεις φίλοι με χρωματιστά ρούχα κοιτάζουν τα κινητά τους μπροστά σε έναν τοίχο με γκράφιτι.', false, '(max-width: 900px) 92vw, 640px') ?></figure>
-                <figure class="phone"><?= $screen('1_feed', 'Η ροή του CITYROVA: μια πρόσκληση «Πάμε μια βόλτα;» με τις απαντήσεις «Μέσα!» και «Ίσως», και ένας φίλος που περπατάει τώρα.', false) ?></figure>
+                <figure class="phone"><?= $screen('1_feed', 'Η ροή του CITYROVA: μια πρόσκληση «Πάμε μια βόλτα;» με τις απαντήσεις «Μέσα!» και «Ίσως», και το μπίνγκο της εβδομάδας.', false) ?></figure>
                 <p class="sticker sticker--count" aria-hidden="true">3 φίλοι είπαν «Μέσα!»</p>
                 <p class="sticker sticker--lemon sticker--live" aria-hidden="true"><span class="live-dot"></span>Η Ελένη περπατάει τώρα</p>
             </div>
@@ -156,7 +156,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
     <div class="panel__inner split">
         <div class="collage">
             <figure class="snap"><?= $photo('5225107', 'Ένα ζευγάρι σε ένα πάρκο δείχνει κάτι μακριά, με το κινητό στο χέρι.') ?></figure>
-            <figure class="phone phone--second"><?= $screen('3_discover', 'Η οθόνη Ανακάλυψη: αναζήτηση ανθρώπων, ομαδικές βόλτες και Walking Clubs.') ?></figure>
+            <figure class="phone phone--second"><?= $screen('3_discover', 'Η οθόνη Ανακάλυψη: αναζήτηση ανθρώπων και οι επόμενες ομαδικές βόλτες.') ?></figure>
             <figure class="phone"><?= $screen('4_map', 'Ο χάρτης της πόλης με εξάγωνα που δείχνουν πού περπατάει ο κόσμος.') ?></figure>
             <p class="sticker sticker--mint" aria-hidden="true">📍 Πού πάμε σήμερα;</p>
         </div>

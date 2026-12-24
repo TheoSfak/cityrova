@@ -42,7 +42,7 @@ No other call in the matrix succeeded across users.
 **Authentication**
 - Argon2id password hashes.
 - JWT access tokens: HS256 only, 15 minutes; `alg=none` and other algorithms are refused.
-- Refresh tokens rotate with reuse detection, which revokes the whole device family.
+- Refresh tokens rotate with reuse detection, which revokes the whole device family. Since 2026-12-24 a replaced token is still accepted while its replacement has never been used, because an app can close before it saves the new one; the replacement is then cancelled. A stolen token from just before the last renewal can therefore work until the owner's app renews next, and then both are signed out.
 - Login is rate-limited per IP (30 in 10 min) and per email (8 in 15 min).
 - The whole API is throttled per client (300 requests a minute).
 

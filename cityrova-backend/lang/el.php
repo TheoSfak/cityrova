@@ -416,7 +416,7 @@ return [
     'explore.countries_count' => ':n χώρες',
     'explore.hero_map' => '🗺️ Ο χάρτης της πόλης',
     'explore.hero_map_alt' => 'Ο χάρτης της πόλης στην εφαρμογή: γειτονιές χρωματισμένες ανάλογα με το πόσοι περπατούν εκεί.',
-    'explore.hero_discover_alt' => 'Η Ανακάλυψη στην εφαρμογή: οι ομαδικές βόλτες και τα Walking Clubs της πόλης σου.',
+    'explore.hero_discover_alt' => 'Η Ανακάλυψη στην εφαρμογή: οι επόμενες ομαδικές βόλτες της πόλης σου.',
     'explore.all_countries' => 'Όλες οι χώρες',
     'explore.all_cities' => 'Όλες οι πόλεις',
     'explore.country_title' => ':country: πόλεις για βόλτα',

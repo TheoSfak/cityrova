@@ -7,7 +7,7 @@
 import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
 import {
     viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
-    loadBadge, renderFollowing, liveShare, liveShareLabel, liveShareSheet, buddies, sheet,
+    loadBadge, renderFollowing, seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
     reportSheet, blockUser, myId, myProfile, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
@@ -34,6 +34,9 @@ import { missionSlot, mission, mountPlay, ghost, setGhost, ghostButton, ghostLiv
 import { walkMapSlot, mountWalkMap } from './walkmap.js';
 import { chestSlot, mountChests } from './chests.js';
 import { viewCoupons, viewCoupon } from './coupons.js';
+import { closeSheet, confirmSheet, mayLeave } from './leave.js';
+import { keep, kept } from './keep.js';
+import { introOnce, startIntro, introLeft, introBack, hint, hintDone } from './walkthrough.js';
 
 const VERSION = '0.9';
 
@@ -75,14 +78,66 @@ const store = {
     get api() { return (DEBUG && localStorage.getItem('crv.api')) || build.apiBase; },
     set api(v) { localStorage.setItem('crv.api', v); },
     get tokens() { try { return JSON.parse(localStorage.getItem('crv.tokens')); } catch { return null; } },
-    set tokens(v) { v ? localStorage.setItem('crv.tokens', JSON.stringify(v)) : localStorage.removeItem('crv.tokens'); },
-    get liveCheers() { return localStorage.getItem('crv.liveCheers') === '1'; },
-    set liveCheers(v) { localStorage.setItem('crv.liveCheers', v ? '1' : '0'); },
-    get safetyPreset() { return localStorage.getItem('crv.safetyPreset') === '1'; },
-    set safetyPreset(v) { localStorage.setItem('crv.safetyPreset', v ? '1' : '0'); },
-    get safetyBuddies() { try { const a = JSON.parse(localStorage.getItem('crv.safetyBuddies')); return Array.isArray(a) ? a : []; } catch { return []; } },
-    set safetyBuddies(v) { localStorage.setItem('crv.safetyBuddies', JSON.stringify(Array.isArray(v) ? v : [])); },
+    set tokens(v) {
+        const at = Date.now();
+        saveTokens(v, at);
+        keep('session', { tokens: v ?? null, at });
+    },
+    // Kept per account, so whoever signs in next on this phone starts with their own.
+    get liveCheers() { return own('liveCheers') === '1'; },
+    set liveCheers(v) { own('liveCheers', v ? '1' : '0'); },
+    get safetyPreset() { return own('safetyPreset') === '1'; },
+    set safetyPreset(v) { own('safetyPreset', v ? '1' : '0'); },
+    /** The people of the safety check-in, as { id, name }: the name is for telling who does not see the walk. */
+    get safetyBuddies() {
+        try {
+            const a = JSON.parse(own('safetyBuddies'));
+            return Array.isArray(a) ? a.map((p) => (typeof p === 'object' && p ? p : { id: Number(p), name: '' })) : [];
+        } catch { return []; }
+    },
+    set safetyBuddies(v) { own('safetyBuddies', JSON.stringify(v)); },
+    get welcomeDone() { return own('welcomeDone') === '1'; },
+    set welcomeDone(v) { own('welcomeDone', v ? '1' : '0'); },
 };
+
+function saveTokens(v, at) {
+    v ? localStorage.setItem('crv.tokens', JSON.stringify(v)) : localStorage.removeItem('crv.tokens');
+    localStorage.setItem('crv.tokensAt', String(at));
+}
+
+/**
+ * At launch: the session as it was last saved. The server replaces the refresh token at each renewal, and an app
+ * closed soon after one can find the replaced token in localStorage (see keep.js), which would sign the person out.
+ */
+async function restoreSession() {
+    const copy = await within(kept('session'), 3000);
+    if (copy && copy.at > Number(localStorage.getItem('crv.tokensAt') || 0)) saveTokens(copy.tokens, copy.at);
+    else if (!copy && store.tokens) store.tokens = store.tokens; // signed in before this copy existed
+}
+
+/** The signed-in account's id, read from its own access token (so it is known offline too); null when signed out. */
+function accountId() {
+    try {
+        return JSON.parse(atob(store.tokens.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? null;
+    } catch { return null; }
+}
+
+/** Reads (or, with a value, saves) a setting of the signed-in account on this phone. */
+function own(key, value) {
+    const id = accountId();
+    if (id === null) return null;
+    if (value === undefined) return localStorage.getItem(`crv.${key}.${id}`);
+    localStorage.setItem(`crv.${key}.${id}`, value);
+    return value;
+}
+
+// Up to 0.19.5 these were kept per phone: they go to the account signed in now, or away when there is none.
+for (const key of ['liveCheers', 'safetyPreset', 'safetyBuddies', 'welcomeDone']) {
+    const old = localStorage.getItem('crv.' + key);
+    if (old === null) continue;
+    if (own(key) === null) own(key, old);
+    localStorage.removeItem('crv.' + key);
+}
 
 // ------------------------------------------------------------------ helpers
 
@@ -150,7 +205,10 @@ async function api(path, { method = 'GET', body, auth = true, retry = true } = {
     }
     const json = await res.json().catch(() => null);
     if (res.status === 401 && auth && retry && store.tokens?.refresh_token) {
-        if (await refresh()) return api(path, { method, body, auth, retry: false });
+        const renewed = await refresh();
+        if (renewed) return api(path, { method, body, auth, retry: false });
+        // Not refused, only not reached: still signed in, and the next request tries again.
+        if (renewed === null) throw new ApiError(0, { error: { message: tr('Δεν υπάρχει σύνδεση με τον διακομιστή.') } });
     }
     if (!res.ok) {
         if (res.status === 401 && auth) signOut();
@@ -160,6 +218,7 @@ async function api(path, { method = 'GET', body, auth = true, retry = true } = {
 }
 
 let refreshing = null;
+/** Renews the session: true when done, false when the server refuses it, null when it could not be asked now. */
 async function refresh() {
     refreshing ??= (async () => {
         try {
@@ -167,8 +226,8 @@ async function refresh() {
             store.tokens = r.data.tokens;
             await Recorder?.setToken({ token: store.tokens.access_token });
             return true;
-        } catch {
-            return false;
+        } catch (e) {
+            return e.status === 401 || e.status === 403 ? false : null;
         } finally {
             setTimeout(() => { refreshing = null; }, 0);
         }
@@ -179,6 +238,7 @@ async function refresh() {
 /** arg goes to the sign-in screen (a notice to show there, the email). */
 function signOut(arg) {
     store.tokens = null;
+    localStorage.removeItem(SAFETY_APPLIED);
     forgetMe();
     stopSending();
     Recorder?.setToken({ token: null });
@@ -271,6 +331,7 @@ function reopen(view, arg, tab) {
 }
 
 function render(view, arg, tab) {
+    introLeft();
     cleanup?.();
     cleanup = null;
     current = view;
@@ -344,8 +405,8 @@ tabs.addEventListener('click', (e) => {
 const DEVICE_NAME = platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
 const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 
-/** A page of the website (terms, privacy), in the app's language. */
-const siteUrl = (path) => store.api.replace(/\/api\/v1\/?$/, '') + path + (locale === 'en' ? '?lang=en' : '');
+/** A page of the website (terms, privacy), in the app's language, whatever the browser's is. */
+const siteUrl = (path) => store.api.replace(/\/api\/v1\/?$/, '') + path + '?lang=' + (locale === 'en' ? 'en' : 'el');
 
 /** The CITYROVA wordmark: CIT, the mark as its Y (two paths that meet and go on side by side), ROVA. */
 const WORDMARK = '<strong role="img" aria-label="CITYROVA">CIT<svg class="brand__y" viewBox="18 12 64 75" aria-hidden="true">'
@@ -852,14 +913,16 @@ function viewHome() {
     };
     pollLive();
     loadBadge();
-    loadAnnouncement();
+    // A new account's introduction goes first; the announcement and new badges come once it is over.
+    const intro = introOnce();
+    intro.then((on) => { if (!on) loadAnnouncement(); });
     loadWelcomeChecklist();
     loadPings(app.querySelector('#pings'));
     weekBox(app.querySelector('#week-box'));
     loadTags();
     loadFeed();
     // New badges unlocked since the app last looked (a confirmed co-walk, older walks counted now…).
-    setTimeout(() => { if (current === 'home') celebrate(); }, 1200);
+    setTimeout(async () => { if (!(await intro) && current === 'home') celebrate(); }, 1200);
     cleanup = () => clearTimeout(timer);
 }
 
@@ -924,29 +987,37 @@ async function loadTags() {
 async function loadWelcomeChecklist() {
     const box = app.querySelector('#welcome');
     if (!box) return;
-    let doneFlag = false;
-    try { doneFlag = localStorage.getItem('crv.welcomeDone') === '1'; } catch {}
-    if (doneFlag) return;
+    if (store.welcomeDone) return;
     try {
-        const [me, days, clubs] = await Promise.all([
+        const [me, days, clubs, friends] = await Promise.all([
             myProfile(),
-            walkDays().catch(() => []),
+            walkDays(),
             api('/clubs?mine=1&limit=1').then((r) => r.data || []).catch(() => []),
+            buddies().catch(() => []),
         ]);
-        if (!me || current !== 'home' || days.length > 0) return;
+        if (!me || current !== 'home' || !box.isConnected) return;
+        // For newcomers: not for someone who already walked before ever seeing it, nor after a few days of walks.
+        if ((days.size > 0 && own('welcomeSeen') !== '1') || days.size >= 3) return;
         const steps = [
-            { done: Boolean(me.profile?.city_id || me.profile?.city), label: tr('Διάλεξε την πόλη σου'), go: 'editProfile' },
+            { done: Boolean(me.profile?.city_id || me.profile?.city), label: tr('Διάλεξε την πόλη σου'), go: 'editProfile', arg: 'city' },
+            { done: friends.length > 0, label: tr('Βρες τον πρώτο σου Walking Buddy'), go: 'walkers' },
             { done: clubs.length > 0, label: tr('Μπες σε ένα Walking Club'), go: 'clubs' },
             { done: Boolean(store.safetyPreset && store.safetyBuddies.length), label: tr('Ρύθμισε check-in ασφαλείας'), go: 'record' },
-            { done: days.length > 0, label: tr('Κάνε την πρώτη σου βόλτα'), go: 'record' },
+            { done: days.size > 0, label: tr('Κάνε την πρώτη σου βόλτα'), go: 'record' },
         ];
         const doneCount = steps.filter((s) => s.done).length;
+        if (doneCount === steps.length) {
+            box.innerHTML = `<p class="notice" role="status">🎉 ${tr('Έτοιμος! Έκανες όλα τα πρώτα βήματα.')}</p>`;
+            store.welcomeDone = true;
+            return;
+        }
+        own('welcomeSeen', '1');
         box.innerHTML = `<details class="welcome__box" open>
             <summary class="welcome__sum">
                 <span><strong>${tr('Πρώτα βήματα')}</strong> <span class="muted small">(${doneCount}/${steps.length})</span></span>
             </summary>
             <ul class="welcome__list">${steps.map((s) => `<li>
-                <button type="button" class="welcome__item${s.done ? ' welcome__item--done' : ''}" data-welcome-go="${s.go}">
+                <button type="button" class="welcome__item${s.done ? ' welcome__item--done' : ''}" data-welcome-go="${s.go}" data-welcome-arg="${s.arg ?? ''}">
                     <span class="welcome__check" aria-hidden="true">${s.done ? '✓' : ''}</span>
                     <span>${esc(s.label)}</span>
                     <span class="muted" aria-hidden="true">›</span>
@@ -954,9 +1025,9 @@ async function loadWelcomeChecklist() {
             </li>`).join('')}</ul>
             <button type="button" class="linkish small welcome__dismiss" data-welcome-dismiss>${tr('Κλείσιμο')}</button>
         </details>`;
-        box.querySelectorAll('[data-welcome-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.welcomeGo)));
+        box.querySelectorAll('[data-welcome-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.welcomeGo, b.dataset.welcomeArg || undefined)));
         box.querySelector('[data-welcome-dismiss]')?.addEventListener('click', () => {
-            try { localStorage.setItem('crv.welcomeDone', '1'); } catch {}
+            store.welcomeDone = true;
             box.innerHTML = '';
         });
     } catch { /* welcome checklist is optional */ }
@@ -1086,20 +1157,88 @@ function mediaUrl(u) {
 let live = { state: 'idle', elapsedMs: 0, distanceMeters: 0, points: 0 };
 let liveAt = Date.now();
 
-let safetyAppliedFor = null;
+/** The most people who can follow one walk (LiveLocationService::MAX_VIEWERS). */
+const MAX_VIEWERS = 10;
+/** The walk whose safety check-in is already set, with the names left out: { session, missing }. */
+const SAFETY_APPLIED = 'crv.safetyApplied';
 
-function applySafetyPreset(s) {
-    if (!store.safetyPreset || !store.safetyBuddies.length) return;
-    if ((s.state !== 'recording' && s.state !== 'paused') || !s.serverId || !s.clientSessionId) return;
-    if (safetyAppliedFor === s.clientSessionId) return;
-    safetyAppliedFor = s.clientSessionId;
-    api('/walk-sessions/' + s.serverId + '/live-location', {
-        method: 'PUT',
-        body: { viewer_ids: store.safetyBuddies },
-    }).then((r) => {
-        Object.assign(liveShare, { sessionId: s.serverId, count: r.data.viewers.length });
-        if (current === 'record') renderRecorder();
-    }).catch(() => { safetyAppliedFor = null; });
+/**
+ * The safety check-in of the walk under way. state: 'waiting' (not on the server yet, tried again by itself),
+ * 'failed' (nobody sees the walk) or ''. missing: the names of the chosen people who do not see it.
+ */
+let safety = { session: null };
+
+/**
+ * Shares a new walk with the people of the safety check-in, once. It is never set twice: after a restart of the
+ * app during the walk, whatever the walker changed by hand stays, and only who sees it now is read again.
+ */
+async function applySafetyPreset(s) {
+    if ((s.state !== 'recording' && s.state !== 'paused') || !s.clientSessionId) return;
+    if (safety.session !== s.clientSessionId) {
+        clearTimeout(safety.retry);
+        safety = { session: s.clientSessionId, state: '', missing: [], done: false, busy: false, retry: null };
+    }
+    const run = safety;
+    if (run.done || run.busy || run.retry) return;
+    let applied = null;
+    try { applied = JSON.parse(localStorage.getItem(SAFETY_APPLIED)); } catch { /* set again */ }
+    if (applied?.session !== run.session) applied = null;
+    const chosen = store.safetyPreset && !applied ? store.safetyBuddies : [];
+    const people = chosen.slice(0, MAX_VIEWERS);
+    if (!s.serverId) {
+        if (people.length) run.state = 'waiting';
+        return;
+    }
+    run.busy = true;
+    try {
+        const r = (await api('/walk-sessions/' + s.serverId + '/live-location',
+            people.length ? { method: 'PUT', body: { viewer_ids: people.map((p) => p.id) } } : {})).data;
+        if (run.done) return; // changed by hand meanwhile
+        const out = new Set(r.skipped_ids || []);
+        run.missing = applied ? applied.missing || [] : chosen.filter((p) => out.has(p.id) || !people.includes(p)).map((p) => p.name);
+        run.state = '';
+        run.done = true;
+        if (people.length) localStorage.setItem(SAFETY_APPLIED, JSON.stringify({ session: run.session, missing: run.missing }));
+        seenBy(s.serverId, r.viewers);
+    } catch (e) {
+        if (run.done) return;
+        if (e.status === 0 || e.status === 429 || e.status >= 500) {
+            if (people.length) run.state = 'waiting';
+            run.retry = setTimeout(() => { run.retry = null; if (safety === run) applySafetyPreset(live); }, e.status === 429 ? 300000 : 30000);
+        } else {
+            // Refused: none of them is a buddy any more, or the server has closed the walk.
+            run.done = true;
+            run.state = people.length ? 'failed' : '';
+            run.missing = chosen.map((p) => p.name);
+            run.why = e.status === 422 ? '' : e.message;
+        }
+    } finally {
+        run.busy = false;
+        if (safety === run && current === 'record') renderRecorder();
+    }
+}
+
+/** The walker chose by hand who sees this walk: that stands, and the check-in has nothing more to say. */
+function safetyByHand() {
+    clearTimeout(safety.retry);
+    Object.assign(safety, { state: '', missing: [], done: true, retry: null });
+    localStorage.setItem(SAFETY_APPLIED, JSON.stringify({ session: safety.session, missing: [] }));
+    if (current === 'record') renderRecorder();
+}
+
+/** What the safety check-in could not do: a walker who counts on it must know that someone does not see them. */
+function safetyNote(s) {
+    if (safety.session !== s.clientSessionId || (!safety.state && !safety.missing.length)) return '';
+    const known = safety.missing.filter(Boolean);
+    const names = known.length === safety.missing.length ? known.join(', ') : '';
+    const text = safety.state === 'waiting'
+        ? tr('Κανείς δεν σε βλέπει ακόμη. Η κοινοποίηση ξεκινά μόνη της μόλις υπάρξει σύνδεση.')
+        : safety.why ? safety.why
+        : names ? tr('Δεν σε βλέπουν: {names}. Ίσως δεν είστε πια Walking Buddies.', { names })
+            : tr('Δεν σε βλέπουν {n} από όσους διάλεξες. Ίσως δεν είστε πια Walking Buddies.', { n: safety.missing.length });
+    return `<div class="notice" role="status"><strong>🛡️ ${safety.state ? tr('Κανείς δεν βλέπει πού είσαι') : tr('Δεν σε βλέπουν όλοι')}</strong>
+        <p class="small">${esc(text)}</p>
+        ${safety.state === 'waiting' ? '' : `<div class="row"><button type="button" class="button button--quiet" data-share-live>${tr('Διάλεξε ποιοι σε βλέπουν')}</button></div>`}</div>`;
 }
 
 function setLive(s) {
@@ -1167,6 +1306,7 @@ function renderRecorder() {
     const paceNow = s.distanceMeters > 50 ? (s.elapsedMs / 1000) / (s.distanceMeters / 1000) : null;
     app.innerHTML = `
         <div class="brand">${WORDMARK}<span class="brand__note">${active ? '' : tr('Έτοιμος για βόλτα;')}</span></div>
+        ${active ? '' : hint('record')}
         <section class="recorder">
             <div class="dial ${s.state === 'paused' ? 'dial--paused' : ''}">
                 <p class="state state--${esc(s.state)}"><i></i>${s.state === 'recording' ? tr('Καταγραφή') : s.state === 'paused' ? tr('Παύση') : tr('Έτοιμο')}</p>
@@ -1184,6 +1324,7 @@ function renderRecorder() {
             ${active ? '' : tourBanner(false) || followBanner(false)}
             ${active ? `
                 ${watchBanner(s)}
+                ${safetyNote(s)}
                 ${ghostLive(s)}
                 ${chestSlot()}
                 ${walkMapSlot()}
@@ -1241,7 +1382,7 @@ function renderRecorder() {
         renderRecorder();
     });
     app.querySelector('[data-safety-pick]')?.addEventListener('click', () => safetyPresetSheet());
-    app.querySelector('[data-share-live]')?.addEventListener('click', () => liveShareSheet(live.serverId, renderRecorder));
+    app.querySelectorAll('[data-share-live]').forEach((b) => b.addEventListener('click', () => liveShareSheet(live.serverId, safetyByHand)));
     mountChests(active, s.clientSessionId);
     if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
     app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
@@ -1300,7 +1441,7 @@ async function safetyPresetSheet() {
     const out = el.querySelector('.error');
     try {
         const people = await buddies();
-        const saved = new Set(store.safetyBuddies);
+        const saved = new Set(store.safetyBuddies.map((p) => p.id));
         el.querySelector('#safety-who').innerHTML = people.length
             ? `<div class="picker">${people.map((u) => `<label class="check"><input type="checkbox" name="sv" value="${u.id}" ${saved.has(u.id) ? 'checked' : ''}><span>${esc(name(u))}</span></label>`).join('')}</div>`
             : `<p class="notice">${tr('Μόνο Walking Buddies (ακολουθείτε ο ένας τον άλλον) μπορούν να δουν πού περπατάς.')}</p>`;
@@ -1309,9 +1450,13 @@ async function safetyPresetSheet() {
         return;
     }
     el.querySelector('[data-save]').addEventListener('click', () => {
-        const ids = [...el.querySelectorAll('input[name=sv]:checked')].map((i) => Number(i.value));
-        store.safetyBuddies = ids;
-        store.safetyPreset = ids.length > 0;
+        const picked = [...el.querySelectorAll('input[name=sv]:checked')].map((i) => ({ id: Number(i.value), name: i.closest('label').textContent.trim() }));
+        if (picked.length > MAX_VIEWERS) {
+            out.textContent = tr('Έως {n} άτομα.', { n: MAX_VIEWERS });
+            return;
+        }
+        store.safetyBuddies = picked;
+        store.safetyPreset = picked.length > 0;
         el.remove();
         if (current === 'record') renderRecorder();
     });
@@ -1339,9 +1484,10 @@ async function act(what, opts = {}) {
                 localStorage.setItem('crv.askedSteps', '1');
                 await Recorder.requestPermissions({ permissions: ['activity'] }).catch(() => {});
             }
+            hintDone('record'); // it was about the questions just answered
             lastResult = null;
             cheers = { count: 0, recent: [], sessionId: null };
-            Object.assign(liveShare, { sessionId: null, count: 0 });
+            seenBy(null, []);
             // The coach's phrases in today's language and the locked cards as they are now.
             await syncCoach(true);
             await Recorder.start({ liveCheers: !!app.querySelector('[data-live]')?.checked });
@@ -2119,6 +2265,7 @@ async function friendsOnMap() {
 async function viewMap() {
     const seg = mapState.seg;
     app.innerHTML = `${mapHeader(seg)}
+        ${hint('map')}
         <div id="map-tools"></div>
         <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
         <div id="map-body"><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p></div>`;
@@ -2652,13 +2799,21 @@ function viewSettings() {
             </select></label>
         <nav class="menu" style="margin-top:1.8rem">
             <button type="button" data-safety><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
+            <button type="button" data-intro><span class="menu__main"><i class="menu__ico" aria-hidden="true">💡</i><span>${tr('Δες ξανά την ξενάγηση της εφαρμογής')}</span></span><span aria-hidden="true">›</span></button>
         </nav>
         <p class="muted small" style="margin-top:0.4rem">${tr('Ζώνες απορρήτου, σίγαση και αποκλεισμοί, τα δεδομένα σου και διαγραφή λογαριασμού.')}</p>
+        <h2 style="margin-top:1.8rem">${tr('Υποστήριξη')}</h2>
+        <nav class="menu" data-support aria-label="${esc(tr('Υποστήριξη'))}">
+            ${[['💬', siteUrl('/help'), tr('Βοήθεια και συχνές ερωτήσεις')], ['✉️', siteUrl('/about') + '#contact', tr('Επικοινωνία')],
+        ['📄', siteUrl('/terms'), tr('Όροι χρήσης')], ['🔒', siteUrl('/privacy'), tr('Πολιτική απορρήτου')]].map(([icon, url, label]) => `
+            <a href="${esc(url)}" target="_blank" rel="noopener"><span class="menu__main"><i class="menu__ico" aria-hidden="true">${icon}</i><span>${esc(label)}</span></span><span aria-hidden="true">↗</span></a>`).join('')}
+        </nav>
         <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>
             <button class="button button--quiet" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
         <p class="error" id="signout-err" role="alert"></p>
         <p class="muted small" style="margin-top:1.5rem">CITYROVA ${VERSION}</p>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
+    app.querySelector('[data-intro]').addEventListener('click', startIntro);
     const contribute = app.querySelector('#contribute');
     const dmFrom = app.querySelector('#dm-from');
     const pingsOn = app.querySelector('#pings-on');
@@ -2765,15 +2920,43 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
-    decode, clock, drawLine, Share, Files, Recorder,
+    decode, clock, drawLine, Share, Files, Recorder, own,
 };
+
+// ------------------------------------------------------------------ Android's Back button
+
+/**
+ * Back closes what is on top (the chest opening, a sheet), else goes to the screen below, else to the Feed. Sign-up
+ * screens go to sign-in. On the Feed and on sign-in, where there is nothing below, it asks before leaving the app.
+ */
+async function hardwareBack() {
+    if (!current || document.getElementById('boot')) return; // still opening
+    const chest = document.querySelector('.chest-takeover');
+    if (chest) return chest.click();
+    const open = [...document.querySelectorAll('.sheet')].at(-1);
+    if (open) return closeSheet(open);
+    if (introBack()) return;
+    if (!(await mayLeave(app))) return;
+    if (AUTH_VIEWS.has(current)) return current === 'login' || current === 'pendingDeletion' ? confirmExit() : show('login');
+    if (back()) return;
+    if (current !== 'home') return show('home');
+    return confirmExit();
+}
+
+/** During a walk the app only steps aside, so the walk is there when it opens again; the recording never stops. */
+async function confirmExit() {
+    const text = { recording: tr('Η βόλτα συνεχίζει να καταγράφεται.'), paused: tr('Η βόλτα σου μένει σε παύση.') }[live.state] || '';
+    if (!(await confirmSheet({ title: tr('Θέλεις να βγεις από την εφαρμογή;'), text, yes: tr('Έξοδος') }))) return;
+    if (live.state === 'recording' || live.state === 'paused') AppPlugin.minimizeApp();
+    else AppPlugin.exitApp();
+}
 
 // ------------------------------------------------------------------ boot
 
 if (Recorder) {
     Recorder.addListener('walkUpdate', setLive);
     Recorder.addListener('authRequired', async () => {
-        if (!(await refresh())) signOut();
+        if ((await refresh()) === false) signOut();
     });
 }
 
@@ -2781,16 +2964,8 @@ if (Recorder) {
     // A shared link the app was opened with, later ones while it runs, and (first launch only) the
     // Play Install Referrer of an install that started from a shared link's store button.
     AppPlugin?.addListener('appUrlOpen', ({ url }) => queueLink(url));
-    // Back on the sign-up, email and password screens returns to sign-in; elsewhere it leaves the app, as before.
-    AppPlugin?.addListener('backButton', () => {
-        // Sign-up screens → sign-in; any other screen → the one below it, else Feed; Feed and sign-in leave the app.
-        if (AUTH_VIEWS.has(current)) return current === 'login' || current === 'pendingDeletion' ? AppPlugin.exitApp() : show('login');
-        const open = document.querySelector('.sheet');
-        if (open) return open.remove();
-        if (back()) return;
-        if (current !== 'home') return show('home');
-        AppPlugin.exitApp();
-    });
+    AppPlugin?.addListener('backButton', hardwareBack);
+    await restoreSession();
     const firstRun = Links && !localStorage.getItem(REFERRER_CHECKED);
     const [config, launch, referrer] = await Promise.all([
         within(Links?.config(), 8000),

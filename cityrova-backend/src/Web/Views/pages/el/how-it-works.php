@@ -13,7 +13,7 @@
         <div class="page-hero__stage">
             <div class="collage">
                 <figure class="snap"><?= $photo('5560606', 'Πέντε φίλοι με χρωματιστά ρούχα περπατούν μαζί σε έναν δρόμο της πόλης.', false, '(max-width: 900px) 92vw, 600px') ?></figure>
-                <figure class="phone"><?= $screen('1_feed', 'Η ροή του CITYROVA: μια πρόσκληση «Πάμε μια βόλτα;» και ένας φίλος που περπατά αυτή τη στιγμή.', false) ?></figure>
+                <figure class="phone"><?= $screen('1_feed', 'Η ροή του CITYROVA: μια πρόσκληση «Πάμε μια βόλτα;» από μια φίλη και το μπίνγκο της εβδομάδας.', false) ?></figure>
                 <p class="sticker sticker--lemon sticker--a" aria-hidden="true">🚶 7 στάσεις, μία βόλτα</p>
             </div>
         </div>
@@ -36,7 +36,7 @@
                     <p>Η πόλη σου ορίζει τι βλέπεις πρώτα: ομαδικές βόλτες, clubs, τον χάρτη της πόλης και επιλεγμένες διαδρομές. Την αλλάζεις όποτε θέλεις από το προφίλ σου.</p>
                 </div>
                 <div class="route-step__media">
-                    <figure class="phone"><?= $screen('3_discover', 'Ανακάλυψη: οι ομαδικές βόλτες και τα Walking Clubs της πόλης σου.') ?></figure>
+                    <figure class="phone"><?= $screen('3_discover', 'Ανακάλυψη: αναζήτηση ανθρώπων και οι επόμενες ομαδικές βόλτες της πόλης σου.') ?></figure>
                     <p class="sticker sticker--lemon" aria-hidden="true">🏙️ Πρώτα η πόλη σου</p>
                 </div>
             </li>
@@ -61,7 +61,7 @@
                     <p>Η πρόσκληση λήγει μόνη της, οπότε δεν μένει να κρέμεται.</p>
                 </div>
                 <div class="route-step__media">
-                    <figure class="phone"><?= $screen('8_ping', 'Μια πρόσκληση «Πάμε μια βόλτα;»: τι λες, η περιοχή και για πόση ώρα μένει ανοιχτή.') ?></figure>
+                    <figure class="phone"><?= $screen('8_ping', 'Νέα πρόσκληση «Πάμε μια βόλτα;»: έτοιμες ιδέες με ένα πάτημα, ή γράφεις τη δική σου.') ?></figure>
                     <p class="sticker sticker--pink" aria-hidden="true">«Μέσα!»</p>
                 </div>
             </li>

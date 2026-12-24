@@ -11,6 +11,7 @@ import { bindPosts } from './posts.js';
 import { eventCard, bindEventCards } from './groupwalks.js';
 import { shareButton } from './sharecard.js';
 import { renderGateCard } from './points.js';
+import { hint } from './walkthrough.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = (fallback = 'discover') => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
@@ -174,6 +175,7 @@ export async function viewClub(id, view = 'club', web = null) {
         </div>
         ${status === 'pending' ? `<p class="notice" style="margin-top:1rem">${tr('Το αίτημά σου περιμένει έγκριση.')}</p>` : ''}
         <div id="requests"></div>
+        ${status ? '' : hint('club')}
         <p class="error" id="err" role="alert"></p>
         <div class="row">
             ${!status ? `<button class="button button--route" data-join>${c.visibility === 'private' ? tr('Αίτημα συμμετοχής') : tr('Γίνε μέλος')}</button>` : ''}

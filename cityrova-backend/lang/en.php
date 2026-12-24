@@ -410,7 +410,7 @@ return [
     'explore.countries_count' => ':n countries',
     'explore.hero_map' => '🗺️ The city map',
     'explore.hero_map_alt' => 'The city map in the app: neighbourhoods coloured by how many people walk there.',
-    'explore.hero_discover_alt' => 'Discover in the app: the group walks and Walking Clubs of your city.',
+    'explore.hero_discover_alt' => 'Discover in the app: the next group walks in your city.',
     'explore.all_countries' => 'All countries',
     'explore.all_cities' => 'All cities',
     'explore.country_title' => ':country: cities to walk',

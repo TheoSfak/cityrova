@@ -151,7 +151,12 @@ T::test('API live location: share with a buddy, follow on the map, stop', functi
 
     check_same(422, http('PUT', "$base/api/v1/walk-sessions/$sid/live-location", ['viewer_ids' => [$s]], pa_auth($tw))['status'], 'buddies only');
     $share = http('PUT', "$base/api/v1/walk-sessions/$sid/live-location", ['viewer_ids' => [$v]], pa_auth($tw));
-    check_same([200, true], [$share['status'], $share['json']['data']['active']]);
+    check_same([200, true, []], [$share['status'], $share['json']['data']['active'], $share['json']['data']['skipped_ids']]);
+    // One person who is not a buddy (any more) does not keep the others from seeing the walk.
+    $mixed = http('PUT', "$base/api/v1/walk-sessions/$sid/live-location", ['viewer_ids' => [$s, $v]], pa_auth($tw));
+    check_same([200, [$s], [$v]], [$mixed['status'], $mixed['json']['data']['skipped_ids'],
+        array_map(static fn ($x) => $x['user']['id'], $mixed['json']['data']['viewers'])], 'the buddy sees it, the other is named');
+    check_same([], http('GET', "$base/api/v1/live-locations", null, pa_auth($ts))['json']['data'], 'the one left out sees nothing');
     $list = http('GET', "$base/api/v1/live-locations", null, pa_auth($tv));
     check_same([$sid, 20000], [$list['json']['data'][0]['session_id'] ?? null, $list['json']['meta']['poll_after_ms'] ?? null]);
     $seen = http('GET', "$base/api/v1/live-locations/$sid", null, pa_auth($tv));

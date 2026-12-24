@@ -1,28 +1,47 @@
-CITYROVA is the social network for people who walk. Share your walks and moments, call your friends for a last-minute stroll and find group walks in your neighbourhood.
+Looking for someone to walk with? CITYROVA helps you walk with friends, find walking groups in your city and track your route with GPS.
 
-Your neighbourhood, in one feed
-The app opens on the feed: who walked, who is looking for company, which walks are planned for tonight. When you follow each other you become Walking Buddies, and you can send each other messages and walk invitations.
+It is the social network for people who walk: for the evening stroll around the block, walking the dog, a coffee to go, or the long weekend miles.
 
-What you can do
-• "Up for a walk?": a quick invitation to your buddies, answered with "I’m in!" or "Maybe", with a short chat.
-• Record your walk with GPS: distance, time, route. It stays private until you press "Post to the feed" yourself.
-• Walk moments: photos and short notes along the route.
-• Co-Walking: tag your crew and the walk becomes one shared post with a shared album.
-• Live Cheers: your buddies see that you are walking, never where you are, and send you a "Bravo!".
-• Group walks: meeting point, pace, places. Once approved, you join the walk's chat.
+FIND YOUR WALKING BUDDIES
+• "Up for a walk?": send an invitation with one tap, and your friends answer "I’m in!" or "Maybe". Sort out the rest in the chat.
+• Walking Buddies: find people in your city who walk at a similar pace and at similar times. When you follow each other, you become buddies.
+• Group walks: each has a time, a meeting point, a pace and a number of places. If it is full, join the waiting list. After your first few walks, you can organise your own.
 • Walking Clubs: neighbourhood and interest communities with their own feed and their own walks.
-• The city map and curated routes to discover new places.
-• Challenges, points and achievements for the walking you do, alone or together.
 
-Your location stays yours
-• Nobody sees where you are now. There is no public live dot.
-• Only on a walk where you turn it on, the buddies you pick see where you are, and sharing stops when the walk ends.
-• Your home does not show: the start and end of every route are cut automatically, and you set privacy zones.
-• The city map shows only areas where at least 5 people walked, 24 hours late and without anyone's route.
-• We remove the hidden location data from every photo you upload.
-• Private profile, mute, block and report.
-• The Safety Center holds your privacy zones, the people you muted or blocked, your data download and account deletion.
+TRACK YOUR WALKS
+• Distance, time, pace and your route on the map, even with the screen off.
+• Voice coach: hear how far you have walked and at what pace.
+• Race your past self: pick an earlier walk and try to beat it.
+• Draw routes on the map, then walk them.
+• Only walking counts: any part made by car or bike is taken out.
+
+KEEP THE MOMENTS
+• Add photos and notes along the route.
+• Tag the people you walked with, and the walk becomes one shared post with a shared album.
+• Live Cheers: your buddies see that you are walking and send you a "Bravo!".
+
+PLAY YOUR CITY
+• Your map starts covered in fog, and every walk clears the streets you walked.
+• Place cards: walk past castles, museums and squares, and collect them in your album.
+• Treasure chests and coupons: new chests wait near your walk every day. They give points, and the ones from partner shops hold a coupon for a gift or a discount, in cities where there are partner shops.
+• A mission of the day and a weekly bingo.
+• Squads of 2 to 5 people with a shared distance goal every week.
+• Walking challenges, points, levels, achievements and the battle of the cities.
+• Walking tours with stops, where a verified guide has made one: each stop’s story opens when you get there.
+
+YOUR LOCATION STAYS YOURS
+• There is no public live dot. Only the buddies you pick can see where you are, for as long as you allow it, and you can stop at any time.
+• Every walk stays private until you post it.
+• The start and end of every shared route are cut off automatically, and you can set privacy zones, for example around your home.
+• We remove the hidden location data from the photos you upload.
+• Private profile by default, mute, block and report.
+• Download your data or delete your account from inside the app.
 
 Location in the background is used only while you record a walk you started.
 
-In Greek and English. Adults 18+ only.
+WHERE IT WORKS
+In more than 1,100 cities: all over Greece and Cyprus, across the EU and the EEA, in Switzerland and in the United Kingdom. If your city is still quiet, invite two friends and get it going.
+
+In Greek and English. For adults only, 18 and over.
+
+Questions or ideas? support@cityrova.gr

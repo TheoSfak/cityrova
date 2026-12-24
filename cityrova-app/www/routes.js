@@ -14,6 +14,7 @@ import {
 } from './app.js';
 import { buddies, sheet, myProfile } from './social.js';
 import { avatar } from './profile.js';
+import { askBeforeLeaving } from './leave.js';
 
 const FOLLOW = 'crv.follow';
 let flash = ''; // a line to show once on the route's page after it is redrawn
@@ -229,6 +230,9 @@ export async function viewPlanner(editId) {
         });
         showStats(); tools();
     }
+
+    const drawn = JSON.stringify(pts);
+    askBeforeLeaving(() => pts.length > 1 && JSON.stringify(pts) !== drawn);
 
     saveBtn.addEventListener('click', () => {
         if (!result || pts.length < 2) return;

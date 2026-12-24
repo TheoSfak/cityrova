@@ -9,6 +9,7 @@ import {
 } from './app.js';
 import { renderBlocked, forgetMe } from './social.js';
 import { PACE, TIMES } from './people.js';
+import { hint } from './walkthrough.js';
 
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -163,7 +164,8 @@ export async function mediaReady(id) {
     return false;
 }
 
-export async function viewEditProfile() {
+/** go: 'city' to open it at the city, for someone who came to choose one. */
+export async function viewEditProfile(go = null) {
     app.innerHTML = `${backButton}<h1>${tr('Επεξεργασία προφίλ')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
     back('profile');
     let me;
@@ -227,7 +229,9 @@ export async function viewEditProfile() {
     const err = app.querySelector('#err');
     form.age_visibility.value = p.age_visibility || 'hidden';
     form.walk_pace.value = walker.pace || '';
-    loadCityOptions(form.city_id, p.city ?? null);
+    loadCityOptions(form.city_id, p.city ?? null).then(() => {
+        if (go === 'city' && form.isConnected) form.city_id.closest('label').scrollIntoView({ block: 'center' });
+    });
 
     // Photo: previewed at once, uploaded on save.
     const file = form.photo;
@@ -343,6 +347,7 @@ export async function viewSafety() {
     app.innerHTML = `${backButton}
         <h1>${tr('Κέντρο Ασφάλειας')}</h1>
         <p class="muted">${tr('Εδώ αποφασίζεις τι βλέπουν οι άλλοι και ποιος σε βρίσκει.')}</p>
+        ${hint('safety')}
 
         <h2 class="section-title">${tr('Ζώνες απορρήτου')}</h2>
         <p class="muted small">${tr('Κύκλοι γύρω από το σπίτι ή τη δουλειά σου. Ό,τι καταγράφεται μέσα τους δεν εμφανίζεται ποτέ σε διαδρομή που μοιράζεσαι· η διαδρομή φαίνεται να ξεκινά και να τελειώνει έξω από τον κύκλο. Τις ζώνες τις βλέπεις μόνο εσύ.')}</p>

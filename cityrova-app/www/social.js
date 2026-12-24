@@ -3,15 +3,16 @@
 
 import { tr } from './i18n.js';
 import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app, backgrounded, BG_RECHECK_MS } from './app.js';
+import { closeSheet } from './leave.js';
 
 /** "‹ Back": the screen below, else the given screen. */
 function bindBack(view) {
     app.querySelector('[data-back]')?.addEventListener('click', () => goBack(view));
 }
 
-/** A sheet over the screen: returns it with close(). */
-export function sheet(html) {
-    document.querySelector('.sheet')?.remove();
+/** A sheet over the screen. It takes the place of an open one, or with over goes on top of it (a question about it). */
+export function sheet(html, { over = false } = {}) {
+    if (!over) document.querySelectorAll('.sheet').forEach((s) => s.remove());
     const el = document.createElement('div');
     el.className = 'sheet';
     el.innerHTML = `<div class="sheet__body" role="dialog" aria-modal="true">${html}</div>`;
@@ -24,11 +25,14 @@ export function sheet(html) {
         body.setAttribute('aria-labelledby', heading.id);
     }
     document.body.append(el);
-    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+    el.addEventListener('click', (e) => {
+        if (e.target === el) closeSheet(el);
+        else if (e.target.closest('[data-close]')) el.remove();
+    });
 
     // Focus goes in on open, is trapped inside while the sheet is up (so Tab can't reach the screen behind
     // it), and comes back to whatever had it once the sheet closes, however it closes: a tap outside, Escape,
-    // a [data-close] button, the hardware back button (app.js removes the element directly), or leaving the
+    // a [data-close] button, the hardware back button (closeSheet in leave.js), or leaving the
     // screen underneath. Wrapping el.remove() itself, instead of each of those call sites, catches all of them.
     const returnTo = document.activeElement;
     const focusable = () => [...body.querySelectorAll(
@@ -37,7 +41,8 @@ export function sheet(html) {
     if (!focusable().length) body.tabIndex = -1;
     (focusable()[0] || body).focus({ preventScroll: true });
     const onKey = (e) => {
-        if (e.key === 'Escape') return el.remove();
+        if ([...document.querySelectorAll('.sheet')].at(-1) !== el) return; // a question is open over this one
+        if (e.key === 'Escape') { e.stopImmediatePropagation(); return closeSheet(el); }
         if (e.key !== 'Tab') return;
         const items = focusable();
         if (!items.length) return e.preventDefault();
@@ -289,12 +294,18 @@ export async function viewThread(id) {
 // ====================================================================== live location
 
 /** Who sees the current walk; the recorder's button reads it. */
-export const liveShare = { sessionId: null, count: 0 };
+const liveShare = { sessionId: null, names: [] };
+
+/** Remembers who sees a walk, from the server's list of viewers. */
+export function seenBy(sessionId, viewers) {
+    Object.assign(liveShare, { sessionId, names: viewers.map((v) => name(v.user)) });
+}
 
 export function liveShareLabel(sessionId) {
-    return liveShare.sessionId === sessionId && liveShare.count
-        ? tr('📍 Σε βλέπουν {n} Walking Buddies', { n: liveShare.count })
-        : tr('📍 Δείξε πού περπατάς');
+    const names = liveShare.sessionId === sessionId ? liveShare.names : [];
+    if (!names.length) return tr('📍 Δείξε πού περπατάς');
+    return names.length <= 2 ? tr('📍 Βλέπουν πού είσαι: {names}', { names: names.join(', ') })
+        : tr('📍 Σε βλέπουν {n} Walking Buddies', { n: names.length });
 }
 
 export async function liveShareSheet(sessionId, onChange) {
@@ -325,7 +336,7 @@ export async function liveShareSheet(sessionId, onChange) {
         out.textContent = '';
         try {
             const r = (await api('/walk-sessions/' + sessionId + '/live-location', { method: 'PUT', body: { viewer_ids: ids } })).data;
-            Object.assign(liveShare, { sessionId, count: r.viewers.length });
+            seenBy(sessionId, r.viewers);
             el.remove();
             onChange?.();
         } catch (e) {
