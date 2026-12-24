@@ -70,17 +70,22 @@ gradlew.bat bundleRelease
 
 ### Data safety
 
+The form in Play Console was brought in line with this table on 2026-12-24.
+
 | Data | Collected | Shared | Purpose | Optional | Notes |
 |---|---|---|---|---|---|
-| Precise location | Yes | No | App functionality (walk recording, routes, live location sharing, "Show where I am") | Yes (only when you record a walk or choose to show friends where you are) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out. Live location sharing (0.8) is off by default, per walk, to chosen Walking Buddies only: their latest point rounded to ~11 m, nothing inside privacy zones, ends with the walk. "Show where I am" (0.9.3) is off by default, to chosen Walking Buddies for a set time or to a walk invite's people until they meet; only the latest position is kept, while sharing, and deleted when it stops |
+| Precise location | Yes | No | App functionality (walk recording, routes, live location sharing, "Show where I am"); fraud prevention (telling a walk from a ride, checking that a chest was really reached). Add "Advertising or marketing" before the first paying shop | Yes (only when you record a walk or choose to show friends where you are) | Raw points stay private; public routes hide the first/last 200 m and privacy zones; city heatmap is aggregated, delayed 24 h, k ≥ 5, opt-out. Live location sharing (0.8) is off by default, per walk, to chosen Walking Buddies only: their latest point rounded to ~11 m, nothing inside privacy zones, ends with the walk. "Show where I am" (0.9.3) is off by default, to chosen Walking Buddies for a set time or to a walk invite's people until they meet; only the latest position is kept, while sharing, and deleted when it stops |
 | Email address | Yes | No | Account management, communications | No | |
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
 | Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them; (Phase 10) the author can edit them, and they then show "edited". Ping messages (0.9): Walking Buddies only; (Phase 10) the sender can delete their own. A report keeps a copy of the reported text for moderators, erased with the reported person's account |
 | App interactions (follows, reactions, cheers, challenges, points, achievements) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on |
+| Other info (city, walking pace and times) | Yes | No | App functionality, on top of the age check of the date of birth row | Yes | The form has one "Other info" answer for this and the date of birth, so it says "required" |
+| Other actions (reactions, chests, missions, coupons used) | Yes | No | App functionality | Yes | A shop never sees who used a coupon |
+| In-app search history (people and club searches) | Yes | No | App functionality | Yes | The app does not store searches. The words are in the web address, so the hosting's access logs can keep them; that is why the form says "not processed ephemerally" |
 | Fitness info (steps of each walk) | Yes | No | App functionality; fraud prevention (telling a walk from a ride) | Yes (asked for as "Physical activity") | The total per walk only, as the phone counted it. Health apps declaration: "Activity and fitness" |
-| Device or other IDs (push token) | Yes | No | Notifications | Yes | Only when push is enabled. Removed on sign-out on that phone, sign-out everywhere, a password change or reset, and account deletion. Pushes (0.9) carry names and walk titles, never locations or message text, and are private on the lock screen |
+| Device or other IDs (push token) | Yes | No | App functionality (messages and invitations arrive as notifications), developer communications | Yes | Only when push is enabled. Removed on sign-out on that phone, sign-out everywhere, a password change or reset, and account deletion. Pushes (0.9) carry names and walk titles, never locations or message text, and are private on the lock screen |
 
 - Encrypted in transit: **yes** (HTTPS only in release).
 - Users can request deletion: **yes**, in the app (Profile → Safety Center, since 0.9) and on the web.

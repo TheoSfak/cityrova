@@ -99,18 +99,18 @@ New texts written 2026-12-24 (they were 2,229 and 1,993 characters). **Publish t
 
 ### 5. Data safety: declare steps
 
-Checked on 2026-12-24: the code, the live privacy policy, and the form in Play Console (read only, nothing changed there).
+Checked on 2026-12-24: the code, the live privacy policy, and the form in Play Console. The form was updated the same day and sent to Google for review.
 
 - [x] Steps are declared in the form (Fitness info, optional), and the health declaration has "Activity and fitness" ticked. The table in `docs/PLAY_RELEASE.md` now has the row.
 - [x] Coupons and partner shops: a shop never sees who used a coupon, so "no data shared" holds. "No ads" holds too: Google's "Contains ads" label does not cover paid product placement, but local law on marking paid offers still applies. Ask the lawyer together with the partner terms. **(you)**
 
-Changes to make in the form, then "Save" and send for review:
+Changes in the form (sent for review 2026-12-24):
 
-- [ ] App activity: tick **Other actions** (Google's examples are gameplay and likes: reactions, chests, missions, coupons used). Collected, optional, App functionality.
-- [ ] App activity: tick **In-app search history** (people and club searches go to the server; the app does not store them). Optional, App functionality.
-- [ ] Precise location and Fitness info: add the purpose **Fraud prevention, security and compliance** (telling a walk from a ride, checking that a chest was really reached).
-- [ ] Precise location: add **Advertising or marketing** before the first paying shop. Its chest appears because of where the person walks.
-- [ ] Other info: add **App functionality** (city, walking pace and times on the profile). Device or other IDs: add **App functionality** (messages and invitations arrive as notifications).
+- [x] App activity: **Other actions** ticked (Google's examples are gameplay and likes: reactions, chests, missions, coupons used). Collected, optional, App functionality.
+- [x] App activity: **In-app search history** ticked (people and club searches go to the server; the app does not store them). Optional, App functionality. Answered "not processed ephemerally", because the words are in the web address and the hosting's access logs can keep them.
+- [x] Precise location and Fitness info: added the purpose **Fraud prevention, security and compliance** (telling a walk from a ride, checking that a chest was really reached).
+- [ ] Precise location: add **Advertising or marketing** before the first paying shop. Its chest appears because of where the person walks. Left out for now: no shop pays yet.
+- [x] Other info: added **App functionality** (city, walking pace and times on the profile). Device or other IDs: added **App functionality** (messages and invitations arrive as notifications).
 
 Changes in the server, the app and the privacy policy (live on cityrova.gr since 2026-12-24, commit `409f722`):
 
