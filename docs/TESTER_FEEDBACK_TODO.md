@@ -138,6 +138,7 @@ Changes in the server, the app and the privacy policy (live on cityrova.gr since
 - [ ] 12 testers opted in for 14 days in a row. On 24 December the Play dashboard showed exactly 12, for 9 days, so about 29 December if none of them leaves. Add a few more as a reserve. **(you)**
 - [x] The new build for the **closed** track: 0.20.1 (38) was sent for Google's review on 2026-12-24, on your go-ahead.
 - [ ] It was approved the same day: give testers a few days with it before applying.
+- [ ] 0.21.0 (39), the new look, was sent for Google's review for the **closed** track on 2026-12-24, 22:23, on your go-ahead. Not approved yet. It has not been tried on a real phone.
 - [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
 
 | Question | Problem in the draft | What to do |
