@@ -5,7 +5,7 @@ Written 2026-12-24 from two Testers Community reports:
 - `cityrova_feedback.pdf`: what the testers found.
 - `cityrova_production.pdf`: draft answers for Play's "Apply for production" form.
 
-Every point was checked against the code at commit `1336115` (app 0.19.5, versionCode 36). Tasks 1, 2, 3 and 9 are done in the code (2026-12-24), not yet released.
+Every point was checked against the code at commit `1336115` (app 0.19.5, versionCode 36). Tasks 1, 2, 3 and 9 are done and in the 0.20.0 (37) build of 2026-12-24, in Play internal testing since that day.
 
 **What the testers said:** no crashes and no bugs. They ask for three improvements (store text, walkthrough, exit confirmation) and give five general recommendations.
 
@@ -105,15 +105,15 @@ New texts written 2026-12-24 (they were 2,229 and 1,993 characters). **Publish t
 
 ### 6. Release and the production form
 
-- [ ] Next build: versionCode 37 or higher, version 0.20.0, in `build.gradle` and `package.json`, with `changelogs/<versionCode>.txt` in both languages.
-- [ ] It must also carry commit `1336115` (levels, eligibility rules, guide applications), which changed the app after 0.19.5 was tagged as 36. Run `npm run sync` first: the copied files in `android/` are older than `www/`.
+- [x] (built and signed 2026-12-24) Next build: versionCode 37 or higher, version 0.20.0, in `build.gradle` and `package.json`, with `changelogs/<versionCode>.txt` in both languages.
+- [x] It must also carry commit `1336115` (levels, eligibility rules, guide applications), which changed the app after 0.19.5 was tagged as 36. Run `npm run sync` first: the copied files in `android/` are older than `www/`.
 - [x] **Sign-out bug** (done 2026-12-24): people could be signed out for no reason, when the app closed soon after it renewed the session, when the reply was lost, or when a renewal could not reach the server. The server now accepts a replaced token until its replacement is used (this also helps phones with today's app), and the app keeps a second copy of the session that is on the disk at once (`keep.js`) and signs out only when the server refuses the session. To try on a phone: M62 and M63.
-- [ ] Settings shows "CITYROVA 0.9": `VERSION` in `app.js` was never raised. Read it from the build instead.
+- [x] Settings showed "CITYROVA 0.9". It now reads the version and its number from the build: "CITYROVA 0.20.0 (37)".
 - [ ] `PointsApiTest` fails when run between about 05:00 and 09:00, because its walk also unlocks "early bird". Give the test walk a fixed hour.
-- [ ] Decide on the uncommitted `debugSymbolLevel 'SYMBOL_TABLE'` in `build.gradle`. Keep it: it answers Play's "missing native debug symbols" warning.
+- [x] `debugSymbolLevel 'SYMBOL_TABLE'` in `build.gradle` is committed. The 0.20.0 bundle still has no symbols file: its one native library (AndroidX DataStore) comes without them, so Play may still show the "missing native debug symbols" warning. It can be ignored.
 - [ ] Run `docs/PHONE_TEST_SHEET.md` on a real phone. No result is filled in there, and many features are marked "not yet on a real phone".
-- [ ] Check which version the closed testers had. On 13 December the closed track still had 0.9.1 (10) while internal testing had 0.19.4 (35). If that did not change, the report describes a much older app. **(you)**
-- [ ] Check on the Play dashboard that 12 testers have been opted in for 14 days in a row. On 12 December there were 2. **(you)**
+- [x] Which version the closed testers had: Play Console shows 0.19.5 (36) on the closed track, last updated 18 December 2026. On 13 December it still had 0.9.1 (10).
+- [ ] 12 testers opted in for 14 days in a row. On 24 December the Play dashboard showed exactly 12, for 9 days, so about 29 December if none of them leaves. Add a few more as a reserve. **(you)**
 - [ ] Put the new build on the **closed** track and give testers a few days with it, before applying. This track goes through Google's review and needs your go-ahead.
 - [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
 

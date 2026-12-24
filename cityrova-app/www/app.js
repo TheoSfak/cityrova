@@ -38,8 +38,6 @@ import { closeSheet, confirmSheet, mayLeave } from './leave.js';
 import { keep, kept } from './keep.js';
 import { introOnce, startIntro, introLeft, introBack, hint, hintDone } from './walkthrough.js';
 
-const VERSION = '0.9';
-
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
 /** 'android', 'ios' or 'web' (the browser preview). */
@@ -2811,7 +2809,12 @@ function viewSettings() {
         <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>
             <button class="button button--quiet" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
         <p class="error" id="signout-err" role="alert"></p>
-        <p class="muted small" style="margin-top:1.5rem">CITYROVA ${VERSION}</p>`;
+        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA</p>`;
+    // The version this build was made with (build.gradle), and its number in brackets.
+    AppPlugin?.getInfo().then((i) => {
+        const line = app.querySelector('#app-version');
+        if (line) line.textContent = `CITYROVA ${i.version} (${i.build})`;
+    }).catch(() => { /* the name alone */ });
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     app.querySelector('[data-intro]').addEventListener('click', startIntro);
     const contribute = app.querySelector('#contribute');

@@ -3051,3 +3051,9 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - New title, short and full description in Greek and English (`cityrova-app/fastlane/metadata/android/`), built on what people search for and covering the features added since launch.
 - **Corrected:** the old text said buddies can see where you are only during a walk, but "Show where I am" also works outside one. Curated routes are out: Heraklion and Athens have none yet.
 - **Store images:** caption 3 no longer promises curated routes. Chests and coupons are in the description and in captions 4 (Greek) and 7: the owner confirmed that real shops will give them. The app screens inside all eight images were taken again on 2026-12-24, in Greek and English, with made-up accounts on the local server (removed afterwards). The website has the same new screens, plus Discover, the "Πάμε μια βόλτα;" page and the new group walk form: ten per language at 540 × 960 WebP. The picture descriptions on the home, How it works, Organisers and Cities pages now say what the new screens show. Pushed on 2026-12-24.
+
+## App 0.20.0 (versionCode 37) released to internal testing ✅ (not yet in closed testing, not yet tried on a real phone)
+- Released to Play internal testing on 2026-12-24, 11:23, with the notes in both languages. Closed testing still has 36 (0.19.5), from 18 December. Play's only warning is the known one about native debug symbols.
+- Carries everything under "After closed testing" above, and the XP levels, eligibility rules and guide applications of commit `1336115`. "What's new" is `changelogs/37.txt` in both languages.
+- Settings shows the build's own version (`AppPlugin.getInfo()`), no longer a fixed "0.9".
+- **Checks:** `npm run check` and `npm run release-check` pass; same upload key as 0.19.5; the files inside match `www/`. Emulator: the signed 0.19.5 updated to the signed 0.20.0, which opens and asks on Back; the test build shows the version in Settings.
