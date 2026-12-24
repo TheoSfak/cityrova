@@ -187,6 +187,7 @@ final class AccountDeletionService
         \Cityrova\Modules\Walk\LocationShareService::purgeUser($userId);
         \Cityrova\Modules\Walk\TourService::purgeUser($userId); // before the routes they are drawn on
         \Cityrova\Modules\Walk\PlannedRouteService::purgeUser($userId); // before the walks: times point at them
+        \Cityrova\Modules\Walk\GuideApplicationService::purgeUser($userId);
         \Cityrova\Modules\Challenge\ChallengeService::purgeUser($userId);
         // Squads (ownership passes on, an empty squad is archived) and bingo cards.
         \Cityrova\Modules\Squad\SquadService::purgeUser($userId);

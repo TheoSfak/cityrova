@@ -294,8 +294,12 @@ try {
         $h = ['Authorization' => 'Bearer ' . $login['json']['data']['tokens']['access_token']];
         $r = http('GET', $root . '/api/v1/chests/today', null, $h);
         check_same([200, false], [$r['status'], $r['json']['data']['drawn'] ?? null], $r['body']);
-        $r = http('GET', $root . '/api/v1/chests/today?lat=' . RW_LAT . '&lng=' . RW_LNG, null, $h);
+        $r = http('POST', $root . '/api/v1/chests/today', ['lat' => RW_LAT, 'lng' => RW_LNG], $h);
         check_same([200, 3], [$r['status'], count($r['json']['data']['chests'] ?? [])], $r['body']);
+        $old = http('GET', $root . '/api/v1/chests/today?lat=' . RW_LAT . '&lng=' . RW_LNG, null, $h);
+        check_same([200, $r['json']['data']['chests']], [$old['status'], $old['json']['data']['chests'] ?? null], 'apps up to 0.20.0 still ask like this');
+        check_same(422, http('POST', $root . '/api/v1/chests/today', ['lat' => 'x', 'lng' => RW_LNG], $h)['status']);
+        check_same(401, http('POST', $root . '/api/v1/chests/today', ['lat' => RW_LAT, 'lng' => RW_LNG])['status']);
         $c = $r['json']['data']['chests'][0];
         $o = http('POST', $root . '/api/v1/chests/' . $c['id'] . '/open', ['lat' => $c['lat'], 'lng' => $c['lng']], $h);
         check_same([409, 'CHEST_NO_WALK'], [$o['status'], $o['json']['error']['code'] ?? null], $o['body']);

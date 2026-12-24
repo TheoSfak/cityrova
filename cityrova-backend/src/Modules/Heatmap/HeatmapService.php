@@ -155,6 +155,19 @@ final class HeatmapService
         return count($rows);
     }
 
+    /**
+     * Flags again which of a walk's cells its masked path touches, when its raw points are gone (the cells stay).
+     * @param list<list<array{0:float,1:float}>> $shareable
+     */
+    public static function reshareSession(int $sessionId, array $shareable): void
+    {
+        Database::execute('UPDATE user_heatmap_visits SET is_shareable = 0 WHERE session_id = :s', ['s' => $sessionId]);
+        foreach (array_chunk(array_keys(self::cellsForPieces($shareable)), 500) as $chunk) {
+            [$in, $p] = Database::in($chunk, 'c');
+            Database::execute("UPDATE user_heatmap_visits SET is_shareable = 1 WHERE session_id = :s AND h3_cell_id IN ({$in})", $p + ['s' => $sessionId]);
+        }
+    }
+
     // ------------------------------------------------------------------ personal heatmap (owner)
 
     /** GET /heatmap/personal?period=&date=&res= */

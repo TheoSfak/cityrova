@@ -331,6 +331,7 @@ return static function (Router $r): void {
             $r->post('/missions/today/reroll', [MissionController::class, 'reroll']);
             // Treasure chests on the map and the coupons of partner shops
             $r->get('/chests/today', [RewardController::class, 'chests']);
+            $r->post('/chests/today', [RewardController::class, 'chests']);
             $r->post('/chests/{id:\d+}/open', [RewardController::class, 'open']);
             $r->get('/coupons', [RewardController::class, 'coupons']);
             $r->get('/coupons/{id:\d+}', [RewardController::class, 'coupon']);

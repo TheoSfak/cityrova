@@ -29,6 +29,8 @@ final class WalkProcessor
     /** The first and last stretch of a walk (along the path and as a circle) never become shareable. */
     public const TRIM_M = 200.0;
     public const SIMPLIFY_M = 3.0;
+    /** How close together the points are put back when a saved path is masked again. */
+    public const REMASK_STEP_M = 5.0;
     public const MIN_DISTANCE_M = 100.0;
     /** A "walk" averaging more than this (12.6 km/h) is flagged and kept private. */
     public const SUSPICIOUS_SPEED_MPS = 3.5;
@@ -84,9 +86,49 @@ final class WalkProcessor
             ['u' => $userId]
         );
         foreach ($sessions as $session) {
-            self::persist($session, self::compute($session));
+            $result = $session['points_purged_at'] === null ? self::compute($session) : null;
+            // Raw points are deleted some time after the walk. Never work a walk out again from missing points.
+            if ($result === null || $result['point_count'] === 0 || $result['point_count'] < (int) $session['point_count']) {
+                self::remaskSaved($session);
+                continue;
+            }
+            self::persist($session, $result);
         }
         return count($sessions);
+    }
+
+    /**
+     * Re-masks a walk whose raw points are gone, from its saved private path. Only what others may see
+     * changes; the walk's distance, time and private path stay as they are.
+     */
+    private static function remaskSaved(array $session): void
+    {
+        $sessionId = (int) $session['id'];
+        $route = Database::fetch('SELECT id, polyline_private FROM walking_routes WHERE session_id = :s', ['s' => $sessionId]);
+        if (!$route) {
+            return;
+        }
+        // The saved path has few points on straight stretches: put some back, so it is cut where a recorded one would be.
+        $pieces = array_values(array_filter(array_map(
+            static fn (string $line): array => Geo::densify(Geo::decode($line), self::REMASK_STEP_M),
+            RouteService::pieces($route['polyline_private'])
+        )));
+        $masked = self::shareable($pieces, PrivacyZoneService::activeCircles((int) $session['user_id']));
+        $shareable = array_map(static fn (array $p): array => Geo::simplify($p, self::SIMPLIFY_M), $masked);
+        $box = Geo::bbox($shareable);
+        Database::transaction(static function () use ($sessionId, $route, $masked, $shareable, $box): void {
+            Database::execute(
+                'UPDATE walking_routes SET polyline_shareable = :ps, min_lat = :a1, max_lat = :a2, min_lng = :o1, max_lng = :o2,
+                    shareable_distance_meters = :sd, updated_at = UTC_TIMESTAMP() WHERE id = :id',
+                [
+                    'ps' => json_encode(array_map([Geo::class, 'encode'], $shareable)),
+                    'a1' => $box['min_lat'] ?? null, 'a2' => $box['max_lat'] ?? null,
+                    'o1' => $box['min_lng'] ?? null, 'o2' => $box['max_lng'] ?? null,
+                    'sd' => (int) round(array_sum(array_map([Geo::class, 'length'], $masked))), 'id' => (int) $route['id'],
+                ]
+            );
+            HeatmapService::reshareSession($sessionId, $masked);
+        });
     }
 
     /** Reads the session's points and runs the pure pipeline. */

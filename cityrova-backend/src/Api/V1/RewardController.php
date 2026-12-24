@@ -10,12 +10,16 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Rewards\RewardService;
 
-/** Treasure chests and coupons: GET /chests/today, POST /chests/{id}/open, GET /coupons, GET /coupons/{id}. */
+/** Treasure chests and coupons: GET or POST /chests/today, POST /chests/{id}/open, GET /coupons, GET /coupons/{id}. */
 final class RewardController
 {
+    /**
+     * The app sends the walk's position in a POST body: an address, with whatever is in it, can stay in server
+     * logs. Up to 0.20.0 it sent it in the address of the GET, which still works.
+     */
     public function chests(Request $r): Response
     {
-        [$lat, $lng] = self::position($r->query['lat'] ?? null, $r->query['lng'] ?? null, false);
+        [$lat, $lng] = self::position($r->input('lat'), $r->input('lng'), false);
         return Response::ok(RewardService::chests($r->userId(), $lat, $lng));
     }
 

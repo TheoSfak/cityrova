@@ -104,12 +104,13 @@ final class ExportService
         }
     }
 
-    /** Recorded walks with their raw GPS points ([lat, lng, recorded_at UTC, accuracy m, accepted]). */
+    /** Recorded walks with their raw GPS points ([lat, lng, recorded_at UTC, accuracy m, accepted]), as long as we keep them. */
     private static function walks(int $userId): array
     {
         $sessions = Database::fetchAll(
             "SELECT id, status, finish_reason, started_at, finished_at, active_duration_seconds, distance_meters,
-                    vehicle_meters, step_count, average_pace_sec_per_km, point_count, accepted_point_count, validation_status, visibility
+                    vehicle_meters, step_count, average_pace_sec_per_km, point_count, accepted_point_count, validation_status, visibility,
+                    points_purged_at AS points_deleted_at
              FROM walking_sessions WHERE user_id = :u AND status <> 'cancelled' ORDER BY id",
             ['u' => $userId]
         );

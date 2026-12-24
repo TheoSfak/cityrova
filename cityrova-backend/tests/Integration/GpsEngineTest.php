@@ -294,7 +294,75 @@ T::test('too short, cancelled, deleted and interrupted walks; point partitions',
     check(count($added) <= 2, implode(',', $added));
 });
 
-T::test('GDPR: export lists walks with raw points, routes and zones; deletion erases them', function () use ($a, &$s) {
+T::test('raw points go after 90 days; the walk stays, and changed zones still re-mask it', function () use ($a, $b, $seg1, $seg2, $t0, &$s) {
+    // Two walks of B's over the same path as A's; the second is a day short of the limit.
+    $record = function (string $tag, int $daysAgo) use ($b, $seg1, $seg2, $t0): int {
+        [$w] = WalkSessionService::start($b, ['client_session_id' => "e2e-{$tag}-" . bin2hex(random_bytes(3)), 'started_at' => gi_iso($t0)]);
+        WalkSessionService::addPoints($b, $w['id'], ['points' => $seg1]);
+        WalkSessionService::addPoints($b, $w['id'], ['points' => $seg2]);
+        WalkSessionService::finish($b, $w['id'], ['finished_at' => gi_iso($t0 + 600 + 119 * 4 + 2)]);
+        WalkProcessor::process($w['id']);
+        Database::execute('UPDATE walking_sessions SET started_at = UTC_TIMESTAMP() - INTERVAL :d DAY WHERE id = :id', ['d' => $daysAgo, 'id' => $w['id']]);
+        return $w['id'];
+    };
+    $points = static fn (int $id): int => (int) Database::fetchValue('SELECT COUNT(*) FROM walking_points WHERE session_id = :s', ['s' => $id]);
+    $route = static fn (int $id): array => Database::fetch('SELECT * FROM walking_routes WHERE session_id = :s', ['s' => $id]);
+    $cells = static fn (int $id): array => Database::fetchAll('SELECT h3_cell_id, visit_count, is_shareable FROM user_heatmap_visits WHERE session_id = :s ORDER BY h3_cell_id', ['s' => $id]);
+    $open = static fn (int $id): int => count(array_filter($cells($id), static fn (array $c): bool => (int) $c['is_shareable'] === 1));
+    $old = $record('old', WalkSessionService::KEEP_POINTS_DAYS + 1);
+    $recent = $record('recent', WalkSessionService::KEEP_POINTS_DAYS - 1);
+    $zoneAt = static fn (float $m): array => ['zone_type' => 'work', 'center' => ['lat' => GI_LAT, 'lng' => gi_east($m)], 'radius_meters' => 150];
+
+    // What the raw points give with a zone in the middle, to compare with later.
+    $zone = PrivacyZoneService::create($b, $zoneAt(450));
+    WalkProcessor::remaskUser($b);
+    [$rawRoute, $rawCells] = [$route($old), $cells($old)];
+    PrivacyZoneService::delete($b, $zone['id']);
+    WalkProcessor::remaskUser($b);
+    [$before, $beforeCells, $session] = [$route($old), $cells($old), WalkSessionService::show($b, $old)];
+
+    Database::execute("UPDATE walking_sessions SET status = 'processing' WHERE id = :id", ['id' => $old]);
+    WalkSessionService::purgeOldPoints();
+    check($points($old) > 200, 'a walk still being worked out keeps its points');
+    Database::execute("UPDATE walking_sessions SET status = 'completed' WHERE id = :id", ['id' => $old]);
+    WalkSessionService::purgeOldPoints();
+    check_same(0, $points($old), 'raw points deleted');
+    check($points($recent) > 200, 'a newer walk keeps them');
+    check($points((int) $s['id']) === 243, 'and so does everyone else\'s');
+    check(WalkSessionService::find($old)['points_purged_at'] !== null);
+    check_same(null, WalkSessionService::find($recent)['points_purged_at']);
+    check_same(0, WalkSessionService::purgeOldPoints(), 'once is enough');
+    check_same([$before, $beforeCells], [$route($old), $cells($old)], 'the route and the map stay');
+    check_same($session, WalkSessionService::show($b, $old), 'the owner sees the same walk');
+
+    // A zone added now still hides that part of the old walk, as the raw points would have.
+    $zone = PrivacyZoneService::create($b, $zoneAt(450));
+    check_same(3, WalkProcessor::remaskUser($b), 'with the interrupted walk of the test above');
+    $now = $route($old);
+    $pieces = array_map([Geo::class, 'decode'], json_decode($now['polyline_shareable'], true));
+    check(count($pieces) >= 2 && count($pieces) === count(json_decode($rawRoute['polyline_shareable'], true)), 'cut in the same places');
+    foreach (array_merge(...$pieces) as [$lat, $lng]) {
+        check(Geo::distance($lat, $lng, GI_LAT, gi_east(450)) >= 149, 'nothing in the zone');
+        check(Geo::distance($lat, $lng, GI_LAT, GI_LNG) >= 199 && Geo::distance($lat, $lng, GI_LAT, gi_east(1200)) >= 199, 'nothing near the ends');
+    }
+    check(abs((int) $now['shareable_distance_meters'] - (int) $rawRoute['shareable_distance_meters']) <= 15, "{$now['shareable_distance_meters']} vs {$rawRoute['shareable_distance_meters']}");
+    check_same(array_column($rawCells, 'is_shareable', 'h3_cell_id'), array_column($cells($old), 'is_shareable', 'h3_cell_id'), 'the same cells count for the city');
+    check($open($old) < count(array_filter($beforeCells, static fn (array $c): bool => (int) $c['is_shareable'] === 1)), 'fewer than before');
+    check_same([$before['polyline_private'], $before['distance_meters'], $before['duration_seconds']], [$now['polyline_private'], $now['distance_meters'], $now['duration_seconds']]);
+    $after = WalkSessionService::show($b, $old);
+    check_same([$session['distance_meters'], $session['validation_status'], $session['point_count']], [$after['distance_meters'], $after['validation_status'], $after['point_count']], 'the walk itself is untouched');
+
+    // Without the zone the part shows again.
+    PrivacyZoneService::delete($b, $zone['id']);
+    WalkProcessor::remaskUser($b);
+    check(abs((int) $route($old)['shareable_distance_meters'] - (int) $before['shareable_distance_meters']) <= 15, 'and back');
+    check_same($beforeCells, $cells($old));
+
+    $walks = array_column((new ReflectionMethod(ExportService::class, 'collect'))->invoke(null, $b)['walks'], null, 'id');
+    check_same([[], true], [$walks[$old]['points'], $walks[$old]['points_deleted_at'] !== null], 'the export says so');
+});
+
+T::test('GDPR: export lists walks with raw points, routes and zones; deletion erases them', function () use ($a, $b, &$s) {
     $collect = new ReflectionMethod(ExportService::class, 'collect');
     $data = $collect->invoke(null, $a);
     check_same([$s['id']], array_map('intval', array_column($data['walks'], 'id')));
@@ -302,7 +370,12 @@ T::test('GDPR: export lists walks with raw points, routes and zones; deletion er
     check_same([$s['route']['id']], array_column($data['routes'], 'id'));
     check_same(['home', 'work'], array_column($data['privacy_zones'], 'zone_type'));
 
+    Database::execute(
+        "INSERT INTO guide_applications (user_id, status, pitch, created_at, updated_at) VALUES (:a, 'pending', 'E2E my own words', UTC_TIMESTAMP(), UTC_TIMESTAMP()), (:b, 'declined', 'E2E someone else', UTC_TIMESTAMP(), UTC_TIMESTAMP())",
+        ['a' => $a, 'b' => $b]
+    );
     AccountDeletionService::purgeContent($a);
+    check_same([$b], array_map('intval', array_column(Database::fetchAll('SELECT user_id FROM guide_applications WHERE user_id IN (:a, :b)', ['a' => $a, 'b' => $b]), 'user_id')), 'the guide application goes, only theirs');
     check_same(null, WalkSessionService::find($s['id']));
     check_same(0, (int) Database::fetchValue('SELECT COUNT(*) FROM walking_points WHERE session_id = :s', ['s' => $s['id']]), 'raw points erased');
     check_same(0, (int) Database::fetchValue('SELECT COUNT(*) FROM walking_routes WHERE user_id = :u', ['u' => $a]));

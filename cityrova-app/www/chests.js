@@ -110,7 +110,8 @@ async function tick(w) {
             // with where the walk is, so a partner shop it passes by gets its chest.
             if (w.last && (!day?.drawn || !w.askedAt || metres(w.askedAt, w.last) >= ASK_M)) {
                 w.askedAt = w.last;
-                day = (await api(`/chests/today?lat=${w.last[0].toFixed(6)}&lng=${w.last[1].toFixed(6)}`)).data;
+                // In the body, not in the address, which server logs may keep.
+                day = (await api('/chests/today', { method: 'POST', body: { lat: Number(w.last[0].toFixed(6)), lng: Number(w.last[1].toFixed(6)) } })).data;
                 drawPins();
             }
             if (w.last && day?.drawn) await reach(w);

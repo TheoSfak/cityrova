@@ -30,6 +30,10 @@ final class WalkSessionService
     public const QUEUE = 'gps';
     /** A recording/paused session with no activity for this long is finished as interrupted. */
     public const STALE_HOURS = 24;
+    /** Raw GPS points are deleted this many days after the walk (the privacy policy says so). The route stays. */
+    public const KEEP_POINTS_DAYS = 90;
+    /** How many walks one housekeeping sweep clears, so it never holds the table long. */
+    private const PURGE_BATCH = 50;
     /** Points may be up to this many seconds ahead of the server clock (phone clock drift). */
     private const CLOCK_SKEW = 300;
 
@@ -332,6 +336,36 @@ final class WalkSessionService
              WHERE status = 'processing' AND finished_at < UTC_TIMESTAMP() - INTERVAL 6 HOUR"
         );
         PointPartitions::ensure(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        self::purgeOldPoints();
+    }
+
+    /**
+     * Deletes the raw GPS points of walks older than KEEP_POINTS_DAYS. The walk keeps its distance, time and
+     * route; WalkProcessor masks it again from the saved path when privacy zones change. A walk still open or
+     * being processed is left alone. Returns how many walks were cleared.
+     */
+    public static function purgeOldPoints(int $limit = self::PURGE_BATCH): int
+    {
+        $ids = array_column(Database::fetchAll(
+            "SELECT id FROM walking_sessions
+             WHERE points_purged_at IS NULL AND started_at < UTC_TIMESTAMP() - INTERVAL " . self::KEEP_POINTS_DAYS . " DAY
+               AND status IN ('completed','failed','cancelled')
+             ORDER BY started_at LIMIT " . max(1, $limit)
+        ), 'id');
+        foreach ($ids as $id) {
+            // Both or neither: whoever reads the points meanwhile sees all of them or none.
+            Database::transaction(static function () use ($id): void {
+                $marked = Database::execute(
+                    "UPDATE walking_sessions SET points_purged_at = UTC_TIMESTAMP()
+                     WHERE id = :id AND points_purged_at IS NULL AND status IN ('completed','failed','cancelled')",
+                    ['id' => (int) $id]
+                );
+                if ($marked > 0) {
+                    Database::execute('DELETE FROM walking_points WHERE session_id = :s', ['s' => (int) $id]);
+                }
+            });
+        }
+        return count($ids);
     }
 
     public static function find(int $sessionId): ?array

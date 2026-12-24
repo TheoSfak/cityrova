@@ -89,4 +89,10 @@ final class GuideApplicationService
 
         return Database::fetch('SELECT * FROM guide_applications WHERE id = :id', ['id' => $appId]) ?: $row;
     }
+
+    /** Account deletion: the application is in the person's own words, so it goes with them. */
+    public static function purgeUser(int $userId): void
+    {
+        Database::execute('DELETE FROM guide_applications WHERE user_id = :u', ['u' => $userId]);
+    }
 }

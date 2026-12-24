@@ -323,7 +323,8 @@ Migration `0007_gps_engine`: `walking_sessions`, `walking_session_segments`, `wa
   - Monthly partitions are kept 2 months ahead by splitting `p_future`.
 
 **GDPR:**
-- Export includes walks with raw points, routes and zones.
+- Export includes walks with raw points (while they are kept), routes and zones.
+- Raw points are deleted 90 days after the walk (`WalkSessionService::purgeOldPoints()`, in the worker's housekeeping; `walking_sessions.points_purged_at` marks it). Code that works a walk out again must not run on such a walk: `WalkProcessor::remaskUser()` masks it from `polyline_private` instead.
 - Account deletion erases points, sessions, routes and zones.
 
 **Tests:** `php cityrova-backend/tests/run.php`: **94 passed, 0 failed**. The run was repeated twice and the DB was clean afterwards.
@@ -3057,3 +3058,10 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - Carries everything under "After closed testing" above, and the XP levels, eligibility rules and guide applications of commit `1336115`. "What's new" is `changelogs/37.txt` in both languages.
 - Settings shows the build's own version (`AppPlugin.getInfo()`), no longer a fixed "0.9".
 - **Checks:** `npm run check` and `npm run release-check` pass; same upload key as 0.19.5; the files inside match `www/`. Emulator: the signed 0.19.5 updated to the signed 0.20.0, which opens and asks on Back; the test build shows the version in Settings.
+
+## Privacy gaps found by the Data safety check ✅ (tested on this computer; not pushed; the chest change needs a new app version)
+- Raw GPS points are deleted 90 days after the walk; distance, time and route stay (migration `0041_points_retention.sql`).
+- Account deletion also deletes the guide application, and the migration does it for accounts already deleted.
+- The app sends the position for `/chests/today` in the body of a POST; the old GET still works for versions up to 0.20.0.
+- Privacy policy, Greek and English, version 2026-12-24: chests, coupons, partner shops, guide applications, "near me", the age group, and the 90 and 30 days.
+- **Checks:** the full server suite passes (303), with a new test for old walks and privacy zones; `npm run check` passes; the policy page was looked at in Greek on phone and desktop widths. The chest request was checked with the app's own code and a made-up position, not on a phone.

@@ -99,9 +99,28 @@ New texts written 2026-12-24 (they were 2,229 and 1,993 characters). **Publish t
 
 ### 5. Data safety: declare steps
 
-- [ ] The app asks for `ACTIVITY_RECOGNITION` and sends each walk's total steps to the server. The privacy policy says so, but the Data safety table in `docs/PLAY_RELEASE.md` has no row for it. Add one: Fitness info, collected, not shared, optional, for fraud prevention.
-- [ ] Check that the Data safety form in Play Console says the same, and check whether Play's health apps declaration needs an answer. **(you)**
-- [ ] In the same pass, check the newer features against the table: coupons, chests, partner shops, guide applications.
+Checked on 2026-12-24: the code, the live privacy policy, and the form in Play Console (read only, nothing changed there).
+
+- [x] Steps are declared in the form (Fitness info, optional), and the health declaration has "Activity and fitness" ticked. The table in `docs/PLAY_RELEASE.md` now has the row.
+- [x] Coupons and partner shops: a shop never sees who used a coupon, so "no data shared" holds. "No ads" holds too: Google's "Contains ads" label does not cover paid product placement, but local law on marking paid offers still applies. Ask the lawyer together with the partner terms. **(you)**
+
+Changes to make in the form, then "Save" and send for review:
+
+- [ ] App activity: tick **Other actions** (Google's examples are gameplay and likes: reactions, chests, missions, coupons used). Collected, optional, App functionality.
+- [ ] App activity: tick **In-app search history** (people and club searches go to the server; the app does not store them). Optional, App functionality.
+- [ ] Precise location and Fitness info: add the purpose **Fraud prevention, security and compliance** (telling a walk from a ride, checking that a chest was really reached).
+- [ ] Precise location: add **Advertising or marketing** before the first paying shop. Its chest appears because of where the person walks.
+- [ ] Other info: add **App functionality** (city, walking pace and times on the profile). Device or other IDs: add **App functionality** (messages and invitations arrive as notifications).
+
+Changes in the server, the app and the privacy policy (made and tested on 2026-12-24, live only after a push):
+
+- [x] Raw GPS points are now deleted 90 days after the walk (`WalkSessionService::KEEP_POINTS_DAYS`, part of the worker's housekeeping). Distance, time and route stay. When a privacy zone changes, an old walk is masked again from its saved route.
+- [x] Deleting an account now deletes its guide application too. Migration `0041_points_retention.sql` does it once for accounts already deleted.
+- [x] The policy (Greek and English, version 2026-12-24) now covers chests and coupons, partner shops, guide applications, "near me" in group walks, and the age group a person can choose to show. If it goes live on another day, change `privacy_version` in `config/auth.php`.
+- [ ] Tell people in the app that the policy changed, as its section 10 promises: the announcement banner in the admin settings. **(you)**
+- [x] The app sends the position for `/chests/today` in the body of the request, not in its address. The server still accepts the old way.
+- [ ] Put that change on phones with the next app version. Up to 0.20.0 the app still sends the position in the address.
+- [ ] The data export does not include a person's guide application. Add it.
 
 ### 6. Release and the production form
 

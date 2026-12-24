@@ -122,6 +122,27 @@ final class Geo
         return $out;
     }
 
+    /**
+     * The same line with a point at least every $stepMeters.
+     * @param list<array{0:float,1:float}> $points
+     * @return list<array{0:float,1:float}>
+     */
+    public static function densify(array $points, float $stepMeters): array
+    {
+        $out = [];
+        foreach ($points as $i => $p) {
+            if ($i > 0) {
+                $a = $points[$i - 1];
+                $parts = (int) ceil(self::distance($a[0], $a[1], $p[0], $p[1]) / $stepMeters);
+                for ($s = 1; $s < $parts; $s++) {
+                    $out[] = [$a[0] + ($p[0] - $a[0]) * $s / $parts, $a[1] + ($p[1] - $a[1]) * $s / $parts];
+                }
+            }
+            $out[] = $p;
+        }
+        return $out;
+    }
+
     /** @param list<list<array{0:float,1:float}>> $pieces @return null|array{min_lat:float,max_lat:float,min_lng:float,max_lng:float} */
     public static function bbox(array $pieces): ?array
     {
