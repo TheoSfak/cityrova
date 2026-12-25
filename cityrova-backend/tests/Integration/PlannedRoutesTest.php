@@ -140,6 +140,8 @@ T::test('routing: straight lines without a key, streets with one, and what goes 
     $r = RoutingService::plan($me, ['points' => $pts]);
     check_same([true, null, 735, 20, 2], [$r['follows_streets'], $r['notice'], $r['distance_meters'], $r['ascent_meters'], $r['descent_meters']]);
     check_same(RoutingService::estimate(735.4, 20), $r['estimated_seconds']);
+    // api.openrouteservice.org was switched off on 2026-11-24 (410 Gone); the same keys work here.
+    check_same('https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson', $sent[0][0]);
     check_same('Authorization: test-key-0123456789abcdef', $sent[0][1][0]);
     check_same([[PR_LNG, PR_LAT], [round(pr_east(400), 5), PR_LAT]], array_slice(array_map(static fn ($c) => [round($c[0], 5), round($c[1], 5)], $sent[0][2]['coordinates']), 0, 2), 'lng, lat order');
     check_same(true, $sent[0][2]['elevation']);

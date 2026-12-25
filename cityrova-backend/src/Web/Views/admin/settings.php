@@ -192,7 +192,7 @@ $fmtBytes = static function (int $b): string {
 <section class="card">
     <h2>Σχεδίαση διαδρομών (openrouteservice)</h2>
     <p class="muted">Με κλειδί, οι διαδρομές που σχεδιάζουν οι χρήστες ακολουθούν δρόμους και μονοπάτια και δείχνουν τις ανηφόρες.
-        Χωρίς κλειδί, τα σημεία ενώνονται με ευθείες. Κλειδί δωρεάν στο <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a> (2.000 διαδρομές τη μέρα· η εφαρμογή σταματά στις <?= (int) $routing['daily_limit'] ?>).
+        Χωρίς κλειδί, τα σημεία ενώνονται με ευθείες. Κλειδί δωρεάν στο <a href="https://account.heigit.org/signup" target="_blank" rel="noopener">openrouteservice (HeiGIT)</a> (2.000 διαδρομές τη μέρα· η εφαρμογή σταματά στις <?= (int) $routing['daily_limit'] ?>).
         Κατάσταση τώρα:
         <?php if ($routing['enabled']): ?>
             <span class="badge badge--active">ακολουθούν δρόμους</span> (κλειδί <?= $routing['source'] === 'saved' ? 'αποθηκευμένο εδώ' : 'από το <code>.env</code>' ?>)
