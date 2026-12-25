@@ -334,7 +334,8 @@ function routeLine(root) {
         queued = 0;
         const box = root.getBoundingClientRect();
         const pin = root.querySelector('[data-pin]'), acts = root.querySelector('#now-acts');
-        if (!pin || !box.width) return;
+        // (on a computer the stops and what is happening stand in the second column, wide.js, and there is no line)
+        if (!pin || !box.width || !root.querySelector('#happening')) return;
         const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2]; };
         const edge = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - box.top, bottom: r.bottom - box.top, h: r.height }; };
         const w = box.width, right = w - 16, cx = w / 2;

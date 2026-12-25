@@ -8,6 +8,7 @@
 // Run: npm run check:layout             all sizes (about a minute; exit 1 on any problem)
 //      npm run check:layout -- --small  also lists what is smaller than 44×44 px
 //      npm run check:layout -- --shots <folder>   also keeps a picture of every screen
+//      npm run check:layout -- --at 1440,1920   only the web app, at these widths
 // To record again after the server's answers change: put the screens to open and a signed-in test account's tokens
 // in a file, {"api": "http://localhost:…/api/v1", "tokens": {…}, "screens": [["home"], ["walk", 5], …]}, and run
 //      node scripts/check-layout.mjs --record that-file.json
@@ -29,7 +30,7 @@ const shots = arg('--shots');
 const small = process.argv.includes('--small');
 
 // [width, text size, language, 'web' for the web app]
-const SIZES = recording ? [[360, 1, 'el']] : [[320, 1, 'el'], [360, 1, 'el'], [412, 1, 'el'], [360, 1.3, 'el'], [320, 1, 'en'], [360, 1.3, 'en'],
+const SIZES = recording ? [[360, 1, 'el']] : arg('--at') ? arg('--at').split(',').map((w) => [Number(w), 1, 'el', 'web']) : [[320, 1, 'el'], [360, 1, 'el'], [412, 1, 'el'], [360, 1.3, 'el'], [320, 1, 'en'], [360, 1.3, 'en'],
     [390, 1, 'el', 'web'], [820, 1, 'en', 'web'], [1280, 1, 'el', 'web'], [1600, 1, 'en', 'web']];
 const saved = recording ? { at: new Date().toISOString(), me: JSON.parse(Buffer.from(recording.tokens.access_token.split('.')[1], 'base64url')).sub, screens: recording.screens, answers: {} } : JSON.parse(readFileSync(FIXTURES, 'utf8'));
 const API = recording ? recording.api : 'http://api.test/api/v1';

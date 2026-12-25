@@ -6,6 +6,7 @@
 
 import { tr, locale, intl } from './i18n.js';
 import { web, startHistory, titleFrom } from './web.js';
+import { startWide } from './wide.js';
 import {
     viewMessages, viewThread, viewFollow, viewChallenges, viewChallenge,
     seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
@@ -426,6 +427,8 @@ function render(view, arg, tab, move) {
     currentTab = tab;
     tabs.hidden = AUTH_VIEWS.has(view);
     document.body.classList.toggle('inside', !tabs.hidden);
+    document.body.dataset.view = view;
+    app.classList.remove('has-side');
     night(view === 'record');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
     move?.();
@@ -3114,6 +3117,7 @@ function openWanted() {
 async function bootWeb() {
     document.documentElement.classList.add('web');
     titleFrom(app);
+    startWide(app, () => current);
     // On a computer the tabs stand on the left (app.css, html.web), under the name and over the way to the website.
     tabs.insertAdjacentHTML('afterbegin', `<a class="rail__brand brand" href="${esc(web.base)}app">${WORDMARK}</a>`);
     tabs.insertAdjacentHTML('beforeend', `<a class="rail__site" href="${esc(web.base)}">cityrova.gr ↗</a>`);

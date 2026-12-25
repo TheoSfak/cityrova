@@ -2005,9 +2005,134 @@ p .linkish, p .link, .inline.linkish { min-height: 0; padding-block: 0.7rem; mar
     .web .sheet__body { width: min(34rem, 100%); max-height: calc(100vh - 3rem); border-radius: 24px; }
     .web .toast { left: auto; right: 1.25rem; width: 24rem; }
 
+    /* the screen is as wide as a computer's */
+    .web main { max-width: 88rem; padding: 1.75rem 2.25rem 3.5rem; }
+    .web h1 { font-size: 2.6rem; }
+    .web main > :is(p, .notice, .segments, .find, .search, .fog-hero) { max-width: 46rem; }
+    .web .back { margin-bottom: 0.4rem; }
+
+    /* two columns (wide.js): the second one stays in view */
+    .web .has-side { --side: clamp(19.5rem, 27vw, 25rem); display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: repeat(40, auto) 1fr; column-gap: 2.25rem; align-items: start; }
+    .web .has-side:has(> .wide-side--left) { grid-template-columns: var(--side) minmax(0, 1fr); }
+    .web .has-side > * { grid-column: 1; min-width: 0; }
+    .web .has-side:has(> .wide-side--left) > * { grid-column: 2; }
+    .web .has-side > .wide-top { grid-column: 1 / -1; }
+    .web .has-side > .wide-side { grid-column: 2; grid-row: var(--from, 1) / 42; position: sticky; top: min(1.75rem, calc(100vh - var(--h, 0px) - 1.75rem)); }
+    .web .has-side > .wide-side--left { grid-column: 1; }
+    .wide-side > :first-child, .wide-side > :first-child > .section-title:first-child { margin-top: 0 !important; }
+    .wide-top + .wide-side + .section-title { margin-top: 0; }
+    .web body[data-view="tourEdit"] .wide-side { margin-top: 0.8rem; }
+
+    /* lists become a grid of cards */
+    .web :is(.people--list, .cards, .walks, .plans, .menu, .tour-cards, .challenges, .squads, .squad-members, .turf-list, .month-facts) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
+    .web .cards--days .day-head { grid-column: 1 / -1; }
+    .web .wide-side :is(.menu, .month-facts) { grid-template-columns: minmax(0, 1fr); }
+    .web .curated { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
+    .web .curated button { height: 14rem; }
+    .web :is(.inbox, .notes) { max-width: 60rem; }
+
+    /* the Feed */
+    .web .route { margin: 0; padding-bottom: 0; }
+    .web .route__line, .web .now__pin { display: none; }
+    .web .now { min-height: clamp(23rem, 54vh, 31rem); padding: 1.4rem 1.6rem 7rem 2.1rem; border-radius: 24px; overflow: hidden; background: #17384F; }
+    .web .now__photo { inset: 0; height: 100%; -webkit-mask-image: none; mask-image: none; object-position: 50% 24%; }
+    .web .now::after { background: linear-gradient(to bottom, rgba(12, 31, 47, 0.72), rgba(12, 31, 47, 0) 8rem), linear-gradient(to right, rgba(12, 31, 47, 0.9), rgba(12, 31, 47, 0.55) 45%, rgba(12, 31, 47, 0.05) 80%); }
+    .web .now__hello { color: #fff; font-size: 1.9rem; }
+    .web .now__title { max-width: 30rem; }
+    .web .now__title--xl { max-width: 22rem; }
+    .web .now__acts { width: min(30rem, calc(100% - 4.2rem)); margin: -5.6rem 0 0 2.1rem; }
+    .web .now__more { background: #fff; color: #14324A; box-shadow: none; }
+    .web .now__err { margin: 2.6rem 0 0; }
+    .web .route:has(.now__acts:not(:empty)) { padding-bottom: 2rem; }
+    .web .peek { margin: 1.25rem 0 0; }
+    .web .peek__tile { height: 13rem; }
+    .web .route[id] + .visually-hidden + #feeds { margin-top: 1.25rem; }
+    .web .wide-side > :is(.stops, .happening) { margin: 0 0 1.5rem; }
+    .web .wide-side > .happening:not(:has(article, button)) { margin: 0; }
+    .web .wide-side > .stops { padding: 1.1rem 1.1rem 1rem; border-radius: 18px; background: var(--paper); }
+    .web .wide-side .stops__head { padding: 0; }
+    .web .wide-side .stops__row { position: relative; padding: 0; }
+    .web .wide-side .stops__row::before { content: ""; position: absolute; z-index: -1; left: 1rem; right: 1rem; top: calc(1rem - 3px); height: 6px; border-radius: 3px; background: var(--hot); }
+    .web .wide-side .stops__row:not(.stops__row--week)::before { left: 2rem; right: 2rem; top: calc(1.25rem - 3px); }
+    .web .wide-side .stops__row span:not(.visually-hidden) { background: none; }
+    .web .wide-side .stops__row button { margin-inline: 0; }
+    .web .wide-side .week-box__strip { display: grid; margin: 0; padding: 0; overflow: visible; }
+    .web .wide-side #news { margin-top: 1rem; }
+
+    /* Discover: the three doors side by side */
+    .web .doors { --slant: 0rem; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0 0; padding: 0; }
+    .web .doors .door { height: clamp(24rem, 66vh, 40rem); margin: 0; clip-path: none; border-radius: 22px; overflow: hidden; }
+    .web .doors .door .door__text { bottom: 1.6rem; }
+    .web .door__text strong { font-size: min(4.1rem, 4.5vw); }
+    .web .door img { transition: transform 0.35s ease; }
+    .web .door:hover img { transform: scale(1.03); }
+    .web .cover:not(.cover--hello) { height: 19rem; margin: 0; padding: 1.5rem 2rem; border-radius: 24px; overflow: hidden; clip-path: none; }
+    .web .duo__item { min-height: 7rem; }
+
+    /* Walk */
+    .web .go__head { margin: 0; padding: 1.8rem 2rem; border-radius: 24px; clip-path: none; }
+    .web .stack-buttons { max-width: 46rem; }
+
+    /* Profile, the game's side */
+    .web .bar--switch .segments { flex: 0 1 30rem; }
+    .web .bar--switch .round { margin-left: auto; }
+    .web #side:has(> .album) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; align-items: stretch; }
+    .web #side:has(> .album) > * { grid-column: 1 / -1; margin-top: 0; }
+    .web #side:has(> .album) > :is(.album, .tiles) { grid-column: auto; }
+    .web #side:has(> .album) > #level { margin-top: 1.3rem; }
+    .web #side > .album { margin: 0; border-radius: 18px; }
+    .web #side > .album .album__open { height: 100%; }
+    .web .has-side .me--big { margin-top: 0; }
+    .web .wide-side .me h1 { font-size: clamp(1.75rem, 2.3vw, 2.3rem); }
+    .web .wide-side .stats > * { padding-inline: 0.6rem; }
+    .web .wide-side .stats span { font-size: 0.8rem; overflow-wrap: normal; }
+    .web #side.has-side { margin-top: 1.5rem; }
+    .web #side.has-side > .section-head:nth-child(2) .section-title { margin-top: 0; }
+
+    .web main:not(.has-side, :has(> .lmap-wrap)) > :is(.stats, .main-act, .act-tiles, #join) { max-width: 46rem; }
+    .web main:not(.has-side, :has(> .lmap-wrap)) > .main-act { width: 100%; }
+
+    /* forms: two fields in a row */
+    .web .stack-form { max-width: 60rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.5rem; align-items: start; }
+    .web .wide-side .stack-form { grid-template-columns: minmax(0, 1fr); }
+    .web .stack-form > * { margin-top: 0 !important; min-width: 0; }
+    .web .stack-form > :not(label), .web .stack-form > label:is(:has(textarea), .switch, .check, .photo-pick) { grid-column: 1 / -1; }
+
+    /* settings and safety: sections in columns, like a newspaper */
+    .web body:is([data-view="settings"], [data-view="safety"]) main { columns: 2; column-gap: 3rem; }
+    .web body:is([data-view="settings"], [data-view="safety"]) main > :is(.back, h1) { column-span: all; }
+    .web body:is([data-view="settings"], [data-view="safety"]) main > * { break-inside: avoid; }
+    .web body:is([data-view="settings"], [data-view="safety"]) main .section-title { break-after: avoid; }
+    .web body[data-view="settings"] main .section-title:nth-of-type(4) { break-before: column; }
+    .web body:is([data-view="settings"], [data-view="safety"]) .menu { grid-template-columns: minmax(0, 1fr); }
+
+    /* conversations fill the window's height */
+    .web body:is([data-view="thread"], [data-view="eventChat"]) main { max-width: 58rem; display: flex; flex-direction: column; }
+    .web body:is([data-view="thread"], [data-view="eventChat"]) #thread { flex: 1; align-content: end; }
+    .web .msg { max-width: 75%; }
+
+    .web :is(.month-nav, .month-hero, .month-cal, .month-cal ~ .stats), .web body[data-view="month"] .stats { max-width: 42rem; }
+    .web body[data-view="club"] .stats { grid-template-columns: minmax(0, 1fr); }
+    .web body[data-view="settings"] main > select { width: 100%; }
+    .web .wide-side #comment-form { grid-template-columns: minmax(0, 1fr); }
+    .web .wide-side #comment-form .button { justify-self: end; }
+    .web body[data-view="walk"] main > .row:has([data-delete]) { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+    .web .stack-form :has(> .check [name="walk_times"]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+    .web .stack-form :has(> .check [name="walk_times"]) > :is(:not(.check), :has([name="open_to_walk"])) { grid-column: 1 / -1; }
+    .web body[data-view="walk"] main { --mapside: clamp(22rem, 38vw, 34rem); }
+    .web .bingo { max-width: min(44rem, max(30rem, calc(100vh - 11rem))); }
+    .web .post, .web .feed { max-width: 56rem; }
+
+    /* signing in: the photo on one half, the form on the other */
+    .web body:not(.inside) main { max-width: none; min-height: 100vh; margin: 0; padding: 3rem max(2rem, calc(25vw - 14rem)) 3rem calc(50vw + max(2rem, 25vw - 14rem)); }
+    .web body:not(.inside)::before { content: ""; position: fixed; inset: 0 50vw 0 0; background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8) 4rem, rgba(255, 255, 255, 0) 8rem), #17384F url("img/sea-wide.webp") 72% 40% / cover; }
+    .web body:not(.inside) main > .brand { position: fixed; z-index: 1; top: 2.5rem; left: 3rem; margin: 0; color: #14324A; text-align: left; }
+    .web .cover--hello { position: fixed; inset: 0 50vw 0 0; height: auto; margin: 0; padding: 2.5rem 3rem 3.5rem; clip-path: none; }
+    .web .cover--hello .display { max-width: 26rem; font-size: 4.6rem; }
+
     /* a screen with a map: the map stays on the right, everything else is on the left */
     .web main:has(> .lmap-wrap:not([hidden])) {
-        max-width: 96rem; display: grid; grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+        max-width: 120rem; display: grid; grid-template-columns: var(--mapside, clamp(20rem, 32vw, 28rem)) minmax(0, 1fr);
         grid-template-rows: repeat(40, auto) 1fr; column-gap: 1.75rem; align-items: start;
     }
     .web main:has(> .lmap-wrap:not([hidden])) > * { grid-column: 1; min-width: 0; }

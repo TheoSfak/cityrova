@@ -1,0 +1,500 @@
+// «Πάμε μια βόλτα;» (Phase 9 step 7): a short-lived invitation that only Walking Buddies see. The Feed shows the
+// active ones; a ping's screen has the answers ("Μέσα!" or "Ίσως"), who answered (for its author only) and
+// the short chat of the author and those who answered. A ping names an area, never an address or a point.
+// A ping can also go to one buddy: only the two of them see it, and its chat is open to both at once.
+// The chat asks for new messages every 2 seconds while it is on screen, and at once when the app comes back.
+// Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
+
+import { tr } from './i18n.js';
+import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions, backgrounded, BG_RECHECK_MS } from './app.js';
+import { reportSheet, myId, buddies } from './social.js';
+import { avatar } from './profile.js';
+import { meetSection } from './whereabouts.js';
+import { confirmSheet } from './leave.js';
+
+const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
+const back = () => app.querySelector('[data-back]')?.addEventListener('click', () => goBack('home'));
+const firstError = (x) => Object.values(x.fields || {})[0] || x.message;
+
+const ANSWER = { in: tr('Μέσα!'), maybe: tr('Ίσως') };
+const MY_ANSWER = { in: tr('Είπες «Μέσα!»'), maybe: tr('Είπες «Ίσως»') };
+const HOURS = { 60: tr('1 ώρα'), 120: tr('2 ώρες'), 180: tr('3 ώρες'), 240: tr('4 ώρες') };
+
+/** One-tap invitations to all Walking Buddies: the text is ready, the city is the person's own, it lasts an hour. */
+const PRESETS = () => [
+    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;')],
+    ['☕', tr('Καφές και βόλτα;')],
+    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;')],
+    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;')],
+    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;')],
+    ['🍦', tr('Βόλτα για παγωτό;')],
+];
+const QUICK_MINUTES = 60;
+
+const isOpen = (p) => p.status === 'active' && new Date(p.expires_at) > new Date();
+
+/** Where and until when: the area, the city and the time it ends (or that it ended). */
+function facts(p) {
+    const place = [p.area_label, p.city ? cityName(p.city) : null].filter(Boolean).map(esc).join(', ');
+    const until = isOpen(p) ? `${tr('έως')} ${esc(time(p.expires_at))}`
+        : p.status === 'cancelled' ? tr('Ακυρώθηκε') : tr('Έληξε');
+    return [place ? '📍 ' + place : '', until].filter(Boolean).join(' · ');
+}
+
+/** "2 μέσα · 1 ίσως", or null when nobody answered yet. */
+function counts(p) {
+    const parts = [];
+    if (p.counts.in) parts.push(`${p.counts.in} ${tr('μέσα')}`);
+    if (p.counts.maybe) parts.push(`${p.counts.maybe} ${tr('ίσως')}`);
+    return parts.length ? parts.join(' · ') : null;
+}
+
+/** The "Μέσα!" and "Ίσως" buttons; the chosen one is pressed, and pressing it again takes the answer back. */
+const answerButtons = (p) => Object.entries(ANSWER).map(([k, t]) =>
+    `<button type="button" class="button ${k === 'in' ? 'button--route' : 'button--quiet'}" data-answer="${k}" aria-pressed="${p.my_response === k}">${t}</button>`).join('')
+    + (p.my_response === 'in' ? '' : `<button type="button" class="button button--quiet" data-answer="soon">${tr('⏱️ Σε 15′')}</button>`);
+
+/** "soon" is a "Μέσα!" that also tells the chat when: one tap instead of an answer and a message. */
+export async function answerPing(p, status) {
+    if (status === 'soon') {
+        const r = (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: 'in' } })).data;
+        await api(`/pings/${p.id}/messages`, { method: 'POST', body: { body: '⏱️ ' + tr('Μέσα! Είμαι εκεί σε 15 λεπτά') } }).catch(() => {});
+        return r;
+    }
+    const next = p.my_response === status ? 'none' : status;
+    return (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: next } })).data;
+}
+
+/** Who a ping is from, as its card and screen say it: yours, an invite to you alone, or a buddy's to all. */
+function who(p) {
+    if (p.is_mine) return p.invitee ? tr('Η πρόσκλησή σου στον/στην {name}', { name: esc(name(p.invitee)) }) : tr('Η πρόσκλησή σου');
+    return p.invitee ? tr('{name} σε καλεί για βόλτα', { name: esc(name(p.author)) }) : esc(name(p.author));
+}
+
+function pingCard(p) {
+    const n = counts(p);
+    return `<article class="ping ${p.is_mine ? 'ping--mine' : ''} ${p.invitee ? 'ping--invite' : ''}" data-ping="${p.id}">
+        <button type="button" class="ping__open" data-open>
+            <span class="ping__who">${avatar(p.is_mine && p.invitee ? p.invitee : p.author, 'mini-avatar')}
+                <strong>${who(p)}</strong></span>
+            <span class="ping__msg">${esc(p.message)}</span>
+            <span class="ping__facts">${facts(p)}${n && !p.invitee ? ' · ' + n : ''}</span>
+        </button>
+        <div class="row">
+            ${p.is_mine
+                ? `<button type="button" class="button button--quiet" data-open>💬 ${p.invitee ? tr('Συζήτηση') : tr('Συζήτηση και απαντήσεις')}</button>`
+                : `${answerButtons(p)}${p.can_chat ? `<button type="button" class="button button--quiet" data-open>💬 ${tr('Συζήτηση')}</button>` : ''}`}
+        </div>
+        <p class="error small" role="alert" data-err></p>
+    </article>`;
+}
+
+/** The Feed's pings: the person's own first, then their buddies'. The box stays empty (and hidden) without any. */
+
+/**
+ * Ready lines for the walk chat. The one who invited (or said "I'm coming") gets lines for the way there;
+ * the one invited, often the walker already out, asks for something on the way.
+ */
+const QUICK_BRING = () => [
+    ['☕', tr('Φέρε μου έναν καφέ!')],
+    ['🥪', tr('Πάρε ένα σάντουιτς για μένα')],
+    ['💧', tr('Φέρε ένα νερό')],
+    ['🍦', tr('Ένα παγωτό θα ήταν τέλειο')],
+    ['🐕', tr('Φέρε και τον σκύλο!')],
+    ['🧥', tr('Πάρε μια ζακέτα, κάνει ψύχρα')],
+];
+const QUICK_WAY = () => [
+    ['👍', tr('Εντάξει, έρχομαι!')],
+    ['⏱️', tr('Είμαι εκεί σε 10 λεπτά')],
+    ['📍', tr('Πού ακριβώς είσαι;')],
+    ['✋', tr('Έφτασα!')],
+];
+
+function quickRow(p) {
+    const lines = p.is_mine ? QUICK_WAY() : [...QUICK_BRING(), ...QUICK_WAY().slice(0, 1)];
+    return `<div class="qlines" role="group" aria-label="${tr('Γρήγορα μηνύματα')}">
+        ${lines.map(([icon, text]) => `<button type="button" class="qline" data-quick="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
+    </div>`;
+}
+
+export async function loadPings(box, onList) {
+    let list;
+    try {
+        list = (await api('/pings')).data;
+    } catch { return; /* the rest of the Feed still loads */ }
+    if (!box.isConnected) return;
+    box.innerHTML = list.length ? `<h2 class="section-title">${tr('Πάμε μια βόλτα;')}</h2>${list.map(pingCard).join('')}` : '';
+    onList?.(list);
+    box.querySelectorAll('[data-ping]').forEach((card) => {
+        const p = list.find((x) => x.id === Number(card.dataset.ping));
+        card.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => show('ping', p.id)));
+        card.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
+            card.querySelectorAll('[data-answer]').forEach((x) => { x.disabled = true; });
+            try {
+                await answerPing(p, b.dataset.answer);
+                loadPings(box, onList);
+            } catch (x) {
+                card.querySelector('[data-err]').textContent = firstError(x);
+                card.querySelectorAll('[data-answer]').forEach((y) => { y.disabled = false; });
+            }
+        }));
+    });
+}
+
+// ------------------------------------------------------------------ a new ping
+
+/**
+ * A new ping. arg.to (a person, from their profile) starts it as an invite to that buddy alone; otherwise the
+ * form asks who it is for: all Walking Buddies, or one of them. Sending opens the ping, with its chat.
+ */
+export async function viewPingNew(arg = {}) {
+    const to = arg?.to || null;
+    app.innerHTML = `${backButton}
+        <h1>${tr('Πάμε μια βόλτα;')}</h1>
+        <p class="muted" style="margin-top:0.4rem" id="audience"></p>
+        <div id="active"></div>
+        ${to ? '' : `<section class="quickping" aria-labelledby="qp-title">
+            <h2 class="section-title" id="qp-title">${tr('Με ένα πάτημα')}</h2>
+            <p class="muted small">${tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')}</p>
+            <div class="qlines qlines--big" role="group">
+                ${PRESETS().map(([icon, text]) => `<button type="button" class="qline" data-preset="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
+            </div>
+            <p class="error" id="qerr" role="alert"></p>
+        </section>
+        <h2 class="section-title">${tr('Ή γράψε τη δική σου')}</h2>`}
+        <form id="ping" class="stack-form" novalidate>
+            <label>${tr('Σε ποιον;')} <select name="to">
+                <option value="">${tr('Σε όλους τους Walking Buddies')}</option>
+                ${to ? `<option value="${Number(to.id)}" selected>${esc(name(to))}</option>` : ''}
+            </select></label>
+            <label>${tr('Τι λες;')} <textarea name="message" rows="3" minlength="2" maxlength="200" required
+                placeholder="${tr('π.χ. Βγαίνω για μισή ώρα στην παραλία στις 7. Έρχεται κανείς;')}"></textarea></label>
+            <label>${tr('Περιοχή (προαιρετικά)')} <input name="area_label" maxlength="80" placeholder="${tr('π.χ. Λιμάνι, Κέντρο')}"></label>
+            <p class="muted small">${tr('Γράψε μια περιοχή, όχι διεύθυνση. Το ακριβές σημείο το λέτε στη συζήτηση με όσους έρχονται.')}</p>
+            <label>${tr('Πόλη')} <select name="city_id"><option value="">—</option></select></label>
+            <fieldset class="vibes"><legend>${tr('Ισχύει για')}</legend>
+                ${Object.entries(HOURS).map(([m, t]) => `<label><input type="radio" name="duration_minutes" value="${m}" ${m === '120' ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+            </fieldset>
+            <p class="error" id="err" role="alert"></p>
+            <button class="button button--route wide" type="submit">${tr('Στείλε την πρόσκληση')}</button>
+        </form>`;
+    back();
+    const form = app.querySelector('#ping');
+    const err = app.querySelector('#err');
+    const pick = form.elements.to;
+    let mine = null;
+    // What the person is told depends on who it is for; an open ping to all matters only when sending to all.
+    const audience = () => {
+        const one = pick.value ? pick.selectedOptions[0].textContent : null;
+        app.querySelector('#audience').textContent = one
+            ? tr('Τη βλέπει μόνο {name}. Η συζήτησή σας ανοίγει αμέσως, χωρίς να περιμένετε απάντηση.', { name: one })
+            : tr('Τη βλέπουν μόνο οι Walking Buddies σου, όσοι ακολουθείτε ο ένας τον άλλον. Λήγει μόνη της.');
+        const box = app.querySelector('#active');
+        box.innerHTML = mine && !pick.value ? `<p class="notice">${tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.')}
+            <button type="button" class="link" data-mine>${tr('Άνοιξέ την')}</button></p>` : '';
+        box.querySelector('[data-mine]')?.addEventListener('click', () => show('ping', mine.id));
+    };
+    pick.addEventListener('change', audience);
+    audience();
+    const meP = myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null));
+    app.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+        const qerr = app.querySelector('#qerr');
+        if (mine) { qerr.textContent = tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.'); return; }
+        app.querySelectorAll('[data-preset]').forEach((x) => { x.disabled = true; });
+        qerr.textContent = '';
+        try {
+            const me = await meP;
+            const made = (await api('/pings', { method: 'POST', body: {
+                message: b.dataset.preset,
+                ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}),
+                duration_minutes: QUICK_MINUTES,
+            } })).data;
+            replace('ping', made.id);
+        } catch (x) {
+            qerr.textContent = firstError(x);
+            app.querySelectorAll('[data-preset]').forEach((y) => { y.disabled = false; });
+        }
+    }));
+    form.addEventListener('input', () => { err.textContent = ''; });
+    const [me, open, people] = await Promise.all([
+        meP,
+        api('/pings').then((r) => r.data.find((p) => p.is_mine && !p.invitee && isOpen(p))).catch(() => null),
+        buddies().catch(() => []),
+        loadCityOptions(form.elements.city_id),
+    ]);
+    if (!isCurrent('pingNew')) return;
+    if (me?.city?.id) form.elements.city_id.value = String(me.city.id);
+    mine = open;
+    const chosen = pick.value;
+    pick.innerHTML = `<option value="">${tr('Σε όλους τους Walking Buddies')}</option>`
+        + people.slice().sort((a, b) => name(a).localeCompare(name(b))).map((u) => `<option value="${Number(u.id)}">${esc(name(u))}</option>`).join('');
+    if (chosen && !pick.querySelector(`option[value="${chosen}"]`)) pick.insertAdjacentHTML('beforeend', `<option value="${Number(chosen)}">${esc(name(to))}</option>`);
+    pick.value = chosen;
+    audience();
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        const message = form.elements.message.value.trim();
+        if (message.length < 2) {
+            err.textContent = tr('Γράψε λίγα λόγια για τη βόλτα.');
+            form.elements.message.focus();
+            return;
+        }
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        const area = form.elements.area_label.value.trim();
+        const city = form.elements.city_id.value;
+        try {
+            const made = (await api('/pings', { method: 'POST', body: {
+                message,
+                ...(pick.value ? { invitee_user_id: Number(pick.value) } : {}),
+                ...(area ? { area_label: area } : {}),
+                ...(city ? { city_id: Number(city) } : {}),
+                duration_minutes: Number(form.elements.duration_minutes.value),
+            } })).data;
+            replace('ping', made.id);
+        } catch (x) {
+            fieldErrors(form, x.fields);
+            err.textContent = firstError(x);
+            btn.disabled = false;
+        }
+    });
+}
+
+// ------------------------------------------------------------------ a ping's screen and its chat
+
+export async function viewPing(id) {
+    app.innerHTML = `${backButton}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    back();
+    let p;
+    try {
+        p = (await api('/pings/' + id)).data;
+    } catch (x) {
+        if (isCurrent('ping')) app.insertAdjacentHTML('beforeend', `<p class="notice">${esc(x.message)}</p>`);
+        return;
+    }
+    if (!isCurrent('ping')) return;
+    app.innerHTML = `${backButton}
+        <div id="head"></div>
+        <div id="meet"></div>
+        <h2 class="section-title">${tr('Συζήτηση')}</h2>
+        <div id="chat"></div>
+        <p class="error" id="err" role="alert"></p>`;
+    back();
+    const err = app.querySelector('#err');
+    const state = { chatTimer: null, headTimer: null, chatShown: null, closeChat: null, meet: null };
+    onLeave(() => { clearTimeout(state.chatTimer); clearTimeout(state.headTimer); });
+
+    const drawHead = () => {
+        const n = counts(p);
+        const head = app.querySelector('#head');
+        head.innerHTML = `
+            <button type="button" class="ping__author" data-user="${p.author.id}">${avatar(p.author, 'me__avatar')}
+                <span><strong>${esc(name(p.author))}</strong><span class="muted small">${p.invitee
+                    ? (p.is_mine ? tr('Πρόσκληση στον/στην {name}', { name: esc(name(p.invitee)) }) : tr('Σε καλεί για βόλτα'))
+                    : tr('Πάμε μια βόλτα;')}</span></span></button>
+            <p class="ping__message">${esc(p.message)}</p>
+            <p class="muted">${facts(p)}</p>
+            ${p.is_mine ? `
+                <p class="muted small" style="margin-top:0.3rem">${n ?? tr('Δεν απάντησε κανείς ακόμη.')}</p>
+                ${p.responders?.length ? `<ul class="people" style="margin-top:0.6rem">${p.responders.map((r) => `
+                    <li><button type="button" class="person" data-user="${r.user.id}">${avatar(r.user, 'mini-avatar')}<span>${esc(name(r.user))}</span></button>
+                        <span class="tag ${r.status === 'in' ? 'tag--accepted' : 'tag--invited'}">${ANSWER[r.status]}</span></li>`).join('')}</ul>` : ''}
+                ${p.invitee ? '' : `<p class="muted small" style="margin-top:0.6rem">${tr('Μόνο εσύ βλέπεις ποιοι απάντησαν.')}</p>`}
+                ${isOpen(p) ? `<div class="row" style="margin-top:1rem"><button type="button" class="button button--danger" data-cancel>${tr('Ακύρωση πρόσκλησης')}</button></div>` : ''}`
+            : `
+                ${n ? `<p class="muted small" style="margin-top:0.3rem">${n}</p>` : ''}
+                ${isOpen(p) ? `<div class="row" style="margin-top:1rem">${answerButtons(p)}</div>
+                    ${p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]} ${tr('Ξαναπάτα την απάντησή σου για να την πάρεις πίσω.')}</p>` : ''}`
+                    : p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]}</p>` : ''}
+                <button type="button" class="link" data-report style="margin-top:0.8rem">${tr('Αναφορά πρόσκλησης')}</button>`}`;
+        head.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+        head.querySelector('[data-cancel]')?.addEventListener('click', async (e) => {
+            if (!(await confirmSheet({ title: tr('Να ακυρωθεί η πρόσκληση;'), text: tr('Όσοι απάντησαν θα ειδοποιηθούν.'), yes: tr('Ακύρωση πρόσκλησης'), no: tr('Όχι'), danger: true }))) return;
+            e.target.disabled = true;
+            try {
+                await api('/pings/' + id, { method: 'DELETE' });
+                await refreshHead();
+            } catch (x) { err.textContent = firstError(x); e.target.disabled = false; }
+        });
+        head.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
+            head.querySelectorAll('[data-answer]').forEach((x) => { x.disabled = true; });
+            err.textContent = '';
+            try {
+                p = await answerPing(p, b.dataset.answer);
+                drawHead();
+                drawChat();
+            } catch (x) {
+                err.textContent = firstError(x);
+                head.querySelectorAll('[data-answer]').forEach((y) => { y.disabled = false; });
+            }
+        }));
+        head.querySelector('[data-report]')?.addEventListener('click', (e) => reportSheet('ping', id, {
+            user: p.author,
+            onSent: () => e.target.replaceWith(document.createTextNode(tr('Η αναφορά στάλθηκε.'))),
+            onBlocked: () => show('home'),
+        }));
+    };
+
+    const refreshHead = async () => {
+        clearTimeout(state.headTimer);
+        try {
+            p = (await api('/pings/' + id)).data;
+            if (!isCurrent('ping')) return;
+            drawHead();
+            drawChat();
+        } catch (x) {
+            if (!isCurrent('ping')) return;
+            if (x.status === 404) { err.textContent = x.message; return; }
+        }
+        // New answers and the end of the ping show up while the screen is open.
+        if (isOpen(p)) state.headTimer = setTimeout(refreshHead, 20000);
+    };
+
+    // The chat is for the author, the invitee and those who answered; it is redrawn only when that changes.
+    const drawChat = () => {
+        const can = p.can_chat ?? (p.is_mine || !!p.my_response);
+        // The meet-up map is for the same people as the chat.
+        if (can && !state.meet) state.meet = meetSection(app.querySelector('#meet'), id);
+        if (can && state.chatShown) {
+            if (!isOpen(p)) state.closeChat?.();
+            return;
+        }
+        state.chatShown = can;
+        clearTimeout(state.chatTimer);
+        const box = app.querySelector('#chat');
+        if (!can) {
+            box.innerHTML = `<p class="notice">${isOpen(p) ? tr('Πάτα «Μέσα!» ή «Ίσως» για να μπεις στη συζήτηση.') : tr('Η πρόσκληση έληξε.')}</p>`;
+            return;
+        }
+        box.innerHTML = `
+            <ol class="thread thread--group" id="thread" aria-live="polite"></ol>
+            ${quickRow(p)}
+            <form id="send" class="composer" novalidate>
+                <textarea name="body" rows="1" maxlength="500" placeholder="${tr('Μήνυμα…')}" aria-label="${tr('Μήνυμα')}"></textarea>
+                <button class="button button--route" type="submit">${tr('Αποστολή')}</button>
+            </form>
+            <p class="notice" id="closed" hidden>${tr('Η συζήτηση έκλεισε. Τα μηνύματα μένουν για να τα διαβάζεις μία μέρα ακόμη.')}</p>`;
+        startChat(box);
+    };
+
+    const startChat = (box) => {
+        const list = box.querySelector('#thread');
+        const form = box.querySelector('#send');
+        let lastId = null;
+        const item = (m) => `<li class="msg ${m.is_mine ? 'msg--mine' : ''}" data-msg="${m.id}">
+            ${m.is_mine ? '' : `<button type="button" class="msg__who" data-user="${m.sender.id}">${esc(name(m.sender))}</button>`}
+            <div class="msg__bubble"><p>${esc(m.body)}</p></div>
+            <span class="msg__meta">${esc(time(m.created_at))}
+                ${m.is_mine ? `<button type="button" class="link" data-del-msg="${m.id}">${tr('Διαγραφή')}</button>`
+                    : `<button type="button" class="link" data-report-msg="${m.id}">${tr('Αναφορά')}</button>`}</span>
+        </li>`;
+        const add = (rows) => {
+            const fresh = rows.filter((m) => !list.querySelector(`[data-msg="${m.id}"]`));
+            if (!fresh.length) return;
+            list.querySelector('[data-empty]')?.remove();
+            const tmp = document.createElement('ol');
+            tmp.innerHTML = fresh.map(item).join('');
+            tmp.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+            tmp.querySelectorAll('[data-del-msg]').forEach((b) => b.addEventListener('click', async () => {
+                if (!(await confirmSheet({ title: tr('Να διαγραφεί το μήνυμα για όλους;'), yes: tr('Διαγραφή'), danger: true }))) return;
+                b.disabled = true;
+                err.textContent = '';
+                try {
+                    await api(`/pings/${id}/messages/${b.dataset.delMsg}`, { method: 'DELETE' });
+                    remove([Number(b.dataset.delMsg)]);
+                } catch (x) {
+                    b.disabled = false;
+                    err.textContent = firstError(x);
+                }
+            }));
+            tmp.querySelectorAll('[data-report-msg]').forEach((b) => b.addEventListener('click', () => {
+                const m = fresh.find((x) => x.id === Number(b.dataset.reportMsg));
+                reportSheet('ping_message', b.dataset.reportMsg, {
+                    user: m?.sender,
+                    onSent: () => b.replaceWith(document.createTextNode(tr('Στάλθηκε'))),
+                    onBlocked: () => show('home'),
+                });
+            }));
+            const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
+            list.append(...tmp.children);
+            if (nearBottom) window.scrollTo(0, document.body.scrollHeight);
+        };
+        // Messages their sender deleted leave every open screen.
+        const remove = (ids) => {
+            (ids || []).forEach((mid) => list.querySelector(`[data-msg="${Number(mid)}"]`)?.remove());
+            if (!list.querySelector('[data-msg]') && !list.querySelector('[data-empty]')) {
+                list.innerHTML = `<li class="muted small" data-empty>${tr('Κανένα μήνυμα ακόμη. Πείτε πού και πότε θα βρεθείτε.')}</li>`;
+            }
+        };
+        const open = (yes) => {
+            form.hidden = !yes;
+            box.querySelector('#closed').hidden = yes;
+            if (!yes) clearTimeout(state.chatTimer);
+        };
+        // The ping was cancelled or ran out: the chat stops taking messages, the last poll reads what is left.
+        state.closeChat = () => { open(false); clearTimeout(state.chatTimer); poll(); };
+        // Back in the app (or the phone unlocked): ask at once instead of waiting for the next turn.
+        const awake = () => {
+            if (document.visibilityState !== 'visible' || !list.isConnected || form.hidden) return;
+            clearTimeout(state.chatTimer);
+            poll();
+        };
+        document.addEventListener('visibilitychange', awake);
+        onLeave(() => document.removeEventListener('visibilitychange', awake));
+        const poll = async () => {
+            if (backgrounded()) { state.chatTimer = setTimeout(poll, BG_RECHECK_MS); return; }
+            try {
+                const r = await api(`/pings/${id}/messages` + (lastId ? '?after_id=' + lastId : ''));
+                if (!isCurrent('ping') || !list.isConnected) return;
+                if (lastId === null && !r.data.length) {
+                    list.innerHTML = `<li class="muted small" data-empty>${r.meta?.chat_open
+                        ? tr('Κανένα μήνυμα ακόμη. Πείτε πού και πότε θα βρεθείτε.') : tr('Δεν γράφτηκε κανένα μήνυμα.')}</li>`;
+                }
+                add(r.data);
+                if (r.meta?.deleted_ids?.length) remove(r.meta.deleted_ids);
+                lastId = r.meta?.last_id ?? lastId ?? 0;
+                open(!!r.meta?.chat_open);
+                clearTimeout(state.chatTimer);
+                if (r.meta?.chat_open) state.chatTimer = setTimeout(poll, r.meta.poll_after_ms || 5000);
+            } catch (x) {
+                if (!isCurrent('ping') || !list.isConnected) return;
+                if (x.status === 403 || x.status === 404 || x.status === 409) { open(false); return; }
+                clearTimeout(state.chatTimer);
+                state.chatTimer = setTimeout(poll, 15000);
+            }
+        };
+        const send = async (body, fromBox) => {
+            const btn = form.querySelector('[type=submit]');
+            btn.disabled = true;
+            err.textContent = '';
+            try {
+                const m = (await api(`/pings/${id}/messages`, { method: 'POST', body: { body } })).data;
+                if (fromBox) form.elements.body.value = '';
+                add([m]);
+                window.scrollTo(0, document.body.scrollHeight);
+            } catch (x) {
+                err.textContent = firstError(x);
+                if (x.status === 409) open(false);
+            } finally {
+                btn.disabled = false;
+            }
+        };
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const body = form.elements.body.value.trim();
+            if (body) send(body, true);
+        });
+        // One tap sends a ready line ("Bring me a coffee", "On my way").
+        box.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', async () => {
+            b.disabled = true;
+            await send(b.dataset.quick, false);
+            b.disabled = false;
+        }));
+        poll();
+    };
+
+    drawHead();
+    drawChat();
+    if (isOpen(p)) state.headTimer = setTimeout(refreshHead, 20000);
+}
