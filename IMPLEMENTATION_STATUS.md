@@ -3155,10 +3155,10 @@ The owner's idea: with the app open, see at once that a buddy is coming, and tel
 
 - **Screen** (`viewPingNew`): the picked idea fills the top as a photo with its words; six small photos change it, then who it is for, then one Send button that says to whom. Before, one tap on a line sent it at once.
 - "Γράψε τη δική σου" swaps the ideas for the form (own words, area, city, how long). The ready ideas now also show when the screen opens from a person's profile; for one person the first line reads "Πάμε βόλτα τώρα;".
-- **Photos:** the app's own, plus `dogs-tall.webp` (the same photo with more road under it, so that the words do not cover the dogs) and `stroll.webp` (AI-made, from `store-art/photos/`), which stands in for ice cream until there is a real photo.
+- **Photos:** the app's own, plus `dogs-tall.webp` (the same photo with more road under it, so that the words do not cover the dogs) and `icecream.webp` (Pexels 18951421, free licence, downloaded with the owner's OK, cropped, camera data removed). App 0.24.0 still has a stand-in for it, `stroll.webp`; the web app and the next phone version have the real one.
 - **Checks:** a browser with test accounts at 320, 390 and 1280 px, light and dark: to all, to two, to one from a profile, own words, nobody picked, an invitation already open. Not tried on a phone.
 
-## App 0.24.0 (versionCode 43): walk invitations in the phone app (in internal testing since 2026-12-25, 21:37; not sent to closed testing)
+## App 0.24.0 (versionCode 43): walk invitations in the phone app (in internal testing since 2026-12-25, 21:37; sent to closed testing the same day, 21:54)
 
 - Brings to the phone what the web app already has: the answer card, choosing buddies, the poster, and Home's fewer requests. Notes in both languages: `changelogs/43.txt`.
 - **Poster:** each photo has its own framing for a phone and for a computer's wide strip (there, heads were cut off, and the sunset showed only water). It is a little shorter, so that the Walk button does not cover "Γράψε τη δική σου".

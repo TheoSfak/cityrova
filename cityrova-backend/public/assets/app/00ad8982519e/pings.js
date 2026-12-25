@@ -24,16 +24,16 @@ const HOURS = { 60: tr('1 ώρα'), 120: tr('2 ώρες'), 180: tr('3 ώρες')
 
 /**
  * The ready invitations: the text goes as it is, the city is the person's own, it lasts an hour. Each has its photo,
- * the part of it that must stay in view, and its short name under the small picture; and, where the words would
- * cover what matters, another photo or part for the poster.
+ * its short name under the small picture, and the part that must stay in view: on a phone, and in the wide strip of a
+ * computer. Where the words would cover what matters, the poster has another photo or part.
  */
 const IDEAS = () => [
-    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;'), tr('Τώρα'), 'street', '50% 35%'],
-    ['☕', tr('Καφές και βόλτα;'), tr('Καφές'), 'coffee', '62% 30%'],
-    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;'), tr('Ηλιοβασίλεμα'), 'dusk', '40% 62%', 'dusk', '40% 100%'],
-    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;'), tr('Σκύλος'), 'dogs', '45% 80%', 'dogs-tall', '50% 54%'],
-    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;'), tr('Θάλασσα'), 'sea', '50% 25%'],
-    ['🍦', tr('Βόλτα για παγωτό;'), tr('Παγωτό'), 'stroll', '50% 40%'],
+    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;'), tr('Τώρα'), 'street', ['50% 35%', '50% 24%']],
+    ['☕', tr('Καφές και βόλτα;'), tr('Καφές'), 'coffee', ['62% 30%', '62% 14%']],
+    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;'), tr('Ηλιοβασίλεμα'), 'dusk', ['40% 62%', '40% 62%'], 'dusk', ['40% 100%', '40% 66%']],
+    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;'), tr('Σκύλος'), 'dogs', ['45% 80%', '45% 80%'], 'dogs-tall', ['50% 54%', '50% 46%']],
+    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;'), tr('Θάλασσα'), 'sea', ['50% 12%', '50% 12%']],
+    ['🍦', tr('Βόλτα για παγωτό;'), tr('Παγωτό'), 'icecream', ['50% 12%', '50% 14%']],
 ];
 const QUICK_MINUTES = 60;
 
@@ -179,7 +179,7 @@ export async function viewPingNew(arg = {}) {
         <div class="poster__sheet">
         <fieldset class="ideas" id="ideas"><legend class="visually-hidden">${tr('Διάλεξε ιδέα')}</legend>
             ${ideas.map(([, text, short, photo, at], i) => `<label class="idea"><input type="radio" name="idea" value="${i}" aria-label="${esc(text)}" ${i ? '' : 'checked'}>
-                <img src="img/${photo}.webp" alt="" style="object-position: ${at}"><span aria-hidden="true">${esc(short)}</span></label>`).join('')}
+                <img src="img/${photo}.webp" alt="" style="--at: ${at[0]}; --wide: ${at[1]}"><span aria-hidden="true">${esc(short)}</span></label>`).join('')}
         </fieldset>
         <section class="towhom">
             <fieldset class="vibes"><legend>${tr('Σε ποιον;')}</legend>
@@ -235,7 +235,8 @@ export async function viewPingNew(arg = {}) {
         const src = `img/${file}.webp`;
         if (photo.getAttribute('src') !== src) {
             photo.src = src;
-            photo.style.objectPosition = at;
+            photo.style.setProperty('--at', at[0]);
+            photo.style.setProperty('--wide', at[1]);
             photo.classList.remove('is-new');
             void photo.offsetWidth; // so that the fade starts over
             photo.classList.add('is-new');
