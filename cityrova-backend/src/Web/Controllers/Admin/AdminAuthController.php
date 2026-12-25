@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cityrova\Web\Controllers\Admin;
 
+use Cityrova\Core\Csrf;
 use Cityrova\Core\Http\Request;
 use Cityrova\Core\Http\Response;
 use Cityrova\Core\RateLimiter;
@@ -50,7 +51,7 @@ final class AdminAuthController
         Session::regenerate();
         Session::put('admin_user_id', $userId);
         Session::put('admin_last_seen', time());
-        Session::forget('_csrf'); // fresh CSRF token for the authenticated session
+        Csrf::renew(); // fresh CSRF token for the authenticated session
         AuditLog::record($userId, 'admin.login', 'user', $userId, [], $ip);
         return Response::redirect(url('/admin'), 303);
     }

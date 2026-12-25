@@ -19,7 +19,7 @@ final class GoogleTokenVerifier
     public static $jwksProvider = null;
 
     /**
-     * @return array{sub:string,email:string,email_verified:bool,name:?string}
+     * @return array{sub:string,email:string,email_verified:bool,name:?string,nonce:?string}
      * @throws RuntimeException when the token is not acceptable
      */
     public static function verify(string $idToken): array
@@ -62,6 +62,7 @@ final class GoogleTokenVerifier
             'email' => mb_strtolower((string) $claims['email']),
             'email_verified' => true,
             'name' => isset($claims['name']) ? (string) $claims['name'] : null,
+            'nonce' => isset($claims['nonce']) ? (string) $claims['nonce'] : null,
         ];
     }
 

@@ -91,19 +91,23 @@ final class App
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->withHeader('X-Request-Id', RequestContext::id())
             // The partner shop's page scans coupon QR codes with the phone's camera; nothing else may use it.
-            ->withHeader('Permissions-Policy', 'geolocation=(), camera=(' . ($request !== null && ($request->path === '/m' || str_starts_with($request->path, '/m/')) ? 'self' : '') . '), microphone=()');
+            // The app in the browser shows where you are on its maps, and the iPhone test page tries out the GPS.
+            ->withHeader('Permissions-Policy', 'geolocation=(' . (self::under($request, '/app') || self::under($request, '/iphone-test') ? 'self' : '')
+                . '), camera=(' . (self::under($request, '/m') ? 'self' : '') . '), microphone=()');
 
         $type = $response->headers['Content-Type'] ?? '';
         if (str_starts_with($type, 'text/html')) {
             $ga = $request !== null && \Cityrova\Modules\Settings\Analytics::enabledFor($request->path)
                 ? \Cityrova\Modules\Settings\Analytics::cspSources() : ['script' => '', 'connect' => '', 'img' => ''];
+            // The app sets widths, colours and positions on its own elements, and previews photos from memory.
+            $app = self::under($request, '/app');
             $response->withHeader('Content-Language', Lang::locale())
                 ->withHeader('Vary', 'Accept-Language, Cookie')
                 ->withHeader('X-Frame-Options', 'DENY')
                 ->withHeader('Content-Security-Policy', implode('; ', [
                     "default-src 'self'",
-                    "img-src 'self' data:" . MapTiles::origin((string) config('maps.tile_url')) . $ga['img'],
-                    "style-src 'self'",
+                    "img-src 'self' data:" . MapTiles::origin((string) config('maps.tile_url')) . $ga['img'] . ($app ? ' blob:' : ''),
+                    "style-src 'self'" . ($app ? "; style-src-attr 'unsafe-inline'" : ''),
                     "script-src 'self'" . $ga['script'],
                     "font-src 'self'",
                     "connect-src 'self'" . MapTiles::origin(MapTiles::styleUrl()) . $ga['connect'],
@@ -112,6 +116,10 @@ final class App
                     "base-uri 'self'",
                     "object-src 'none'",
                 ]));
+            // A page that opened the admin panel, or that it opened, gets no hold of its window.
+            if (self::under($request, '/admin')) {
+                $response->withHeader('Cross-Origin-Opener-Policy', 'same-origin');
+            }
             if ($request !== null && (str_starts_with($request->path, '/admin') || str_starts_with($request->path, '/account-deletion') || str_starts_with($request->path, '/reset-password'))) {
                 $response->withHeader('Cache-Control', 'no-store');
             }
@@ -123,5 +131,11 @@ final class App
             $response->withHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         return $response;
+    }
+
+    /** Whether the request is for $path or something below it. */
+    private static function under(?Request $request, string $path): bool
+    {
+        return $request !== null && ($request->path === $path || str_starts_with($request->path, $path . '/'));
     }
 }

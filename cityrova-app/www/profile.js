@@ -591,7 +591,7 @@ export function viewPendingDeletion(arg = {}) {
         <div class="row"><button class="button button--route" type="button" data-cancel>${tr('Ακύρωση διαγραφής')}</button>
             <button class="button button--quiet" type="button" data-out>${tr('Αποσύνδεση')}</button></div>`;
     app.querySelector('[data-out]').addEventListener('click', () => {
-        api('/auth/logout', { method: 'POST', body: { refresh_token: arg.refresh }, retry: false }).catch(() => {});
+        endSession(arg.refresh);
         signOut();
     });
     app.querySelector('[data-cancel]').addEventListener('click', async (e) => {

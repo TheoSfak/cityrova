@@ -146,8 +146,8 @@ Use the same Google Cloud project as Firebase: a Firebase project is one. Open c
    - The app asks only for the basic sign-in details (email, name, profile picture), so Google needs no security review.
    - A logo on the consent screen does need Google's brand check: leave it out at first, or allow a few days.
 3. **Web client** (the one the app and the server share): Clients → Create client → **Web application**, name "CITYROVA".
-   - It needs no redirect URIs or origins.
-   - Copy its **client id** (`…apps.googleusercontent.com`). It is not a secret, and nothing here uses its client secret.
+   - For the phone app it needs no redirect URIs or origins. For the web app (cityrova.gr/app), add under **Authorized redirect URIs**: `https://cityrova.gr/app/google/callback`.
+   - Copy its **client id** (`…apps.googleusercontent.com`). It is not a secret. Its **client secret** is one, and only the web app needs it: it goes into the server's `.env` and nowhere else.
 4. **Android clients** (Google checks the app's signature against them): Create client → **Android**.
    - The first: package `gr.cityrova.app` with the **SHA-1 of the app signing key** (Play Console, step 1.6).
    - A second, for builds you install yourself: the same package with the **upload key's SHA-1** (`release-check` prints it).
@@ -160,13 +160,27 @@ Use the same Google Cloud project as Firebase: a Firebase project is one. Open c
 6. **Server `.env`:**
    ```
    GOOGLE_CLIENT_IDS=<web client id>
+   GOOGLE_CLIENT_SECRET=<its client secret, for "Continue with Google" at cityrova.gr/app>
    ```
+   Without the secret the web app shows no Google button, and email sign-in works as usual.
 7. **Check:**
    - `npm run release-check` and `preflight` both show Google sign-in `set`, with the same id. Rebuild the app.
    - On a phone with the Play-installed app, "Continue with Google" should sign in, or open the short form for a new account.
    - "Developer console is not set up correctly" (error 10) means the SHA-1 of the key that signed this build has no Android client.
 
-## 5. After all four
+## 5. The web app (cityrova.gr/app)
+
+The same files as the phone app (`cityrova-app/www`), served by the website. After any change to them, run in `cityrova-app/`:
+
+```
+npm run release:web
+```
+
+It checks the app, copies it to `cityrova-backend/public/assets/app/<version>/` and writes the version in `cityrova-backend/config/webapp.php`. Commit both; the site shows the new version once it is pushed. `node scripts/release-web.mjs --check` says whether the site has the app as it is now.
+
+`/iphone-test` is a page for trying out a phone's GPS in the browser. Nothing links to it and it sends nothing.
+
+## 6. After all of these
 
 - `npm run release-check` ends with "Ready to build the release bundle".
 - `preflight` ends with "Ready for production".

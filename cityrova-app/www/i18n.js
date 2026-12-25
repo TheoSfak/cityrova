@@ -3,6 +3,7 @@
 // text has one). The device language decides unless the person picked one in Settings.
 
 import { EN } from './i18n-en.js';
+import { web } from './web.js';
 
 const KEY = 'crv.lang';
 const SUPPORTED = ['el', 'en'];
@@ -21,7 +22,8 @@ function deviceLanguage() {
     return 'en'; // a visitor whose phone speaks neither gets English
 }
 
-export const locale = languageChoice() || deviceLanguage();
+// In the browser, the language someone picked on the website comes before the browser's own.
+export const locale = languageChoice() || (SUPPORTED.includes(web?.lang) ? web.lang : '') || deviceLanguage();
 /** For toLocaleString and friends. */
 export const intl = locale === 'en' ? 'en-GB' : 'el-GR';
 

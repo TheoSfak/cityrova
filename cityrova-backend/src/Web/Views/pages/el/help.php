@@ -37,7 +37,7 @@ $support = config('app.support_email');
             <div class="faq">
             <details>
                 <summary>Σε ποια κινητά δουλεύει;</summary>
-                <p>Σε κινητά Android με Android 8.0 ή νεότερο, από το Google Play. Εφαρμογή για iPhone δεν υπάρχει ακόμα.</p>
+                <p>Σε κινητά Android με Android 8.0 ή νεότερο, από το Google Play. Από iPhone, tablet ή υπολογιστή μπαίνεις στον ίδιο λογαριασμό στο <a href="<?= e(url('/app')) ?>">cityrova.gr/app</a>, με όλα εκτός από την καταγραφή βόλτας.</p>
             </details>
             <details>
                 <summary>Σε ποιες χώρες είναι;</summary>

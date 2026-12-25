@@ -30,6 +30,12 @@ final class AdminAuth implements Middleware
 
     public function handle(Request $request, callable $next): Response
     {
+        // The panel's pages are opened, never read by a script. The app in the browser (/app) is on the same address, so
+        // without this a hole in it could read and do whatever an administrator signed in to both can. Browsers that
+        // do not say what a request is for (Safari before 16.4) are let through.
+        if (in_array($request->header('sec-fetch-dest'), ['empty', 'iframe', 'frame', 'embed', 'object', 'worker', 'sharedworker', 'serviceworker', 'script'], true)) {
+            throw HttpException::forbidden();
+        }
         Session::start();
         $userId = (int) Session::get('admin_user_id', 0);
         $lastSeen = (int) Session::get('admin_last_seen', 0);

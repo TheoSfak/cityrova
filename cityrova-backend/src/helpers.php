@@ -46,6 +46,14 @@ function absolute_url(string $path = '/', array $query = []): string
     return rtrim((string) config('app.url'), '/') . '/' . ltrim($path, '/') . $qs;
 }
 
+/** The path of the page being shown, without the deployment's base path or a query: "/clubs/heraklion". */
+function page_path(): string
+{
+    $path = rawurldecode((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH));
+    $base = rtrim((string) config('app.base_path', ''), '/');
+    return '/' . ltrim($base !== '' && str_starts_with($path, $base . '/') ? substr($path, strlen($base)) : $path, '/');
+}
+
 function asset(string $path): string
 {
     $file = CITYROVA_ROOT . '/public/assets/' . ltrim($path, '/');

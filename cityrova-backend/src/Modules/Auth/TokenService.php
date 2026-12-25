@@ -151,6 +151,13 @@ final class TokenService
         return (int) $later[0]['id'];
     }
 
+    /** Whose refresh token this is, or null. */
+    public static function owner(string $refreshToken): ?int
+    {
+        $id = Database::fetchValue('SELECT user_id FROM refresh_tokens WHERE token_hash = :h', ['h' => token_hash($refreshToken)]);
+        return $id === null || $id === false ? null : (int) $id;
+    }
+
     /** Logs out one device: revokes the family the given refresh token belongs to. */
     public static function revokeByToken(string $refreshToken, int $userId): void
     {

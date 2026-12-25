@@ -100,6 +100,12 @@ final class PageController
         return Response::redirect(url('/about') . $lang . '#contact', 301);
     }
 
+    /** /iphone-test: tries out a phone's GPS from a web page. For the people testing the web app; linked from nowhere. */
+    public function iphoneTest(Request $request): Response
+    {
+        return Response::html(View::render('site/gps-test', [], null))->withHeader('X-Robots-Tag', 'noindex');
+    }
+
     /** /llms.txt (llmstxt.org): a short Markdown summary of the site for AI agents, with its key pages. */
     public function llms(Request $request): Response
     {
@@ -126,6 +132,7 @@ final class PageController
             '## App',
             '',
             '- [CITYROVA on Google Play](' . PlayStore::url() . '): the Android app',
+            '- [CITYROVA in the browser](' . absolute_url('/app') . '): the same account on any device, without recording walks',
             '',
             '## Legal',
             '',

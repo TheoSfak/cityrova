@@ -3,7 +3,8 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycles are safe.
 
 import { tr, languageChoice, setLanguage } from './i18n.js';
-import { app, api, esc, show, goBack, isCurrent, siteUrl, store, signOut, fieldErrors, showPassword, Recorder, AppPlugin, DEBUG } from './app.js';
+import { app, api, esc, show, goBack, isCurrent, siteUrl, store, signOut, fieldErrors, showPassword, Recorder, AppPlugin, DEBUG, endSession } from './app.js';
+import { web } from './web.js';
 import { sheet, forgetMe } from './social.js';
 import { confirmSheet, tellSheet } from './leave.js';
 import { pushToken, registerPush } from './notifications.js';
@@ -65,7 +66,7 @@ export function viewSettings() {
         <div class="stack-buttons" style="margin-top:1.8rem"><button class="button button--quiet" data-signout>${tr('Αποσύνδεση')}</button>
             <button class="button button--danger" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
         <p class="error" id="signout-err" role="alert"></p>
-        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA</p>
+        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA${web ? ` ${esc(web.app)} web (${esc(web.version.slice(0, 7))})` : ''}</p>
         <p class="muted small">${tr('Οι φωτογραφίες στα μενού είναι από το Pexels, και κάποιες φτιάχτηκαν με AI.')}</p>`;
     // The version this build was made with (build.gradle), and its number in brackets.
     AppPlugin?.getInfo().then((i) => {
@@ -135,10 +136,7 @@ export function viewSettings() {
         show('settings');
     });
     app.querySelector('[data-signout]').addEventListener('click', async () => {
-        if (store.tokens?.refresh_token) {
-            const push = pushToken();
-            api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token, ...(push ? { push_token: push } : {}) }, retry: false }).catch(() => {});
-        }
+        if (store.tokens?.refresh_token) endSession(store.tokens.refresh_token, pushToken());
         signOut();
     });
     app.querySelector('[data-signout-all]').addEventListener('click', async (e) => {

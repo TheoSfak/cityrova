@@ -37,7 +37,7 @@ Database::execute('DELETE FROM rate_limits');
 cleanup_test_users();
 
 /** A walk that ended $hours ago, with these people going (the first one organized it). @param list<int> $people */
-function sw_walk(array $people, float $hours, array $over = []): int
+function shw_walk(array $people, float $hours, array $over = []): int
 {
     $id = EventService::create($people[0], $over + [
         'title' => 'E2E Βόλτα στο Ενετικό λιμάνι', 'city_id' => 1, 'visibility' => 'public', 'meeting_point_label' => 'Μυστικό σημείο',
@@ -48,11 +48,11 @@ function sw_walk(array $people, float $hours, array $over = []): int
         Database::execute("INSERT INTO walk_event_participants (event_id, user_id, role, status, requested_at) VALUES (:e, :u, 'participant', 'going', UTC_TIMESTAMP())", ['e' => $id, 'u' => $u]);
     }
     EventService::recount($id);
-    sw_ended($id, $hours);
+    shw_ended($id, $hours);
     return $id;
 }
 
-function sw_ended(int $id, float $hours): void
+function shw_ended(int $id, float $hours): void
 {
     $end = time() - (int) ($hours * 3600);
     Database::execute("UPDATE walk_events SET status = 'completed', starts_at = :s, ends_at = :e, chat_closes_at = :c WHERE id = :id", [
@@ -60,7 +60,7 @@ function sw_ended(int $id, float $hours): void
     ]);
 }
 
-function sw_photo(int $owner): int
+function shw_photo(int $owner): int
 {
     $tmp = tempnam(sys_get_temp_dir(), 'crv');
     file_put_contents($tmp, jpeg_with_exif(80, 60));
@@ -70,25 +70,25 @@ function sw_photo(int $owner): int
     return $media['id'];
 }
 
-function sw_buddies(int $a, int $b): void
+function shw_buddies(int $a, int $b): void
 {
     GraphService::follow($a, $b);
     GraphService::follow($b, $a);
 }
 
-function sw_notes(int $u, string $type): int
+function shw_notes(int $u, string $type): int
 {
     return (int) Database::fetchValue('SELECT COUNT(*) FROM notifications WHERE user_id = :u AND event_type = :t', ['u' => $u, 't' => $type]);
 }
 
-function sw_name(int $u): string
+function shw_name(int $u): string
 {
     return (string) Database::fetchValue('SELECT username FROM user_profiles WHERE user_id = :u', ['u' => $u]);
 }
 
 T::test('after the review: names are asked anew, old club members stay out, mentions follow the audience', function () {
     [$org, $a, $b] = [make_user('rvo'), make_user('rva'), make_user('rvb')];
-    $e = sw_walk([$org, $a, $b], 30);
+    $e = shw_walk([$org, $a, $b], 30);
     RecapService::showName($b, $e, true);
     $first = RecapService::create($a, $e, [])['id'];
     check_same(2, count(PostService::show($org, $first)['recap']['people']));
@@ -102,7 +102,7 @@ T::test('after the review: names are asked anew, old club members stay out, ment
     foreach ([$a, $b] as $u) {
         Database::execute("INSERT INTO walking_club_members (club_id, user_id, role, status, joined_at) VALUES (:c, :u, 'member', 'active', UTC_TIMESTAMP())", ['c' => $club, 'u' => $u]);
     }
-    $w = sw_walk([$org, $a, $b], 5, ['visibility' => 'club', 'club_id' => $club]);
+    $w = shw_walk([$org, $a, $b], 5, ['visibility' => 'club', 'club_id' => $club]);
     RecapService::again($a, $w, true);
     RecapService::again($b, $w, true);
     Database::execute('DELETE FROM walking_club_members WHERE club_id = :c AND user_id = :u', ['c' => $club, 'u' => $b]);
@@ -110,10 +110,10 @@ T::test('after the review: names are asked anew, old club members stay out, ment
     check_same([$a], array_map('intval', array_column(Database::fetchAll("SELECT user_id FROM walk_event_participants WHERE event_id = :e AND status = 'invited'", ['e' => $next]), 'user_id')));
 
     // Someone who could not see the post hears about it when it opens to them, and the mention goes when it closes.
-    sw_buddies($org, $a);
-    $p = PostService::create($org, ['text' => 'Με @' . sw_name($a), 'visibility' => 'private'])['id'];
-    check_same([[], 0], [PostService::show($org, $p)['mentions'], sw_notes($a, 'mention')]);
-    check_same([[$a], 1], [array_column(PostService::update($org, $p, ['visibility' => 'buddies'])['mentions'], 'id'), sw_notes($a, 'mention')]);
+    shw_buddies($org, $a);
+    $p = PostService::create($org, ['text' => 'Με @' . shw_name($a), 'visibility' => 'private'])['id'];
+    check_same([[], 0], [PostService::show($org, $p)['mentions'], shw_notes($a, 'mention')]);
+    check_same([[$a], 1], [array_column(PostService::update($org, $p, ['visibility' => 'buddies'])['mentions'], 'id'), shw_notes($a, 'mention')]);
     check_same([], PostService::update($org, $p, ['visibility' => 'private'])['mentions']);
     PostService::update($org, $p, ['visibility' => 'buddies']);
     PostService::delete($org, $p);
@@ -123,19 +123,19 @@ T::test('after the review: names are asked anew, old club members stay out, ment
 T::test('recap: the organizer first, one per walk, only those who came unless its author opens it', function () {
     [$org, $a, $b, $c] = [make_user('rco'), make_user('rca'), make_user('rcb'), make_user('rcc')];
     $stranger = make_user('rcs');
-    $e = sw_walk([$org, $a, $b, $c], 2);
+    $e = shw_walk([$org, $a, $b, $c], 2);
     check_same(null, EventService::show($stranger, $e)['recap'], 'nothing for someone who did not come');
     check_throws(fn () => RecapService::create($stranger, $e, []), HttpException::class);
     $state = EventService::show($a, $e)['recap'];
     check($state['can_create'] === false && $state['organizer_first_until'] !== null && $state['again']['count'] === null);
     check_throws(fn () => RecapService::create($a, $e, []), HttpException::class, 'the first day is the organizer\'s');
     check_same(true, EventService::show($org, $e)['recap']['can_create']);
-    sw_ended($e, 25);
+    shw_ended($e, 25);
     check_same(true, EventService::show($a, $e)['recap']['can_create']);
     $post = RecapService::create($a, $e, ['text' => 'Τι ωραία!']);
     check_same(['walk_recap', 'private'], [$post['type'], $post['visibility']]);
-    check_same(1, sw_notes($org, 'walk_recap'));
-    check_same(0, sw_notes($a, 'walk_recap'));
+    check_same(1, shw_notes($org, 'walk_recap'));
+    check_same(0, shw_notes($a, 'walk_recap'));
     check(PostService::findVisible($b, $post['id']) !== null && PostService::findVisible($org, $post['id']) !== null, 'everyone who came');
     check(PostService::findVisible($stranger, $post['id']) === null && PostService::findVisible(0, $post['id']) === null);
     check_same($post['id'], EventService::show($c, $e)['recap']['post_id']);
@@ -150,26 +150,26 @@ T::test('recap: the organizer first, one per walk, only those who came unless it
         Database::execute('UPDATE user_profiles SET city_id = 1 WHERE user_id = :u', ['u' => $a]);
         return PostService::update($a, $post['id'], ['visibility' => 'city'])['visibility'];
     })());
-    $private = sw_walk([$org, $a, $b], 30, ['visibility' => 'private']);
+    $private = shw_walk([$org, $a, $b], 30, ['visibility' => 'private']);
     check_same(['private'], EventService::show($a, $private)['recap']['audiences']);
     check_throws(fn () => RecapService::create($a, $private, ['visibility' => 'public']), ValidationException::class);
     $mine = RecapService::create($a, $private, [])['id'];
     check_throws(fn () => PostService::update($a, $mine, ['visibility' => 'followers']), ValidationException::class, 'nor later');
     check_same(2, (int) Database::fetchValue("SELECT COUNT(*) FROM posts WHERE post_type = 'walk_recap' AND user_id = :u", ['u' => $a]));
-    $late = sw_walk([$org, $a], 31 * 24);
+    $late = shw_walk([$org, $a], 31 * 24);
     check_same(false, EventService::show($org, $late)['recap']['can_create']);
     check_same('RECAP_CLOSED', check_throws(fn () => RecapService::create($org, $late, []), HttpException::class)->errorCode);
-    check_same(null, EventService::show($org, sw_walk([$org], 3))['recap'], 'nobody else came: nothing to remember together');
+    check_same(null, EventService::show($org, shw_walk([$org], 3))['recap'], 'nobody else came: nothing to remember together');
 });
 
 T::test('recap: only those who said yes are named, only photos their owner put in it', function () {
     [$org, $a, $b, $c] = [make_user('rno'), make_user('rna'), make_user('rnb'), make_user('rnc')];
     $follower = make_user('rnf');
     GraphService::follow($follower, $org);
-    $e = sw_walk([$org, $a, $b, $c], 2);
+    $e = shw_walk([$org, $a, $b, $c], 2);
     $photo = [];
     foreach ([$a, $b] as $u) {
-        EventAlbumService::add($u, $e, ['media_ids' => [sw_photo($u)]]);
+        EventAlbumService::add($u, $e, ['media_ids' => [shw_photo($u)]]);
         $photo[$u] = (int) Database::fetchValue('SELECT MAX(id) FROM walk_event_album WHERE user_id = :u', ['u' => $u]);
     }
     RecapService::showName($a, $e, true);
@@ -197,7 +197,7 @@ T::test('recap: only those who said yes are named, only photos their owner put i
     check_same([[], 4], [$web['recap']['people'], $web['recap']['more']]);
     check_same(null, $web['recap']['event_id']);
     // Two people only: no number that says who the other one is.
-    $two = sw_walk([$org, $b], 2);
+    $two = shw_walk([$org, $b], 2);
     check_same(null, RecapService::create($org, $two, [])['recap']['more']);
     // The author's account goes: so does the recap, and the photo flags.
     RecapService::showPhoto($a, $e, $photo[$a], true);
@@ -207,57 +207,57 @@ T::test('recap: only those who said yes are named, only photos their owner put i
 
 T::test('"I\'d come again": the organizer hears it, and the next walk invites them once', function () {
     [$org, $a, $b] = [make_user('ago'), make_user('aga'), make_user('agb')];
-    $e = sw_walk([$org, $a, $b], 2);
+    $e = shw_walk([$org, $a, $b], 2);
     check_same(true, RecapService::again($a, $e, true)['recap']['again']['mine']);
     RecapService::again($a, $e, true);
     RecapService::again($a, $e, false);
     RecapService::again($a, $e, true);
-    check_same(1, sw_notes($org, 'event_again'), 'told once');
+    check_same(1, shw_notes($org, 'event_again'), 'told once');
     check_same(1, EventService::show($org, $e)['recap']['again']['count']);
     check_same(null, EventService::show($b, $e)['recap']['again']['count'], 'only for the organizer');
     check_throws(fn () => RecapService::again($org, $e, true), HttpException::class);
     $next = EventService::repeat($org, $e, ['starts_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 3 * 86400)]);
     check_same('invited', EventService::show($a, $next['id'])['my_participation']['status']);
     check_same(null, EventService::show($b, $next['id'])['my_participation']);
-    check_same(1, sw_notes($a, 'event_invite'));
+    check_same(1, shw_notes($a, 'event_invite'));
     check_same(0, EventService::show($org, $e)['recap']['again']['count'], 'the wish is used up');
 });
 
 T::test('who came: with how I stand with each, for Follow', function () {
     [$org, $a, $b] = [make_user('who'), make_user('wha'), make_user('whb', 'private')];
     GraphService::follow($a, $org);
-    $e = sw_walk([$org, $a, $b], 2);
+    $e = shw_walk([$org, $a, $b], 2);
     $flat = json_encode(EventService::participants($a, $e, 'going', null, null)[0]);
     check(str_contains($flat, '"following":"accepted"') && str_contains($flat, '"profile_visibility":"private"') && str_contains($flat, '"is_self":true'), $flat);
 });
 
 T::test('mentions: buddies, club mates and the thread; only who may see it; one notification', function () {
     [$me, $buddy, $mate, $stranger, $blocked] = [make_user('mme'), make_user('mbu'), make_user('mma'), make_user('mst'), make_user('mbl')];
-    sw_buddies($me, $buddy);
-    sw_buddies($me, $blocked);
+    shw_buddies($me, $buddy);
+    shw_buddies($me, $blocked);
     GraphService::block($blocked, $me);
     $club = ClubService::create($me, ['name' => 'E2E Αναφορές ' . bin2hex(random_bytes(2)), 'city_id' => 1, 'visibility' => 'public'])['id'];
     ClubService::join($mate, $club);
-    $text = 'Με @' . sw_name($buddy) . ', @' . strtoupper(sw_name($mate)) . '. και @' . sw_name($stranger) . ' @' . sw_name($blocked) . ' @' . sw_name($me) . ' @κανένας a@b.gr';
+    $text = 'Με @' . shw_name($buddy) . ', @' . strtoupper(shw_name($mate)) . '. και @' . shw_name($stranger) . ' @' . shw_name($blocked) . ' @' . shw_name($me) . ' @κανένας a@b.gr';
     $p = PostService::create($me, ['text' => $text, 'visibility' => 'public']);
     $ids = array_column($p['mentions'], 'id');
     sort($ids);
     check_same([$buddy, $mate], $ids);
-    check_same([1, 1, 0, 0], [sw_notes($buddy, 'mention'), sw_notes($mate, 'mention'), sw_notes($stranger, 'mention'), sw_notes($blocked, 'mention')]);
-    $quiet = PostService::create($me, ['text' => '@' . sw_name($buddy) . ' @' . sw_name($mate), 'visibility' => 'buddies']);
+    check_same([1, 1, 0, 0], [shw_notes($buddy, 'mention'), shw_notes($mate, 'mention'), shw_notes($stranger, 'mention'), shw_notes($blocked, 'mention')]);
+    $quiet = PostService::create($me, ['text' => '@' . shw_name($buddy) . ' @' . shw_name($mate), 'visibility' => 'buddies']);
     check_same([$buddy], array_column($quiet['mentions'], 'id'), 'whoever cannot see it is not told');
     // Editing brings the list in step, and does not tell the same person again.
-    PostService::update($me, $p['id'], ['text' => 'Με @' . sw_name($mate)]);
+    PostService::update($me, $p['id'], ['text' => 'Με @' . shw_name($mate)]);
     check_same([$mate], array_column(PostService::show($me, $p['id'])['mentions'], 'id'));
-    check_same(1, sw_notes($mate, 'mention'));
+    check_same(1, shw_notes($mate, 'mention'));
     // In a thread: whoever is in it, and the person answered hears it once.
     PostService::comment($stranger, $p['id'], ['body' => 'Γεια']);
     $first = (int) Database::fetchValue('SELECT MAX(id) FROM comments');
-    $reply = PostService::comment($mate, $p['id'], ['body' => '@' . sw_name($stranger) . ' καλώς ήρθες', 'parent_comment_id' => $first]);
+    $reply = PostService::comment($mate, $p['id'], ['body' => '@' . shw_name($stranger) . ' καλώς ήρθες', 'parent_comment_id' => $first]);
     check_same([$stranger], array_column($reply['mentions'], 'id'));
-    check_same([1, 0], [sw_notes($stranger, 'comment_reply'), sw_notes($stranger, 'mention')]);
-    check_same([$stranger], array_column(MentionService::suggest($buddy, '@' . substr(sw_name($stranger), 0, 6), $p['id']), 'id'));
-    check_same([], MentionService::suggest($buddy, substr(sw_name($stranger), 0, 6), null), 'not outside that thread');
+    check_same([1, 0], [shw_notes($stranger, 'comment_reply'), shw_notes($stranger, 'mention')]);
+    check_same([$stranger], array_column(MentionService::suggest($buddy, '@' . substr(shw_name($stranger), 0, 6), $p['id']), 'id'));
+    check_same([], MentionService::suggest($buddy, substr(shw_name($stranger), 0, 6), null), 'not outside that thread');
     check(!in_array($blocked, array_column(MentionService::suggest($me, '', null), 'id'), true));
 });
 
@@ -312,10 +312,10 @@ T::test('the photo theme of the week: this week, with a photo, once each; my cit
     check(!ThemeService::valid('2026-W54') && !ThemeService::valid('2026-W00') && ThemeService::valid('2026-W53'));
     $now = ThemeService::week();
     check_throws(fn () => PostService::create($a, ['text' => 'x', 'theme' => $now]), ValidationException::class, 'needs a photo');
-    check_throws(fn () => PostService::create($a, ['media_ids' => [sw_photo($a)], 'theme' => '2025-W01']), ValidationException::class, 'over');
-    $p = PostService::create($a, ['media_ids' => [sw_photo($a)], 'theme' => $now, 'visibility' => 'city']);
+    check_throws(fn () => PostService::create($a, ['media_ids' => [shw_photo($a)], 'theme' => '2025-W01']), ValidationException::class, 'over');
+    $p = PostService::create($a, ['media_ids' => [shw_photo($a)], 'theme' => $now, 'visibility' => 'city']);
     check_same(['week' => $now, 'title' => ThemeService::title($now)], $p['theme']);
-    check_throws(fn () => PostService::create($a, ['media_ids' => [sw_photo($a)], 'theme' => $now]), ValidationException::class, 'once');
+    check_throws(fn () => PostService::create($a, ['media_ids' => [shw_photo($a)], 'theme' => $now]), ValidationException::class, 'once');
     check_same($p['id'], ThemeService::current($a)['my_post_id']);
     check_same([[$p['id']], null], [array_column(ThemeService::current($b)['photos'], 'post_id'), ThemeService::current($b)['my_post_id']]);
     check_same([], ThemeService::current($c)['photos'], 'another city');

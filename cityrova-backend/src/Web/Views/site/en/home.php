@@ -19,6 +19,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                     <?= $playIcon ?>
                     <span><small>Get it on</small> Google Play</span>
                 </a>
+                <?= \Cityrova\Core\View::partial('site/_open_web') ?>
                 <figure class="get-app__qr">
                     <?= $qrSvg ?>
                     <figcaption>Scan with your phone to download it.</figcaption>
@@ -209,7 +210,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
         <h2 id="faq-title">Before you download</h2>
         <details>
             <summary>Which phones does it work on?</summary>
-            <p>Android phones with Android 8.0 or newer, from Google Play. There is no iPhone app yet.</p>
+            <p>Android phones with Android 8.0 or newer, from Google Play. On an iPhone, a tablet or a computer you use the same account at <a href="<?= e(url('/app')) ?>">cityrova.gr/app</a>, with everything except recording a walk.</p>
         </details>
         <details>
             <summary>Do I need to have a crew already?</summary>
@@ -249,6 +250,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                     <?= $playIcon ?>
                     <span><small>Get it on</small> Google Play</span>
                 </a>
+                <?= \Cityrova\Core\View::partial('site/_open_web') ?>
             </div>
             <figure class="download__qr">
                 <?= $qrSvg ?>

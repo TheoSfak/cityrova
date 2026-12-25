@@ -84,7 +84,10 @@ export const EN = {
     // recorder
     'σου έστειλε cheer': 'sent you a cheer',
     '· σύνολο': '· total',
-    'Η καταγραφή χρειάζεται την εφαρμογή για κινητό.': 'Recording needs the phone app.',
+    'Η βόλτα καταγράφεται με την εφαρμογή στο κινητό. Από εδώ σχεδιάζεις διαδρομές και βλέπεις τις βόλτες που έκανες.': 'Walks are recorded with the app on your phone. Here you can plan routes and look back at the walks you took.',
+    'Η εφαρμογή στο Google Play': 'The app on Google Play',
+    'Χωρίς σύνδεση': 'No connection',
+    'Τη βόλτα την καταγράφεις με την εφαρμογή στο κινητό. Από εδώ σχεδιάζεις διαδρομές και βλέπεις τις βόλτες που έκανες.': 'You record walks with the app on your phone. Here you can plan routes and look back at the walks you took.',
     'Έτοιμο': 'Ready',
     'χρόνος': 'time',
     'ρυθμός /km': 'pace /km',

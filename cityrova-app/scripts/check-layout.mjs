@@ -1,6 +1,8 @@
 // Opens every screen of the app in a headless Chrome or Edge, on small phones, with larger text and in both
 // languages, and fails when something is off the screen: a button past the edge, a page that scrolls sideways, a
 // button whose text is cut, a screen that throws. Also opens the "⋯" sheet of each screen that has one.
+// The same screens also run as the web app (cityrova.gr/app): in a browser without the phone's side, on a phone and on
+// a computer, under the website's content rules (CSP).
 // No server is needed: the answers were recorded from a test server with invented people (layout-fixtures.json),
 // and the page's clock is set to the day they were recorded.
 // Run: npm run check:layout             all sizes (about a minute; exit 1 on any problem)
@@ -26,8 +28,9 @@ const recording = arg('--record') && JSON.parse(readFileSync(arg('--record'), 'u
 const shots = arg('--shots');
 const small = process.argv.includes('--small');
 
-// [width, text size, language]
-const SIZES = recording ? [[360, 1, 'el']] : [[320, 1, 'el'], [360, 1, 'el'], [412, 1, 'el'], [360, 1.3, 'el'], [320, 1, 'en'], [360, 1.3, 'en']];
+// [width, text size, language, 'web' for the web app]
+const SIZES = recording ? [[360, 1, 'el']] : [[320, 1, 'el'], [360, 1, 'el'], [412, 1, 'el'], [360, 1.3, 'el'], [320, 1, 'en'], [360, 1.3, 'en'],
+    [390, 1, 'el', 'web'], [820, 1, 'en', 'web'], [1280, 1, 'el', 'web'], [1600, 1, 'en', 'web']];
 const saved = recording ? { at: new Date().toISOString(), me: JSON.parse(Buffer.from(recording.tokens.access_token.split('.')[1], 'base64url')).sub, screens: recording.screens, answers: {} } : JSON.parse(readFileSync(FIXTURES, 'utf8'));
 const API = recording ? recording.api : 'http://api.test/api/v1';
 
@@ -49,7 +52,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ------------------------------------------------------------------ the app's files
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
+// What the server adds to the page (WebAppController.php) and allows it (App.php).
+const WEB = { base: '/', version: '0000000000', app: '0.0.0', google: true, play: 'https://play.google.com/store/apps/details?id=gr.cityrova.app', lang: '' };
+const CSP = "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org blob:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 const server = createServer((req, res) => {
+    if (/^\/app(\/|$)/.test(req.url) && !/\.\w+$/.test(req.url)) {
+        const page = readFileSync(join(www, 'index.html'), 'utf8')
+            .replace('<meta charset="utf-8">', `<meta charset="utf-8"><base href="/"><meta name="cityrova-web" content="${JSON.stringify(WEB).replaceAll('"', '&quot;')}">`);
+        return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP }).end(page);
+    }
     const file = normalize(join(www, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html')));
     if (!file.startsWith(www) || !existsSync(file) || !extname(file)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
@@ -87,7 +98,7 @@ const send = (method, params = {}, sessionId) => new Promise((ok, no) => {
 // ------------------------------------------------------------------ inside the page, before the app starts
 
 /** The server's answers, the clock, and the phone's side of the app (nothing recorded, location allowed). */
-function fake({ origin, API, at, answers, tokens, lang, scale }) {
+function fake({ origin, API, at, answers, tokens, lang, scale, web }) {
     if (location.origin !== origin) return;
     const store = { api: API, lang, seenBoot: '1', tokens: JSON.stringify(tokens) };
     for (const [k, v] of Object.entries(store)) localStorage.setItem('crv.' + k, v);
@@ -120,6 +131,9 @@ function fake({ origin, API, at, answers, tokens, lang, scale }) {
             static now() { return Real.now() + shift; }
         };
     }
+    window.__blocked = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__blocked.push(`the content rules block ${e.effectiveDirective} ${e.blockedURI}`));
+    if (web) return;
     const known = {
         checkPermissions: { location: 'granted', notifications: 'granted', activity: 'granted' }, requestPermissions: { location: 'granted' },
         config: { apiBase: API, linkHost: 'cityrova.gr', googleSignIn: true, push: false }, status: { state: 'idle' }, track: { points: [] },
@@ -157,8 +171,10 @@ function measure() {
 
 // ------------------------------------------------------------------ every screen, at one size
 
-async function run([width, scale, lang]) {
-    const label = `${width}px ${lang}${scale === 1 ? '' : ` text ${scale * 100}%`}`;
+async function run([width, scale, lang, web]) {
+    const label = `${web ? 'web ' : ''}${width}px ${lang}${scale === 1 ? '' : ` text ${scale * 100}%`}`;
+    const computer = width >= 1000, screenHeight = computer ? 800 : 740;
+    const api = web ? origin + '/api/v1' : API;
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -172,13 +188,13 @@ async function run([width, scale, lang]) {
     await send('Browser.grantPermissions', { origin, permissions: ['geolocation'], browserContextId });
     await s('Emulation.setGeolocationOverride', { latitude: 35.3388, longitude: 25.1345, accuracy: 8 });
     await s('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Athens' });
-    await s('Emulation.setDeviceMetricsOverride', { width, height: 740, deviceScaleFactor: 1, mobile: true });
-    await s('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await s('Emulation.setDeviceMetricsOverride', { width, height: screenHeight, deviceScaleFactor: 1, mobile: !computer });
+    await s('Emulation.setTouchEmulationEnabled', { enabled: !computer });
     await s('Emulation.setFocusEmulationEnabled', { enabled: true });
     await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'light' }] });
     // Recorded answers need no sign-in, only a token that says who is looking.
     const tokens = recording?.tokens || { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: saved.me })).toString('base64url') + '.x', refresh_token: 'x' };
-    await s('Page.addScriptToEvaluateOnNewDocument', { source: `(${fake})(${JSON.stringify({ origin, API, at: saved.at, answers: recording ? null : saved.answers, tokens, lang, scale })})` });
+    await s('Page.addScriptToEvaluateOnNewDocument', { source: `(${fake})(${JSON.stringify({ origin, API: api, at: saved.at, answers: recording ? null : { ...saved.answers, 'POST /auth/refresh': [200, { data: { tokens } }] }, tokens, lang, scale, web })})` });
     const js = async (expression) => {
         const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
         if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text).split('\n')[0]);
@@ -186,7 +202,7 @@ async function run([width, scale, lang]) {
     };
     /** Until nothing is being asked for, and has not been for a moment. */
     const quiet = async () => { for (let calm = 0, i = 0; calm < 3 && i < 100; i++) { await sleep(recording ? 150 : 40); calm = await js('window.__busy') ? 0 : calm + 1; } };
-    await s('Page.navigate', { url: origin + '/' });
+    await s('Page.navigate', { url: origin + (web ? '/app' : '/') });
     for (let i = 0; i < 100 && !(await js(`!document.getElementById('boot') && document.getElementById('app')?.children.length > 0`).catch(() => false)); i++) await sleep(100);
     await quiet();
 
@@ -197,10 +213,10 @@ async function run([width, scale, lang]) {
         tiny.push(...m.tiny.map((w) => `${label}, ${screen}: ${w}`));
         if (shots) {
             const { cssContentSize } = await s('Page.getLayoutMetrics');
-            const height = screen.endsWith('⋯') ? 740 : Math.min(6000, Math.ceil(cssContentSize.height));
+            const height = screen.endsWith('⋯') ? screenHeight : Math.min(6000, Math.ceil(cssContentSize.height));
             const { data } = await s('Page.captureScreenshot', { format: 'jpeg', quality: 60, captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
             mkdirSync(shots, { recursive: true });
-            writeFileSync(join(shots, `${screen.replace(' ⋯', '-more').replace(/[^\w-]+/g, '-')}-${width}-${lang}${scale === 1 ? '' : '-large'}.jpg`), Buffer.from(data, 'base64'));
+            writeFileSync(join(shots, `${screen.replace(' ⋯', '-more').replace(/[^\w-]+/g, '-')}-${web ? 'web-' : ''}${width}-${lang}${scale === 1 ? '' : '-large'}.jpg`), Buffer.from(data, 'base64'));
         }
     };
     for (const [i, [view, a]] of saved.screens.entries()) {
@@ -216,7 +232,7 @@ async function run([width, scale, lang]) {
                 await check(screen + ' ⋯');
             }
         } catch (e) { problems.push(`${label}, ${screen}: did not open: ${e.message}`); }
-        problems.push(...[...new Set(errors)].map((e) => `${label}, ${screen}: ${e}`));
+        problems.push(...[...new Set([...errors, ...await js('window.__blocked.splice(0)')])].map((e) => `${label}, ${screen}: ${e}`));
         for (const k of await js('window.__missing.splice(0)')) if (k.startsWith('GET ')) missing.add(`${screen}: ${k}`);
         if (recording) Object.assign(saved.answers, await js('window.__seen'));
     }

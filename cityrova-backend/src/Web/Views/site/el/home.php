@@ -19,6 +19,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                     <?= $playIcon ?>
                     <span><small>Διαθέσιμο στο</small> Google Play</span>
                 </a>
+                <?= \Cityrova\Core\View::partial('site/_open_web') ?>
                 <figure class="get-app__qr">
                     <?= $qrSvg ?>
                     <figcaption>Σκάναρε με το κινητό σου για να το κατεβάσεις.</figcaption>
@@ -209,7 +210,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
         <h2 id="faq-title">Πριν το κατεβάσεις</h2>
         <details>
             <summary>Σε ποια κινητά δουλεύει;</summary>
-            <p>Σε κινητά Android 8.0 και νεότερα, από το Google Play. Εφαρμογή για iPhone δεν υπάρχει ακόμα.</p>
+            <p>Σε κινητά Android 8.0 και νεότερα, από το Google Play. Από iPhone, tablet ή υπολογιστή μπαίνεις στον ίδιο λογαριασμό στο <a href="<?= e(url('/app')) ?>">cityrova.gr/app</a>, με όλα εκτός από την καταγραφή βόλτας.</p>
         </details>
         <details>
             <summary>Χρειάζεται να έχω ήδη παρέα;</summary>
@@ -249,6 +250,7 @@ $playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 
                     <?= $playIcon ?>
                     <span><small>Διαθέσιμο στο</small> Google Play</span>
                 </a>
+                <?= \Cityrova\Core\View::partial('site/_open_web') ?>
             </div>
             <figure class="download__qr">
                 <?= $qrSvg ?>

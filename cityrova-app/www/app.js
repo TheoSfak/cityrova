@@ -5,6 +5,7 @@
 // Text: Greek is the source language; tr() gives the English of it (i18n.js) when the app runs in English.
 
 import { tr, locale, intl } from './i18n.js';
+import { web, startHistory, titleFrom } from './web.js';
 import {
     viewMessages, viewThread, viewFollow, viewChallenges, viewChallenge,
     seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
@@ -41,15 +42,16 @@ import { missionSlot, mission, mountPlay, ghost, setGhost, ghostButton, ghostLiv
 import { walkMapSlot, mountWalkMap } from './walkmap.js';
 import { chestSlot, mountChests } from './chests.js';
 import { viewCoupons, viewCoupon } from './coupons.js';
-import { closeSheet, confirmSheet, mayLeave } from './leave.js';
+import { closeSheet, confirmSheet, mayLeave, unsaved } from './leave.js';
 import { viewSettings } from './settings.js';
 import { viewFeatures } from './features.js';
 import { keep, kept } from './keep.js';
+import { sharePicture } from './sharepic.js';
 import { introLeft, introBack, hint, hintDone } from './walkthrough.js';
 
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
-/** 'android', 'ios' or 'web' (the browser preview). */
+/** 'android', 'ios' or 'web' (the app at cityrova.gr/app, or the plain preview of these files). */
 const platform = native && Cap.getPlatform ? Cap.getPlatform() : 'web';
 const Recorder = native ? window.capacitorExports.registerPlugin('WalkRecorder') : null;
 const Share = native ? window.capacitorExports.registerPlugin('Share') : null;
@@ -61,9 +63,10 @@ const PushPlugin = native ? window.capacitorExports.registerPlugin('PushNotifica
 // The API server and App Link host this build was made for (gradle: cityrovaApiBase, cityrovaLinkHost;
 // Xcode: CITYROVA_API_BASE, CITYROVA_LINK_HOST),
 // read from the native side at boot. Only debug builds (and the browser preview) let the server be changed.
-const DEBUG = !native || Cap.DEBUG !== false;
+const DEBUG = native ? Cap.DEBUG !== false : !web;
 // Debug default: the Android emulator reaches the computer as 10.0.2.2, the iOS simulator as localhost.
 const build = { apiBase: DEBUG ? (platform === 'ios' ? 'http://localhost/cityrova/api/v1' : 'http://10.0.2.2/cityrova/api/v1') : 'https://cityrova.gr/api/v1', linkHost: null, googleSignIn: false };
+if (web) Object.assign(build, { apiBase: location.origin + web.base + 'api/v1', googleSignIn: web.google });
 
 /** A native call that must not hold up the app: resolves to null after ms. */
 const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -81,11 +84,15 @@ export const BG_RECHECK_MS = 20000;
 const app = document.getElementById('app');
 const tabs = document.getElementById('tabs');
 
+/** In the browser: the access token, in this page's memory only. The server keeps the rest in a cookie no script can read. */
+let webTokens = null;
+
 const store = {
     get api() { return (DEBUG && localStorage.getItem('crv.api')) || build.apiBase; },
     set api(v) { localStorage.setItem('crv.api', v); },
-    get tokens() { try { return JSON.parse(localStorage.getItem('crv.tokens')); } catch { return null; } },
+    get tokens() { if (web) return webTokens; try { return JSON.parse(localStorage.getItem('crv.tokens')); } catch { return null; } },
     set tokens(v) {
+        if (web) { webTokens = v ? { access_token: v.access_token, refresh_token: 'cookie' } : null; return; }
         const at = Date.now();
         saveTokens(v, at);
         keep('session', { tokens: v ?? null, at });
@@ -216,6 +223,7 @@ async function api(path, { method = 'GET', body, auth = true, retry = true } = {
     const form = body instanceof FormData;
     if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
     if (auth && store.tokens) headers.Authorization = 'Bearer ' + store.tokens.access_token;
+    if (web) headers['X-Auth-Transport'] = 'cookie';
     let res;
     try {
         res = await fetch(store.api + path, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
@@ -252,8 +260,17 @@ let refreshing = null;
 async function refresh() {
     refreshing ??= (async () => {
         try {
-            const r = await api('/auth/refresh', { method: 'POST', body: { refresh_token: store.tokens.refresh_token }, auth: false, retry: false });
+            const was = accountId();
+            const ask = () => api('/auth/refresh', { method: 'POST', body: { refresh_token: store.tokens?.refresh_token }, auth: false, retry: false });
+            // The tabs of a browser share one cookie, and each renewal replaces it: one tab at a time.
+            const r = await (web && navigator.locks ? navigator.locks.request('crv-refresh', ask) : ask());
             store.tokens = r.data.tokens;
+            if (web && !store.tokens) return false;
+            // Somebody else signed in in another tab: this one starts again as them.
+            if (web && was !== null && accountId() !== was) {
+                location.replace(web.base + 'app');
+                return await new Promise(() => {});
+            }
             await Recorder?.setToken({ token: store.tokens.access_token });
             return true;
         } catch (e) {
@@ -276,6 +293,32 @@ function signOut(arg) {
     Recorder?.setToken({ token: null });
     show('login', arg);
 }
+
+/** Tells the server that this device is signed out, before signOut() forgets who it was. push: its push token, if it has one. */
+function endSession(refreshToken, push) {
+    if (web) return endWebSession();
+    return api('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken, ...(push ? { push_token: push } : {}) }, retry: false }).catch(() => {});
+}
+
+/**
+ * In the browser the server must drop the cookie. The cookie itself says which session, so this works however old the
+ * page's own token is. Until it has answered, a mark here keeps the next visit from signing in by itself.
+ */
+const LEFT = 'crv.left';
+async function endWebSession() {
+    localStorage.setItem(LEFT, '1');
+    try {
+        await api('/auth/session', { method: 'DELETE', auth: false, retry: false });
+        localStorage.removeItem(LEFT);
+        otherTabs?.postMessage('out');
+    } catch { /* again at the next visit */ }
+}
+
+// The browser's tabs share one session: signing in or out in one shows in the others.
+const otherTabs = web && window.BroadcastChannel ? new BroadcastChannel('crv') : null;
+otherTabs?.addEventListener('message', ({ data }) => {
+    if (data === 'out' ? store.tokens : current && AUTH_VIEWS.has(current)) location.reload();
+});
 
 // ------------------------------------------------------------------ routing
 
@@ -335,35 +378,46 @@ function show(view, arg) {
         const at = trail.findIndex((s) => s.view === view && sameArg(s.arg, arg));
         if (at >= 0) {
             // Back to a screen already open below: it comes back under the tab it had.
-            const { tab } = trail[at];
+            const { tab, i } = trail[at];
             trail.length = at;
-            return reopen(view, arg, tab);
+            return reopen(view, arg, tab, () => nav?.backTo(i));
         }
-        trail.push({ view: current, arg: currentArg, tab: currentTab });
+        trail.push({ view: current, arg: currentArg, tab: currentTab, i: nav?.here() });
     }
-    render(view, arg, fixedTab(view) ?? (SCREENS[view][1] === 'stays' ? (ROOTS.has(current) ? current : currentTab) : view));
+    const move = nav && addressStep(view, arg);
+    render(view, arg, fixedTab(view) ?? (SCREENS[view][1] === 'stays' ? (ROOTS.has(current) ? current : currentTab) : view), move);
+}
+
+/** In the browser: how the address changes when a screen opens. Null when it does not. */
+function addressStep(view, arg) {
+    if (view === 'cities' || (current === view && sameArg(currentArg, arg))) return null; // a sheet, or the same screen again
+    const inside = !AUTH_VIEWS.has(view);
+    // Signing in or out, and the introduction's own steps, leave nothing to go back to.
+    const over = current === null || (AUTH_VIEWS.has(current) ? inside : !inside) || document.querySelector('.intro');
+    return over ? nav.replace : nav.push;
 }
 
 /** Back to the screen below; false when there is none. */
 function back() {
     const prev = trail.pop();
     if (!prev) return false;
-    reopen(prev.view, prev.arg, prev.tab);
+    reopen(prev.view, prev.arg, prev.tab, () => nav?.backTo(prev.i));
     return true;
 }
 
 /** Draws a screen the person is going back to, so it can bring back what they had there (a search). */
 let returning = false;
-function reopen(view, arg, tab) {
+function reopen(view, arg, tab, move) {
     returning = true;
     try {
-        render(view, arg, tab);
+        render(view, arg, tab, move);
     } finally {
         returning = false;
     }
 }
 
-function render(view, arg, tab) {
+/** move: writes the change in the browser's history, before the screen can go on to another by itself. */
+function render(view, arg, tab, move) {
     introLeft();
     cleanup?.();
     cleanup = null;
@@ -371,11 +425,33 @@ function render(view, arg, tab) {
     currentArg = arg;
     currentTab = tab;
     tabs.hidden = AUTH_VIEWS.has(view);
+    document.body.classList.toggle('inside', !tabs.hidden);
     night(view === 'record');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+    move?.();
     SCREENS[view][0](arg);
     window.scrollTo(0, 0);
     bootDone();
+}
+
+/** The browser's history and addresses (web.js); null in the phone app, which has no address bar. */
+const nav = web ? startHistory({
+    screen: () => ({ view: current, arg: currentArg, tab: currentTab, trail }),
+    blocked: () => !!document.querySelector('.chest-takeover, .sheet, .intro') || unsaved(app),
+    unblock: async () => !closeTop() && mayLeave(app),
+    unsaved: () => unsaved(app),
+    /** The person went Back or Forward to an entry; null for one about something that is gone. */
+    apply(entry) {
+        const known = entry && SCREENS[entry.view] && AUTH_VIEWS.has(entry.view) !== !!store.tokens;
+        openEntry(known ? entry : { view: store.tokens ? 'home' : 'login' }, !known);
+    },
+}) : null;
+
+/** Shows an entry of the browser's history, with the screens it had below it. */
+function openEntry({ view, arg, tab, trail: below = [] }, write = true) {
+    trail.length = 0;
+    trail.push(...below);
+    reopen(view, arg, tab ?? fixedTab(view) ?? (ROOTS.has(view) ? view : 'home'), write ? nav.replace : null);
 }
 
 /** The Walk tab is dark, whatever the phone's theme: the page, the tab bar and the phone's own status bar with it. */
@@ -388,7 +464,7 @@ function night(on) {
 
 /** Swaps the current screen for another without leaving it below (a form that opens what it made). */
 function replace(view, arg) {
-    render(view, arg, fixedTab(view) ?? currentTab);
+    render(view, arg, fixedTab(view) ?? currentTab, nav?.replace);
 }
 
 /**
@@ -396,7 +472,7 @@ function replace(view, arg) {
  * never reaches it again. gone: other screens about the same thing that may be below.
  */
 function leaveTo(view, arg, gone = []) {
-    for (let i = trail.length - 1; i >= 0; i--) if (gone.includes(trail[i].view)) trail.splice(i, 1);
+    for (let i = trail.length - 1; i >= 0; i--) if (gone.includes(trail[i].view)) nav?.forget(trail.splice(i, 1)[0].i);
     if (trail.some((s) => s.view === view && sameArg(s.arg, arg))) return show(view, arg);
     return ROOTS.has(view) ? show(view, arg) : replace(view, arg);
 }
@@ -483,7 +559,7 @@ tabs.addEventListener('click', (e) => {
 
 // ------------------------------------------------------------------ account: sign in, sign up, email check, password reset
 
-const DEVICE_NAME = platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
+const DEVICE_NAME = web ? 'CITYROVA web' : platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
 const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 
 /** A page of the website (terms, privacy), in the app's language, whatever the browser's is. */
@@ -568,6 +644,8 @@ function viewLogin(arg = {}) {
 
 async function signedIn(tokens) {
     store.tokens = tokens;
+    if (web) localStorage.removeItem(LEFT);
+    otherTabs?.postMessage('in');
     forgetMe();
     await Recorder?.configure({ apiBase: store.api, token: tokens.access_token });
     if (!(await deletionPending())) openStart();
@@ -578,7 +656,8 @@ async function signedIn(tokens) {
 async function openStart() {
     loadSharing();
     if (await startPush()) return;
-    if (!openPendingLink()) show('home');
+    if (openPendingLink() || openWanted()) return;
+    show('home');
 }
 
 /** An account waiting to be deleted can sign in only to cancel: shows that screen and answers true. */
@@ -596,6 +675,7 @@ async function deletionPending() {
 async function googleSignIn(btn, err) {
     btn.disabled = true;
     err.textContent = '';
+    if (web) return location.assign(web.base + 'app/google/start'); // and back to googleReturn()
     let idToken;
     try {
         idToken = (await Links.googleSignIn()).idToken;
@@ -611,6 +691,18 @@ async function googleSignIn(btn, err) {
         if (e.code === 'REGISTRATION_INCOMPLETE') return show('googleFinish', { idToken });
         err.textContent = e.message;
         btn.disabled = false;
+    }
+}
+
+/** In the browser, back from Google's page: the server has kept who it was, and signs them in. */
+async function googleReturn(result) {
+    if (result !== 'ok') return show('login', result === 'cancelled' ? {} : { notice: tr('Η σύνδεση με Google δεν έγινε. Δοκίμασε ξανά ή συνδέσου με email.') });
+    try {
+        const r = await api('/auth/google/web', { method: 'POST', auth: false, body: { device_name: DEVICE_NAME } });
+        await signedIn(r.data.tokens);
+    } catch (e) {
+        if (e.code === 'REGISTRATION_INCOMPLETE') return show('googleFinish', {});
+        show('login', { notice: e.message });
     }
 }
 
@@ -646,9 +738,9 @@ function viewGoogleFinish(arg = {}) {
         const btn = form.querySelector('[type=submit]');
         btn.disabled = true;
         try {
-            const r = await api('/auth/google', {
+            const r = await api(web ? '/auth/google/web' : '/auth/google', {
                 method: 'POST', auth: false, body: {
-                    id_token: arg.idToken, device_name: DEVICE_NAME, date_of_birth: dob,
+                    id_token: arg?.idToken, device_name: DEVICE_NAME, date_of_birth: dob,
                     city_id: f.get('city_id') ? Number(f.get('city_id')) : null,
                     confirm_age_18: true, accept_terms: true, accept_privacy: true,
                 },
@@ -1455,6 +1547,18 @@ function activeHtml(s) {
         </section>`;
 }
 
+/** The Walk tab where walks are not recorded: in the browser. */
+function recordElsewhere() {
+    app.innerHTML = `<header class="go__head"><h1>${tr('Βόλτα')}</h1></header>
+        <p class="notice">${tr('Η βόλτα καταγράφεται με την εφαρμογή στο κινητό. Από εδώ σχεδιάζεις διαδρομές και βλέπεις τις βόλτες που έκανες.')}</p>
+        <div class="stack-buttons" style="margin-top:1.2rem">
+            <button type="button" class="button button--route" data-to="planner">${tr('Σχεδίασε διαδρομή')}</button>
+            <button type="button" class="button button--quiet" data-to="walks">${tr('Οι βόλτες μου')}</button>
+            ${web ? `<a class="button button--quiet" href="${esc(web.play)}" target="_blank" rel="noopener">${tr('Η εφαρμογή στο Google Play')}</a>` : ''}
+        </div>`;
+    app.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', () => show(b.dataset.to)));
+}
+
 /** The Walk screen as it was last drawn: its first element, and its page without the parts marked data-now. */
 let drawn = { root: null, shape: '' };
 
@@ -1463,10 +1567,7 @@ let drawn = { root: null, shape: '' };
  * numbers marked data-now are written again, so nothing jumps, closes or loses a tap while the walk goes on.
  */
 function renderRecorder(update = false) {
-    if (!native) {
-        app.innerHTML = `<header class="go__head"><h1>${tr('Βόλτα')}</h1></header><p class="notice">${tr('Η καταγραφή χρειάζεται την εφαρμογή για κινητό.')}</p>`;
-        return;
-    }
+    if (!native) return recordElsewhere();
     const s = live;
     const active = s.state === 'recording' || s.state === 'paused';
     const next = document.createElement('template');
@@ -2123,12 +2224,8 @@ async function storyCard(w, moments, companions) {
     const data = c.toDataURL('image/png');
     const box = app.querySelector('#story');
     if (box) box.innerHTML = `<img class="story-preview" src="${data}" alt="Story Card">`;
-    if (!Share || !Files) return;
-    const file = await Files.writeFile({ path: 'cityrova-story-' + w.id + '.png', data: data.split(',')[1], directory: 'CACHE' });
     // A public route travels with its link; otherwise only the picture is shared.
-    await Share.share({ title: 'CITYROVA', text: w.route.web_url || undefined, files: [file.uri], dialogTitle: tr('Μοιράσου τη βόλτα') }).catch((e) => {
-        if (!/cancel/i.test(e.message || '')) throw e;
-    });
+    await sharePicture(data, 'cityrova-story-' + w.id, { text: w.route.web_url, title: tr('Μοιράσου τη βόλτα') });
 }
 
 
@@ -2600,6 +2697,7 @@ const LINK_TYPES = /^(?:(route|walk|club|user|city|plan|tour):[1-9]\d{0,17}|invi
 /** What to ask the server about: an App Link's path, or a Play referrer "type:id" (or "invite:code"); null for anything else. */
 function linkTarget(value) {
     if (!value) return null;
+    if (web && /^\/[a-z@]/.test(value)) return value; // from one of the site's own pages: ?open=/r/…
     try {
         const u = new URL(value);
         if (u.protocol === 'https:' && (!build.linkHost || u.hostname === build.linkHost)) return u.pathname;
@@ -2951,7 +3049,7 @@ export {
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
     decode, clock, drawLine, Share, Files, Recorder, own, store, walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement,
     curatedNearby, curatedList, bindCurated, curatedDetail, cityButton, openMap, isReturning, leaveTo, showPassword, copyText, walking,
-    AppPlugin, DEBUG,
+    AppPlugin, DEBUG, endSession,
 };
 
 // ------------------------------------------------------------------ Android's Back button
@@ -2962,16 +3060,21 @@ export {
  */
 async function hardwareBack() {
     if (!current || document.getElementById('boot')) return; // still opening
-    const chest = document.querySelector('.chest-takeover');
-    if (chest) return chest.click();
-    const open = [...document.querySelectorAll('.sheet')].at(-1);
-    if (open) return closeSheet(open);
-    if (introBack()) return;
+    if (closeTop()) return;
     if (!(await mayLeave(app))) return;
     if (AUTH_VIEWS.has(current)) return current === 'login' || current === 'pendingDeletion' ? confirmExit() : show('login');
     if (back()) return;
     if (current !== 'home') return show('home');
     return confirmExit();
+}
+
+/** Closes what is on top of the screen; false when nothing is. */
+function closeTop() {
+    const chest = document.querySelector('.chest-takeover');
+    if (chest) { chest.click(); return true; }
+    const open = [...document.querySelectorAll('.sheet')].at(-1);
+    if (open) { closeSheet(open); return true; }
+    return introBack();
 }
 
 /** During a walk the app only steps aside, so the walk is there when it opens again; the recording never stops. */
@@ -2991,7 +3094,59 @@ if (Recorder) {
     });
 }
 
+// ---- in the browser
+
+const WANTED = 'crv.wanted';
+/** What the page was opened on, to show once signed in. Kept in the tab over a trip to Google's page. */
+let landing = null;
+
+function openWanted() {
+    if (!web) return false;
+    let entry = landing && !AUTH_VIEWS.has(landing.view) ? landing : null;
+    try { entry ??= JSON.parse(sessionStorage.getItem(WANTED)); } catch { /* none */ }
+    landing = null;
+    sessionStorage.removeItem(WANTED);
+    if (!entry || !SCREENS[entry.view] || AUTH_VIEWS.has(entry.view)) return false;
+    openEntry(entry);
+    return true;
+}
+
+async function bootWeb() {
+    document.documentElement.classList.add('web');
+    titleFrom(app);
+    // On a computer the tabs stand on the left (app.css, html.web), under the name and over the way to the website.
+    tabs.insertAdjacentHTML('afterbegin', `<a class="rail__brand brand" href="${esc(web.base)}app">${WORDMARK}</a>`);
+    tabs.insertAdjacentHTML('beforeend', `<a class="rail__site" href="${esc(web.base)}">cityrova.gr ↗</a>`);
+    const query = new URLSearchParams(location.search);
+    landing = nav.first();
+    if (query.get('open')) {
+        queueLink(query.get('open'));
+        landing = null;
+    }
+    if (localStorage.getItem(LEFT)) await endWebSession();
+    const session = localStorage.getItem(LEFT) ? false : await refresh();
+    if (session === null) { // the server could not be reached
+        app.innerHTML = `<h1 style="margin-top:2rem">${tr('Χωρίς σύνδεση')}</h1>
+            <p class="notice" style="margin-top:1rem">${tr('Δεν υπάρχει σύνδεση με τον διακομιστή.')}</p>
+            <div class="row"><button type="button" class="button button--route" data-again>${tr('Δοκίμασε ξανά')}</button></div>`;
+        app.querySelector('[data-again]').addEventListener('click', () => location.reload());
+        return bootDone();
+    }
+    if (query.get('google')) return googleReturn(query.get('google'));
+    if (!store.tokens) {
+        const open = landing;
+        landing = null;
+        if (open && AUTH_VIEWS.has(open.view)) return openEntry({ view: open.view in { register: 1, forgot: 1 } ? open.view : 'login' });
+        if (open && open.view !== 'home') sessionStorage.setItem(WANTED, JSON.stringify({ view: open.view, arg: open.arg }));
+        return show('login');
+    }
+    if (!(await deletionPending())) openStart();
+}
+
+// ---- everywhere
+
 (async () => {
+    if (web) return bootWeb();
     // A shared link the app was opened with, later ones while it runs, and (first launch only) the
     // Play Install Referrer of an install that started from a shared link's store button.
     AppPlugin?.addListener('appUrlOpen', ({ url }) => queueLink(url));

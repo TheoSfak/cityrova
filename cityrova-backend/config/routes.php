@@ -64,6 +64,7 @@ use Cityrova\Web\Controllers\MediaController;
 use Cityrova\Web\Controllers\PageController;
 use Cityrova\Web\Controllers\ShopController;
 use Cityrova\Web\Controllers\PublicProfileController;
+use Cityrova\Web\Controllers\WebAppController;
 use Cityrova\Web\Controllers\WellKnownController;
 
 return static function (Router $r): void {
@@ -80,7 +81,9 @@ return static function (Router $r): void {
         $r->post('/auth/register', [AuthController::class, 'register']);
         $r->post('/auth/login', [AuthController::class, 'login']);
         $r->post('/auth/google', [AuthController::class, 'google']);
+        $r->post('/auth/google/web', [AuthController::class, 'googleWeb']);
         $r->post('/auth/refresh', [AuthController::class, 'refresh']);
+        $r->delete('/auth/session', [AuthController::class, 'endSession']);
         $r->post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
         $r->post('/auth/reset-password', [AuthController::class, 'resetPassword']);
         $r->post('/auth/resend-verification', [AuthController::class, 'resendVerification']);
@@ -379,6 +382,12 @@ return static function (Router $r): void {
     $r->get('/how-it-works', [PageController::class, 'how']);
     $r->get('/organisers', [PageController::class, 'organisers']);
     $r->get('/partners', [PageController::class, 'partners']);
+    // The whole app in the browser: its own page for every address under /app (the app opens the screen it names).
+    $r->get('/app', [WebAppController::class, 'show']);
+    $r->get('/app/google/start', [WebAppController::class, 'googleStart']);
+    $r->get('/app/google/callback', [WebAppController::class, 'googleCallback']);
+    $r->get('/app/{path:[a-zA-Z0-9/_-]{1,120}}', [WebAppController::class, 'show']);
+    $r->get('/iphone-test', [PageController::class, 'iphoneTest']);
     $r->get('/help', [PageController::class, 'help']);
     $r->get('/about', [PageController::class, 'about']);
     $r->get('/contact', [PageController::class, 'contact']);

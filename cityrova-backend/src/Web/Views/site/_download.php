@@ -13,6 +13,7 @@ require __DIR__ . '/_home_media.php';
                     <?= $playIcon ?>
                     <span><small><?= e(__('site.dl_get_it')) ?></small> Google Play</span>
                 </a>
+                <?= \Cityrova\Core\View::partial('site/_open_web') ?>
             </div>
             <figure class="download__qr">
                 <?= $qrSvg ?>

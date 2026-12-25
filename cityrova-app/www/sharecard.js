@@ -4,7 +4,7 @@
 // Privacy: nothing on a card that its page does not show already: the ranking pseudonym (never the name),
 // no squad member names, a walk's meeting point only as its label.
 import { intl } from './i18n.js';
-import { Share, Files } from './app.js';
+import { sharePicture } from './sharepic.js';
 
 const FONT = (size, weight = 700) => `${weight} ${size}px "Segoe UI", Roboto, "Noto Sans", sans-serif`;
 
@@ -103,20 +103,7 @@ export async function shareCard(spec) {
     ctx.fillText('cityrova.gr', 540, 1850);
 
     const data = c.toDataURL('image/png');
-    if (!Share || !Files) {
-        // In a browser, no share sheet: open the picture in a new tab.
-        const w = window.open();
-        if (w) {
-            const img = w.document.createElement('img');
-            img.src = data;
-            img.style.maxWidth = '100%';
-            w.document.body.append(img);
-        }
-        return;
-    }
-    const file = await Files.writeFile({ path: 'cityrova-' + spec.file + '.png', data: data.split(',')[1], directory: 'CACHE' });
-    await Share.share({ title: 'CITYROVA', text: spec.link || undefined, files: [file.uri], dialogTitle: spec.dialogTitle })
-        .catch((e) => { if (!/cancel/i.test(e.message || '')) throw e; });
+    await sharePicture(data, 'cityrova-' + spec.file, { text: spec.link, title: spec.dialogTitle });
 }
 
 /** Wires a share button: disables it while the card is drawn, and shows any error in `out`. */

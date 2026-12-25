@@ -37,7 +37,7 @@ $support = config('app.support_email');
             <div class="faq">
             <details>
                 <summary>Which phones does it work on?</summary>
-                <p>Android phones with Android 8.0 or newer, from Google Play. There is no iPhone app yet.</p>
+                <p>Android phones with Android 8.0 or newer, from Google Play. On an iPhone, a tablet or a computer you use the same account at <a href="<?= e(url('/app')) ?>">cityrova.gr/app</a>, with everything except recording a walk.</p>
             </details>
             <details>
                 <summary>Which countries is it in?</summary>

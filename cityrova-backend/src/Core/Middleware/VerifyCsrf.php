@@ -17,6 +17,7 @@ final class VerifyCsrf implements Middleware
     public function handle(Request $request, callable $next): Response
     {
         Session::start();
+        Csrf::forPath($request->path);
         if (!in_array($request->method, ['GET', 'HEAD', 'OPTIONS'], true) && !Csrf::verify($request)) {
             throw new HttpException(403, 'CSRF_MISMATCH', __('errors.csrf'));
         }

@@ -5,6 +5,7 @@
 // Shares app.js's helpers; only functions are used from it, so the import cycle is safe.
 
 import { tr } from './i18n.js';
+import { web } from './web.js';
 import { app, api, show, own, isCurrent, walking, Recorder } from './app.js';
 import { myProfile } from './social.js';
 
@@ -16,7 +17,7 @@ const STEPS = [
     { view: 'home', tabs: true, title: tr('Καλώς ήρθες στο CITYROVA!'), text: tr('Περπάτα στην πόλη, βρες παρέα και κράτα τις διαδρομές σου. Πάμε να δούμε τις 5 καρτέλες του μενού, μία μία.') },
     { view: 'home', target: '.now__bar', title: tr('Ροή'), text: tr('Επάνω βλέπεις τι συμβαίνει τώρα. Με το ＋ καλείς φίλους, γράφεις ή φτιάχνεις βόλτα. Δίπλα είναι Μηνύματα και Ειδοποιήσεις.') },
     { view: 'discover', target: '.door', title: tr('Ανακάλυψη'), text: tr('Τρεις πόρτες: ομαδικές βόλτες και ξεναγήσεις, άνθρωποι με παρόμοιο ρυθμό, και Walking Clubs.') },
-    { view: 'record', target: '[data-act="start"]', title: tr('Βόλτα'), text: tr('Πάτα «Ξεκίνα» για καταγραφή. Πιο κάτω έχεις Ασφάλεια, Cheers και «Κάν’ το παιχνίδι» με αποστολές και σεντούκια.') },
+    { view: 'record', target: '[data-act="start"]', title: tr('Βόλτα'), text: web ? tr('Τη βόλτα την καταγράφεις με την εφαρμογή στο κινητό. Από εδώ σχεδιάζεις διαδρομές και βλέπεις τις βόλτες που έκανες.') : tr('Πάτα «Ξεκίνα» για καταγραφή. Πιο κάτω έχεις Ασφάλεια, Cheers και «Κάν’ το παιχνίδι» με αποστολές και σεντούκια.') },
     { view: 'map', target: '.segments', title: tr('Χάρτης'), text: tr('Δες πού περπάτησες, την Ομίχλη, πού πάει η πόλη και έτοιμες διαδρομές. Εδώ βρίσκεις φίλους και σχεδιάζεις δικές σου.') },
     { view: 'profile', target: '.segments', title: tr('Προφίλ και Παιχνίδι'), text: tr('Εδώ είναι οι βόλτες σου, οι ζώνες απορρήτου και το Παιχνίδι: μπίνγκο, παρέες, κάρτες, κουπόνια.') },
 ];
@@ -154,28 +155,30 @@ function layout() {
     const w = window.innerWidth, h = window.innerHeight;
     const top = parseFloat(getComputedStyle(el).paddingTop) || 0;
     const bar = tabs.getBoundingClientRect();
+    const rail = bar.height > bar.width; // on a computer the tabs stand on the left
+    const floor = rail ? h : bar.top;
     const node = s.target && app.querySelector(s.target);
     let r = node?.getBoundingClientRect();
     if (r && !r.width) r = null;
     const card = el.querySelector('.intro__box'), box = card.style;
     box.maxHeight = 'none';
     const need = card.offsetHeight + 2 * GAP + 6;
-    const free = () => Math.max(r.top - top, bar.top - r.bottom);
+    const free = () => Math.max(r.top - top, floor - r.bottom);
     // Out of sight, or with no room beside it for the box: up near the top, or if the page does not scroll that
     // far, down by the tabs. Tried once each time the screen changes, so it never keeps scrolling back and forth.
-    if (r && !settled && (r.top < top || r.bottom > bar.top - GAP || free() < need)) {
+    if (r && !settled && (r.top < top || r.bottom > floor - GAP || free() < need)) {
         settled = true;
         window.scrollBy(0, r.top - top - 20);
         r = node.getBoundingClientRect();
         if (free() < need) {
-            window.scrollBy(0, r.bottom - bar.top + 2 * GAP);
+            window.scrollBy(0, r.bottom - floor + 2 * GAP);
             r = node.getBoundingClientRect();
         }
     }
 
     const holes = [];
     if (s.tabs) {
-        const y = Math.min(bar.top, ...[...tabs.querySelectorAll('.tab__icon')].map((i) => i.getBoundingClientRect().top - 4));
+        const y = rail ? bar.top : Math.min(bar.top, ...[...tabs.querySelectorAll('.tab__icon')].map((i) => i.getBoundingClientRect().top - 4));
         holes.push([{ left: bar.left, top: y, width: bar.width, height: bar.bottom - y }, 0, 16]);
     }
     if (r) holes.push([r, 6, 20]);
@@ -191,7 +194,7 @@ function layout() {
 
     // Beside the lit part, on its roomier side; without one, in the middle (or just above the tabs, to show the tab).
     box.top = box.bottom = 'auto';
-    const above = r ? r.top - top : 0, below = r ? bar.top - r.bottom : 0;
+    const above = r ? r.top - top : 0, below = r ? floor - r.bottom : 0;
     if (!s.target) {
         box.top = '50%';
         box.translate = '0 -50%';
@@ -200,8 +203,8 @@ function layout() {
     }
     box.translate = 'none';
     if (Math.max(above, below) < Math.min(need, 220)) { // no room beside it (or not there yet): over it
-        box.bottom = `${h - bar.top + GAP}px`;
-        box.maxHeight = `${bar.top - top - 2 * GAP}px`;
+        box.bottom = `${h - floor + GAP}px`;
+        box.maxHeight = `${floor - top - 2 * GAP}px`;
     } else if (below >= above) {
         box.top = `${r.bottom + 6 + GAP}px`;
         box.maxHeight = `${below - 6 - 2 * GAP}px`;

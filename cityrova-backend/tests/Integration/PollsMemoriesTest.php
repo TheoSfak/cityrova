@@ -30,7 +30,7 @@ Database::execute('DELETE FROM rate_limits');
 cleanup_test_users();
 
 /** A group walk that took place. @param list<int> $people the first one organized it */
-function pm_event(array $people, string $at): int
+function mem_event(array $people, string $at): int
 {
     $id = Database::insert(
         "INSERT INTO walk_events (organizer_user_id, slug, title, city_id, visibility, status, meeting_point_label, meeting_lat, meeting_lng, starts_at, ends_at,
@@ -45,7 +45,7 @@ function pm_event(array $people, string $at): int
     return $id;
 }
 
-function pm_session(int $u, string $at, ?int $with = null): int
+function mem_session(int $u, string $at, ?int $with = null): int
 {
     $s = Database::insert(
         "INSERT INTO walking_sessions (user_id, client_session_id, status, finish_reason, started_at, finished_at, last_activity_at, active_duration_seconds, distance_meters, visibility, validation_status, created_at, updated_at)
@@ -58,7 +58,7 @@ function pm_session(int $u, string $at, ?int $with = null): int
     return $s;
 }
 
-function pm_buddies(int $a, int $b): void
+function mem_buddies(int $a, int $b): void
 {
     GraphService::follow($a, $b);
     GraphService::follow($b, $a);
@@ -69,9 +69,9 @@ T::test('polls: club staff in their club, and people who have organized a walk t
     $poll = ['options' => ['Σάββατο', ' Κυριακή '], 'days' => 3];
     $e = check_throws(fn () => PostService::create($plain, ['text' => 'Πότε;', 'poll' => $poll]), HttpException::class);
     check_same(403, $e->status);
-    pm_event([$plain], '2026-06-01 08:00:00');
+    mem_event([$plain], '2026-06-01 08:00:00');
     check_same(false, PollService::isOrganizer($plain), 'nobody came');
-    pm_event([$plain, $member], '2026-06-08 08:00:00');
+    mem_event([$plain, $member], '2026-06-08 08:00:00');
     check_same(true, PollService::isOrganizer($plain));
     $p = PostService::create($plain, ['text' => 'Πότε;', 'poll' => $poll, 'visibility' => 'public']);
     check_same(['Σάββατο', 'Κυριακή'], array_column($p['poll']['options'], 'label'));
@@ -87,7 +87,7 @@ T::test('polls: club staff in their club, and people who have organized a walk t
 
 T::test('polls: one vote, changeable; results after voting; nobody learns who voted for what', function () {
     [$a, $b, $c] = [make_user('pva'), make_user('pvb'), make_user('pvc')];
-    pm_event([$a, $b], '2026-06-08 08:00:00');
+    mem_event([$a, $b], '2026-06-08 08:00:00');
     $p = PostService::create($a, ['text' => 'Πού πάμε;', 'visibility' => 'public', 'poll' => ['options' => ['Λιμάνι', 'Βουνό', 'Πάρκο']]]);
     [$x, $y, $z] = array_column($p['poll']['options'], 'id');
     $votes = static fn (int $viewer): array => (static fn ($q) => [$q['my_vote'], $q['total'], array_column($q['options'], 'votes')])(PostService::show($viewer, $p['id'])['poll']);
@@ -116,19 +116,19 @@ T::test('polls: one vote, changeable; results after voting; nobody learns who vo
 T::test('memories: the same day a month, half a year or years ago, with someone who is still a buddy', function () {
     [$me, $friend, $gone, $muted] = [make_user('mem'), make_user('mef'), make_user('meg'), make_user('meu')];
     foreach ([$friend, $muted] as $u) {
-        pm_buddies($me, $u);
+        mem_buddies($me, $u);
     }
     GraphService::mute($muted, $me);
     $now = strtotime('2026-07-15 09:00 UTC');
     check_same([], MemoryService::today($me, $now));
-    pm_session($me, '2026-06-15 07:00:00', $gone);
-    pm_session($me, '2026-06-15 07:30:00', $muted);
+    mem_session($me, '2026-06-15 07:00:00', $gone);
+    mem_session($me, '2026-06-15 07:30:00', $muted);
     check_same([], MemoryService::today($me, $now), 'not a buddy; and someone who muted me');
-    $s = pm_session($me, '2026-06-15 20:59:00', $friend); // 23:59 in Greece
-    pm_session($me, '2026-06-15 21:01:00', $friend); // the 16th
+    $s = mem_session($me, '2026-06-15 20:59:00', $friend); // 23:59 in Greece
+    mem_session($me, '2026-06-15 21:01:00', $friend); // the 16th
     $m = MemoryService::today($me, $now)[0];
     check_same(['month', 1, $s, [$friend]], [$m['kind'], $m['n'], $m['session_id'], array_column($m['people'], 'id')]);
-    $e = pm_event([$friend, $me, $gone], '2024-07-15 08:00:00');
+    $e = mem_event([$friend, $me, $gone], '2024-07-15 08:00:00');
     $m = MemoryService::today($me, $now)[0];
     check_same(['year', 2, $e, [$friend]], [$m['kind'], $m['n'], $m['event_id'], array_column($m['people'], 'id')], 'the older one wins');
     check_same([], MemoryService::today($friend, strtotime('2026-07-17 09:00 UTC')));
@@ -143,45 +143,45 @@ T::test('memories: the same day a month, half a year or years ago, with someone 
 
 T::test('memories: the third walk together, right after it', function () {
     [$me, $friend] = [make_user('mth'), make_user('mtf')];
-    pm_buddies($me, $friend);
+    mem_buddies($me, $friend);
     $now = strtotime('2026-07-15 18:00 UTC');
-    pm_session($me, '2026-05-02 07:00:00', $friend);
-    pm_event([$me, $friend], '2026-05-20 07:00:00');
+    mem_session($me, '2026-05-02 07:00:00', $friend);
+    mem_event([$me, $friend], '2026-05-20 07:00:00');
     check_same([], MemoryService::today($me, $now));
-    pm_session($friend, '2026-07-14 07:00:00', $me);
+    mem_session($friend, '2026-07-14 07:00:00', $me);
     check_same([], MemoryService::today($me, $now), 'my own walk is the one shown');
-    $s = pm_session($me, '2026-07-14 07:00:00', $friend);
+    $s = mem_session($me, '2026-07-14 07:00:00', $friend);
     $m = MemoryService::today($me, $now)[0];
     check_same(['third', $s, 'third:' . $friend], [$m['kind'], $m['session_id'], $m['key']], 'the same day counts once');
     check_same([], MemoryService::today($me, $now + 3 * 86400));
 
     // Another walk of the same days, with someone I have walked with often, does not hide it.
     [$one, $new, $often] = [make_user('mt1'), make_user('mtn'), make_user('mto')];
-    pm_buddies($one, $new);
-    pm_buddies($one, $often);
+    mem_buddies($one, $new);
+    mem_buddies($one, $often);
     foreach (['2026-04-01', '2026-04-02', '2026-04-03', '2026-04-04'] as $i => $day) {
-        pm_event([$one, $often], $day . ' 07:00:00');
+        mem_event([$one, $often], $day . ' 07:00:00');
         if ($i < 2) {
-            pm_event([$one, $new], $day . ' 17:00:00');
+            mem_event([$one, $new], $day . ' 17:00:00');
         }
     }
-    pm_session($one, '2026-07-14 07:00:00', $often);
-    pm_session($one, '2026-07-15 07:00:00', $new);
+    mem_session($one, '2026-07-14 07:00:00', $often);
+    mem_session($one, '2026-07-15 07:00:00', $new);
     check_same('third:' . $new, MemoryService::today($one, $now)[0]['key'] ?? null);
 
     // Half past midnight in Greece is another day than the evening before, though not in UTC.
     [$x, $y] = [make_user('mtx'), make_user('mty')];
-    pm_buddies($x, $y);
-    pm_event([$x, $y], '2026-05-05 07:00:00');
-    pm_event([$x, $y], '2026-07-13 17:00:00');
-    pm_event([$x, $y], '2026-07-13 21:30:00');
+    mem_buddies($x, $y);
+    mem_event([$x, $y], '2026-05-05 07:00:00');
+    mem_event([$x, $y], '2026-07-13 17:00:00');
+    mem_event([$x, $y], '2026-07-13 21:30:00');
     check_same('third', MemoryService::today($x, $now)[0]['kind'] ?? null);
 });
 
 T::test('export and deletion: votes, hearts and mentions', function () {
     [$a, $b] = [make_user('pea'), make_user('peb')];
-    pm_buddies($a, $b);
-    pm_event([$a, $b], '2026-06-08 08:00:00');
+    mem_buddies($a, $b);
+    mem_event([$a, $b], '2026-06-08 08:00:00');
     $p = PostService::create($a, ['text' => 'Έλα @' . Database::fetchValue('SELECT username FROM user_profiles WHERE user_id = :u', ['u' => $b]), 'poll' => ['options' => ['Ναι', 'Όχι']]]);
     PollService::vote($b, $p['id'], $p['poll']['options'][0]['id']);
     $k = PostService::comment($a, $p['id'], ['body' => 'Σχόλιο'])['id'];

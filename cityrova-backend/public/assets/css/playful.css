@@ -71,7 +71,7 @@ html:has(body.fun) { scroll-padding-top: 7rem; }
 .site-nav__play { width: 1.2em; height: 1.2em; flex: none; }
 .fun .site-menu-toggle { border: var(--outline); background: var(--pop); box-shadow: 3px 3px 0 var(--ink); font-size: var(--step-0); font-weight: 800; padding: .6rem 1.1rem; }
 /* on a not-so-wide screen the emoji step aside so the links stay on one line (Greek labels are longer) */
-@media (min-width: 1241px) and (max-width: 1460px) { .fun .site-nav__emoji { display: none; } }
+@media (min-width: 1241px) and (max-width: 1500px) { .fun .site-nav__emoji { display: none; } }
 @media (min-width: 1241px) and (max-width: 1720px) { .fun:lang(el) .site-nav__emoji { display: none; } }
 @media (max-width: 1240px) {
     .fun .site-header { padding: .6rem .7rem .6rem 1.1rem; border-radius: 22px; box-shadow: 4px 4px 0 var(--ink); }
@@ -87,8 +87,16 @@ html:has(body.fun) { scroll-padding-top: 7rem; }
     .fun .site-nav { flex: 1; flex-wrap: nowrap; }
     .fun .site-nav__links { margin-inline: auto; flex-wrap: nowrap; }
 }
-/* Greek labels are longer: up to 1400px the Greek menu folds behind the Menu button too (the same rules as site.css at 1240px) */
-@media (min-width: 1241px) and (max-width: 1400px) {
+/* room for "Sign in" beside the links on a laptop screen */
+@media (min-width: 1241px) and (max-width: 1720px) {
+    .fun .site-nav { column-gap: .6rem; }
+    .fun .site-nav__links { gap: 0; }
+    .fun .site-nav__links a { padding-inline: .5rem; }
+    .fun .site-nav__login { padding-inline: .3rem; }
+    .fun .site-nav__cta { padding-inline: .9rem; }
+}
+/* Greek labels are longer: up to 1440px the Greek menu folds behind the Menu button too (the same rules as site.css at 1240px) */
+@media (min-width: 1241px) and (max-width: 1440px) {
     .fun:lang(el) .js-menu { flex-wrap: wrap; }
     .fun:lang(el) .js-menu .site-menu-toggle { display: inline-flex; }
     .fun:lang(el) .js-menu .site-nav { display: none; }

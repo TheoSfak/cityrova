@@ -14,6 +14,7 @@ $min = (int) config('auth.password_min', 10);
         <div class="notice" role="status">
             <p><strong><?= e(__('web.reset_done_strong')) ?></strong> <?= e(__('web.reset_done')) ?></p>
         </div>
+        <p><a class="button" href="<?= e(url('/app/login')) ?>"><?= e(__('site.nav_login')) ?></a></p>
     <?php elseif (!$valid): ?>
         <div class="notice notice--error" role="alert">
             <p><strong><?= e(__('web.link_invalid_strong')) ?></strong> <?= e(__('web.link_invalid')) ?></p>

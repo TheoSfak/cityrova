@@ -56,7 +56,7 @@ $norm = static fn (string $path): string => preg_replace('/\{(\w+):(?:[^{}]|\{[^
 /** Public API endpoints (no token). Everything else under /api/v1 must require ApiAuth. */
 const AUDIT_PUBLIC_API = [
     'GET /api/v1/health', 'GET /api/v1/meta/announcement', 'GET /api/v1/countries', 'GET /api/v1/cities', 'GET /api/v1/cities/ranking', 'GET /api/v1/cities/{id}', 'GET /api/v1/map/config',
-    'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/google', 'POST /api/v1/auth/refresh',
+    'POST /api/v1/auth/register', 'POST /api/v1/auth/login', 'POST /api/v1/auth/google', 'POST /api/v1/auth/google/web', 'POST /api/v1/auth/refresh', 'DELETE /api/v1/auth/session',
     'POST /api/v1/auth/forgot-password', 'POST /api/v1/auth/reset-password', 'POST /api/v1/auth/resend-verification',
     'GET /api/v1/auth/username-available',
 ];
@@ -101,6 +101,7 @@ const AUDIT_ALLOW = [
     'GET /api/v1/coupons/{id}' => "only the caller's own coupon, 404 for anyone else's (RewardsTest)",
     'GET /m/c/{code}' => "a coupon's check at the counter: only for the shop signed in on this phone (its secret in a cookie), says valid/used/expired/another shop's without naming that shop or anyone, redeems nothing, rate limited (RewardsTest)",
     'GET /m/{token}' => "a partner shop's emailed link: random 128-bit secret, moves it into an HttpOnly cookie and on to /m, no user data (RewardsTest)",
+    'GET /app/{path}' => 'the web app: the same page for every address, no data in it; everything it shows comes from the API (WebAppTest)',
     'POST /m/offers/{id}/status' => "the shop signed in on this phone (cookie); only its own offers, never approval, CSRF (RewardsTest)",
 ];
 

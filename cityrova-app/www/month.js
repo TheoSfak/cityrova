@@ -4,7 +4,8 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr, intl } from './i18n.js';
-import { app, api, esc, name, goBack, isCurrent, cityName, Share, Files } from './app.js';
+import { app, api, esc, name, goBack, isCurrent, cityName } from './app.js';
+import { sharePicture } from './sharepic.js';
 import { ACHIEVEMENTS } from './points.js';
 import { myProfile } from './social.js';
 
@@ -170,15 +171,7 @@ async function storyCard(d, button, out) {
         ctx.fillText('cityrova.gr', 540, 1860);
 
         const data = c.toDataURL('image/png');
-        if (!Share || !Files) {
-            const w = window.open();
-            if (w) w.document.write(`<img src="${data}" style="max-width:100%">`);
-            return;
-        }
-        const file = await Files.writeFile({ path: 'cityrova-month-' + d.month + '.png', data: data.split(',')[1], directory: 'CACHE' });
-        await Share.share({ title: 'CITYROVA', files: [file.uri], dialogTitle: tr('Μοιράσου τον μήνα σου') }).catch((e) => {
-            if (!/cancel/i.test(e.message || '')) throw e;
-        });
+        await sharePicture(data, 'cityrova-month-' + d.month, { title: tr('Μοιράσου τον μήνα σου') });
     } catch (e) {
         out.textContent = e.message;
     } finally {

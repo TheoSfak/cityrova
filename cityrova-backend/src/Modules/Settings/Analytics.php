@@ -10,13 +10,13 @@ use Cityrova\Core\Http\ValidationException;
  * Google Analytics 4 on the public website. The measurement ID (G-…) is saved in Admin → Settings. The tag
  * loads only after a visitor accepts the cookie banner (public/assets/js/analytics.js), never on pages whose
  * address can carry a token (password reset, email verification, account deletion) or in the admin panel,
- * and the address it reports has no query string. The app does not use it.
+ * and the address it reports has no query string. The app does not use it, on the phone or in the browser (/app).
  */
 final class Analytics
 {
     public const SETTING = 'analytics.ga_id';
     private const PATTERN = '/^G-[A-Z0-9]{4,20}$/';
-    private const SKIP = '#/(admin|account-deletion|verify-email|reset-password)(/|$)#';
+    private const SKIP = '#/(admin|app|iphone-test|account-deletion|verify-email|reset-password)(/|$)#';
 
     private static ?string $cached = null;
     private static bool $loaded = false;

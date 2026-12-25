@@ -74,6 +74,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
             <?php endforeach; ?>
         </ul>
         <a class="site-nav__lang" href="<?= e(with_lang($here, $otherLocale, true)) ?>" hreflang="<?= $otherLocale ?>" lang="<?= $otherLocale ?>" title="<?= e(__('site.lang_switch')) ?>"><?= $otherLocale === 'en' ? 'EN' : 'ΕΛ' ?></a>
+        <a class="site-nav__login" href="<?= e(url('/app')) ?>"><?= e(__('site.nav_login')) ?></a>
         <a class="site-nav__cta" href="<?= e(url('/#download')) ?>"><svg class="site-nav__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.8v18.4c0 .5.5.8.9.6l10.4-9.8L4.9 2.2c-.4-.2-.9.1-.9.6Z" fill="currentColor"/><path d="m15.3 12 3 2.8 2.9-1.6c.7-.4.7-1.4 0-1.8L18.3 9.8 15.3 12Z" fill="#F2C230"/></svg><?= e(__('site.nav_download')) ?></a>
     </nav>
 </header>
@@ -98,6 +99,7 @@ $gaId = \Cityrova\Modules\Settings\Analytics::enabledFor($herePath) ? \Cityrova\
                     <li><a href="<?= e(url('/partners')) ?>"><?= e(__('site.nav_partners')) ?></a></li>
                     <li><a href="<?= e(url('/explore')) ?>"><?= e(__('site.nav_explore')) ?></a></li>
                     <li><a href="<?= e(url('/#download')) ?>"><?= e(__('site.nav_download')) ?></a></li>
+                    <li><a href="<?= e(url('/app')) ?>"><?= e(__('site.nav_web')) ?></a></li>
                 </ul>
             </div>
             <div>

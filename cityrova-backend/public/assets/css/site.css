@@ -150,6 +150,8 @@ p { margin: 0 0 1em; }
     border-radius: 999px;
 }
 .site-nav__cta:hover { background: var(--ink); color: var(--chalk); }
+.site-nav__login { padding: .6rem .5rem; white-space: nowrap; text-decoration: underline !important; text-underline-offset: .25em; }
+.site-nav__login:hover { color: var(--bougainvillea); }
 
 .site-menu-toggle {
     display: none;
@@ -249,6 +251,8 @@ p { margin: 0 0 1em; }
 .play-button span { display: flex; flex-direction: column; }
 .play-button small { font-weight: 500; font-size: .75rem; opacity: .8; }
 .play-button:hover { background: var(--bougainvillea); color: #fff; }
+.open-web { margin: .7rem 0 0; font-weight: 600; font-size: var(--step--1); }
+.open-web a { color: inherit; text-underline-offset: .2em; }
 .play-button--light { background: var(--chalk); color: var(--ink); }
 .play-button--light:hover { background: var(--lemon); color: var(--ink); }
 /* shared small things */

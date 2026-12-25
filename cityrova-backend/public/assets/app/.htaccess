@@ -1,0 +1,6 @@
+# Each version of the web app has a folder of its own, whose files never change (scripts/release-web.mjs).
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|svg|png|jpg|jpeg|webp|woff2)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>

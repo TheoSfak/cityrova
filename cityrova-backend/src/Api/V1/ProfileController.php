@@ -14,6 +14,7 @@ use Cityrova\Core\Validator;
 use Cityrova\Modules\Admin\AuditLog;
 use Cityrova\Modules\Auth\AuthService;
 use Cityrova\Modules\Auth\TokenService;
+use Cityrova\Modules\Auth\WebSession;
 use Cityrova\Modules\User\UserService;
 
 final class ProfileController
@@ -44,6 +45,7 @@ final class ProfileController
     public function changePassword(Request $request): Response
     {
         $userId = $request->userId();
+        WebSession::wanted($request);
         RateLimiter::enforce('change-password:' . $userId, 5, 900);
         $data = Validator::validate($request->body, [
             'current_password' => 'nullable|string|max:128',
@@ -63,6 +65,6 @@ final class ProfileController
         TokenService::revokeAll($userId, 'password_changed');
         AuditLog::record($userId, 'auth.password_changed', 'user', $userId, [], $request->ip());
         $tokens = TokenService::issue($userId, null, $request->ip());
-        return Response::ok(['message' => __('auth.password_changed'), 'tokens' => $tokens]);
+        return WebSession::answer($request, ['message' => __('auth.password_changed'), 'tokens' => $tokens]);
     }
 }

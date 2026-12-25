@@ -8,6 +8,9 @@ use Cityrova\Core\RequestContext;
 
 class Response
 {
+    /** @var list<array{0:string, 1:string, 2:array}> name, value, setcookie() options */
+    public array $cookies = [];
+
     public function __construct(
         public string $body = '',
         public int $status = 200,
@@ -92,12 +95,21 @@ class Response
         return $this;
     }
 
+    public function withCookie(string $name, string $value, array $options): self
+    {
+        $this->cookies[] = [$name, $value, $options];
+        return $this;
+    }
+
     public function send(): void
     {
         if (!headers_sent()) {
             http_response_code($this->status);
             foreach ($this->headers as $name => $value) {
                 header($name . ': ' . $value);
+            }
+            foreach ($this->cookies as [$name, $value, $options]) {
+                setcookie($name, $value, $options);
             }
         }
         echo $this->body;
