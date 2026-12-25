@@ -452,6 +452,58 @@ T::test('walk invites to one buddy: only the two see it, chat at once, one open 
     check_same(true, (bool) PingService::create($host, ['message' => 'Ξανά;', 'invitee_user_id' => $friend])['id'], 'a new invite after the old one ended');
 });
 
+T::test('walk invite to some buddies: only they see it, the author alone sees who was asked, one at a time', function () {
+    $host = make_user('grphost');
+    [$ann, $bill, $left, $stranger] = [make_user('grpann'), make_user('grpbill'), make_user('grpleft'), make_user('grpstranger')];
+    foreach ([$ann, $bill, $left] as $u) {
+        GraphService::follow($u, $host);
+        GraphService::follow($host, $u);
+    }
+    $make = static fn (mixed $ids) => PingService::create($host, ['message' => 'Βόλτα οι τρεις μας;', 'invitee_user_ids' => $ids]);
+    foreach ([[], 'x', [0], [$ann, $stranger], [$ann, $host], [[$ann]], range(1, PingService::MAX_INVITEES + 1)] as $bad) {
+        $e = check_throws(fn () => $make($bad), ValidationException::class, json_encode($bad));
+        check(isset($e->fields['invitee_user_ids']));
+    }
+    check_same([], PingService::list($host), 'nothing was made');
+
+    $g = $make([$ann, $bill, (string) $ann]);
+    $names = array_column($g['invitees'], 'id');
+    sort($names);
+    check_same([[$ann, $bill], 2, null], [$names, $g['invited_count'], $g['invitee']]);
+    check_same(409, check_throws(fn () => $make([$ann, $left]), HttpException::class)->status, 'one to some at a time');
+    $all = PingService::create($host, ['message' => 'Και όλοι οι άλλοι;']);
+    check_same([null, null], [$all['invitees'], $all['invited_count']], 'next to one to all');
+
+    $told = array_map('intval', array_column(Database::fetchAll(
+        "SELECT user_id FROM notifications WHERE event_type = 'walk_invite' AND actor_user_id = :h ORDER BY user_id", ['h' => $host]), 'user_id'));
+    check_same([$ann, $bill], $told, 'each hears it once');
+    check_same([$all['id']], array_column(PingService::list($left), 'id'), 'the one left out sees only the one to all');
+    foreach ([fn () => PingService::show($left, $g['id']), fn () => PingService::respond($left, $g['id'], 'in'), fn () => PingService::messages($left, $g['id'], 0)] as $try) {
+        check_same(404, check_throws($try, HttpException::class)->status);
+    }
+    $seen = PingService::list($ann)[0];
+    check_same([$g['id'], null, 2, false], [$seen['id'], $seen['invitees'], $seen['invited_count'], $seen['can_chat']], 'ann knows how many, not who, and answers before the chat');
+
+    check_same(true, PingService::respond($ann, $g['id'], 'in')['can_chat']);
+    check_same([$ann], array_map(static fn ($a) => $a['user']['id'], PingService::pulse($host)['answers']));
+    PingService::cancel($host, $all['id']);
+    PingService::seen($host, $g['id'], [$ann]);
+    check_same(5000, PingService::pulse($host)['poll_after_ms'], 'bill may still answer');
+    PingService::respond($bill, $g['id'], 'in');
+    PingService::seen($host, $g['id'], [$bill]);
+    check_same(null, PingService::pulse($host)['poll_after_ms'], 'all said yes and heard back');
+
+    // Someone blocked is out, and when nobody is left it still does not open to everyone.
+    GraphService::block($ann, $host);
+    GraphService::block($bill, $host);
+    check_same([[], 0], [PingService::show($host, $g['id'])['invitees'], PingService::show($host, $g['id'])['invited_count']]);
+    check_same([], PingService::list($left));
+
+    PingService::cancel($host, $g['id']);
+    $one = $make([$left]);
+    check_same([$left, null, true], [$one['invitee']['id'], $one['invitees'], PingService::show($left, $one['id'])['can_chat']], 'one person is an invite to one');
+});
+
 T::test('walk invite chat push: the people off the chat screen only, bursts coalesced, no message text', function () {
     Config::set('push.driver', 'log');
     $log = CITYROVA_ROOT . '/storage/push/push.log';

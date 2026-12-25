@@ -855,6 +855,18 @@ body.night .tabs { --chalk: #0C2133; --ink-soft: #A9BDCA; border-top-color: #0C2
     @keyframes toast-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
+/* Who a new invitation is for (pings.js): everyone, or the people picked here. */
+.towhom { margin-top: 0.9rem; display: grid; gap: 0.7rem; }
+.who { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.who__one { position: relative; display: block; max-width: 100%; cursor: pointer; }
+.who__one input { position: absolute; opacity: 0; }
+.who__one span:not(.mini-avatar) { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.9rem 0.3rem 0.3rem; border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; overflow-wrap: anywhere; }
+.who__one input:checked + span { background: var(--bougainvillea); color: #fff; box-shadow: none; }
+.who__one input:checked + span::after { content: "✓"; font-weight: 800; }
+.who__one input:focus-visible + span { outline: 3px solid var(--bougainvillea); outline-offset: 2px; }
+#who-err:empty { display: none; }
+#who-find { width: 100%; margin-bottom: 0.6rem; }
+
 /* An answer to my walk invitation (answers.js): a card on top that stays until it is answered or closed. */
 .answer {
     position: fixed; left: 0.75rem; right: 0.75rem; top: calc(var(--safe-top, 0px) + 0.6rem); z-index: 2999;

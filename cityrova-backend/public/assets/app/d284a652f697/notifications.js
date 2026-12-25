@@ -9,6 +9,7 @@ import { avatar } from './profile.js';
 import { ACHIEVEMENTS } from './points.js';
 import { listNames } from './postparts.js';
 import { myId } from './social.js';
+import { checkAnswers } from './answers.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const REACTION = { like: '👍', kudos: '🙌', fire: '🔥', heart: '❤️' };
@@ -50,6 +51,7 @@ function describe(type, data, actor, others = [], count = 1) {
         case 'ping_message': return ['💬', tr('{name} έγραψε στη συζήτηση για τη βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_response': return ['🚶', tr('{name} απάντησε {answer} στην πρόσκλησή σου για βόλτα.', { ...p, answer: PING_ANSWER[data.status] || '' }),
             num(data.ping_id) && ['ping', num(data.ping_id)]];
+        case 'ping_seen': return ['🙌', tr('{name} είδε την απάντησή σου και σε περιμένει για τη βόλτα!', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_cancelled': return ['🚶', tr('{name} ακύρωσε την πρόσκληση για βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'event_join_request': return ['🗓️', tr('{name} ζητά να έρθει στη βόλτα «{title}».', p), event && ['eventPeople', event]];
         case 'event_joined': return ['🗓️', many ? tr('{name} έρχονται στη βόλτα «{title}».', p) : tr('{name} έρχεται στη βόλτα «{title}».', p), event && ['event', event]];
@@ -281,7 +283,10 @@ export function setUpPush(plugin, { platform, signedIn }) {
     Push.addListener('registrationError', () => { /* no token: the in-app list still works */ });
     Push.addListener('pushNotificationReceived', (n) => {
         if (isCurrent('home')) loadNoteBadge();
-        if (signedIn()) toast(n);
+        if (!signedIn()) return;
+        // Answers to walk invitations have their own card (answers.js).
+        if (['ping_response', 'ping_seen'].includes(n?.data?.type)) checkAnswers();
+        else toast(n);
     });
     Push.addListener('pushNotificationActionPerformed', ({ notification }) => openPush(notification?.data || {}, signedIn));
     // Its own channel, private on the lock screen: names and walk titles show only once the phone is unlocked.
@@ -292,7 +297,7 @@ export function setUpPush(plugin, { platform, signedIn }) {
 }
 
 /** Pushes that say someone is waiting on you: shown in the app too, as a banner that opens them. */
-const TOAST_TYPES = new Set(['mention', 'comment_reply', 'walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared', 'route_challenge']);
+const TOAST_TYPES = new Set(['mention', 'comment_reply', 'walk_invite', 'walk_ping', 'ping_message', 'dm_message', 'event_message', 'location_shared', 'route_challenge']);
 
 /** A push that arrives while the app is open: a banner on top, unless its screen is already showing. */
 function toast(n) {

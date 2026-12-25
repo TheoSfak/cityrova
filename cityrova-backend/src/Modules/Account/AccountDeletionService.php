@@ -290,6 +290,7 @@ final class AccountDeletionService
 
         Database::execute('DELETE FROM walk_pings WHERE user_id = :u', $u);
         Database::execute('DELETE FROM walk_pings WHERE invitee_user_id = :u', $u);
+        Database::execute('DELETE FROM walk_ping_invitees WHERE user_id = :u', $u);
         Database::execute('DELETE FROM walk_ping_reads WHERE user_id = :u', $u);
         Database::execute('DELETE FROM walk_ping_responses WHERE user_id = :u', $u);
         Database::execute('DELETE FROM walk_ping_messages WHERE sender_user_id = :u', $u);

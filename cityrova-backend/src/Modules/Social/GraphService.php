@@ -152,6 +152,11 @@ final class GraphService
             );
             // Leave each other's walk pings.
             Database::execute(
+                'DELETE i FROM walk_ping_invitees i JOIN walk_pings p ON p.id = i.ping_id
+                 WHERE (p.user_id = :a AND i.user_id = :b) OR (p.user_id = :b2 AND i.user_id = :a2)',
+                ['a' => $userId, 'b' => $targetId, 'b2' => $targetId, 'a2' => $userId]
+            );
+            Database::execute(
                 'DELETE r FROM walk_ping_responses r JOIN walk_pings p ON p.id = r.ping_id
                  WHERE (p.user_id = :a AND r.user_id = :b) OR (p.user_id = :b2 AND r.user_id = :a2)',
                 ['a' => $userId, 'b' => $targetId, 'b2' => $targetId, 'a2' => $userId]

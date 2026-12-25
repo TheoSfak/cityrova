@@ -21,6 +21,8 @@ use Cityrova\Modules\Social\UserCards;
  * It carries an area label, never coordinates. One active ping to all buddies per user.
  * A ping can also go to one buddy (invitee_user_id): only the two of them see it, the invitee may
  * chat at once, and there is one active invite per pair.
+ * Or to some buddies (is_group, walk_ping_invitees): only they and the author see it, only the author sees who
+ * else was asked, and the chat opens to those who answer, as with a ping to all. One active group ping per user.
  * The mini chat is open to the creator, the invitee and responders until expiry, readable for 24h after.
  * The app polls the chat every 2 s while it is open; a push goes to the others who are not looking.
  */
@@ -35,6 +37,8 @@ final class PingService
     private const PULSE_MS = 5000;
     private const PULSE_SLOW_MS = 20000;
     private const PULSE_FRESH_SECONDS = 600;
+    /** How many people one invitation can name. */
+    public const MAX_INVITEES = 20;
 
     public static function create(int $userId, array $input): array
     {
@@ -46,15 +50,30 @@ final class PingService
             'invitee_user_id' => 'nullable|int',
         ]);
         $inviteeId = !empty($data['invitee_user_id']) ? (int) $data['invitee_user_id'] : null;
-        if ($inviteeId !== null && ($inviteeId === $userId || !GraphService::areBuddies($userId, $inviteeId)
-            || !Database::fetchValue("SELECT 1 FROM users WHERE id = :id AND status = 'active'", ['id' => $inviteeId]))) {
-            throw new \Cityrova\Core\Http\ValidationException(['invitee_user_id' => __('pings.buddies_only')]);
+        $field = 'invitee_user_id';
+        $group = [];
+        if ($inviteeId === null && isset($input['invitee_user_ids'])) {
+            $field = 'invitee_user_ids';
+            $group = self::inviteeIds($input['invitee_user_ids']);
+            if (count($group) === 1) { // one person is the invitation to one, whichever way it was asked for
+                $inviteeId = $group[0];
+                $group = [];
+            }
+        }
+        foreach ($inviteeId !== null ? [$inviteeId] : $group as $id) {
+            if ($id === $userId || !GraphService::areBuddies($userId, $id)
+                || !Database::fetchValue("SELECT 1 FROM users WHERE id = :id AND status = 'active'", ['id' => $id])) {
+                throw new \Cityrova\Core\Http\ValidationException([$field => __('pings.buddies_only')]);
+            }
         }
         if (!empty($data['city_id']) && !CityService::isActive($data['city_id'])) {
             throw new \Cityrova\Core\Http\ValidationException(['city_id' => __('validation.city')]);
         }
         $minutes = max(30, min(240, (int) ($data['duration_minutes'] ?? self::DEFAULT_TTL_MIN)));
-        if ($inviteeId === null && self::activeFor($userId)) {
+        if ($group && self::activeGroup($userId)) {
+            throw new HttpException(409, 'GROUP_ACTIVE', __('pings.group_active'));
+        }
+        if ($inviteeId === null && !$group && self::activeFor($userId)) {
             throw new HttpException(409, 'PING_ACTIVE', __('pings.already_active'));
         }
         if ($inviteeId !== null && self::activeInvite($userId, $inviteeId)) {
@@ -63,20 +82,28 @@ final class PingService
         RateLimiter::enforce(($inviteeId === null ? 'ping-create:' : 'ping-invite:') . $userId, $inviteeId === null ? 10 : 30, 86400);
         $cityId = $data['city_id'] ?? Database::fetchValue('SELECT city_id FROM user_profiles WHERE user_id = :u', ['u' => $userId]);
 
-        $pingId = Database::insert(
-            'INSERT INTO walk_pings (user_id, invitee_user_id, city_id, area_label, message, expires_at, status, created_at)
-             VALUES (:u, :i, :c, :a, :m, UTC_TIMESTAMP() + INTERVAL :t MINUTE, \'active\', UTC_TIMESTAMP())',
-            ['u' => $userId, 'i' => $inviteeId, 'c' => $cityId !== null ? (int) $cityId : null, 'a' => $data['area_label'] ?? null, 'm' => $data['message'], 't' => $minutes]
-        );
-        if ($inviteeId !== null) {
-            // The invitee hears about it unless they turned walk invitations off or muted the author.
-            $wants = Database::fetchValue(
-                'SELECT 1 FROM user_privacy_settings s WHERE s.user_id = :i AND s.allow_walk_pings = 1
-                   AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :i2 AND m.muted_user_id = :u)',
-                ['i' => $inviteeId, 'i2' => $inviteeId, 'u' => $userId]
+        $pingId = Database::transaction(static function () use ($userId, $inviteeId, $group, $cityId, $data, $minutes): int {
+            $id = Database::insert(
+                'INSERT INTO walk_pings (user_id, invitee_user_id, is_group, city_id, area_label, message, expires_at, status, created_at)
+                 VALUES (:u, :i, :g, :c, :a, :m, UTC_TIMESTAMP() + INTERVAL :t MINUTE, \'active\', UTC_TIMESTAMP())',
+                ['u' => $userId, 'i' => $inviteeId, 'g' => $group ? 1 : 0, 'c' => $cityId !== null ? (int) $cityId : null, 'a' => $data['area_label'] ?? null, 'm' => $data['message'], 't' => $minutes]
             );
-            if ($wants) {
-                NotificationService::notify($inviteeId, 'walk_invite', $userId, ['ping_id' => $pingId]);
+            foreach ($group as $invited) {
+                Database::execute('INSERT INTO walk_ping_invitees (ping_id, user_id) VALUES (:p, :u)', ['p' => $id, 'u' => $invited]);
+            }
+            return $id;
+        });
+        if ($inviteeId !== null || $group) {
+            // Those invited hear about it unless they turned walk invitations off or muted the author.
+            foreach ($group ?: [$inviteeId] as $id) {
+                $wants = Database::fetchValue(
+                    'SELECT 1 FROM user_privacy_settings s WHERE s.user_id = :i AND s.allow_walk_pings = 1
+                       AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :i2 AND m.muted_user_id = :u)',
+                    ['i' => $id, 'i2' => $id, 'u' => $userId]
+                );
+                if ($wants) {
+                    NotificationService::notify($id, 'walk_invite', $userId, ['ping_id' => $pingId]);
+                }
             }
             return self::show($userId, $pingId);
         }
@@ -99,11 +126,34 @@ final class PingService
         return self::show($userId, $pingId);
     }
 
-    /** The person's active ping to all their buddies (invites to one person are not counted). */
+    /** @return list<int> the people named in a request, each once */
+    private static function inviteeIds(mixed $value): array
+    {
+        $ids = is_array($value) ? array_map(static fn ($v) => is_scalar($v) ? (int) $v : 0, array_values($value)) : [0];
+        $ids = array_values(array_unique($ids));
+        if (!$ids || min($ids) < 1) {
+            throw new \Cityrova\Core\Http\ValidationException(['invitee_user_ids' => __('pings.pick_people')]);
+        }
+        if (count($ids) > self::MAX_INVITEES) {
+            throw new \Cityrova\Core\Http\ValidationException(['invitee_user_ids' => __('pings.too_many_people', ['n' => self::MAX_INVITEES])]);
+        }
+        return $ids;
+    }
+
+    /** The person's active ping to some of their buddies, if any. */
+    public static function activeGroup(int $userId): ?array
+    {
+        return Database::fetch(
+            'SELECT * FROM walk_pings WHERE user_id = :u AND is_group = 1 AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
+            ['u' => $userId]
+        );
+    }
+
+    /** The person's active ping to all their buddies (invites to one person or to some are not counted). */
     public static function activeFor(int $userId): ?array
     {
         return Database::fetch(
-            'SELECT * FROM walk_pings WHERE user_id = :u AND invitee_user_id IS NULL AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
+            'SELECT * FROM walk_pings WHERE user_id = :u AND invitee_user_id IS NULL AND is_group = 0 AND status = \'active\' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1',
             ['u' => $userId]
         );
     }
@@ -119,7 +169,7 @@ final class PingService
 
     /**
      * Active pings from my buddies (who still have me as a buddy, and whom I have not muted) plus my own:
-     * mine first, then invites to me alone, then the rest. An invite to someone else never shows.
+     * mine first, then invites to me by name, then the rest. An invite to someone else never shows.
      */
     public static function list(int $viewerId): array
     {
@@ -127,12 +177,13 @@ final class PingService
             "SELECT p.* FROM walk_pings p JOIN users u ON u.id = p.user_id AND u.status = 'active'
              WHERE p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
                AND (p.user_id = :v1 OR (
-                    (p.invitee_user_id IS NULL OR p.invitee_user_id = :v6)
+                    ((p.invitee_user_id IS NULL AND p.is_group = 0) OR p.invitee_user_id = :v6
+                     OR (p.is_group = 1 AND EXISTS (SELECT 1 FROM walk_ping_invitees i WHERE i.ping_id = p.id AND i.user_id = :v8)))
                 AND EXISTS (SELECT 1 FROM user_follows a WHERE a.follower_user_id = :v2 AND a.followed_user_id = p.user_id AND a.status = 'accepted')
                 AND EXISTS (SELECT 1 FROM user_follows b WHERE b.follower_user_id = p.user_id AND b.followed_user_id = :v3 AND b.status = 'accepted')
                 AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.muter_user_id = :v5 AND m.muted_user_id = p.user_id)))
-             ORDER BY (p.user_id = :v4) DESC, (p.invitee_user_id <=> :v7) DESC, p.id DESC LIMIT 50",
-            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId, 'v5' => $viewerId, 'v6' => $viewerId, 'v7' => $viewerId]
+             ORDER BY (p.user_id = :v4) DESC, (p.is_group = 1 OR p.invitee_user_id <=> :v7) DESC, p.id DESC LIMIT 50",
+            ['v1' => $viewerId, 'v2' => $viewerId, 'v3' => $viewerId, 'v4' => $viewerId, 'v5' => $viewerId, 'v6' => $viewerId, 'v7' => $viewerId, 'v8' => $viewerId]
         );
         return self::hydrate($rows, $viewerId);
     }
@@ -214,6 +265,7 @@ final class PingService
     {
         $mine = Database::fetchAll(
             "SELECT p.id, p.message, p.invitee_user_id, p.created_at AS asked_at,
+                    IF(p.is_group = 1, (SELECT COUNT(*) FROM walk_ping_invitees i WHERE i.ping_id = p.id), NULL) AS invited,
                     r.user_id AS person_id, r.status AS answer, r.updated_at, r.seen_at
              FROM walk_pings p LEFT JOIN walk_ping_responses r ON r.ping_id = p.id
              WHERE p.user_id = :u AND p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
@@ -237,9 +289,14 @@ final class PingService
         $answers = $seen = [];
         $waiting = false;
         $last = 0;
+        $settled = []; // per ping: the people who said "in" and heard that it was seen
         foreach ($mine as $r) {
-            // A ping to all may always get one more answer; an invite to one person ends with their seen "in".
-            if ($r['invitee_user_id'] === null || $r['seen_at'] === null || $r['answer'] !== 'in') {
+            $settled[$r['id']] = ($settled[$r['id']] ?? 0) + ($r['seen_at'] !== null && $r['answer'] === 'in' ? 1 : 0);
+        }
+        foreach ($mine as $r) {
+            // A ping to all may always get one more answer; an invite by name ends when all its people are settled.
+            $invited = $r['invitee_user_id'] !== null ? 1 : ($r['invited'] !== null ? (int) $r['invited'] : PHP_INT_MAX);
+            if ($settled[$r['id']] < $invited) {
                 $waiting = true;
                 $last = max($last, strtotime($r['asked_at'] . ' UTC'), $r['updated_at'] !== null ? strtotime($r['updated_at'] . ' UTC') : 0);
             }
@@ -277,6 +334,9 @@ final class PingService
         $invitee = Database::fetchValue('SELECT invitee_user_id FROM walk_pings WHERE id = :p', ['p' => $pingId]);
         if ($invitee !== null) {
             $told[] = (int) $invitee;
+        }
+        foreach (Database::fetchAll('SELECT user_id FROM walk_ping_invitees WHERE ping_id = :p', ['p' => $pingId]) as $row) {
+            $told[] = (int) $row['user_id'];
         }
         foreach (array_unique($told) as $who) {
             NotificationService::notify($who, 'ping_cancelled', $userId, ['ping_id' => $pingId]);
@@ -450,7 +510,7 @@ final class PingService
         return $ping['status'] === 'active' && strtotime($ping['expires_at'] . ' UTC') > time();
     }
 
-    /** Creator, or a current buddy of the creator (blocked users are never buddies); an invite only its invitee. */
+    /** Creator, or a current buddy of the creator (blocked users are never buddies); an invite by name only the people it names. */
     private static function requireVisible(int $viewerId, int $pingId): array
     {
         $ping = Database::fetch(
@@ -460,6 +520,7 @@ final class PingService
         );
         if (!$ping || ((int) $ping['user_id'] !== $viewerId && (
             ($ping['invitee_user_id'] !== null && (int) $ping['invitee_user_id'] !== $viewerId)
+            || ($ping['is_group'] && !Database::fetchValue('SELECT 1 FROM walk_ping_invitees WHERE ping_id = :p AND user_id = :u', ['p' => $pingId, 'u' => $viewerId]))
             || !GraphService::areBuddies($viewerId, (int) $ping['user_id'])))) {
             throw HttpException::notFound(__('pings.not_found'));
         }
@@ -490,7 +551,13 @@ final class PingService
         foreach (Database::fetchAll("SELECT * FROM walk_ping_responses WHERE ping_id IN ({$in}) ORDER BY created_at", $params) as $r) {
             $responses[(int) $r['ping_id']][] = $r;
         }
-        $userIds = array_map(static fn ($r) => (int) $r['user_id'], $rows);
+        $invited = [];
+        if (array_filter(array_column($rows, 'is_group'))) {
+            foreach (Database::fetchAll("SELECT ping_id, user_id FROM walk_ping_invitees WHERE ping_id IN ({$in}) ORDER BY user_id", $params) as $r) {
+                $invited[(int) $r['ping_id']][] = (int) $r['user_id'];
+            }
+        }
+        $userIds = array_merge(array_map(static fn ($r) => (int) $r['user_id'], $rows), ...array_values($invited));
         foreach ($rows as $r) {
             if ($r['invitee_user_id'] !== null) {
                 $userIds[] = (int) $r['invitee_user_id'];
@@ -504,7 +571,7 @@ final class PingService
         $cards = UserCards::load($userIds);
         $cities = [];
 
-        return array_map(static function (array $p) use ($responses, $cards, $viewerId, &$cities): array {
+        return array_map(static function (array $p) use ($responses, $invited, $cards, $viewerId, &$cities): array {
             $id = (int) $p['id'];
             $isMine = (int) $p['user_id'] === $viewerId;
             $list = $responses[$id] ?? [];
@@ -535,6 +602,9 @@ final class PingService
                 'is_mine' => $isMine,
                 // An invite to one person: who it is for (only its two people ever see it).
                 'invitee' => $p['invitee_user_id'] !== null ? ($cards[(int) $p['invitee_user_id']] ?? UserCards::unknown((int) $p['invitee_user_id'])) : null,
+                // An invite to some: how many were asked; who they are is for its author only.
+                'invited_count' => $p['is_group'] ? count($invited[$id] ?? []) : null,
+                'invitees' => $p['is_group'] && $isMine ? array_values(array_intersect_key($cards, array_flip($invited[$id] ?? []))) : null,
                 'can_chat' => $isMine || $mine !== null || ($p['invitee_user_id'] !== null && (int) $p['invitee_user_id'] === $viewerId),
                 'counts' => $counts,
                 'my_response' => $mine,

@@ -70,15 +70,19 @@ export async function answerPing(p, status) {
     return answered;
 }
 
+/** An invite to one person or to some, not to all buddies. */
+const byName = (p) => !!p.invitee || p.invited_count != null;
+
 /** Who a ping is from, as its card and screen say it: yours, an invite to you alone, or a buddy's to all. */
 function who(p) {
+    if (p.is_mine && p.invitees) return tr('Η πρόσκλησή σου σε {n} άτομα', { n: p.invited_count });
     if (p.is_mine) return p.invitee ? tr('Η πρόσκλησή σου στον/στην {name}', { name: esc(name(p.invitee)) }) : tr('Η πρόσκλησή σου');
-    return p.invitee ? tr('{name} σε καλεί για βόλτα', { name: esc(name(p.author)) }) : esc(name(p.author));
+    return byName(p) ? tr('{name} σε καλεί για βόλτα', { name: esc(name(p.author)) }) : esc(name(p.author));
 }
 
 function pingCard(p) {
     const n = counts(p);
-    return `<article class="ping ${p.is_mine ? 'ping--mine' : ''} ${p.invitee ? 'ping--invite' : ''}" data-ping="${p.id}">
+    return `<article class="ping ${p.is_mine ? 'ping--mine' : ''} ${byName(p) ? 'ping--invite' : ''}" data-ping="${p.id}">
         <button type="button" class="ping__open" data-open>
             <span class="ping__who">${avatar(p.is_mine && p.invitee ? p.invitee : p.author, 'mini-avatar')}
                 <strong>${who(p)}</strong></span>
@@ -148,19 +152,36 @@ export async function loadPings(box, onList) {
 
 // ------------------------------------------------------------------ a new ping
 
+/** More buddies than this get a search box, and no invitation names more than MAX_PEOPLE (PingService::MAX_INVITEES). */
+const SEARCH_FROM = 12;
+const MAX_PEOPLE = 20;
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u03c2/g, '\u03c3');
+
 /**
- * A new ping. arg.to (a person, from their profile) starts it as an invite to that buddy alone; otherwise the
- * form asks who it is for: all Walking Buddies, or one of them. Sending opens the ping, with its chat.
+ * A new ping: first who it is for (all Walking Buddies, or the ones picked here), then a ready line that goes at
+ * once or the person's own words. One picked person makes it an invite to them alone. arg.to (a person, from their
+ * profile) starts with them picked. Sending opens the ping, with its chat.
  */
 export async function viewPingNew(arg = {}) {
     const to = arg?.to || null;
     app.innerHTML = `${backButton}
         <h1>${tr('Πάμε μια βόλτα;')}</h1>
-        <p class="muted" style="margin-top:0.4rem" id="audience"></p>
+        <section class="towhom">
+            <fieldset class="vibes"><legend>${tr('Σε ποιον;')}</legend>
+                <label><input type="radio" name="towhom" value="all" ${to ? '' : 'checked'}><span>${tr('Όλοι οι Walking Buddies')}</span></label>
+                <label><input type="radio" name="towhom" value="some" ${to ? 'checked' : ''}><span>${tr('Διάλεξε άτομα')}</span></label>
+            </fieldset>
+            <div id="some" ${to ? '' : 'hidden'}>
+                <input type="search" id="who-find" placeholder="${tr('Αναζήτηση με όνομα')}" aria-label="${tr('Αναζήτηση με όνομα')}" autocomplete="off" hidden>
+                <div class="who" id="who" role="group" aria-label="${tr('Διάλεξε άτομα')}"><p class="muted small">${tr('Φόρτωση…')}</p></div>
+            </div>
+            <p class="error" id="who-err" role="alert"></p>
+            <p class="muted small" id="audience" aria-live="polite"></p>
+        </section>
         <div id="active"></div>
         ${to ? '' : `<section class="quickping" aria-labelledby="qp-title">
             <h2 class="section-title" id="qp-title">${mouse ? tr('Με ένα κλικ') : tr('Με ένα πάτημα')}</h2>
-            <p class="muted small">${tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')}</p>
+            <p class="muted small" id="qp-about"></p>
             <div class="qlines qlines--big" role="group">
                 ${PRESETS().map(([icon, text]) => `<button type="button" class="qline" data-preset="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
             </div>
@@ -168,10 +189,6 @@ export async function viewPingNew(arg = {}) {
         </section>
         <h2 class="section-title">${tr('Ή γράψε τη δική σου')}</h2>`}
         <form id="ping" class="stack-form" novalidate>
-            <label>${tr('Σε ποιον;')} <select name="to">
-                <option value="">${tr('Σε όλους τους Walking Buddies')}</option>
-                ${to ? `<option value="${Number(to.id)}" selected>${esc(name(to))}</option>` : ''}
-            </select></label>
             <label>${tr('Τι λες;')} <textarea name="message" rows="3" minlength="2" maxlength="200" required
                 placeholder="${tr('π.χ. Βγαίνω για μισή ώρα στην παραλία στις 7. Έρχεται κανείς;')}"></textarea></label>
             <label>${tr('Περιοχή (προαιρετικά)')} <input name="area_label" maxlength="80" placeholder="${tr('π.χ. Λιμάνι, Κέντρο')}"></label>
@@ -186,89 +203,133 @@ export async function viewPingNew(arg = {}) {
     back();
     const form = app.querySelector('#ping');
     const err = app.querySelector('#err');
-    const pick = form.elements.to;
-    let mine = null;
-    // What the person is told depends on who it is for; an open ping to all matters only when sending to all.
-    const audience = () => {
-        const one = pick.value ? pick.selectedOptions[0].textContent : null;
-        app.querySelector('#audience').textContent = one
-            ? tr('Τη βλέπει μόνο {name}. Η συζήτησή σας ανοίγει αμέσως, χωρίς να περιμένετε απάντηση.', { name: one })
-            : tr('Τη βλέπουν μόνο οι Walking Buddies σου, όσοι ακολουθείτε ο ένας τον άλλον. Λήγει μόνη της.');
-        const box = app.querySelector('#active');
-        box.innerHTML = mine && !pick.value ? `<p class="notice">${tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.')}
-            <button type="button" class="link" data-mine>${tr('Άνοιξέ την')}</button></p>` : '';
-        box.querySelector('[data-mine]')?.addEventListener('click', () => show('ping', mine.id));
-        // What the server would refuse cannot be pressed. The ready ones always go to everyone.
-        app.querySelectorAll('[data-preset]').forEach((b) => { b.disabled = !!mine; });
-        form.querySelector('[type=submit]').disabled = !!mine && !pick.value;
+    const qerr = app.querySelector('#qerr');
+    const find = app.querySelector('#who-find');
+    const who = app.querySelector('#who');
+    const picked = new Map(to ? [[Number(to.id), to]] : []);
+    const some = () => app.querySelector('[name="towhom"]:checked').value === 'some';
+    let people = null; // the person's buddies, once known
+    let mine = []; // their open invitations
+    let sending = false;
+    const whoErr = app.querySelector('#who-err');
+    const wrong = (text) => { whoErr.textContent = text; };
+    const clear = () => [err, qerr, whoErr].forEach((x) => { if (x) x.textContent = ''; });
+    /** What the server would refuse now: an open invitation of the same kind. */
+    const inTheWay = () => {
+        if (!some()) return mine.find((p) => !p.invitee && !p.invitees);
+        if (picked.size === 1) return mine.find((p) => p.invitee && picked.has(p.invitee.id));
+        return picked.size ? mine.find((p) => p.invitees) : undefined;
     };
-    pick.addEventListener('change', audience);
+    // What the person is told depends on who it is for.
+    const audience = () => {
+        const names = [...picked.values()].map(name);
+        const text = !some() ? tr('Τη βλέπουν μόνο οι Walking Buddies σου, όσοι ακολουθείτε ο ένας τον άλλον. Λήγει μόνη της.')
+            : names.length === 1 ? tr('Τη βλέπει μόνο {name}. Η συζήτησή σας ανοίγει αμέσως, χωρίς να περιμένετε απάντηση.', { name: names[0] })
+                : names.length ? tr('Τη βλέπουν μόνο: {names}. Στη συζήτηση μπαίνει όποιος απαντήσει.', { names: names.join(', ') })
+                    : people?.length === 0 ? '' : tr('Διάλεξε έναν ή περισσότερους. Κανείς άλλος δεν τη βλέπει.');
+        app.querySelector('#audience').textContent = text;
+        app.querySelector('#some').hidden = !some();
+        const open = inTheWay();
+        const box = app.querySelector('#active');
+        box.innerHTML = open ? `<p class="notice">${tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.')}
+            <button type="button" class="link" data-mine>${tr('Άνοιξέ την')}</button></p>` : '';
+        box.querySelector('[data-mine]')?.addEventListener('click', () => show('ping', open.id));
+        const about = app.querySelector('#qp-about');
+        if (about) {
+            about.textContent = !some() ? tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')
+                : tr('Πάει αμέσως σε όσους διάλεξες, για την πόλη σου, και ισχύει μία ώρα.');
+        }
+        app.querySelectorAll('[data-preset]').forEach((b) => { b.disabled = sending || !!open; });
+        form.querySelector('[type=submit]').disabled = sending || !!open;
+    };
+    const drawWho = () => {
+        if (!people) return;
+        if (!people.length) {
+            who.innerHTML = `<p class="muted">${tr('Δεν έχεις ακόμη Walking Buddies να καλέσεις.')} <button type="button" class="link" data-find>${tr('Βρες φίλους')}</button></p>`;
+            who.querySelector('[data-find]').addEventListener('click', () => show('buddies'));
+            return;
+        }
+        find.hidden = people.length < SEARCH_FROM;
+        const q = plain(find.value.trim());
+        const list = people.filter((u) => picked.has(u.id) || plain(name(u) + ' ' + (u.username || '')).includes(q));
+        who.innerHTML = list.map((u) => `<label class="who__one"><input type="checkbox" value="${Number(u.id)}" ${picked.has(u.id) ? 'checked' : ''}>
+            <span>${avatar(u, 'mini-avatar')}${esc(name(u))}</span></label>`).join('');
+    };
+    who.addEventListener('change', (e) => {
+        clear();
+        const u = people.find((x) => x.id === Number(e.target.value));
+        if (!e.target.checked) picked.delete(u.id);
+        else if (picked.size < MAX_PEOPLE) picked.set(u.id, u);
+        else {
+            e.target.checked = false;
+            wrong(tr('Έως {n} άτομα σε μια πρόσκληση.', { n: MAX_PEOPLE }));
+        }
+        audience();
+    });
+    find.addEventListener('input', drawWho);
+    app.querySelectorAll('[name="towhom"]').forEach((r) => r.addEventListener('change', () => { clear(); audience(); }));
     audience();
-    const meP = myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null));
-    app.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
-        const qerr = app.querySelector('#qerr');
-        if (mine) { qerr.textContent = tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.'); return; }
-        app.querySelectorAll('[data-preset]').forEach((x) => { x.disabled = true; });
-        qerr.textContent = '';
+
+    /** Sends it to whoever is chosen; the error, if any, goes to the part of the screen it was sent from. */
+    const send = async (body, box) => {
+        clear();
+        if (some() && !picked.size) {
+            wrong(tr('Διάλεξε τουλάχιστον ένα άτομο.'));
+            app.querySelector('.towhom').scrollIntoView({ block: 'center' });
+            return;
+        }
+        sending = true;
+        audience();
         try {
-            const me = await meP;
-            const made = (await api('/pings', { method: 'POST', body: {
-                message: b.dataset.preset,
-                ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}),
-                duration_minutes: QUICK_MINUTES,
-            } })).data;
+            const made = (await api('/pings', { method: 'POST', body: { ...body, ...(some() ? { invitee_user_ids: [...picked.keys()] } : {}) } })).data;
             checkAnswers();
             replace('ping', made.id);
         } catch (x) {
-            qerr.textContent = firstError(x);
-            app.querySelectorAll('[data-preset]').forEach((y) => { y.disabled = false; });
+            sending = false;
+            audience();
+            fieldErrors(form, x.fields);
+            if (x.fields?.invitee_user_ids) wrong(firstError(x));
+            else box.textContent = firstError(x);
         }
+    };
+    const meP = myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null));
+    app.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+        const me = await meP;
+        if (sending) return;
+        send({ message: b.dataset.preset, ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}), duration_minutes: QUICK_MINUTES }, qerr);
     }));
     form.addEventListener('input', () => { err.textContent = ''; });
-    const [me, open, people] = await Promise.all([
-        meP,
-        api('/pings').then((r) => r.data.find((p) => p.is_mine && !p.invitee && isOpen(p))).catch(() => null),
-        buddies().catch(() => []),
-        loadCityOptions(form.elements.city_id),
-    ]);
-    if (!isCurrent('pingNew')) return;
-    if (me?.city?.id) form.elements.city_id.value = String(me.city.id);
-    mine = open;
-    const chosen = pick.value;
-    pick.innerHTML = `<option value="">${tr('Σε όλους τους Walking Buddies')}</option>`
-        + people.slice().sort((a, b) => name(a).localeCompare(name(b))).map((u) => `<option value="${Number(u.id)}">${esc(name(u))}</option>`).join('');
-    if (chosen && !pick.querySelector(`option[value="${chosen}"]`)) pick.insertAdjacentHTML('beforeend', `<option value="${Number(chosen)}">${esc(name(to))}</option>`);
-    pick.value = chosen;
-    audience();
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener('submit', (e) => {
         e.preventDefault();
-        err.textContent = '';
         const message = form.elements.message.value.trim();
         if (message.length < 2) {
             err.textContent = tr('Γράψε λίγα λόγια για τη βόλτα.');
             form.elements.message.focus();
             return;
         }
-        const btn = form.querySelector('[type=submit]');
-        btn.disabled = true;
         const area = form.elements.area_label.value.trim();
         const city = form.elements.city_id.value;
-        try {
-            const made = (await api('/pings', { method: 'POST', body: {
-                message,
-                ...(pick.value ? { invitee_user_id: Number(pick.value) } : {}),
-                ...(area ? { area_label: area } : {}),
-                ...(city ? { city_id: Number(city) } : {}),
-                duration_minutes: Number(form.elements.duration_minutes.value),
-            } })).data;
-            checkAnswers();
-            replace('ping', made.id);
-        } catch (x) {
-            fieldErrors(form, x.fields);
-            err.textContent = firstError(x);
-            btn.disabled = false;
-        }
+        send({
+            message,
+            ...(area ? { area_label: area } : {}),
+            ...(city ? { city_id: Number(city) } : {}),
+            duration_minutes: Number(form.elements.duration_minutes.value),
+        }, err);
     });
+    const [me, open, list] = await Promise.all([
+        meP,
+        api('/pings').then((r) => r.data.filter((p) => p.is_mine && isOpen(p))).catch(() => []),
+        buddies().catch(() => []),
+        loadCityOptions(form.elements.city_id),
+    ]);
+    if (!isCurrent('pingNew')) return;
+    if (me?.city?.id) form.elements.city_id.value = String(me.city.id);
+    mine = open;
+    people = list.slice().sort((a, b) => name(a).localeCompare(name(b)));
+    // Someone the screen was opened for stays on it even when they are not in the list: the server has the last word.
+    if (to && !people.some((u) => u.id === Number(to.id))) people.unshift({ ...to, id: Number(to.id) });
+    drawWho();
+    audience();
 }
 
 // ------------------------------------------------------------------ a ping's screen and its chat
@@ -305,18 +366,23 @@ export async function viewPing(id) {
         const n = counts(p);
         const head = app.querySelector('#head');
         const unseen = p.is_mine && isOpen(p) ? (p.responders || []).filter((r) => !r.seen) : [];
+        const quiet = (p.invitees || []).filter((u) => !p.responders?.some((r) => r.user.id === u.id));
         head.innerHTML = `
             <button type="button" class="ping__author" data-user="${p.author.id}">${avatar(p.author, 'me__avatar')}
                 <span><strong>${esc(name(p.author))}</strong><span class="muted small">${p.invitee
                     ? (p.is_mine ? tr('Πρόσκληση στον/στην {name}', { name: esc(name(p.invitee)) }) : tr('Σε καλεί για βόλτα'))
-                    : tr('Πάμε μια βόλτα;')}</span></span></button>
+                    : p.invited_count == null ? tr('Πάμε μια βόλτα;')
+                        : p.is_mine ? tr('Πρόσκληση σε {n} άτομα', { n: p.invited_count })
+                            : p.invited_count > 2 ? tr('Σε καλεί για βόλτα, μαζί με άλλους {n}', { n: p.invited_count - 1 })
+                                : p.invited_count === 2 ? tr('Σε καλεί για βόλτα, μαζί με άλλον έναν') : tr('Σε καλεί για βόλτα')}</span></span></button>
             <p class="ping__message">${esc(p.message)}</p>
             <p class="muted">${facts(p)}</p>
             ${p.is_mine ? `
-                <p class="muted small" style="margin-top:0.3rem">${n ?? tr('Δεν απάντησε κανείς ακόμη.')}</p>
+                ${n || !quiet.length ? `<p class="muted small" style="margin-top:0.3rem">${n ?? tr('Δεν απάντησε κανείς ακόμη.')}</p>` : ''}
                 ${p.responders?.length ? `<ul class="people" style="margin-top:0.6rem">${p.responders.map((r) => `
                     <li><button type="button" class="person" data-user="${r.user.id}">${avatar(r.user, 'mini-avatar')}<span>${esc(name(r.user))}</span></button>
                         <span class="tag ${r.status === 'in' ? 'tag--accepted' : 'tag--invited'}">${ANSWER[r.status]}</span></li>`).join('')}</ul>` : ''}
+                ${quiet.length ? `<p class="muted small" style="margin-top:0.6rem">${isOpen(p) ? tr('Δεν απάντησαν ακόμη: {names}', { names: quiet.map((u) => esc(name(u))).join(', ') }) : tr('Δεν απάντησαν: {names}', { names: quiet.map((u) => esc(name(u))).join(', ') })}</p>` : ''}
                 ${unseen.length ? `<div class="row" style="margin-top:0.6rem"><button type="button" class="button button--route button--small" data-wait>${unseen.length > 1 ? tr('Το είδα, σας περιμένω') : tr('Το είδα, σε περιμένω')}</button></div>` : ''}
                 ${p.invitee ? '' : `<p class="muted small" style="margin-top:0.6rem">${tr('Μόνο εσύ βλέπεις ποιοι απάντησαν.')}</p>`}
                 ${isOpen(p) ? `<div class="row" style="margin-top:1rem"><button type="button" class="button button--danger" data-cancel>${tr('Ακύρωση πρόσκλησης')}</button></div>` : ''}`

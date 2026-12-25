@@ -25,6 +25,7 @@ import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople } 
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { viewPing, viewPingNew } from './pings.js';
 import { viewNotifications, setUpPush, startPush } from './notifications.js';
+import { checkAnswers, stopAnswers } from './answers.js';
 import { viewAchievements, achievementBlock, celebrate, levelBadge } from './points.js';
 import { citiesSheet } from './leaderboard.js';
 import { viewMonth } from './month.js';
@@ -221,7 +222,7 @@ class ApiError extends Error {
 const CHANGES_FEED = /^\/users\/\d+\/(block|mute)$|^\/profile\/me$|^\/walk-events\/\d+\/(recap\/name|album\/\d+)$/;
 
 /** Small reads that go to the server together when asked for at the same moment (BatchController.php has the same list). */
-const BATCH = /^\/(bingo|conversations\/unread-count|explore\/brief|live-locations|live-walks|location-shares|me\/buddies|me\/cowalk-tags|me\/memories|meta\/announcement|notifications\/unread-count|pings|shared-locations|squads)(\?|$)/;
+const BATCH = /^\/(bingo|conversations\/unread-count|explore\/brief|live-locations|live-walks|location-shares|me\/buddies|me\/cowalk-tags|me\/memories|meta\/announcement|notifications\/unread-count|pings|pings\/pulse|shared-locations|squads)(\?|$)/;
 const BATCH_MAX = 20;
 let batched = [];
 /** Asks for path along with whatever else is asked for now: one request, and one database connection on the server. */
@@ -317,6 +318,7 @@ function signOut(arg) {
     forgetMe();
     forgetFeed();
     stopSending();
+    stopAnswers();
     Recorder?.setToken({ token: null });
     show('login', arg);
 }
@@ -687,7 +689,9 @@ async function signedIn(tokens) {
 /** After signing in or at launch: a tapped push first, then a shared link, else the Feed. */
 async function openStart() {
     loadSharing();
-    if (await startPush()) return;
+    const opened = await startPush();
+    checkAnswers(); // now, so it goes together with what Home asks for
+    if (opened) return;
     if (openPendingLink() || openWanted()) return;
     show('home');
 }
@@ -3203,6 +3207,9 @@ async function bootWeb() {
     if (!store.tokens) return show('login');
     await Recorder?.configure({ apiBase: store.api, token: store.tokens.access_token });
     const s = await Recorder?.status().catch(() => null);
-    if (s && (s.state === 'recording' || s.state === 'paused')) return show('record');
+    if (s && (s.state === 'recording' || s.state === 'paused')) {
+        checkAnswers();
+        return show('record');
+    }
     if (!(await deletionPending())) openStart();
 })();

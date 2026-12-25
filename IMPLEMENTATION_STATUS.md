@@ -3142,4 +3142,11 @@ The owner's idea: with the app open, see at once that a buddy is coming, and tel
 - **How often it asks**: every 5 s in the 10 minutes after the last news, then every 20 s, only while an answer or a "seen" may still come (`poll_after_ms` null stops it), never in the background. This is for Hostinger's limit on new database connections.
 - In the Android app an arriving `ping_response` or `ping_seen` push makes the card ask at once instead of showing the plain banner.
 - **Checks:** server tests for the whole round and for strangers; in a browser with four test accounts: light, dark, 320 px, computer width, on Home and on the invitation's screen, closing, signing out. Not tried on a phone.
-- **Not done:** choosing some buddies (three of them, say) for one invitation. An invitation still goes to all buddies or to one.
+
+## An invitation to the buddies you pick (2026-12-25)
+
+- **Screen** (`viewPingNew`): "Σε ποιον;" comes first and holds for the ready lines and for the person's own words: all Walking Buddies, or the ones picked by name (a search box from 12 up). From a profile, that person is already picked. One picked person is the invite to one as before.
+- **Rules**: 2 to 20 buddies. Only they and the author see it; only the author sees who was asked and who has not answered, the others see how many. The chat opens to those who answer. One active invitation of this kind at a time, next to one to all and those to one person.
+- **Server**: migration 0046 (`walk_pings.is_group`, `walk_ping_invitees`), `POST /pings` takes `invitee_user_ids`, a ping has `invited_count` and, for its author, `invitees`. The mark on the ping itself keeps it from opening to all buddies if its people are gone. Blocking and account deletion take the person off; the data export lists the names.
+- `GET /pings/pulse` stops once everyone picked said "Μέσα!" and heard back.
+- **Checks:** a server test for the rules, and a browser with 14 test buddies: 320, 390 and 1280 px, light and dark, the author's and an invited person's side. Not tried on a phone. The Android app gets the picker with its next version; until then it shows such an invitation like one to all, only to the people picked.

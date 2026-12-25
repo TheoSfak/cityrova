@@ -232,7 +232,8 @@ final class ExportService
                 'SELECT c.name, c.slug, m.role, m.status, m.joined_at FROM walking_club_members m JOIN walking_clubs c ON c.id = m.club_id WHERE m.user_id = :u',
                 $u
             ),
-            'walk_pings' => Database::fetchAll('SELECT p.message, p.area_label, p.status, p.created_at, p.expires_at, i.username AS invited_username
+            'walk_pings' => Database::fetchAll('SELECT p.message, p.area_label, p.status, p.created_at, p.expires_at, COALESCE(i.username,
+                    (SELECT GROUP_CONCAT(g.username ORDER BY g.username SEPARATOR \', \') FROM walk_ping_invitees w JOIN user_profiles g ON g.user_id = w.user_id WHERE w.ping_id = p.id)) AS invited_username
                  FROM walk_pings p LEFT JOIN user_profiles i ON i.user_id = p.invitee_user_id WHERE p.user_id = :u ORDER BY p.id', $u),
             // "Show where I am" shares: with whom and when. Positions are not kept, so there are none to export.
             'location_shares' => Database::fetchAll('SELECT v.username AS shared_with, l.ping_id, l.created_at, l.expires_at, l.ended_at, l.ended_reason
