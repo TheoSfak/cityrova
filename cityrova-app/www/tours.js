@@ -8,10 +8,12 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, replace, goBack, isCurrent, onLeave, km, dateOnly, leafletMap, clock, Share } from './app.js';
+import { app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, km, dateOnly, leafletMap, clock, mediaUrl, Share } from './app.js';
 import { sheet, reportSheet, myProfile } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { drawPlan, setFollow, followed } from './routes.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
+import { confirmSheet } from './leave.js';
 import { celebrate, renderGateCard } from './points.js';
 
 const TOUR = 'crv.tour';
@@ -40,7 +42,7 @@ export function tourFacts(t) {
 export function tourCard(t, { author = true } = {}) {
     const done = t.progress.completed_at;
     return `<li><button type="button" class="tour-card" data-tour="${t.id}">
-        ${t.cover?.thumb_url ? `<img src="${esc(t.cover.thumb_url)}" alt="" loading="lazy">` : '<span class="tour-card__ph" aria-hidden="true">🎧</span>'}
+        ${t.cover?.thumb_url ? `<img src="${esc(mediaUrl(t.cover.thumb_url))}" alt="" loading="lazy">` : '<span class="tour-card__ph" aria-hidden="true">🎧</span>'}
         <span class="tour-card__body"><strong>${esc(t.title)}</strong>
             <span class="muted small">${esc(tourFacts(t))}</span>
             <span class="small">${author ? `${esc(name(t.author))} ${guideChip(t.author)}` : ''}
@@ -92,7 +94,7 @@ export async function viewTours() {
             <div id="mine-list"></div>
             <div class="row"><button class="button button--route" data-new>＋ ${tr('Νέα ξενάγηση')}</button></div></section>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('discover'));
-    const [list, me] = await Promise.all([api('/tours').then((r) => r.data).catch((e) => e), myProfile()]);
+    const [list, me] = await Promise.all([api('/tours').then((r) => r.data).catch((e) => e), myProfile(60000)]);
     if (!isCurrent('tours')) return;
     const box = app.querySelector('#tours');
     if (list instanceof Error) box.innerHTML = `<p class="error">${esc(list.message)}</p>`;
@@ -134,7 +136,8 @@ async function pickRoute() {
 // ====================================================================== a tour's page
 
 export async function viewTour(id) {
-    app.innerHTML = `<p class="muted">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `${back}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('tours'));
     let t;
     try {
         t = (await api('/tours/' + id)).data;
@@ -146,8 +149,9 @@ export async function viewTour(id) {
     if (!isCurrent('tour')) return;
     const p = t.progress;
     const walking = activeTour()?.id === t.id;
-    app.innerHTML = `${back}
-        ${t.cover?.url ? `<img class="tour-cover" src="${esc(t.cover.url)}" alt="">` : ''}
+    const more = t.mine ? [] : [{ icon: 'flag', label: tr('Αναφορά ξενάγησης'), run: () => { reportSheet('tour', t.id); } }];
+    app.innerHTML = `${topBar(more)}
+        ${t.cover?.url ? `<img class="tour-cover" src="${esc(mediaUrl(t.cover.url))}" alt="">` : ''}
         <p class="tour-kicker">🎧 ${tr('Ξενάγηση')}${t.city ? ' · ' + esc(t.city.name) : ''}</p>
         <h1>${esc(t.title)}</h1>
         <button type="button" class="tour-author" data-user="${t.author.id}">${avatar(t.author, 'mini-avatar')}<span>${esc(name(t.author))}</span>${guideChip(t.author)}</button>
@@ -163,12 +167,9 @@ export async function viewTour(id) {
             <span class="progress"><i style="width:${Math.round((p.reached / Math.max(1, t.stop_count)) * 100)}%"></i></span>` : ''}
         ${t.intro ? `<p class="tour-intro">${esc(t.intro)}</p>` : ''}
         <div class="lmap-wrap"><div id="lmap" class="lmap lmap--small"></div></div>
-        <div class="row plan-actions">
-            ${t.route && !t.mine ? `<button class="button button--route" data-start>${walking ? '▶ ' + tr('Συνέχισε την ξενάγηση') : p.reached && !p.completed_at ? '▶ ' + tr('Συνέχισε την ξενάγηση') : '▶ ' + tr('Ξεκίνα την ξενάγηση')}</button>` : ''}
-            ${t.web_url ? `<button class="button button--quiet" data-share>🔗 ${tr('Μοιράσου')}</button>` : ''}
-            ${t.mine ? `<button class="button button--route" data-edit>✏️ ${tr('Επεξεργασία')}</button>` : ''}
-            ${t.mine && t.web_url && t.status === 'published' ? `<button class="button button--quiet" data-qr>🖨️ ${tr('QR codes για τις στάσεις')}</button>` : ''}
-        </div>
+        ${t.mine ? mainButton('data-edit', 'pen', tr('Επεξεργασία ξενάγησης'))
+            : t.route ? mainButton('data-start', 'play', walking || (p.reached && !p.completed_at) ? tr('Συνέχισε την ξενάγηση') : tr('Ξεκίνα την ξενάγηση')) : ''}
+        ${tiles(t.web_url && ['data-share', 'share', tr('Μοιράσου')], t.mine && t.web_url && t.status === 'published' && ['data-qr', 'qr', tr('QR στάσεων')])}
         <p class="error" id="err" role="alert"></p>
         <section class="block"><h2>📍 ${tr('Στάσεις')}</h2>
             <ol class="tour-stops">${t.stops.map((s) => `<li class="${s.unlocked ? 'is-open' : ''}">
@@ -182,8 +183,7 @@ export async function viewTour(id) {
         ${t.leaderboard.length ? `<section class="block"><h2>🏁 ${tr('Κατάταξη')}</h2>
             <ol class="board board--plan">${t.leaderboard.map((e, i) => `<li><span class="board__rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatar(e.user, 'mini-avatar')}
                 <span class="board__name">${esc(name(e.user))}<small class="muted">${esc(dateOnly(e.walked_at))}</small></span>
-                <strong class="board__time">${clock(e.seconds * 1000)}</strong></li>`).join('')}</ol></section>` : ''}
-        ${t.mine ? '' : `<p class="row"><button type="button" class="linkish muted" data-report>${tr('Αναφορά ξενάγησης')}</button></p>`}`;
+                <strong class="board__time">${clock(e.seconds * 1000)}</strong></li>`).join('')}</ol></section>` : ''}`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('tours'));
     const err = app.querySelector('#err');
     app.querySelector('[data-user]').addEventListener('click', () => show('user', t.author.id));
@@ -202,13 +202,13 @@ export async function viewTour(id) {
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('tourEdit', { id: t.id }));
     // A printable page on the website: a QR code for the start and one per stop, each opening the tour's page.
     app.querySelector('[data-qr]')?.addEventListener('click', () => window.open(t.web_url + '/qr', '_blank'));
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('tour', t.id));
+    bindMore(more);
     app.querySelector('[data-share]')?.addEventListener('click', async () => {
         const text = [t.title, tourFacts(t)].join(' · ');
         try {
             if (Share) await Share.share({ title: t.title, text, url: t.web_url, dialogTitle: tr('Μοιράσου την ξενάγηση') });
             else if (navigator.share) await navigator.share({ title: t.title, text, url: t.web_url });
-            else { await navigator.clipboard?.writeText(t.web_url); err.textContent = tr('Το link αντιγράφηκε.'); }
+            else err.textContent = await copyText(t.web_url);
         } catch (e) { if (!/cancel/i.test(e?.message || '')) err.textContent = e.message; }
     });
     app.querySelectorAll('[data-stop]').forEach((b) => b.addEventListener('click', () => {
@@ -255,7 +255,7 @@ function stopSheet(t, s, { opened = false, completed = false, points = 0 } = {})
             ${opened ? `<p class="stop__kicker">📍 ${tr('Έφτασες!')}</p>` : ''}
             <p class="muted small">${tr('Στάση {n} από {all}', { n: s.position, all: total })} · ${esc(t.title)}</p>
             <h2>${esc(s.title)}</h2>
-            ${s.photo?.url ? `<img class="stop__photo" src="${esc(s.photo.url)}" alt="">` : ''}
+            ${s.photo?.url ? `<img class="stop__photo" src="${esc(mediaUrl(s.photo.url))}" alt="">` : ''}
             <p class="stop__story">${esc(s.story || '')}</p>
             ${s.quiz ? `<div class="quiz" data-quiz><p><strong>❓ ${esc(s.quiz.question)}</strong></p>${quizButtons(s.quiz)}</div>` : ''}
             ${completed ? `<div class="stop__done"><p class="celebrate__kicker">🎉 ${tr('Ολοκλήρωσες την ξενάγηση!')}</p>
@@ -304,6 +304,9 @@ function saveTour(t) {
     if (!t) localStorage.removeItem(TOUR);
     else localStorage.setItem(TOUR, JSON.stringify(t));
 }
+
+/** Another route was chosen to be walked: the tour is over. */
+export const leaveTour = () => saveTour(null);
 
 /** Follows the tour's route and keeps its stops on the phone for the walk. */
 export function startTour(t) {
@@ -364,7 +367,7 @@ let here = null;
 export function tourBanner(active) {
     const t = activeTour();
     if (!t) return '';
-    return `<div class="tour-banner ${active ? 'tour-banner--on' : ''}" data-tour-banner>${bannerInner(t, active)}</div>`;
+    return `<div class="tour-banner ${active ? 'tour-banner--on' : ''}" data-tour-banner${active ? ' data-now' : ''}>${bannerInner(t, active)}</div>`;
 }
 
 function bannerInner(t, active) {
@@ -398,7 +401,8 @@ export function bindTour(root, onChange) {
 /** arg: {id} to edit a tour, {routeId} to start one on a drawn route. */
 export async function viewTourEdit(arg = {}) {
     if (!arg.id) return newTour(arg.routeId);
-    app.innerHTML = `<p class="muted">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `${back}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('tours'));
     let t;
     try { t = (await api('/tours/' + arg.id)).data; } catch (e) {
         if (isCurrent('tourEdit')) app.innerHTML = `${back}<p class="error">${esc(e.message)}</p>`;
@@ -412,7 +416,7 @@ export async function viewTourEdit(arg = {}) {
             <label>${tr('Τίτλος')} <input name="title" maxlength="120" value="${esc(t.title)}" required></label>
             <label>${tr('Εισαγωγή')} <textarea name="intro" maxlength="2000" rows="4" placeholder="${tr('Τι θα δει και θα μάθει όποιος την περπατήσει;')}">${esc(t.intro || '')}</textarea></label>
             <label class="photo-pick"><input type="file" name="cover" accept="image/*"><span>📷 ${t.cover ? tr('Άλλαξε τη φωτογραφία εξωφύλλου') : tr('Φωτογραφία εξωφύλλου (προαιρετικά)')}</span></label>
-            ${t.cover?.thumb_url ? `<img class="tour-cover tour-cover--small" src="${esc(t.cover.thumb_url)}" alt="">` : ''}
+            ${t.cover?.thumb_url ? `<img class="tour-cover tour-cover--small" src="${esc(mediaUrl(t.cover.thumb_url))}" alt="">` : ''}
             <div class="row"><button class="button" type="submit">${tr('Αποθήκευση')}</button></div>
         </form>
         <section class="block"><h2>📍 ${tr('Στάσεις')} <span class="muted small">${t.stops.length}/12</span></h2>
@@ -424,7 +428,7 @@ export async function viewTourEdit(arg = {}) {
                 <span class="tour-stops__tools">
                     <button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${tr('Πάνω')}">↑</button>
                     <button type="button" data-down="${i}" ${i === t.stops.length - 1 ? 'disabled' : ''} aria-label="${tr('Κάτω')}">↓</button>
-                    <button type="button" data-edit-stop="${s.id}" aria-label="${tr('Επεξεργασία')}">✏️</button>
+                    <button type="button" data-edit-stop="${s.id}" aria-label="${tr('Επεξεργασία στάσης')}">✏️</button>
                     <button type="button" data-del-stop="${s.id}" aria-label="${tr('Διαγραφή')}">🗑</button>
                 </span></li>`).join('')}</ol>
         </section>
@@ -439,7 +443,7 @@ export async function viewTourEdit(arg = {}) {
     app.querySelector('[data-back]').addEventListener('click', () => goBack('tour', t.id));
     const err = app.querySelector('#err');
     const fail = (e) => { err.textContent = Object.values(e.fields || {})[0] || e.message; };
-    const reload = (fresh) => { t = fresh; show('tourEdit', { id: t.id }); };
+    const reload = (fresh) => { t = fresh; replace('tourEdit', { id: t.id }); };
 
     const form = app.querySelector('#tour-form');
     form.addEventListener('submit', async (e) => {
@@ -487,7 +491,7 @@ export async function viewTourEdit(arg = {}) {
         stopForm(t, s, null, reload);
     }));
     app.querySelectorAll('[data-del-stop]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm(tr('Να διαγραφεί η στάση;'))) return;
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί η στάση;'), yes: tr('Διαγραφή'), danger: true }))) return;
         try { reload((await api(`/tours/${t.id}/stops/${b.dataset.delStop}`, { method: 'DELETE' })).data); } catch (x) { fail(x); }
     }));
     app.querySelector('[data-publish]').addEventListener('change', async (e) => {
@@ -495,13 +499,14 @@ export async function viewTourEdit(arg = {}) {
     });
     app.querySelector('[data-view]').addEventListener('click', () => show('tour', t.id));
     app.querySelector('[data-delete]').addEventListener('click', async () => {
-        if (!confirm(tr('Να διαγραφεί η ξενάγηση; Η διαδρομή μένει.'))) return;
-        try { await api('/tours/' + t.id, { method: 'DELETE' }); replace('tours'); } catch (x) { fail(x); }
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί η ξενάγηση;'), text: tr('Η διαδρομή μένει.'), yes: tr('Διαγραφή'), danger: true }))) return;
+        try { await api('/tours/' + t.id, { method: 'DELETE' }); leaveTo('tours', undefined, ['tour', 'tourEdit']); } catch (x) { fail(x); }
     });
 }
 
 async function newTour(routeId) {
     app.innerHTML = `${back}<h1>🎧 ${tr('Νέα ξενάγηση')}</h1><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('tours'));
     let route;
     try { route = (await api('/planned-routes/' + routeId)).data; } catch (e) {
         if (isCurrent('tourEdit')) app.innerHTML = `${back}<p class="error">${esc(e.message)}</p>`;

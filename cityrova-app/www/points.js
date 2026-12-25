@@ -156,6 +156,9 @@ const REASONS = {
     turf_month: tr('Γειτονιά δική σου ως το τέλος του μήνα'),
     place_card: tr('Νέα κάρτα τόπου'),
     place_card_rare: tr('Νέα σπάνια κάρτα τόπου'),
+    walk_together: tr('Περπατήσατε μαζί'),
+    mission: tr('Αποστολή της ημέρας'),
+    chest: tr('Σεντούκι θησαυρού'),
 };
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -211,7 +214,7 @@ export async function viewAchievements() {
     app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
     let list, points, me;
     try {
-        [list, points, me] = await Promise.all([api('/achievements').then((r) => r.data), api('/points?limit=20'), myProfile().catch(() => null)]);
+        [list, points, me] = await Promise.all([api('/achievements').then((r) => r.data), api('/points?limit=20'), myProfile(60000).catch(() => null)]);
     } catch (e) {
         if (!isCurrent('achievements')) return;
         app.innerHTML = `${backButton}<h1>${tr('Επιτεύγματα και πόντοι')}</h1><p class="error" style="margin-top:1rem">${esc(e.message)}</p>`;
@@ -262,6 +265,10 @@ export async function viewAchievements() {
                     <li>${tr('Μπίνγκο της εβδομάδας: 10 για κάθε γραμμή, 50 για γεμάτη κάρτα.')}</li>
                     <li>${tr('Βόλτα που έδιωξε την ομίχλη από 25 νέα εξάγωνα: 5 (έως 20 τη μέρα).')}</li>
                     <li>${tr('Γειτονιά που κράτησες ως το τέλος του μήνα: 20 (έως 100).')}</li>
+                    <li>${tr('Περπάτησες 10 λεπτά δίπλα σε Walking Buddy: 15 (έως 30 τη μέρα).')}</li>
+                    <li>${tr('Αποστολή της ημέρας: 15.')}</li>
+                    <li>${tr('Σεντούκι θησαυρού: 5 έως 15 (έως 40 τη μέρα).')}</li>
+                    <li>${tr('Ξενάγηση ως την τελευταία στάση: 30 (έως 60 τη μέρα), κάθε σωστή απάντηση: 5 (έως 40).')}</li>
                     <li>${tr('Νέα κάρτα τόπου: 3 (έως 30 τη μέρα), σπάνια: 10 (έως 50).')}</li>
                 </ul>
                 <p class="muted small">${tr('Μετράνε μόνο οι βόλτες που πέρασαν τον έλεγχο της καταγραφής. Ό,τι κέρδισες δεν χάνεται, ούτε αν διαγράψεις μια βόλτα.')}</p>
@@ -295,7 +302,7 @@ export async function viewAchievements() {
     const moreBtn = app.querySelector('[data-more]');
     const addRows = (rows) => {
         box.insertAdjacentHTML('beforeend', rows.map((r) => {
-            const target = { walk_session: 'walk', walk_event: 'event', challenge: 'challenge', squad: 'squad', bingo: 'bingo', neighbourhood: 'fog', place: 'places' }[r.source_type] || null;
+            const target = { walk_session: 'walk', walk_event: 'event', challenge: 'challenge', squad: 'squad', bingo: 'bingo', neighbourhood: 'fog', place: 'places', tour: 'tour' }[r.source_type] || null;
             return `<li><button type="button" ${target && (r.source_id || target === 'bingo' || target === 'fog') ? `data-open="${target}:${r.source_id || ''}"` : 'disabled'}>
                 <span>${esc(REASONS[r.reason] || tr('Πόντοι'))}<span class="muted small"> · ${esc(dateOnly(r.created_at))}</span></span>
                 <span class="ledger__pts">${r.points > 0 ? '+' + r.points : `<span class="muted small">${tr('+0, όριο ημέρας')}</span>`}</span>

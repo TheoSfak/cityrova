@@ -11,6 +11,7 @@ import { tr } from './i18n.js';
 import { app, api, esc, name, show, goBack, isCurrent, onLeave, time, leafletMap, askLocation, locationAllowed, backgrounded, BG_RECHECK_MS } from './app.js';
 import { buddies, openConversation, sheet } from './social.js';
 import { avatar } from './profile.js';
+import { confirmSheet, tellSheet } from './leave.js';
 
 const WALK_M_PER_MIN = 80; // about 4.8 km/h
 
@@ -246,11 +247,11 @@ function mineLine(state) {
 function bindMine(box, redraw) {
     box.querySelector('[data-change]')?.addEventListener('click', () => shareSheet(redraw));
     box.querySelector('[data-stop-all]')?.addEventListener('click', async () => {
-        if (!confirm(tr('Να σταματήσει κάθε κοινοποίηση της θέσης σου;'))) return;
+        if (!(await confirmSheet({ title: tr('Να σταματήσει κάθε κοινοποίηση της θέσης σου;'), yes: tr('Σταμάτα') }))) return;
         try {
             setSharing((await api('/location-shares', { method: 'DELETE' })).data);
             redraw();
-        } catch (e) { alert(e.message); }
+        } catch (e) { tellSheet(e.message); }
     });
 }
 
@@ -278,7 +279,7 @@ export async function viewFriends() {
 
     const map = await leafletMap(app.querySelector('#lmap'));
     if (!isCurrent('friends')) return;
-    map.setView([35.3387, 25.1442], 13);
+    map.setView(map.home, 13);
     const pins = new Map();
     let mine = null, fitted = false, timer = null, people = [];
     map.on('locatefix', (e) => { mine = e.fix; drawList(); });
@@ -303,7 +304,7 @@ export async function viewFriends() {
             if (p?.position) map.setView([p.position.lat, p.position.lng], 17);
         }));
         list.querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => show('pingNew', { to: find(b.dataset.join).user })));
-        list.querySelectorAll('[data-dm]').forEach((b) => b.addEventListener('click', () => openConversation(Number(b.dataset.dm)).catch((e) => alert(e.message))));
+        list.querySelectorAll('[data-dm]').forEach((b) => b.addEventListener('click', () => openConversation(Number(b.dataset.dm)).catch((e) => tellSheet(e.message))));
         list.querySelectorAll('[data-hide]').forEach((b) => b.addEventListener('click', async () => {
             await api('/shared-locations/' + b.dataset.hide, { method: 'DELETE' }).catch(() => {});
             poll();
@@ -407,7 +408,7 @@ export function meetSection(box, pingId) {
         if (showMap && !map) {
             map = await leafletMap(wrap.querySelector('.lmap'));
             if (!isCurrent('ping')) return;
-            map.setView([35.3387, 25.1442], 14);
+            map.setView(map.home, 14);
             map.on('locatefix', (e) => {
                 mine = e.fix;
                 if (last) draw(last);
@@ -441,14 +442,14 @@ export function meetSection(box, pingId) {
         busy = true;
         try {
             if (!(await askLocation())) {
-                alert(tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.'));
+                tellSheet(tr('Χρειάζεται η τοποθεσία'), tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.'));
                 return;
             }
             await draw((await api('/pings/' + pingId + '/meet', { method: 'POST' })).data);
             await loadSharing();
             send(true);
         } catch (e) {
-            alert(Object.values(e.fields || {})[0] || e.message);
+            tellSheet(Object.values(e.fields || {})[0] || e.message);
         } finally { busy = false; }
     };
 
@@ -456,7 +457,7 @@ export function meetSection(box, pingId) {
         try {
             await draw((await api('/pings/' + pingId + '/meet', { method: 'DELETE' })).data);
             loadSharing();
-        } catch (e) { alert(e.message); }
+        } catch (e) { tellSheet(e.message); }
     };
 
     poll();

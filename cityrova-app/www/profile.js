@@ -4,12 +4,13 @@
 
 import { tr } from './i18n.js';
 import {
-    app, api, esc, name, cityName, show, goBack, onLeave, isCurrent, mediaUrl, leafletMap,
-    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly,
+    app, api, esc, name, show, goBack, onLeave, isCurrent, mediaUrl, leafletMap,
+    siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly, showPassword, own,
 } from './app.js';
 import { renderBlocked, forgetMe } from './social.js';
 import { PACE, TIMES } from './people.js';
 import { hint } from './walkthrough.js';
+import { confirmSheet, tellSheet } from './leave.js';
 
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
@@ -93,7 +94,7 @@ export async function viewPeople(arg) {
             const ask = kind === 'followers'
                 ? tr('Να αφαιρεθεί ο/η {name} από τους ακολούθους σου;', { name: who })
                 : tr('Να σταματήσεις να ακολουθείς τον/την {name};', { name: who });
-            if (!confirm(ask)) return;
+            if (!(await confirmSheet({ title: ask, yes: kind === 'followers' ? tr('Αφαίρεση') : tr('Διακοπή'), danger: true }))) return;
             b.disabled = true;
             try {
                 await api(kind === 'followers' ? `/me/followers/${li.dataset.row}` : `/users/${li.dataset.row}/follow`, { method: 'DELETE' });
@@ -196,7 +197,8 @@ export async function viewEditProfile(go = null) {
             <small class="field-hint" id="u-hint"></small>
             <label>${tr('Λίγα λόγια για σένα')} <textarea name="bio" maxlength="300" rows="3">${esc(p.bio || '')}</textarea></label>
             <small class="field-hint" id="bio-count"></small>
-            <label>${tr('Πόλη')} <select name="city_id"><option value="">${tr('Καμία')}</option></select></label>
+            <label>${tr('Πόλη')} <select name="city_id"><option value="">${tr('Καμία')}</option></select>
+                <small class="muted">${tr('Η πόλη αλλάζει έως 3 φορές σε 30 μέρες. Η πρώτη επιλογή δεν μετράει.')}</small></label>
             <fieldset class="choices">
                 <legend>${tr('Ποιος βλέπει το προφίλ σου')}</legend>
                 <label class="check"><input type="radio" name="profile_visibility" value="public" ${p.profile_visibility === 'public' ? 'checked' : ''}>
@@ -308,7 +310,7 @@ export async function viewEditProfile(go = null) {
         if (fieldErrors(form, local)) return;
         if (p.profile_visibility === 'private' && body.profile_visibility === 'public') {
             const pending = await api('/me/follow-requests?limit=1').then((r) => r.data.length).catch(() => 0);
-            if (pending && !confirm(tr('Με δημόσιο προφίλ, όσα αιτήματα παρακολούθησης περιμένουν εγκρίνονται όλα. Συνέχεια;'))) return;
+            if (pending && !(await confirmSheet({ title: tr('Να γίνει δημόσιο το προφίλ σου;'), text: tr('Όσα αιτήματα παρακολούθησης περιμένουν εγκρίνονται όλα.'), yes: tr('Συνέχεια') }))) return;
         }
         const btn = form.querySelector('[type=submit]');
         btn.disabled = true;
@@ -329,7 +331,7 @@ export async function viewEditProfile(go = null) {
             forgetMe(); // the Feed's greeting uses the name
             if (!isCurrent('editProfile')) return;
             goBack('profile');
-            if (slow) setTimeout(() => alert(tr('Η νέα φωτογραφία ετοιμάζεται και θα φανεί σε λίγο.')), 50);
+            if (slow) setTimeout(() => tellSheet(tr('Η νέα φωτογραφία ετοιμάζεται'), tr('Θα φανεί σε λίγο.')), 50);
         } catch (x) {
             btn.disabled = false;
             btn.textContent = tr('Αποθήκευση');
@@ -344,6 +346,7 @@ const ZONE = { home: ['🏠', tr('Σπίτι')], work: ['💼', tr('Εργασί
 const MAX_ZONES = 5;
 
 export async function viewSafety() {
+    own('safetySeen', '1'); // a newcomer's stop on the Feed is done
     app.innerHTML = `${backButton}
         <h1>${tr('Κέντρο Ασφάλειας')}</h1>
         <p class="muted">${tr('Εδώ αποφασίζεις τι βλέπουν οι άλλοι και ποιος σε βρίσκει.')}</p>
@@ -414,7 +417,7 @@ async function loadZones() {
                 : `<p class="muted small">${tr('Έχεις τον μέγιστο αριθμό ζωνών ({n}).', { n: MAX_ZONES })}</p>`}`;
         box.querySelector('[data-add]')?.addEventListener('click', () => show('zone', { zones }));
         box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-            if (!confirm(tr('Να διαγραφεί η ζώνη; Οι διαδρομές που μοιράστηκες θα υπολογιστούν ξανά χωρίς αυτήν.'))) return;
+            if (!(await confirmSheet({ title: tr('Να διαγραφεί η ζώνη;'), text: tr('Οι διαδρομές που μοιράστηκες θα υπολογιστούν ξανά χωρίς αυτήν.'), yes: tr('Διαγραφή'), danger: true }))) return;
             b.disabled = true;
             try {
                 await api('/safety/privacy-zones/' + b.closest('[data-row]').dataset.row, { method: 'DELETE' });
@@ -489,7 +492,7 @@ export async function viewZone(arg = {}) {
         bounds.extend(c.getBounds());
     }
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
-    else map.setView([35.3387, 25.1442], 14);
+    else map.setView(map.home, 14);
     circle = L.circle(map.getCenter(), { radius: 200, className: 'zone', interactive: false }).addTo(map);
     map.on('move', () => circle.setLatLng(map.getCenter()));
     form.radius_meters.addEventListener('input', () => {
@@ -539,7 +542,7 @@ async function deleteSheet() {
     try {
         me = (await api('/profile/me')).data;
     } catch (x) {
-        alert(x.message);
+        tellSheet(x.message);
         return;
     }
     document.querySelector('.sheet')?.remove();
@@ -560,6 +563,7 @@ async function deleteSheet() {
     onLeave(() => el.remove());
     el.querySelector('[data-close]').addEventListener('click', () => el.remove());
     const form = el.querySelector('form');
+    showPassword(form);
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = form.querySelector('[type=submit]');

@@ -1,10 +1,11 @@
-// The introduction for new accounts: seven short steps over the real screens, with the part they talk about lit up.
+// The introduction for new accounts: six short steps over the real screens, with the part they talk about lit up.
 // It starts by itself once, on the Feed of a new account without walks, and again from Settings. Afterwards a few
-// screens show a one-time hint. ("Tour" and "coach" are taken: walking tours and the voice coach.)
+// screens show a one-time hint. People who were here before it get three hints on the Feed instead, one a day.
+// ("Tour" and "coach" are taken: walking tours and the voice coach.)
 // Shares app.js's helpers; only functions are used from it, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, show, own, isCurrent, Recorder } from './app.js';
+import { app, api, show, own, isCurrent, walking, Recorder } from './app.js';
 import { myProfile } from './social.js';
 
 /** An older account knows the app, even with no walks: it is not shown the introduction by itself. */
@@ -12,13 +13,12 @@ const NEW_DAYS = 14;
 
 // Where each step stands: the screen (also its tab, lit up unless the step has no target) and the part to light up.
 const STEPS = [
-    { view: 'home', title: tr('Καλώς ήρθες στο CITYROVA!'), text: tr('Περπάτα στην πόλη σου, βρες παρέα για βόλτα και κράτα τις διαδρομές σου. Δες σε λίγα βήματα πού είναι τι.') },
-    { view: 'home', target: '.now__acts', title: tr('Η Ροή σου'), text: tr('Η μεγάλη κάρτα σου λέει τι μπορείς να κάνεις τώρα. Από κάτω γράφουν όσοι ακολουθείς και η πόλη σου, και με το ＋ ρωτάς «Πάμε βόλτα;» ή γράφεις κι εσύ.') },
-    { view: 'discover', target: '.door', title: tr('Ανακάλυψη'), text: tr('Τρεις πόρτες: βόλτες για να πας, άνθρωποι για να περπατήσετε μαζί, και Walking Clubs.') },
-    { view: 'record', target: '[data-act="start"]', title: tr('Βόλτα'), text: tr('Πάτα «Ξεκίνα» και περπάτα. Η διαδρομή σου καταγράφεται μόνο όσο τρέχει μια βόλτα που ξεκίνησες εσύ.') },
-    { view: 'map', target: '.segments', title: tr('Χάρτης'), text: tr('Δες πού έχεις περπατήσει, πού περπατά η πόλη, και έτοιμες διαδρομές για να ακολουθήσεις.') },
-    { view: 'profile', target: '[data-go="safety"]', title: tr('Προφίλ και ασφάλεια'), text: tr('Οι διαδρομές σου μένουν ιδιωτικές μέχρι να τις δημοσιεύσεις. Στο Κέντρο Ασφάλειας κρύβεις με ζώνες απορρήτου το σπίτι ή τη δουλειά σου.') },
-    { view: 'home', title: tr('Αυτά ήταν!'), text: '' },
+    { view: 'home', tabs: true, title: tr('Καλώς ήρθες στο CITYROVA!'), text: tr('Περπάτα στην πόλη, βρες παρέα και κράτα τις διαδρομές σου. Πάμε να δούμε τις 5 καρτέλες του μενού, μία μία.') },
+    { view: 'home', target: '.now__bar', title: tr('Ροή'), text: tr('Επάνω βλέπεις τι συμβαίνει τώρα. Με το ＋ καλείς φίλους, γράφεις ή φτιάχνεις βόλτα. Δίπλα είναι Μηνύματα και Ειδοποιήσεις.') },
+    { view: 'discover', target: '.door', title: tr('Ανακάλυψη'), text: tr('Τρεις πόρτες: ομαδικές βόλτες και ξεναγήσεις, άνθρωποι με παρόμοιο ρυθμό, και Walking Clubs.') },
+    { view: 'record', target: '[data-act="start"]', title: tr('Βόλτα'), text: tr('Πάτα «Ξεκίνα» για καταγραφή. Πιο κάτω έχεις Ασφάλεια, Cheers και «Κάν’ το παιχνίδι» με αποστολές και σεντούκια.') },
+    { view: 'map', target: '.segments', title: tr('Χάρτης'), text: tr('Δες πού περπάτησες, την Ομίχλη, πού πάει η πόλη και έτοιμες διαδρομές. Εδώ βρίσκεις φίλους και σχεδιάζεις δικές σου.') },
+    { view: 'profile', target: '.segments', title: tr('Προφίλ και Παιχνίδι'), text: tr('Εδώ είναι οι βόλτες σου, οι ζώνες απορρήτου και το Παιχνίδι: μπίνγκο, παρέες, κάρτες, κουπόνια.') },
 ];
 
 const HINTS = {
@@ -126,8 +126,8 @@ function go(i) {
         moving = true;
         try { show(s.view); } finally { moving = false; }
     }
-    const text = last ? (city ? tr('Καλές βόλτες! Θα βρεις ξανά αυτή την ξενάγηση στις Ρυθμίσεις.') : tr('Διάλεξε την πόλη σου, για να δεις βόλτες και ανθρώπους κοντά σου.')) : s.text;
-    const next = !last ? tr('Επόμενο') : city ? tr('Πάμε!') : tr('Διάλεξε την πόλη σου');
+    const text = s.text + (last && !city ? ' ' + tr('Διάλεξε πρώτα την πόλη σου!') : '');
+    const next = !last ? tr('Επόμενο') : city ? tr('Καλή αρχή!') : tr('Διάλεξε την πόλη σου');
     const box = el.querySelector('.intro__box');
     box.innerHTML = `<p class="intro__count">${tr('{i} από {n}', { i: i + 1, n: STEPS.length })}</p>
         <h2 id="intro-title">${s.title /* esc-check: our own text, from STEPS */}</h2>
@@ -174,6 +174,10 @@ function layout() {
     }
 
     const holes = [];
+    if (s.tabs) {
+        const y = Math.min(bar.top, ...[...tabs.querySelectorAll('.tab__icon')].map((i) => i.getBoundingClientRect().top - 4));
+        holes.push([{ left: bar.left, top: y, width: bar.width, height: bar.bottom - y }, 0, 16]);
+    }
     if (r) holes.push([r, 6, 20]);
     if (s.target) {
         // The Walk tab's round icon stands out above its button.
@@ -218,9 +222,31 @@ export function hint(key) {
 
 export const hintDone = (key) => own('hint.' + key, '1');
 
+// For those who knew the app before the introduction: what is easy to miss, and where a tap takes them.
+const NEWS = [
+    ['play', () => tr('Στο Προφίλ, το «Παιχνίδι» έχει μπίνγκο, παρέες, κάρτες τόπων και τα κουπόνια σου.'), () => show('profile', 'play')],
+    ['plus', () => tr('Με το ＋ επάνω καλείς φίλους για βόλτα, γράφεις, οργανώνεις ομαδική βόλτα ή σχεδιάζεις διαδρομή.'), () => app.querySelector('[data-new]')?.click()],
+    ['messages', () => tr('Τα Μηνύματα και οι Ειδοποιήσεις σου είναι επάνω δεξιά, δίπλα στο ＋.'), () => show('messages')],
+];
+
+/** On the Feed: the next of them, at most one new a day and never during a walk; '' when there is none. */
+export function news() {
+    if (el || own('intro') !== 'no' || walking()) return '';
+    const next = NEWS.find(([key]) => own('hint.' + key) !== '1');
+    if (!next) return '';
+    const today = new Date().toDateString(), [key, day] = (own('news') || '').split('|');
+    if (day === today && key !== next[0]) return '';
+    own('news', next[0] + '|' + today);
+    return `<aside class="hint" data-hint="${next[0]}"><p>💡 ${next[1]()}</p>
+        <button type="button" class="linkish" data-hint-go>${tr('Δες το')}</button>
+        <button type="button" class="linkish" data-hint-close>${tr('Κατάλαβα')}</button></aside>`;
+}
+
 document.addEventListener('click', (e) => {
-    const card = e.target.closest?.('[data-hint-close]')?.closest('[data-hint]');
+    const button = e.target.closest?.('[data-hint-close], [data-hint-go]');
+    const card = button?.closest('[data-hint]');
     if (!card) return;
     hintDone(card.dataset.hint);
     card.remove();
+    if (button.matches('[data-hint-go]')) NEWS.find(([key]) => key === card.dataset.hint)?.[2]();
 });

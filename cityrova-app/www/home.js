@@ -16,7 +16,7 @@ import { loadNoteBadge } from './notifications.js';
 import { renderOut } from './whereabouts.js';
 import { weekBox } from './squads.js';
 import { celebrate } from './points.js';
-import { introOnce } from './walkthrough.js';
+import { introOnce, news } from './walkthrough.js';
 
 /** How long the card waits for the server before it settles for "go for a walk". */
 const WAIT_MS = 2500;
@@ -51,6 +51,7 @@ export function viewHome() {
             <div id="peek" class="peek"></div>
         </div>
         <h2 class="visually-hidden">${tr('Ροή')}</h2>
+        <div id="news"></div>
         <div id="feeds">
             <div id="feed-top" class="feed"></div>
             <div id="memory"></div>
@@ -114,7 +115,11 @@ export function viewHome() {
     loadBadge();
     // A new account's introduction goes first; the announcement and new badges come once it is over.
     const intro = introOnce();
-    intro.then((on) => { if (!on) loadAnnouncement(); });
+    intro.then((on) => {
+        if (on || !isCurrent('home')) return;
+        loadAnnouncement();
+        app.querySelector('#news').innerHTML = news();
+    });
     weekBox(app.querySelector('#week-box'));
     loadTags();
     Promise.all([loadFeed(), routes]).then(([any, list]) => { if (!any) peekRoutes(list); });
@@ -142,6 +147,7 @@ function newSheet() {
             ${item('pingNew', '👋', tr('Πάμε βόλτα;'), tr('Ρώτα τους Walking Buddies σου ποιος έρχεται'))}
             ${item('compose', '📸', tr('Ανάρτηση'), tr('Γράψε στην πόλη σου ή σε όσους σε ακολουθούν'))}
             ${item('eventEdit', '📅', tr('Νέα ομαδική βόλτα'), tr('Διάλεξε μέρα, ώρα και σημείο συνάντησης'))}
+            ${item('planner', '🗺️', tr('Σχεδίασε διαδρομή'), tr('Βάλε σημεία στον χάρτη, δες χιλιόμετρα και ώρα'))}
         </nav>
         <div class="row"><button type="button" class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
     el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -300,7 +306,7 @@ async function drawStops(days) {
     if ((days.size > 0 && own('welcomeSeen') !== '1') || days.size >= 3) return week();
     const steps = [
         { done: Boolean(me.profile?.city_id || me.profile?.city), icon: ICON.pin, label: tr('Πόλη'), go: ['editProfile', 'city'] },
-        { done: Boolean(store.safetyPreset && store.safetyBuddies.length), icon: ICON.shield, label: tr('Ασφάλεια'), go: ['record'] },
+        { done: own('safetySeen') === '1' || Boolean(store.safetyPreset && store.safetyBuddies.length), icon: ICON.shield, label: tr('Ασφάλεια'), go: ['safety'] },
         { done: days.size > 0, icon: ICON.flag, label: tr('1η βόλτα'), go: ['record'] },
     ];
     own('welcomeSeen', '1');

@@ -335,6 +335,11 @@ export function openPush(data, signedIn) {
     else pendingTap = target;
 }
 
+/** Sends this phone's push token again: a changed password makes the server forget every phone of the account. */
+export function registerPush() {
+    Push?.checkPermissions().then((p) => { if (p?.receive === 'granted') return Push.register(); }).catch(() => {});
+}
+
 /** After signing in: registers again when Android already allows notifications. Answers a tap that opened the app. */
 export async function startPush() {
     ready = true;

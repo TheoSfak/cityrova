@@ -4,11 +4,11 @@
 // No bundler: www/vendor/capacitor.js is @capacitor/core's browser build (copied by "npm run sync").
 // Text: Greek is the source language; tr() gives the English of it (i18n.js) when the app runs in English.
 
-import { tr, locale, intl, languageChoice, setLanguage } from './i18n.js';
+import { tr, locale, intl } from './i18n.js';
 import {
-    viewMessages, viewThread, openConversation, viewFollow, viewChallenges, viewChallenge,
+    viewMessages, viewThread, viewFollow, viewChallenges, viewChallenge,
     seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
-    reportSheet, blockUser, myId, forgetMe,
+    reportSheet, myId, myProfile, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
 import { bindPosts, viewPost, viewSaved, postPhotos, POST_VISIBILITY, CITY_AUDIENCE } from './posts.js';
@@ -21,16 +21,17 @@ import { viewWalkers } from './walkers.js';
 import { viewEvents, viewEvent, viewEventEdit, viewEventChat, viewEventPeople } from './groupwalks.js';
 import { viewClubs, viewClub, viewClubEdit, viewClubMembers, clubCard, bindClubCards } from './clubs.js';
 import { viewPing, viewPingNew } from './pings.js';
-import { viewNotifications, setUpPush, startPush, pushToken } from './notifications.js';
+import { viewNotifications, setUpPush, startPush } from './notifications.js';
 import { viewAchievements, achievementBlock, celebrate, levelBadge } from './points.js';
-import { rankingSheet, citiesSheet } from './leaderboard.js';
+import { citiesSheet } from './leaderboard.js';
 import { viewMonth } from './month.js';
 import { viewHome } from './home.js';
 import { viewDiscover, viewExplore } from './explore.js';
 import { viewPlay } from './playhub.js';
 import { viewFriends, loadSharing, stopSending } from './whereabouts.js';
-import { viewPlans, viewPlan, viewPlanner, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
-import { viewTours, viewTour, viewTourEdit, viewGuideApply, tourTick, tourBanner, bindTour, profileTours } from './tours.js';
+import { viewPlans, viewPlan, viewPlanner, setFollow, followTick, followBanner, bindFollow, walkRouteResult } from './routes.js';
+import { viewTours, viewTour, viewTourEdit, viewGuideApply, tourTick, tourBanner, bindTour, profileTours, leaveTour } from './tours.js';
+import { mainButton } from './actions.js';
 import { viewSquads, viewSquad } from './squads.js';
 import { viewBingo } from './bingo.js';
 import { viewFog } from './fog.js';
@@ -41,8 +42,10 @@ import { walkMapSlot, mountWalkMap } from './walkmap.js';
 import { chestSlot, mountChests } from './chests.js';
 import { viewCoupons, viewCoupon } from './coupons.js';
 import { closeSheet, confirmSheet, mayLeave } from './leave.js';
+import { viewSettings } from './settings.js';
+import { viewFeatures } from './features.js';
 import { keep, kept } from './keep.js';
-import { startIntro, introLeft, introBack, hint, hintDone } from './walkthrough.js';
+import { introLeft, introBack, hint, hintDone } from './walkthrough.js';
 
 const Cap = window.capacitorExports?.Capacitor ?? window.Capacitor;
 const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
@@ -186,6 +189,16 @@ const VALIDATION = { valid: null, too_short: tr('Πολύ μικρή'), suspicio
 const vehicleNote = (w) => (w.vehicle_meters >= 100
     ? `<p class="muted small">🚗 ${tr('{km} km δεν μετρήθηκαν: κινήθηκες πιο γρήγορα από περπάτημα (όχημα ή ποδήλατο).', { km: km(w.vehicle_meters) })}</p>` : '');
 
+/** Copies a link where there is no share sheet. Answers what to tell the person: that it was copied, or the link itself. */
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return tr('Το link αντιγράφηκε.');
+    } catch { // no clipboard here, or not allowed
+        return tr('Δεν αντιγράφηκε. Το link είναι: {url}', { url: text });
+    }
+}
+
 class ApiError extends Error {
     constructor(status, body) {
         super(body?.error?.message || tr('Σφάλμα δικτύου'));
@@ -256,6 +269,7 @@ async function refresh() {
 function signOut(arg) {
     store.tokens = null;
     localStorage.removeItem(SAFETY_APPLIED);
+    lastResult = null;
     forgetMe();
     forgetFeed();
     stopSending();
@@ -282,7 +296,7 @@ const SCREENS = {
     login: [viewLogin], register: [viewRegister], checkEmail: [viewCheckEmail], forgot: [viewForgot],
     googleFinish: [viewGoogleFinish], pendingDeletion: [viewPendingDeletion],
     home: [viewHome], discover: [viewDiscover], record: [viewRecord], map: [viewMap], profile: [viewProfile],
-    walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], editProfile: [viewEditProfile, 'profile'],
+    walks: [viewWalks, 'profile'], walk: [viewWalk, 'profile'], settings: [viewSettings, 'profile'], features: [viewFeatures, 'profile'], editProfile: [viewEditProfile, 'profile'],
     requests: [viewRequests, 'profile'], buddies: [viewBuddies, 'profile'], safety: [viewSafety, 'profile'], zone: [viewZone, 'profile'], saved: [viewSaved, 'profile'],
     achievements: [viewAchievements, 'profile'], month: [viewMonth, 'profile'],
     tours: [viewTours, 'discover'], tour: [viewTour, 'discover'], tourEdit: [viewTourEdit, 'discover'], guideApply: [viewGuideApply, 'profile'], squads: [viewSquads, 'profile'], squad: [viewSquad, 'profile'],
@@ -377,6 +391,16 @@ function replace(view, arg) {
     render(view, arg, fixedTab(view) ?? currentTab);
 }
 
+/**
+ * Out of something that is no longer there (a deleted walk, a chat, a squad left): to the list it was in, and Back
+ * never reaches it again. gone: other screens about the same thing that may be below.
+ */
+function leaveTo(view, arg, gone = []) {
+    for (let i = trail.length - 1; i >= 0; i--) if (gone.includes(trail[i].view)) trail.splice(i, 1);
+    if (trail.some((s) => s.view === view && sameArg(s.arg, arg))) return show(view, arg);
+    return ROOTS.has(view) ? show(view, arg) : replace(view, arg);
+}
+
 /** A "‹ Back" button's action: the screen below, else the given tab. */
 const goBack = (fallback = 'home') => back() || show(fallback);
 
@@ -394,6 +418,17 @@ const isShowing = (view, arg) => current === view && sameArg(currentArg, arg);
 
 tabs.querySelectorAll('[data-tab] .tab__label').forEach((s) => { s.textContent = tr(s.textContent.trim()); });
 document.documentElement.lang = locale;
+
+/** How much larger the phone's settings make all text, for the letters that must still fit the screen's width (--fvw). */
+function textZoom() {
+    const e = document.createElement('i');
+    e.style.cssText = 'position:absolute;visibility:hidden;font-size:100px';
+    document.body.append(e);
+    document.documentElement.style.setProperty('--zoom', parseFloat(getComputedStyle(e).fontSize) / 100 || 1);
+    e.remove();
+}
+textZoom();
+window.addEventListener('resize', textZoom);
 
 // ------------------------------------------------------------------ loading screen
 
@@ -424,6 +459,22 @@ function bootDone() {
 }
 // If the boot stalls on something unexpected, the screen under it is still reachable.
 setTimeout(bootDone, 15000);
+
+// While the on-screen keyboard is open the tab bar leaves its place to the text (app.css, body.typing). Told by a
+// text field having the focus and the page being clearly shorter than it was: closing the keyboard with Back
+// leaves the focus where it is, and then the bar must come back.
+const WRITES = 'textarea, [contenteditable="true"], input:not([type]), input[type=text], input[type=search], input[type=email], input[type=password], input[type=url], input[type=tel], input[type=number]';
+let tallest = { width: 0, height: 0 };
+function keyboardCheck() {
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (window.innerWidth !== tallest.width || height > tallest.height) tallest = { width: window.innerWidth, height };
+    document.body.classList.toggle('typing', !!document.activeElement?.matches(WRITES) && tallest.height - height > 120);
+}
+(window.visualViewport ?? window).addEventListener('resize', keyboardCheck);
+document.addEventListener('focusin', keyboardCheck);
+// Going from one field to the next is not the end of writing: the bar does not flash in between.
+document.addEventListener('focusout', () => setTimeout(keyboardCheck, 150));
+keyboardCheck();
 
 tabs.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
@@ -492,6 +543,7 @@ function viewLogin(arg = {}) {
         ${DEBUG ? `<p class="muted small" style="margin-top:1.5rem">${tr('Διακομιστής:')} ${esc(store.api)}</p>` : ''}
         ${localStorage.getItem(PENDING) ? `<p class="notice" style="margin-top:1.5rem">${tr('Συνδέσου για να ανοίξει ο σύνδεσμος που σου έστειλαν.')}</p>` : ''}`;
     const form = app.querySelector('#login');
+    showPassword(form);
     const err = app.querySelector('#err');
     const unverified = app.querySelector('#unverified');
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go, { email: form.email.value.trim() })));
@@ -623,6 +675,24 @@ function missingConsents(f) {
     return out;
 }
 
+/** Puts "Show" inside every password field of a form: a long password is hard to type unseen on a phone. */
+function showPassword(form) {
+    for (const input of form.querySelectorAll('input[type=password]')) {
+        const box = document.createElement('span');
+        box.className = 'pw';
+        input.replaceWith(box);
+        box.append(input);
+        box.insertAdjacentHTML('beforeend', `<button type="button" class="linkish" aria-pressed="false">${tr('Δείξε')}</button>`);
+        const btn = box.lastElementChild;
+        btn.addEventListener('click', () => {
+            const on = input.type === 'password';
+            input.type = on ? 'text' : 'password';
+            btn.textContent = on ? tr('Κρύψε') : tr('Δείξε');
+            btn.setAttribute('aria-pressed', String(on));
+        });
+    }
+}
+
 // Countries and their cities, fetched once per app start (each country's list only when it is picked).
 let countryList = null;
 const countryCities = new Map();
@@ -710,23 +780,33 @@ async function resendVerification(email, btn, err) {
 function viewRegister(arg = {}) {
     app.innerHTML = `
         <div class="brand">${WORDMARK}<span>Walk. Discover. Connect.</span></div>
-        <h1 style="margin-top:2rem">${tr('Δημιουργία λογαριασμού')}</h1>
+        <h1 style="margin-top:1.4rem">${tr('Δημιουργία λογαριασμού')}</h1>
         <p class="muted small" style="margin-top:0.5rem">${tr('Το CITYROVA είναι για ενήλικες, 18 ετών και πάνω.')}</p>
+        ${build.googleSignIn ? `<div id="with-google"><button class="button button--quiet button--wide" type="button" data-google style="margin-top:1rem"><b class="g-mark" aria-hidden="true">G</b> ${tr('Συνέχεια με Google')}</button>
+            <p class="error" id="google-err" role="alert"></p><div class="or"><span>${tr('ή με το email σου')}</span></div></div>` : ''}
+        <p class="steps" id="steps" role="status"></p>
         <form id="register" novalidate>
+            <div class="step" data-step="1">
             <label>${tr('Όνομα')} <input name="display_name" autocomplete="name" maxlength="60" required>
                 <small class="muted">${tr('Έτσι σε βλέπουν οι άλλοι. Μπορεί να είναι και μόνο το μικρό σου.')}</small></label>
             <label>${tr('Όνομα χρήστη')}
                 <span class="handle"><span aria-hidden="true">@</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></span>
                 <small class="muted" id="username-note" aria-live="polite">${tr('3 έως 30 πεζά λατινικά, αριθμοί, τελεία ή κάτω παύλα.')}</small></label>
+            </div>
+            <div class="step" data-step="2" hidden>
             <label>Email <input name="email" type="email" autocomplete="email" value="${esc(arg.email || '')}" required></label>
             <label>${tr('Κωδικός')} <input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
                 <small class="muted">${tr('Τουλάχιστον 10 χαρακτήρες.')}</small></label>
+            </div>
+            <div class="step" data-step="3" hidden>
             <label>${tr('Ημερομηνία γέννησης')} <input name="date_of_birth" type="date" max="${adultBefore()}" required>
                 <small class="muted">${tr('Δεν φαίνεται πουθενά. Τη χρειαζόμαστε μόνο για να ξέρουμε ότι είσαι ενήλικος.')}</small></label>
             <label>${tr('Πόλη')} <select name="city_id"><option value="">${tr('Θα τη διαλέξω αργότερα')}</option></select></label>
             ${consentBoxes()}
+            </div>
             <p class="error" id="err" role="alert"></p>
-            <button class="button button--route" type="submit">${tr('Δημιουργία λογαριασμού')}</button>
+            <button class="button button--route" type="submit"></button>
+            <button class="button button--quiet" type="button" data-step-back hidden>${tr('Προηγούμενο βήμα')}</button>
         </form>
         <p style="margin-top:1rem"><button class="linkish" type="button" data-login>${tr('Έχεις ήδη λογαριασμό; Σύνδεση')}</button></p>`;
     const form = app.querySelector('#register');
@@ -734,6 +814,32 @@ function viewRegister(arg = {}) {
     const note = app.querySelector('#username-note');
     const hint = note.textContent;
     app.querySelector('[data-login]').addEventListener('click', () => show('login', { email: form.email.value.trim() }));
+    app.querySelector('[data-google]')?.addEventListener('click', (e) => googleSignIn(e.currentTarget, app.querySelector('#google-err')));
+    showPassword(form);
+
+    // One thing at a time: who I am, how I sign in, and what the law and the maps need.
+    let step = 1;
+    const go = (n, focus = true) => {
+        step = n;
+        form.querySelectorAll('[data-step]').forEach((s) => { s.hidden = Number(s.dataset.step) !== n; });
+        app.querySelector('#steps').innerHTML = `<span>${tr('Βήμα {i} από {n}', { i: n, n: 3 })}</span>${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}`;
+        app.querySelector('#with-google')?.toggleAttribute('hidden', n !== 1);
+        form.querySelector('[data-step-back]').hidden = n === 1;
+        form.querySelector('[type=submit]').textContent = n < 3 ? tr('Συνέχεια') : tr('Δημιουργία λογαριασμού');
+        err.textContent = '';
+        if (!focus) return;
+        window.scrollTo(0, 0);
+        form.querySelector(`[data-step="${n}"] input`).focus();
+    };
+    /** Shows what is wrong next to its field, on the step the first of them is on. */
+    const wrong = (fields) => {
+        if (!fieldErrors(form, fields)) return false;
+        const at = Number(form.querySelector('.field-error').closest('[data-step]')?.dataset.step || step);
+        if (at !== step) go(at);
+        return true;
+    };
+    go(1, false);
+    form.querySelector('[data-step-back]').addEventListener('click', () => go(step - 1));
 
     loadCityOptions(form.city_id);
 
@@ -776,7 +882,13 @@ function viewRegister(arg = {}) {
         if (!dob) local.date_of_birth = tr('Συμπλήρωσε την ημερομηνία γέννησης.');
         else if (dob > adultBefore()) local.date_of_birth = tr('Πρέπει να είσαι τουλάχιστον 18 ετών.');
         Object.assign(local, missingConsents(f));
-        if (fieldErrors(form, local)) return;
+        // Only what this step asked for; the last one looks at everything again.
+        const asked = [...form.querySelectorAll(`[data-step="${step}"] [name]`)].map((el) => el.name);
+        if (step < 3) {
+            if (!fieldErrors(form, Object.fromEntries(Object.entries(local).filter(([k]) => asked.includes(k))))) go(step + 1);
+            return;
+        }
+        if (wrong(local)) return;
         const btn = form.querySelector('[type=submit]');
         btn.disabled = true;
         const email = f.get('email').trim();
@@ -794,7 +906,7 @@ function viewRegister(arg = {}) {
             });
             show('checkEmail', { email });
         } catch (error) {
-            if (!fieldErrors(form, error.fields)) err.textContent = error.message;
+            if (!wrong(error.fields)) err.textContent = error.message;
             btn.disabled = false;
         }
     });
@@ -873,6 +985,20 @@ export const ICON = {
     gear: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h9M17.500 7.500H20M4 16.500h2.500M11 16.500h9"/><circle cx="15.200" cy="7.500" r="2.300"/><circle cx="8.700" cy="16.500" r="2.300"/></svg>',
     steps: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.200 3.500c1.600 0 2.400 1.700 2.400 3.800s-.7 3.700-2.400 3.700S5.800 9.400 5.800 7.300 6.600 3.500 8.200 3.500z"/><path d="M6.200 13.400h4v1.100a2 2 0 0 1-4 0z"/><path d="M15.800 7.500c1.600 0 2.400 1.700 2.400 3.800s-.7 3.700-2.400 3.700-2.400-1.600-2.400-3.700.8-3.800 2.400-3.800z"/><path d="M13.800 17.400h4v1.100a2 2 0 0 1-4 0z"/></svg>',
     flame: '<svg class="icon-svg icon-svg--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-9.5z"/></svg>',
+    more: '<svg class="icon-svg icon-svg--fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+    share: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M5 12.500V20h14v-7.500"/></svg>',
+    out: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6M19 5l-8.500 8.500M17 14v5H5V7h5"/></svg>',
+    mute: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.200A6 6 0 0 1 18 10c0 2.200.4 3.800.9 5M16 17H4s2.500-2 2.500-7c0-.6.1-1.200.2-1.700M10.300 20.500a1.940 1.940 0 0 0 3.400 0M4 4l16 16"/></svg>',
+    block: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.500 6.500l11 11"/></svg>',
+    trash: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10.500 10.500v6M13.500 10.500v6"/></svg>',
+    route: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.500" r="2"/><circle cx="18" cy="5.500" r="2"/><path d="M8 18.500h7a3.300 3.300 0 0 0 0-6.500H9a3.200 3.200 0 0 1 0-6.500h7"/></svg>',
+    calendar: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M12 12.500v5M9.500 15h5"/></svg>',
+    repeat: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9.500A3.500 3.500 0 0 1 8.500 6H18M15.500 3.500L18 6l-2.500 2.500M19 13v1.500a3.500 3.500 0 0 1-3.500 3.500H6M8.500 20.500L6 18l2.500-2.500"/></svg>',
+    leave: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4.500H5.500v15H10M10 12h9.500M16 8.500l3.500 3.500-3.500 3.500"/></svg>',
+    qr: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h5v5h-5zM14.500 4.500h5v5h-5zM4.500 14.500h5v5h-5zM14.500 14.500h2v2M19.500 14.500v5h-5v-1.500"/></svg>',
+    trophy: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.500H5c0 3 1 4.500 3.200 4.700M16 5.500h3c0 3-1 4.500-3.200 4.700M12 13v3.500M8.500 20h7M10 20c0-2 .7-3.500 2-3.500s2 1.500 2 3.500"/></svg>',
+    person: '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c.6-4 3.400-6 7-6s6.400 2 7 6"/></svg>',
+    play: '<svg class="icon-svg icon-svg--fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4.800v14.400a.8.8 0 0 0 1.200.7l11.500-7.200a.8.8 0 0 0 0-1.400L8.700 4.100a.8.8 0 0 0-1.200.7z"/></svg>',
 };
 
 const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -932,10 +1058,13 @@ function renderLive(walks) {
         card.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = true; });
         try {
             await api('/walk-sessions/' + card.dataset.session + '/cheers', { method: 'POST', body: { type: b.dataset.cheer } });
+            card.querySelector('.error')?.remove();
             card.querySelector('.cheers').insertAdjacentHTML('afterend', `<p class="muted small">${tr('Στάλθηκε')} ${CHEERS[b.dataset.cheer][0]}</p>`);
             navigator.vibrate?.(30);
         } catch (e) {
-            card.querySelector('.cheers').insertAdjacentHTML('afterend', `<p class="error small">${esc(e.message)}</p>`);
+            card.querySelector('.error')?.remove();
+            card.querySelector('.cheers').insertAdjacentHTML('afterend', `<p class="error small" role="alert">${esc(e.message)}</p>`);
+            card.querySelectorAll('[data-cheer]').forEach((x) => { x.disabled = false; });
         }
     }));
 }
@@ -1078,6 +1207,8 @@ function mediaUrl(u) {
 
 let live = { state: 'idle', elapsedMs: 0, distanceMeters: 0, points: 0 };
 let liveAt = Date.now();
+/** Whether a walk is being recorded, or is paused. */
+const walking = () => live.state === 'recording' || live.state === 'paused';
 
 /** The most people who can follow one walk (LiveLocationService::MAX_VIEWERS). */
 const MAX_VIEWERS = 10;
@@ -1170,7 +1301,7 @@ function setLive(s) {
     followTick(live);
     // A tour's stops: the recorder's last fix, asked for only while a tour is on.
     tourTick(live, () => (Recorder ? Recorder.status().then((x) => x.lastFix || null) : Promise.resolve(null)));
-    if (current === 'record') renderRecorder();
+    if (current === 'record') renderRecorder(true);
 }
 
 let cheers = { count: 0, recent: [], sessionId: null };
@@ -1286,10 +1417,10 @@ function activeHtml(s) {
         <section class="recorder">
             <div class="dial ${s.state === 'paused' ? 'dial--paused' : ''}">
                 <p class="state state--${esc(s.state)}"><i></i>${s.state === 'recording' ? tr('Καταγραφή') : tr('Παύση')}</p>
-                <p class="dial__distance">${km(s.distanceMeters || 0)}<small>km</small></p>
+                <p class="dial__distance" data-now>${km(s.distanceMeters || 0)}<small>km</small></p>
                 <div class="dial__facts">
-                    <div><strong data-clock>${clock(s.elapsedMs || 0)}</strong><span>${tr('χρόνος')}</span></div>
-                    <div><strong>${pace(paceNow)}</strong><span>${tr('ρυθμός /km')}</span></div>
+                    <div><strong data-clock data-now>${clock(s.elapsedMs || 0)}</strong><span>${tr('χρόνος')}</span></div>
+                    <div><strong data-now>${pace(paceNow)}</strong><span>${tr('ρυθμός /km')}</span></div>
                 </div>
                 <svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
                     <path d="M0 52 C 60 52, 80 22, 140 30 S 230 60, 290 38 S 370 14, 400 20" fill="none" stroke="${s.state === 'recording' ? '#F0407F' : 'rgba(255,255,255,0.22)'}" stroke-width="6" stroke-linecap="round"/>
@@ -1310,7 +1441,7 @@ function activeHtml(s) {
                 <button class="button button--moment" data-moment>${tr('＋ Στιγμή της βόλτας')}</button>
                 <button class="button button--quiet" data-share-live>${esc(liveShareLabel(s.serverId))}</button>
             </div>
-            ${ghostLive(s)}
+            <div data-now>${ghostLive(s)}</div>
             ${chestSlot()}
             ${walkMapSlot()}
             <label class="switch"><input type="checkbox" data-live ${s.liveCheers ? 'checked' : ''}>
@@ -1319,19 +1450,38 @@ function activeHtml(s) {
             ${missionSlot()}
             ${tourBanner(true)}
             ${followBanner(true)}
-            <p class="sync"><span>${syncLabel(s)}</span><span>${s.pending ? s.pending + (' ' + tr('σε αναμονή')) : `${s.points || 0} ${tr('σημεία GPS')}`}</span></p>
+            <p class="sync" data-now><span>${syncLabel(s)}</span><span>${s.pending ? s.pending + (' ' + tr('σε αναμονή')) : `${s.points || 0} ${tr('σημεία GPS')}`}</span></p>
             <button class="button button--danger wide" data-act="cancel">${tr('Ακύρωση βόλτας')}</button>
         </section>`;
 }
 
-function renderRecorder() {
+/** The Walk screen as it was last drawn: its first element, and its page without the parts marked data-now. */
+let drawn = { root: null, shape: '' };
+
+/**
+ * update: only news from the recorder (a new fix every few seconds). As long as the page has the same parts, only the
+ * numbers marked data-now are written again, so nothing jumps, closes or loses a tap while the walk goes on.
+ */
+function renderRecorder(update = false) {
     if (!native) {
         app.innerHTML = `<header class="go__head"><h1>${tr('Βόλτα')}</h1></header><p class="notice">${tr('Η καταγραφή χρειάζεται την εφαρμογή για κινητό.')}</p>`;
         return;
     }
     const s = live;
     const active = s.state === 'recording' || s.state === 'paused';
-    app.innerHTML = active ? activeHtml(s) : idleHtml(s);
+    const next = document.createElement('template');
+    next.innerHTML = active ? activeHtml(s) : idleHtml(s);
+    const values = [...next.content.querySelectorAll('[data-now]')].map((el) => {
+        const value = el.innerHTML;
+        el.innerHTML = '';
+        return value;
+    });
+    const shape = (s.clientSessionId || '') + next.innerHTML;
+    const same = update && shape === drawn.shape && drawn.root?.isConnected;
+    if (!same) app.replaceChildren(next.content);
+    app.querySelectorAll('[data-now]').forEach((el, i) => { if (el.innerHTML !== values[i]) el.innerHTML = values[i]; });
+    if (same) return;
+    drawn = { root: app.firstElementChild, shape };
     app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
     app.querySelector('[data-watch="finish"]')?.addEventListener('click', () => act('finish', { at: live.stillSince }));
     app.querySelector('[data-watch="keep"]')?.addEventListener('click', async () => {
@@ -1356,8 +1506,8 @@ function renderRecorder() {
     if (active) mountWalkMap(app, s, () => { if (current === 'record') renderRecorder(); });
     app.querySelector('[data-coach]')?.addEventListener('click', () => coachSheet(() => { if (current === 'record') renderRecorder(); }));
     mountPlay(() => { if (current === 'record') renderRecorder(); });
-    bindFollow(app, renderRecorder);
-    bindTour(app, renderRecorder);
+    bindFollow(app, () => renderRecorder());
+    bindTour(app, () => renderRecorder());
     if (active) renderCheers();
     if (!active) bindIdle();
     if (lastResult) renderResult(lastResult);
@@ -1371,7 +1521,7 @@ function watchBanner(s) {
     if (s.watch === 'still') {
         const minutes = s.stillSince ? Math.max(1, Math.round((Date.now() - s.stillSince) / 60000)) : 15;
         return `<div class="notice watch" role="status"><strong>🧍 ${tr('Περπατάς ακόμα;')}</strong>
-            <p class="small">${tr('Δεν έχεις κουνηθεί εδώ και {n} λεπτά. Αν η βόλτα τελείωσε, κλείσ’ την: θα τελειώσει εκεί που σταμάτησες.', { n: minutes })}</p>
+            <p class="small" data-now>${tr('Δεν έχεις κουνηθεί εδώ και {n} λεπτά. Αν η βόλτα τελείωσε, κλείσ’ την: θα τελειώσει εκεί που σταμάτησες.', { n: minutes })}</p>
             <div class="row"><button class="button button--route" data-watch="finish">${tr('Τέλος βόλτας')}</button>
                 <button class="button button--quiet" data-watch="keep">${tr('Συνεχίζω')}</button></div></div>`;
     }
@@ -1397,7 +1547,7 @@ async function toggleLive(input) {
     } catch (e) {
         input.checked = !on;
         await Recorder.setLiveCheers({ enabled: !on }).catch(() => {});
-        err.textContent = e.code === 'CHEERS_DISABLED' ? tr('Τα live cheers είναι κλειστά στις ρυθμίσεις απορρήτου σου (στο site).') : e.message;
+        err.textContent = e.code === 'CHEERS_DISABLED' ? tr('Έχεις κλείσει τα cheers. Τα ανοίγεις από το Προφίλ, στις Ρυθμίσεις.') : e.message;
     }
 }
 
@@ -1462,7 +1612,7 @@ async function act(what, opts = {}) {
             await syncCoach(true);
             await Recorder.start({ liveCheers: !!app.querySelector('[data-live]')?.checked });
         } else if (what === 'finish') {
-            if (!confirm(tr('Τέλος βόλτας;'))) return;
+            if (!(await confirmSheet({ title: tr('Τέλος βόλτας;'), yes: tr('Τέλος'), no: tr('Συνεχίζω') }))) return;
             // Read the previous id first: the native side may sync the finish before finish() even resolves.
             const before = (await Recorder.status()).lastFinishedServerId;
             await Recorder.finish(opts.at ? { at: opts.at } : {});
@@ -1471,7 +1621,7 @@ async function act(what, opts = {}) {
             setGhost(null);
             awaitProcessed(before);
         } else if (what === 'cancel') {
-            if (!confirm(tr('Να ακυρωθεί η βόλτα; Η διαδρομή θα διαγραφεί.'))) return;
+            if (!(await confirmSheet({ title: tr('Να ακυρωθεί η βόλτα;'), text: tr('Η διαδρομή θα διαγραφεί.'), yes: tr('Ακύρωση βόλτας'), no: tr('Όχι'), danger: true }))) return;
             await Recorder.cancel();
         } else {
             await Recorder[what]();
@@ -1482,17 +1632,26 @@ async function act(what, opts = {}) {
     }
 }
 
-/** After finish: wait for the phone to send everything, then for the server's worker. */
+let waiting = 0; // which finished walk is being waited for: a newer one takes over
+/**
+ * After finish: wait for the phone to send everything, then for the server's worker. It goes on when the person
+ * looks at another tab: the Walk tab shows how it ended whenever they come back to it.
+ */
 async function awaitProcessed(before) {
-    for (let i = 0; i < 90 && current === 'record' && lastResult; i++) {
+    const mine = ++waiting;
+    const alive = () => mine === waiting && !!lastResult;
+    for (let i = 0; i < 90 && alive(); i++) {
         const r = await Recorder.syncNow().catch(() => null);
+        if (!alive()) return;
         const id = r?.lastFinishedServerId;
         if (id && id !== before) {
             lastResult = { ...lastResult, state: 'processing', id };
             renderResult(lastResult);
             try {
                 const w = (await api('/walk-sessions/' + id)).data;
+                if (!alive()) return;
                 if (w.status !== 'processing') {
+                    forgetMe(); // the level may have changed
                     lastResult = { ...lastResult, state: 'done', walk: w };
                     renderResult(lastResult);
                     // Badges the walk unlocked (the worker checks them while processing it).
@@ -1506,7 +1665,7 @@ async function awaitProcessed(before) {
         }
         await new Promise((ok) => setTimeout(ok, 2000));
     }
-    if (current === 'record' && lastResult && lastResult.state !== 'done' && lastResult.state !== 'offline') {
+    if (alive() && lastResult.state !== 'done' && lastResult.state !== 'offline') {
         lastResult = { ...lastResult, state: 'later' };
         renderResult(lastResult);
     }
@@ -1565,7 +1724,10 @@ async function viewWalks() {
 }
 
 async function viewWalk(id) {
-    app.innerHTML = `<p class="muted">${tr('Φόρτωση…')}</p>`;
+    const head = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
+    const bindHead = () => app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
+    app.innerHTML = `${head}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    bindHead();
     let w, moments = [], companions = [], together = [];
     try {
         w = (await api('/walk-sessions/' + id)).data;
@@ -1579,7 +1741,9 @@ async function viewWalk(id) {
             together = await api('/walk-sessions/' + id + '/together').then((r) => r.data).catch(() => []);
         }
     } catch (e) {
-        app.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+        if (current !== 'walk') return;
+        app.innerHTML = `${head}<p class="notice">${esc(e.message)}</p>`;
+        bindHead();
         return;
     }
     if (current !== 'walk') return;
@@ -1624,7 +1788,7 @@ async function viewWalk(id) {
             ${published ? `<p>${tr('Δημοσιευμένη:')} <strong>${esc(VISIBILITY[route.visibility] || route.visibility)}</strong></p>
                 ${route.web_url ? `<p class="small muted">${tr('Δημόσια σελίδα:')} ${esc(route.web_url)}</p>` : ''}` : ''}
             <form id="publish">
-                <label>${tr('Ποιοι τη βλέπουν')} <select name="visibility">${Object.entries(VISIBILITY).map(([v, l]) => `<option value="${v}" ${route.visibility === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+                <label>${tr('Ποιοι τη βλέπουν')} <select name="visibility" ${published ? '' : 'data-usual'}>${Object.entries(VISIBILITY).map(([v, l]) => `<option value="${v}" ${route.visibility === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
                 <label>${tr('Κείμενο')} <textarea name="text" maxlength="2000" rows="2" placeholder="${tr('Πώς ήταν η βόλτα;')}"></textarea></label>
                 <button class="button button--route" type="submit">${published ? tr('Ενημέρωση') : tr('Δημοσίευση στη ροή')}</button>
             </form>
@@ -1656,7 +1820,7 @@ async function viewWalk(id) {
     }
     on('[data-add-moment]', async () => momentSheet({ sessionId: id, onDone: () => show('walk', id) }));
     on('[data-del-moment]', async (b) => {
-        if (!confirm(tr('Να διαγραφεί η στιγμή;'))) return;
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί η στιγμή;'), yes: tr('Διαγραφή'), danger: true }))) return;
         await api('/walk-sessions/' + id + '/moments/' + b.dataset.delMoment, { method: 'DELETE' });
         show('walk', id);
     });
@@ -1667,6 +1831,15 @@ async function viewWalk(id) {
     on('[data-tag]', async () => companionPicker(id, companions));
     app.querySelectorAll('.people [data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
     app.querySelector('[data-open-plan]')?.addEventListener('click', (e) => show('plan', Number(e.target.dataset.openPlan)));
+    // Not published yet: it opens at what I chose in Settings for my posts.
+    const usual = app.querySelector('#publish [data-usual]');
+    if (usual) {
+        usual.addEventListener('change', () => usual.removeAttribute('data-usual'));
+        myProfile().then((me) => {
+            const v = me?.privacy?.default_post_visibility;
+            if (VISIBILITY[v] && usual.matches('[data-usual]')) usual.value = v;
+        });
+    }
     app.querySelector('#publish')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
@@ -1676,7 +1849,7 @@ async function viewWalk(id) {
         } catch (x) { err(x); }
     });
     on('[data-unpublish]', async () => {
-        if (!confirm(tr('Η βόλτα θα γίνει ξανά ιδιωτική.'))) return;
+        if (!(await confirmSheet({ title: tr('Να αποσυρθεί η βόλτα;'), text: tr('Η βόλτα θα γίνει ξανά ιδιωτική.'), yes: tr('Απόσυρση') }))) return;
         await api('/routes/' + route.id + '/unpublish', { method: 'POST' });
         show('walk', id);
     });
@@ -1685,10 +1858,10 @@ async function viewWalk(id) {
         try { await storyCard(w, moments, companions); } finally { b.disabled = false; }
     });
     app.querySelector('[data-delete]').addEventListener('click', async () => {
-        if (!confirm(tr('Να διαγραφεί οριστικά η βόλτα και η διαδρομή της;'))) return;
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί οριστικά η βόλτα και η διαδρομή της;'), yes: tr('Διαγραφή'), danger: true }))) return;
         try {
             await api('/walk-sessions/' + id, { method: 'DELETE' });
-            show('walks');
+            leaveTo('walks', undefined, ['walk']);
         } catch (x) { err(x); }
     });
 }
@@ -2032,9 +2205,33 @@ function vectorStyle() {
 }
 
 /** A Leaflet map in `el` with the server's map background; returns the map (removed on the next view). */
+/** Where a city's map opens, as [lat, lng]: its centre, asked once and kept on the phone; null when not known. */
+const HERAKLION = [35.3387, 25.1442];
+const places = new Map();
+/** The kept one, my city's: [slug, [lat, lng]], or [] when there is none yet. */
+function keptPlace() {
+    const [slug, lat, lng] = (own('cityAt') || '').split('|');
+    return slug ? [slug, [Number(lat), Number(lng)]] : [];
+}
+function cityPlace(slug) {
+    if (!slug) return Promise.resolve(null);
+    if (!places.has(slug)) {
+        const [kept, at] = keptPlace();
+        places.set(slug, kept === slug ? Promise.resolve(at)
+            : api('/heatmap/city?period=all&city=' + encodeURIComponent(slug)).then(({ data: { center } }) => {
+                if (!center) return null;
+                myProfile().then((me) => { if (me?.profile?.city?.slug === slug) own('cityAt', `${slug}|${center.lat}|${center.lng}`); });
+                return [center.lat, center.lng];
+            }).catch(() => { places.delete(slug); return null; }));
+    }
+    return places.get(slug);
+}
+
+/** A map with my dot on it. map.home: where to open it when nothing else says so, the centre of my city. */
 async function leafletMap(el) {
+    const home = within(myProfile().then((me) => cityPlace(me?.profile?.city?.slug)), 2500);
     tileConfig ??= (await api('/map/config', { auth: false })).data;
-    const style = await vectorStyle();
+    const [style, at] = await Promise.all([vectorStyle(), home]);
     const map = window.L.map(el, { zoomControl: false, attributionControl: true, maxZoom: tileConfig.max_zoom });
     if (style) {
         window.L.maplibreGL({
@@ -2047,6 +2244,10 @@ async function leafletMap(el) {
         window.L.tileLayer(tileConfig.tile_url, { maxZoom: tileConfig.max_zoom, attribution: credits }).addTo(map);
     }
     window.L.control.zoom({ position: 'bottomright' }).addTo(map);
+    map.home = at || keptPlace()[1] || HERAKLION;
+    // Left in the middle of a zoom, Leaflet would still finish it a moment later, on a map that is gone.
+    const remove = map.remove;
+    map.remove = () => { map._animatingZoom = false; return remove.call(map); };
     const prev = cleanup;
     cleanup = () => { prev?.(); map.remove(); };
     locateMe(map);
@@ -2190,7 +2391,7 @@ function addRoutes(map, routes, bounds, onTap, cls = 'mroute') {
 function fitTo(map, bounds, center) {
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 16 });
     else if (center) map.setView([center.lat, center.lng], 13);
-    else map.setView([35.3387, 25.1442], 13);
+    else map.setView(map.home, 13);
 }
 
 /** The Map tab's header: its name with the city beside it, and one row of tabs, the fog being one of them. */
@@ -2267,7 +2468,7 @@ async function homeCity() {
 
 async function mapPersonal() {
     const tools = app.querySelector('#map-tools');
-    tools.innerHTML = `<div class="chips">${Object.entries(PERIODS).map(([k, t]) =>
+    tools.innerHTML = `<div class="chips chips--fit">${Object.entries(PERIODS).map(([k, t]) =>
         `<button type="button" data-period="${k}" aria-pressed="${k === mapState.period}">${t}</button>`).join('')}</div>`;
     tools.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => { mapState.period = b.dataset.period; show('map'); }));
     const [r, map] = await Promise.all([api('/heatmap/personal?period=' + mapState.period), leafletMap(app.querySelector('#lmap'))]);
@@ -2320,6 +2521,7 @@ async function mapCurated() {
     const bounds = window.L.latLngBounds([]);
     const layers = addRoutes(map, r.data, bounds, (route) => curatedDetail(route));
     fitTo(map, bounds);
+    if (!r.data.length) cityPlace(mapState.city).then((at) => { if (at && current === 'map') map.setView(at, 13); });
     const body = app.querySelector('#map-body');
     if (!r.data.length) {
         body.innerHTML = `<p class="notice">${tr('Δεν υπάρχουν ακόμη επιλεγμένες διαδρομές σε αυτή την πόλη.')}</p>`;
@@ -2334,6 +2536,16 @@ async function mapCurated() {
     }));
 }
 
+/** The line of a ready route: one piece, or several when parts of it are hidden. */
+const lineOf = (r) => [r.polyline_shareable ?? r.polyline ?? []].flat().filter(Boolean);
+
+/** Follows a ready route on the next walk: only on the phone, with no time on a leaderboard. */
+function walkReady(r) {
+    leaveTour();
+    setFollow({ id: 'ready' + r.id, title: r.title || tr('Διαδρομή'), polyline: lineOf(r), distance_meters: r.distance_meters, local: true });
+    show('record');
+}
+
 /** Bottom sheet with a curated route's description and photos. */
 async function curatedDetail(route) {
     const sheet = document.createElement('div');
@@ -2343,8 +2555,9 @@ async function curatedDetail(route) {
         <p class="muted small" style="margin-top:0.3rem">${km(route.distance_meters)} km${route.estimated_minutes ? ' · ~' + route.estimated_minutes + (' ' + tr('λεπ.')) : ''}${route.difficulty ? ' · ' + esc(DIFFICULTY[route.difficulty] || '') : ''} · ${route.author ? (tr('από') + ' ') + esc(name(route.author)) : tr('Από την ομάδα CITYROVA')}</p>
         ${route.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(route.description)}</p>` : ''}
         <div class="thumbs" id="curated-photos"></div>
-        <div class="row">${route.web_url ? `<button class="button button--route" data-open>${tr('Άνοιγμα σελίδας')}</button>` : ''}<button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button>
-            <button class="button button--quiet" data-report hidden>${tr('Αναφορά')}</button></div>
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--route" data-walk>${tr('Περπάτησέ την')}</button>${route.web_url ? `<button class="button button--quiet" data-open>${tr('Άνοιγμα σελίδας')}</button>` : ''}
+            <button class="button button--quiet" data-report hidden>${tr('Αναφορά')}</button><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>
     </div>`;
     document.body.append(sheet);
     const close = () => sheet.remove();
@@ -2352,6 +2565,19 @@ async function curatedDetail(route) {
     cleanup = () => { prev?.(); close(); };
     sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close]')) close(); });
     sheet.querySelector('[data-open]')?.addEventListener('click', () => window.open(route.web_url, '_blank'));
+    const walk = sheet.querySelector('[data-walk]');
+    walk.addEventListener('click', async () => {
+        walk.disabled = true;
+        try {
+            const r = lineOf(route).length ? route : (await api('/routes/curated/' + route.id)).data;
+            if (!lineOf(r).length) throw new Error(tr('Η διαδρομή δεν έχει γραμμή στον χάρτη.'));
+            close();
+            walkReady(r);
+        } catch (e) {
+            sheet.querySelector('.error').textContent = e.message;
+            walk.disabled = false;
+        }
+    });
     // People's featured routes can be reported (team routes have no author).
     const report = sheet.querySelector('[data-report]');
     if (route.author) myId().then((me) => { report.hidden = route.author.id === me; });
@@ -2461,10 +2687,12 @@ async function linkRoute(link) {
             <div><strong>${difficulty ? esc(DIFFICULTY[difficulty] || '—') : esc(cityName(r.city) || '—')}</strong><span>${difficulty ? tr('δυσκολία') : tr('πόλη')}</span></div>
         </div>
         ${r.description ? `<p style="margin-top:1rem;white-space:pre-line">${esc(r.description)}</p>` : ''}
+        ${lineOf(r).length ? mainButton('data-walk', 'play', tr('Περπάτησέ την')) : ''}
         <div class="row">${link.web_url ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
             ${canReport ? `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>` : ''}</div>`;
     linkBind(link);
     app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('route', r.id, { user: r.author, onBlocked: () => show('home') }));
+    app.querySelector('[data-walk]')?.addEventListener('click', () => walkReady(r));
     const map = await leafletMap(app.querySelector('#lmap'));
     const bounds = window.L.latLngBounds([]);
     addRoutes(map, [{ id: r.id, polyline: r.polyline_shareable ?? r.polyline ?? [] }], bounds, null);
@@ -2537,7 +2765,7 @@ async function viewProfile(arg) {
     const row = (go, icon, label) => `<button type="button" data-go="${go}"><span class="menu__main"><i class="menu__ico" aria-hidden="true">${icon}</i><span>${label}</span></span><span aria-hidden="true">›</span></button>`;
     root.innerHTML = `
         <header class="me me--big">
-            ${avatar(u)}
+            <button type="button" class="me__edit" data-go="editProfile" aria-label="${tr('Επεξεργασία προφίλ')}">${avatar(u)}<span class="me__pen">${ICON.pen}</span></button>
             <div><h1>${esc(name(u))}</h1>
                 <p class="muted">@${esc(u.username)}${u.city ? ', ' + esc(cityName(u.city)) : ''}</p>
                 ${levelBadge(u.level)}${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}</div>
@@ -2560,6 +2788,7 @@ async function viewProfile(arg) {
             ${row('month', '📅', tr('Ο μήνας μου'))}
             ${row('saved', '🔖', tr('Αποθηκευμένα'))}
             ${row('editProfile', '✏️', tr('Επεξεργασία προφίλ'))}
+            ${row('features', '🧭', tr('Τι μπορώ να κάνω εδώ'))}
             ${u.guide ? '' : row('guideApply', '🎙️', tr('Γίνε πιστοποιημένος ξεναγός'))}
         </nav>
         <p class="muted small" style="margin-top:0.6rem">${u.profile_visibility === 'public' ? tr('Δημόσιο προφίλ: το βλέπει ο καθένας, και στη σελίδα σου στο cityrova.gr.') : tr('Ιδιωτικό προφίλ: όσοι θέλουν να σε ακολουθήσουν περιμένουν την έγκρισή σου.')}</p>
@@ -2715,186 +2944,14 @@ function openMap(seg) {
     show('map');
 }
 
-// ------------------------------------------------------------------ settings
-
-function viewSettings() {
-    app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Πίσω')}</button>
-        <h1>${tr('Ρυθμίσεις')}</h1>
-        ${DEBUG ? `<form id="settings">
-            <label>${tr('Διακομιστής API')} <input name="api" type="url" value="${esc(store.api)}" required></label>
-            <button class="button button--quiet" type="submit">${tr('Αποθήκευση')}</button>
-        </form>` : ''}
-        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="contribute" disabled>
-            <span>${tr('Συμμετοχή στον χάρτη της πόλης. Οι βόλτες σου μετρούν ανώνυμα, μόνο σε περιοχές με τουλάχιστον 5 περιπατητές και χωρίς την αρχή ή το τέλος τους.')}</span></label>
-        <nav class="menu" style="margin-top:1.2rem">
-            <button type="button" data-ranking><span class="menu__main"><i class="menu__ico" aria-hidden="true">🏆</i><span>${tr('Κατάταξη της πόλης')}</span></span><span aria-hidden="true">›</span></button>
-        </nav>
-        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="recap-on" disabled>
-            <span>${tr('Ειδοποίηση στην αρχή κάθε μήνα με τον μήνα μου')}</span></label>
-        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="memories-on" disabled>
-            <span>${tr('Να μου θυμίζει στη ροή παλιές βόλτες με Walking Buddies. Τις βλέπω μόνο εγώ.')}</span></label>
-        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="battle-on" disabled>
-            <span>${tr('Ειδοποίηση όταν η πόλη μου πλησιάζει την από πάνω στη μάχη των πόλεων')}</span></label>
-        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
-            <span>${tr('Ειδοποίηση όταν ένας Walking Buddy ρωτά «Πάμε μια βόλτα;»')}</span></label>
-        <label style="margin-top:1.5rem">${tr('Ποιοι μου στέλνουν μηνύματα')}
-            <select id="dm-from" disabled>
-                <option value="buddies">${tr('Μόνο οι Walking Buddies μου')}</option>
-                <option value="following">${tr('Όσοι ακολουθώ')}</option>
-                <option value="nobody">${tr('Κανείς')}</option>
-            </select></label>
-        <label style="margin-top:1rem">${tr('Γλώσσα')}
-            <select id="lang">
-                <option value="">${tr('Όπως η συσκευή')}</option>
-                <option value="el" lang="el">Ελληνικά</option>
-                <option value="en" lang="en">English</option>
-            </select></label>
-        <nav class="menu" style="margin-top:1.8rem">
-            <button type="button" data-safety><span class="menu__main"><i class="menu__ico" aria-hidden="true">🛡️</i><span>${tr('Κέντρο Ασφάλειας')}</span></span><span aria-hidden="true">›</span></button>
-            <button type="button" data-intro><span class="menu__main"><i class="menu__ico" aria-hidden="true">💡</i><span>${tr('Δες ξανά την ξενάγηση της εφαρμογής')}</span></span><span aria-hidden="true">›</span></button>
-        </nav>
-        <p class="muted small" style="margin-top:0.4rem">${tr('Ζώνες απορρήτου, σίγαση και αποκλεισμοί, τα δεδομένα σου και διαγραφή λογαριασμού.')}</p>
-        <h2 style="margin-top:1.8rem">${tr('Υποστήριξη')}</h2>
-        <nav class="menu" data-support aria-label="${esc(tr('Υποστήριξη'))}">
-            ${[['💬', siteUrl('/help'), tr('Βοήθεια και συχνές ερωτήσεις')], ['✉️', siteUrl('/about') + '#contact', tr('Επικοινωνία')],
-        ['📄', siteUrl('/terms'), tr('Όροι χρήσης')], ['🔒', siteUrl('/privacy'), tr('Πολιτική απορρήτου')]].map(([icon, url, label]) => `
-            <a href="${esc(url)}" target="_blank" rel="noopener"><span class="menu__main"><i class="menu__ico" aria-hidden="true">${icon}</i><span>${esc(label)}</span></span><span aria-hidden="true">↗</span></a>`).join('')}
-        </nav>
-        <div class="row" style="margin-top:1.8rem"><button class="button button--danger" data-signout>${tr('Αποσύνδεση')}</button>
-            <button class="button button--quiet" data-signout-all>${tr('Αποσύνδεση από όλες τις συσκευές')}</button></div>
-        <p class="error" id="signout-err" role="alert"></p>
-        <p class="muted small" id="app-version" style="margin-top:1.5rem">CITYROVA</p>
-        <p class="muted small">${tr('Οι φωτογραφίες στα μενού είναι από το Pexels, και κάποιες φτιάχτηκαν με AI.')}</p>`;
-    // The version this build was made with (build.gradle), and its number in brackets.
-    AppPlugin?.getInfo().then((i) => {
-        const line = app.querySelector('#app-version');
-        if (line) line.textContent = `CITYROVA ${i.version} (${i.build})`;
-    }).catch(() => { /* the name alone */ });
-    app.querySelector('[data-back]').addEventListener('click', () => goBack('profile'));
-    app.querySelector('[data-intro]').addEventListener('click', startIntro);
-    const contribute = app.querySelector('#contribute');
-    const dmFrom = app.querySelector('#dm-from');
-    const pingsOn = app.querySelector('#pings-on');
-    const recapOn = app.querySelector('#recap-on');
-    const battleOn = app.querySelector('#battle-on');
-    battleOn.addEventListener('change', async () => {
-        battleOn.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { city_battle_nudges: battleOn.checked } });
-            battleOn.checked = r.data.privacy?.city_battle_nudges !== false;
-        } catch {
-            battleOn.checked = !battleOn.checked;
-        } finally {
-            battleOn.disabled = false;
-        }
-    });
-    recapOn.addEventListener('change', async () => {
-        recapOn.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { monthly_recap: recapOn.checked } });
-            recapOn.checked = r.data.privacy?.monthly_recap !== false;
-        } catch {
-            recapOn.checked = !recapOn.checked;
-        } finally {
-            recapOn.disabled = false;
-        }
-    });
-    const memoriesOn = app.querySelector('#memories-on');
-    memoriesOn.addEventListener('change', async () => {
-        memoriesOn.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { show_memories: memoriesOn.checked } });
-            memoriesOn.checked = r.data.privacy?.show_memories !== false;
-        } catch {
-            memoriesOn.checked = !memoriesOn.checked;
-        } finally {
-            memoriesOn.disabled = false;
-        }
-    });
-    const lang = app.querySelector('#lang');
-    lang.value = languageChoice();
-    app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
-    app.querySelector('[data-ranking]').addEventListener('click', () => rankingSheet());
-    lang.addEventListener('change', () => setLanguage(lang.value));
-    api('/profile/me').then((r) => {
-        contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
-        contribute.disabled = false;
-        dmFrom.value = r.data.privacy?.allow_messages_from || 'buddies';
-        dmFrom.disabled = false;
-        pingsOn.checked = r.data.privacy?.allow_walk_pings !== false;
-        pingsOn.disabled = false;
-        recapOn.checked = r.data.privacy?.monthly_recap !== false;
-        recapOn.disabled = false;
-        battleOn.checked = r.data.privacy?.city_battle_nudges !== false;
-        battleOn.disabled = false;
-        memoriesOn.checked = r.data.privacy?.show_memories !== false;
-        memoriesOn.disabled = false;
-    }).catch(() => {});
-    pingsOn.addEventListener('change', async () => {
-        pingsOn.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { allow_walk_pings: pingsOn.checked } });
-            pingsOn.checked = r.data.privacy?.allow_walk_pings !== false;
-        } catch {
-            pingsOn.checked = !pingsOn.checked;
-        } finally {
-            pingsOn.disabled = false;
-        }
-    });
-    dmFrom.addEventListener('change', async () => {
-        dmFrom.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { allow_messages_from: dmFrom.value } });
-            dmFrom.value = r.data.privacy?.allow_messages_from || dmFrom.value;
-        } catch { /* keeps the choice shown; the next visit reads the server's */ } finally {
-            dmFrom.disabled = false;
-        }
-    });
-    contribute.addEventListener('change', async () => {
-        contribute.disabled = true;
-        try {
-            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { contribute_city_heatmap: contribute.checked } });
-            contribute.checked = r.data.privacy?.contribute_city_heatmap !== false;
-        } catch {
-            contribute.checked = !contribute.checked;
-        } finally {
-            contribute.disabled = false;
-        }
-    });
-    app.querySelector('#settings')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        store.api = String(new FormData(e.target).get('api')).replace(/\/+$/, '');
-        await Recorder?.configure({ apiBase: store.api, token: store.tokens?.access_token });
-        show('settings');
-    });
-    app.querySelector('[data-signout]').addEventListener('click', async () => {
-        if (store.tokens?.refresh_token) {
-            const push = pushToken();
-            api('/auth/logout', { method: 'POST', body: { refresh_token: store.tokens.refresh_token, ...(push ? { push_token: push } : {}) }, retry: false }).catch(() => {});
-        }
-        signOut();
-    });
-    app.querySelector('[data-signout-all]').addEventListener('click', async (e) => {
-        if (!confirm(tr('Αποσύνδεση από όλες τις συσκευές, και από αυτήν; Θα χρειαστεί να συνδεθείς ξανά παντού.'))) return;
-        e.target.disabled = true;
-        try {
-            await api('/auth/logout-all', { method: 'POST', retry: false });
-            signOut();
-        } catch (error) {
-            app.querySelector('#signout-err').textContent = error.message;
-            e.target.disabled = false;
-        }
-    });
-}
-
 // ------------------------------------------------------------------ for social.js
 
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
     decode, clock, drawLine, Share, Files, Recorder, own, store, walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement,
-    curatedNearby, curatedList, bindCurated, curatedDetail, cityButton, openMap, isReturning,
+    curatedNearby, curatedList, bindCurated, curatedDetail, cityButton, openMap, isReturning, leaveTo, showPassword, copyText, walking,
+    AppPlugin, DEBUG,
 };
 
 // ------------------------------------------------------------------ Android's Back button

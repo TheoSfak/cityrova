@@ -4,12 +4,14 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, km } from './app.js';
+import { app, api, esc, name, show, goBack, leaveTo, isCurrent, km } from './app.js';
 import { sheet, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { bingoMini } from './bingo.js';
 import { fogMini } from './fog.js';
 import { shareButton } from './sharecard.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
+import { confirmSheet } from './leave.js';
 
 /** The squad signs the server accepts (SquadService::EMOJIS). */
 const EMOJIS = ['🦁', '🐢', '🦊', '🐬', '🦉', '🌵', '🍋', '🔥', '⚡', '🌊', '🌻', '🚀'];
@@ -134,7 +136,8 @@ const RESULT = {
 };
 
 export async function viewSquad(id) {
-    app.innerHTML = `<p class="muted" style="margin-top:2rem">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `${backButton}<p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('squads'));
     let s;
     try {
         s = (await api('/squads/' + id)).data;
@@ -162,7 +165,10 @@ export async function viewSquad(id) {
             ${s.can_manage && !m.is_me ? `<button type="button" class="button button--small button--quiet" data-remove aria-label="${esc(m.status === 'invited' ? tr('Ακύρωση πρόσκλησης') : tr('Αφαίρεση από την παρέα'))}">✕</button>` : ''}
         </span>
     </li>`;
-    app.innerHTML = `${backButton}
+    const more = [
+        !invited && { icon: 'leave', label: tr('Αποχώρηση'), danger: true, run: leave },
+    ];
+    app.innerHTML = `${topBar(more)}
         <header class="squad-hero">
             <span class="squad-hero__emoji" aria-hidden="true">${esc(s.emoji)}</span>
             <h1>${esc(s.name)}</h1>
@@ -177,22 +183,18 @@ export async function viewSquad(id) {
             <p class="small">${w.met ? '🎉 ' + tr('Πιάσατε τον στόχο της εβδομάδας! Όποιος περπατήσει ακόμη, παίρνει κι αυτός την εβδομάδα.') : esc(daysLeft(w.days_left))}</p>
             ${!w.met && s.active_count < s.min_members ? `<p class="notice">${tr('Μια παρέα μετράει από δύο άτομα. Κάλεσε Walking Buddies σου.')}</p>` : ''}
             ${!w.met && s.active_count >= s.min_members ? `<p class="muted small">${tr('Για τον στόχο: τα χιλιόμετρα όλοι μαζί, και μία βόλτα τουλάχιστον από τον καθένα.')}</p>` : ''}
-            ${invited ? '' : `<div class="row"><button type="button" class="button button--small button--quiet" data-share>📤 ${tr('Μοιράσου την παρέα')}</button></div>`}
         </section>
+        ${s.can_invite ? mainButton('data-invite', 'plus', tr('Κάλεσε Walking Buddies')) + '<div id="invite"></div>' : ''}
+        ${invited ? '' : tiles(['data-share', 'share', tr('Μοιράσου')], s.can_manage && ['data-edit', 'gear', tr('Ρυθμίσεις')])}
+        <p class="error" id="err" role="alert"></p>
         <h2 class="section-title">${tr('Η παρέα')} <span class="muted small">${s.active_count}/${s.max_members}</span></h2>
         <ul class="squad-members">${s.members.map(member).join('')}</ul>
-        <p class="error" id="err" role="alert"></p>
         <h2 class="section-title">${tr('Οι τελευταίες εβδομάδες')}</h2>
         ${history.length ? `<ol class="squad-weeks">${history.map((h) => `<li class="squad-weeks--${esc(h.result)}" title="${esc(RESULT[h.result]?.[1] || '')}">
             <span aria-hidden="true">${RESULT[h.result]?.[0] || '○'}</span><span class="visually-hidden">${esc(RESULT[h.result]?.[1] || '')}</span></li>`).join('')}
             <li class="squad-weeks--now"><span aria-hidden="true">${w.met ? '🔥' : '…'}</span><span class="visually-hidden">${tr('Αυτή η εβδομάδα')}</span></li></ol>`
             : `<p class="muted small">${tr('Η πρώτη σας εβδομάδα. Εδώ θα φαίνονται οι εβδομάδες που πιάσατε τον στόχο.')}</p>`}
         <p class="muted small">💤 ${tr('Μία εβδομάδα ξεκούρασης τον μήνα: αν δεν πιάσετε τον στόχο, το σερί δεν χάνεται.')} ${s.rest_available ? tr('Αυτόν τον μήνα είναι ακόμη διαθέσιμη.') : tr('Αυτόν τον μήνα χρησιμοποιήθηκε.')}</p>
-        ${s.can_invite ? `<section class="block"><div id="invite"></div>
-            <div class="row"><button class="button button--quiet" data-invite>${tr('＋ Κάλεσε Walking Buddies')}</button></div></section>` : ''}
-        ${invited ? '' : `<div class="row" style="margin-top:1.2rem">
-            ${s.can_manage ? `<button class="button button--quiet" data-edit>${tr('Ρυθμίσεις παρέας')}</button>` : ''}
-            <button class="button button--quiet" data-leave>${tr('Αποχώρηση')}</button></div>`}
         <p class="muted small" style="margin-top:1rem">${tr('Τα μέλη βλέπουν μόνο τα χιλιόμετρα της εβδομάδας και αν περπάτησε ο καθένας, ποτέ διαδρομές, μέρη ή ώρες.')}</p>`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('squads'));
     const err = (x) => { app.querySelector('#err').textContent = errorOf(x); };
@@ -210,9 +212,10 @@ export async function viewSquad(id) {
                 reload();
             } catch (x) { e.target.disabled = false; err(x); }
         });
-        li.querySelector('[data-remove]')?.addEventListener('click', () => {
-            const q = m.status === 'invited' ? tr('Να ακυρωθεί η πρόσκληση;') : tr('Να αφαιρεθεί από την παρέα;');
-            if (confirm(q)) api('/squads/' + id + '/members/' + m.user.id, { method: 'DELETE' }).then(reload, err);
+        li.querySelector('[data-remove]')?.addEventListener('click', async () => {
+            const q = m.status === 'invited' ? { title: tr('Να ακυρωθεί η πρόσκληση;'), yes: tr('Ακύρωση πρόσκλησης'), no: tr('Όχι') }
+                : { title: tr('Να αφαιρεθεί από την παρέα;'), yes: tr('Αφαίρεση') };
+            if (await confirmSheet({ ...q, text: name(m.user), danger: true })) api('/squads/' + id + '/members/' + m.user.id, { method: 'DELETE' }).then(reload, err);
         });
     });
     app.querySelector('[data-join]')?.addEventListener('click', () => api('/squads/' + id + '/join', { method: 'POST' }).then(reload, err));
@@ -225,13 +228,15 @@ export async function viewSquad(id) {
         pct: w.percent,
         footer: s.active_count === 1 ? tr('1 μέλος') : tr('{n} μέλη', { n: s.active_count }),
     });
-    app.querySelectorAll('[data-leave]').forEach((b) => b.addEventListener('click', () => {
-        if (!invited && !confirm(tr('Να αποχωρήσεις από την παρέα;'))) return;
-        api('/squads/' + id + '/membership', { method: 'DELETE' }).then(() => show('squads'), err);
-    }));
+    async function leave() {
+        if (!invited && !(await confirmSheet({ title: tr('Να αποχωρήσεις από την παρέα;'), yes: tr('Αποχώρηση'), danger: true }))) return;
+        api('/squads/' + id + '/membership', { method: 'DELETE' }).then(() => leaveTo('squads', undefined, ['squad']), err);
+    }
+    app.querySelector('[data-leave]')?.addEventListener('click', leave);
+    bindMore(more, err);
     app.querySelector('[data-edit]')?.addEventListener('click', () => squadSheet(s));
     app.querySelector('[data-invite]')?.addEventListener('click', async (e) => {
-        e.target.hidden = true;
+        e.currentTarget.hidden = true;
         const box = app.querySelector('#invite');
         const taken = new Set(s.members.map((m) => m.user.id));
         const room = s.max_members - s.members.length;

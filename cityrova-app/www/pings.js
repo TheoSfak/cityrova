@@ -10,6 +10,7 @@ import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeav
 import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { meetSection } from './whereabouts.js';
+import { confirmSheet } from './leave.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = () => app.querySelector('[data-back]')?.addEventListener('click', () => goBack('home'));
@@ -309,7 +310,7 @@ export async function viewPing(id) {
                 <button type="button" class="link" data-report style="margin-top:0.8rem">${tr('Αναφορά πρόσκλησης')}</button>`}`;
         head.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
         head.querySelector('[data-cancel]')?.addEventListener('click', async (e) => {
-            if (!confirm(tr('Να ακυρωθεί η πρόσκληση; Όσοι απάντησαν θα ειδοποιηθούν.'))) return;
+            if (!(await confirmSheet({ title: tr('Να ακυρωθεί η πρόσκληση;'), text: tr('Όσοι απάντησαν θα ειδοποιηθούν.'), yes: tr('Ακύρωση πρόσκλησης'), no: tr('Όχι'), danger: true }))) return;
             e.target.disabled = true;
             try {
                 await api('/pings/' + id, { method: 'DELETE' });
@@ -396,7 +397,7 @@ export async function viewPing(id) {
             tmp.innerHTML = fresh.map(item).join('');
             tmp.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
             tmp.querySelectorAll('[data-del-msg]').forEach((b) => b.addEventListener('click', async () => {
-                if (!confirm(tr('Να διαγραφεί το μήνυμα για όλους;'))) return;
+                if (!(await confirmSheet({ title: tr('Να διαγραφεί το μήνυμα για όλους;'), yes: tr('Διαγραφή'), danger: true }))) return;
                 b.disabled = true;
                 err.textContent = '';
                 try {

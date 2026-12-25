@@ -9,6 +9,7 @@ import { mediaReady } from './profile.js';
 import { bindParts, bindPeople, bindShareRow, namedNote, shareRow } from './postparts.js';
 import { loadThreads } from './threads.js';
 import { forgetFeed } from './feed.js';
+import { confirmSheet } from './leave.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
@@ -28,7 +29,7 @@ export function postPhotos(p) {
     return [...(p.walk?.moments || []).map((m) => m.photo).filter(Boolean), ...p.media].filter((m) => m?.thumb_url);
 }
 
-function lightbox(photo) {
+export function lightbox(photo) {
     const el = sheet(`<img class="lightbox" src="${esc(mediaUrl(photo.url || photo.thumb_url))}" alt="">
         <div class="row"><button class="button button--quiet" type="button" data-close>${tr('Κλείσιμο')}</button></div>`);
     el.classList.add('sheet--photo');
@@ -114,7 +115,7 @@ function bindCard(card, p, opts) {
     });
     // The shared album: the person who added a photo, or the post's owner, can take it out (post screen only).
     card.querySelectorAll('[data-unphoto]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm(tr('Να αφαιρεθεί η φωτογραφία; Διαγράφεται οριστικά.'))) return;
+        if (!(await confirmSheet({ title: tr('Να αφαιρεθεί η φωτογραφία;'), text: tr('Διαγράφεται οριστικά.'), yes: tr('Αφαίρεση'), danger: true }))) return;
         b.disabled = true;
         try {
             await api('/posts/' + p.id + '/album/' + b.dataset.unphoto, { method: 'DELETE' });
@@ -141,7 +142,7 @@ function ownPostMenu(p, opts) {
     bindShareRow(el, p);
     el.querySelector('[data-edit]').addEventListener('click', () => { el.remove(); show('compose', { edit: p }); });
     el.querySelector('[data-delete]').addEventListener('click', async (ev) => {
-        if (!confirm(tr('Να διαγραφεί η ανάρτηση; Χάνονται και οι φωτογραφίες, οι αντιδράσεις και τα σχόλιά της.'))) return;
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί η ανάρτηση;'), text: tr('Χάνονται και οι φωτογραφίες, οι αντιδράσεις και τα σχόλιά της.'), yes: tr('Διαγραφή'), danger: true }))) return;
         ev.target.disabled = true;
         try {
             await api('/posts/' + p.id, { method: 'DELETE' });

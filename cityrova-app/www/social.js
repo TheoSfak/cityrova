@@ -2,8 +2,10 @@
 // Shares app.js's helpers; only functions are used from it, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app, backgrounded, BG_RECHECK_MS } from './app.js';
-import { closeSheet } from './leave.js';
+import { api, esc, name, cityName, show, goBack, leaveTo, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app, backgrounded, BG_RECHECK_MS } from './app.js';
+import { closeSheet, confirmSheet, tellSheet } from './leave.js';
+import { topBar, bindMore } from './actions.js';
+import { avatar } from './profile.js';
 import { bindShareRow, shareRow } from './postparts.js';
 
 /** "‹ Back": the screen below, else the given screen. */
@@ -106,7 +108,11 @@ export async function viewMessages() {
     if (!isCurrent('messages')) return;
     const box = app.querySelector('#inbox');
     if (!r.data.length) {
-        box.innerHTML = `<p class="notice" style="margin-top:1rem">${tr('Δεν έχεις μηνύματα ακόμη. Γράψε σε έναν Walking Buddy από το προφίλ του.')}</p>`;
+        box.innerHTML = `<p class="notice" style="margin-top:1rem">${tr('Δεν έχεις μηνύματα ακόμη. Γράψε σε έναν Walking Buddy από το προφίλ του.')}</p>
+            <div class="row"><button type="button" class="button button--route" data-find>${tr('Βρες περιπατητές')}</button>
+                <button type="button" class="button button--quiet" data-buddies>Walking Buddies</button></div>`;
+        box.querySelector('[data-find]').addEventListener('click', () => show('walkers'));
+        box.querySelector('[data-buddies]').addEventListener('click', () => show('buddies'));
         return;
     }
     box.innerHTML = `<ul class="inbox">${r.data.map((c) => {
@@ -128,7 +134,8 @@ export async function openConversation(userId) {
 }
 
 export async function viewThread(id) {
-    app.innerHTML = `<p class="muted" style="margin-top:2rem">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    bindBack('messages');
     let conv;
     try {
         conv = (await api('/conversations/' + id)).data;
@@ -139,15 +146,17 @@ export async function viewThread(id) {
         return;
     }
     if (!isCurrent('thread')) return;
-    app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Πίσω')}</button>
-        <h1>${esc(name(conv.with))}</h1>
-        <div class="row thread-tools">
-            <button type="button" class="button button--quiet" data-profile>${tr('Προφίλ')}</button>
-            <button type="button" class="button button--quiet" data-mute>${conv.muted ? tr('Ενεργοποίηση ειδοποιήσεων') : tr('Σίγαση')}</button>
-            <button type="button" class="button button--quiet" data-clear>${tr('Διαγραφή συνομιλίας')}</button>
-            <button type="button" class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
-        </div>
+    const more = [
+        { icon: 'person', label: tr('Προφίλ'), run: () => { show('user', conv.with.id); } },
+        { icon: conv.muted ? 'bell' : 'mute', label: conv.muted ? tr('Ενεργοποίηση ειδοποιήσεων') : tr('Σίγαση'), run: async () => {
+            await api('/conversations/' + id, { method: 'PATCH', body: { muted: !conv.muted } });
+            show('thread', id);
+        } },
+        { icon: 'trash', label: tr('Διαγραφή συνομιλίας'), danger: true, run: clear },
+        { icon: 'block', label: tr('Αποκλεισμός'), danger: true, run: async () => { if (await blockUser(conv.with)) leaveTo('messages', undefined, ['thread', 'user']); } },
+    ];
+    app.innerHTML = `${topBar(more)}
+        <h1 class="thread-who"><button type="button" data-profile>${avatar(conv.with, 'mini-avatar')}<span>${esc(name(conv.with))}</span></button></h1>
         <button type="button" class="button button--quiet wide" data-older hidden>${tr('Παλαιότερα μηνύματα')}</button>
         <ol class="thread" id="thread" aria-live="polite"></ol>
         <p class="muted small thread__seen" id="seen"></p>
@@ -179,7 +188,7 @@ export async function viewThread(id) {
     };
     const bind = (root) => {
         root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-            if (!confirm(tr('Να διαγραφεί το μήνυμα και για τους δύο;'))) return;
+            if (!(await confirmSheet({ title: tr('Να διαγραφεί το μήνυμα και για τους δύο;'), yes: tr('Διαγραφή'), danger: true }))) return;
             try {
                 await api('/conversations/' + id + '/messages/' + b.dataset.del, { method: 'DELETE' });
                 const li = b.closest('[data-msg]');
@@ -230,7 +239,9 @@ export async function viewThread(id) {
         }
     };
     onLeave(() => clearTimeout(state.timer));
+    bindMore(more);
     await poll();
+    if (!isCurrent('thread')) return;
     window.scrollTo(0, document.body.scrollHeight);
 
     app.querySelector('[data-older]').addEventListener('click', async (e) => {
@@ -240,26 +251,14 @@ export async function viewThread(id) {
         state.firstId = r.data[0]?.id ?? state.firstId;
         e.target.hidden = !r.meta.has_more_before;
     });
-    app.querySelector('[data-mute]').addEventListener('click', async () => {
-        await api('/conversations/' + id, { method: 'PATCH', body: { muted: !conv.muted } }).catch((e) => { err.textContent = e.message; });
-        show('thread', id);
-    });
-    app.querySelector('[data-block]').addEventListener('click', async (e) => {
-        e.target.disabled = true;
-        try {
-            if (await blockUser(conv.with)) show('messages'); else e.target.disabled = false;
-        } catch (x) {
-            err.textContent = x.message;
-            e.target.disabled = false;
-        }
-    });
-    app.querySelector('[data-clear]').addEventListener('click', async () => {
-        if (!confirm(tr('Η συνομιλία θα φύγει μόνο από τη δική σου λίστα· ο άλλος κρατά τα μηνύματά του.'))) return;
-        try {
-            await api('/conversations/' + id, { method: 'DELETE' });
-            show('messages');
-        } catch (e) { err.textContent = e.message; }
-    });
+    async function clear() {
+        if (!(await confirmSheet({
+            title: tr('Να διαγραφεί η συνομιλία;'), text: tr('Θα φύγει μόνο από τη δική σου λίστα· ο άλλος κρατά τα μηνύματά του.'),
+            yes: tr('Διαγραφή'), danger: true,
+        }))) return;
+        await api('/conversations/' + id, { method: 'DELETE' });
+        leaveTo('messages', undefined, ['thread']);
+    }
     const file = form.elements.file;
     file.addEventListener('change', () => { form.querySelector('.composer__photo span').textContent = file.files[0] ? '✓' : '📷'; });
     form.addEventListener('submit', async (e) => {
@@ -311,7 +310,7 @@ export function liveShareLabel(sessionId) {
 
 export async function liveShareSheet(sessionId, onChange) {
     if (!sessionId) {
-        alert(tr('Η βόλτα δεν έχει φτάσει ακόμη στον διακομιστή. Δοκίμασε σε λίγο.'));
+        tellSheet(tr('Η βόλτα δεν έχει φτάσει ακόμη στον διακομιστή'), tr('Δοκίμασε σε λίγο.'));
         return;
     }
     const el = sheet(`<h2>${tr('Δείξε πού περπατάς')}</h2>
@@ -359,7 +358,7 @@ export async function viewFollow(sessionId) {
         <div class="row"><button class="button button--quiet" data-stop>${tr('Σταμάτα να παρακολουθείς')}</button></div>`;
     bindBack('home');
     const map = await leafletMap(app.querySelector('#lmap'));
-    map.setView([35.3387, 25.1442], 15);
+    map.setView(map.home, 15);
     let marker = null, centred = false, timer = null;
     onLeave(() => clearTimeout(timer));
     const later = (ms) => { timer = setTimeout(() => { if (isCurrent('follow')) poll(); }, ms); };
@@ -471,7 +470,8 @@ export async function viewChallenges() {
 }
 
 export async function viewChallenge(id) {
-    app.innerHTML = `<p class="muted" style="margin-top:2rem">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    bindBack('challenges');
     let c;
     try {
         c = (await api('/challenges/' + id)).data;
@@ -484,8 +484,14 @@ export async function viewChallenge(id) {
     if (!isCurrent('challenge')) return;
     const me = c.me;
     const board = c.leaderboard;
-    app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Πίσω')}</button>
+    const manages = c.can_manage && c.state !== 'cancelled' && c.state !== 'ended';
+    const more = [
+        manages && { icon: 'pen', label: tr('Επεξεργασία πρόκλησης'), run: () => { editChallengeSheet(c); } },
+        !c.can_manage && c.kind !== 'official' && { icon: 'flag', label: tr('Αναφορά'), run: () => { reportSheet('challenge', id, { user: c.creator, onBlocked: () => show('challenges') }); } },
+        me.status === 'joined' && { icon: 'leave', label: tr('Αποχώρηση'), danger: true, run: leave },
+        manages && { icon: 'trash', label: tr('Ακύρωση πρόκλησης'), danger: true, run: cancel },
+    ];
+    app.innerHTML = `${topBar(more)}
         <h1>${esc(c.title)}</h1>
         <p class="muted small">${esc(c.club?.name || KINDS[c.kind])}${c.creator ? ' · ' + tr('από') + ' ' + esc(name(c.creator)) : ''}${c.city ? ' · ' + esc(cityName(c.city)) : ''} · ${esc(STATES[c.state])}</p>
         <p class="muted small">${esc(when(c.starts_at))} – ${esc(when(c.ends_at))}</p>
@@ -510,11 +516,6 @@ export async function viewChallenge(id) {
             <p class="muted small">${board.shown === 1 ? tr('1 άτομο φαίνεται στην κατάταξη.') : tr('{n} άτομα φαίνονται στην κατάταξη.', { n: board.shown })}</p></section>` : ''}
         ${c.can_invite ? `<section class="block"><h2>${tr('Πρόσκληση')}</h2><div id="invite"></div>
             <div class="row"><button class="button button--quiet" data-invite>${tr('＋ Προσκάλεσε Walking Buddies')}</button></div></section>` : ''}
-        <div class="row">
-            ${me.status === 'joined' ? `<button class="button button--quiet" data-leave>${tr('Αποχώρηση')}</button>` : ''}
-            ${c.can_manage && c.state !== 'cancelled' && c.state !== 'ended' ? `<button class="button button--danger" data-cancel>${tr('Ακύρωση πρόκλησης')}</button>` : ''}
-            ${c.can_manage || c.kind === 'official' ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
-        </div>
         <p class="error" id="err" role="alert"></p>`;
     bindBack('challenges');
     app.querySelectorAll('.board [data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
@@ -522,14 +523,17 @@ export async function viewChallenge(id) {
     const reload = () => show('challenge', id);
     app.querySelector('[data-join]')?.addEventListener('click', () => api('/challenges/' + id + '/join', { method: 'POST', body: { show_on_leaderboard: !!app.querySelector('[data-join-shown]')?.checked } }).then(reload, err));
     app.querySelector('[data-shown]')?.addEventListener('change', (e) => api('/challenges/' + id + '/participation', { method: 'PATCH', body: { show_on_leaderboard: e.target.checked } }).then(reload, err));
-    app.querySelectorAll('[data-leave]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm(tr('Να αποχωρήσεις από την πρόκληση;'))) return;
-        api('/challenges/' + id + '/participation', { method: 'DELETE' }).then(() => show('challenges'), err);
-    }));
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('challenge', id, { user: c.creator, onBlocked: () => show('challenges') }));
-    app.querySelector('[data-cancel]')?.addEventListener('click', () => {
-        if (confirm(tr('Να ακυρωθεί η πρόκληση για όλους;'))) api('/challenges/' + id + '/cancel', { method: 'POST' }).then(reload, err);
-    });
+    bindMore(more, err);
+    app.querySelector('[data-leave]')?.addEventListener('click', leave);
+    async function leave() {
+        const ask = me.status === 'invited' ? { title: tr('Να απορριφθεί η πρόσκληση;'), yes: tr('Όχι, ευχαριστώ') }
+            : { title: tr('Να αποχωρήσεις από την πρόκληση;'), yes: tr('Αποχώρηση') };
+        if (!(await confirmSheet({ ...ask, danger: true }))) return;
+        api('/challenges/' + id + '/participation', { method: 'DELETE' }).then(() => leaveTo('challenges', undefined, ['challenge']), err);
+    }
+    async function cancel() {
+        if (await confirmSheet({ title: tr('Να ακυρωθεί η πρόκληση για όλους;'), yes: tr('Ακύρωση πρόκλησης'), no: tr('Όχι'), danger: true })) api('/challenges/' + id + '/cancel', { method: 'POST' }).then(reload, err);
+    }
     app.querySelector('[data-invite]')?.addEventListener('click', async (e) => {
         e.target.hidden = true;
         const box = app.querySelector('#invite');
@@ -542,6 +546,32 @@ export async function viewChallenge(id) {
             const ids = new FormData(ev.target).getAll('u').map(Number);
             if (ids.length) api('/challenges/' + id + '/invites', { method: 'POST', body: { user_ids: ids } }).then(reload, err);
         });
+    });
+}
+
+/** The creator's changes: the title and a few words. What it counts, the goal and the dates stay as people joined them. */
+function editChallengeSheet(c) {
+    const el = sheet(`<form novalidate>
+        <h2>${tr('Επεξεργασία πρόκλησης')}</h2>
+        <label>${tr('Τίτλος')} <input name="title" minlength="3" maxlength="120" required value="${esc(c.title)}"></label>
+        <label>${tr('Περιγραφή')} <textarea name="description" maxlength="1000" rows="3">${esc(c.description || '')}</textarea></label>
+        <p class="muted small">${tr('Ο στόχος και οι ημερομηνίες δεν αλλάζουν, γιατί με αυτά μπήκαν οι άλλοι.')}</p>
+        <p class="error" role="alert"></p>
+        <div class="row"><button class="button button--route" type="submit">${tr('Αποθήκευση')}</button><button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
+    </form>`);
+    const form = el.querySelector('form');
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+            await api('/challenges/' + c.id, { method: 'PATCH', body: { title: form.title.value.trim(), description: form.description.value.trim() } });
+            el.remove();
+            show('challenge', c.id);
+        } catch (x) {
+            el.querySelector('.error').textContent = Object.values(x.fields || {})[0] || x.message;
+            btn.disabled = false;
+        }
     });
 }
 
@@ -624,15 +654,26 @@ const REPORT_TITLES = {
     route: tr('Αναφορά διαδρομής'),
     challenge: tr('Αναφορά πρόκλησης'),
     dm_message: tr('Αναφορά μηνύματος'),
+    event_message: tr('Αναφορά μηνύματος'),
+    tour: tr('Αναφορά ξενάγησης'),
     ping: tr('Αναφορά πρόσκλησης'),
     ping_message: tr('Αναφορά μηνύματος'),
 };
 
-let mePromise = null;
-/** The signed-in person's own profile (id, name), asked once; null when it cannot be had now. */
-export function myProfile() {
-    mePromise ??= api('/profile/me').then((r) => r.data, () => { mePromise = null; return null; });
-    return mePromise;
+/** How long a copy of the profile is good for: the level and the guide's badge change without the app knowing. */
+const ME_MS = 5 * 60000;
+let mePromise = null, meAt = 0;
+/** The signed-in person's own profile (id, name), kept for a while; null when it cannot be had now. */
+export function myProfile(maxAge = ME_MS) {
+    if (mePromise && Date.now() - meAt <= maxAge) return mePromise;
+    const old = mePromise; // still better than nothing when offline
+    meAt = Date.now();
+    const asked = api('/profile/me').then((r) => r.data, () => {
+        if (!old && mePromise === asked) mePromise = null;
+        return old;
+    });
+    mePromise = asked;
+    return asked;
 }
 
 /** The signed-in person's id (to hide Report and Block on their own things). */
@@ -700,7 +741,10 @@ export function reportSheet(type, id, { user = null, onSent = null, onBlocked = 
 
 /** Asks, then blocks. Resolves true once blocked, false if the person changed their mind. */
 export async function blockUser(user) {
-    if (!confirm(tr('Αποκλεισμός: {name}. Δεν θα βλέπετε ο ένας το προφίλ, τις αναρτήσεις και τα μηνύματα του άλλου, και σταματάτε να ακολουθείτε ο ένας τον άλλον. Το άτομο δεν ειδοποιείται.', { name: name(user) }))) return false;
+    if (!(await confirmSheet({
+        title: tr('Αποκλεισμός: {name};', { name: name(user) }), yes: tr('Αποκλεισμός'), danger: true,
+        text: tr('Δεν θα βλέπετε ο ένας το προφίλ, τις αναρτήσεις και τα μηνύματα του άλλου, και σταματάτε να ακολουθείτε ο ένας τον άλλον. Το άτομο δεν ειδοποιείται.'),
+    }))) return false;
     await api('/users/' + user.id + '/block', { method: 'POST' });
     return true;
 }

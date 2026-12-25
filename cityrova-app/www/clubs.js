@@ -10,6 +10,8 @@ import { avatar, mediaReady } from './profile.js';
 import { bindPosts } from './posts.js';
 import { eventCard, bindEventCards } from './groupwalks.js';
 import { shareButton } from './sharecard.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
+import { confirmSheet, tellSheet } from './leave.js';
 import { renderGateCard } from './points.js';
 import { hint } from './walkthrough.js';
 
@@ -162,8 +164,14 @@ export async function viewClub(id, view = 'club', web = null) {
     const member = status === 'active';
     const staff = member && (role === 'admin' || role === 'moderator');
     const canSee = c.visibility === 'public' || member;
-    app.innerHTML = `${backButton}
-        <header class="me" style="margin-top:0.5rem">
+    const share = web && ['data-share', 'share', tr('Κάλεσε')];
+    const more = [
+        web && { icon: 'out', label: tr('Άνοιγμα σελίδας'), run: () => { window.open(web, '_blank'); } },
+        !(role === 'admin' && member) && { icon: 'flag', label: tr('Αναφορά'), run: () => { reportSheet('club', c.id); } },
+        status && { icon: 'leave', label: status === 'pending' ? tr('Ακύρωση αιτήματος') : tr('Αποχώρηση από το club'), danger: true, run: leave },
+    ];
+    app.innerHTML = `${topBar(more)}
+        <header class="me">
             ${clubAvatar(c, 'me__avatar')}
             <div><h1>${esc(c.name)}</h1>
                 <p class="muted small">Walking Club${c.city ? ' · ' + esc(cityName(c.city)) : ''}${c.visibility === 'private' ? ' · ' + tr('ιδιωτικό') : ''}</p>
@@ -177,30 +185,23 @@ export async function viewClub(id, view = 'club', web = null) {
         <div id="requests"></div>
         ${status ? '' : hint('club')}
         <p class="error" id="err" role="alert"></p>
-        <div class="row">
-            ${!status ? `<button class="button button--route" data-join>${c.visibility === 'private' ? tr('Αίτημα συμμετοχής') : tr('Γίνε μέλος')}</button>` : ''}
-            ${member ? `<button class="button" data-post>✏️ ${tr('Ανάρτηση στο club')}</button>
-                <button class="button" data-walk>＋ ${tr('Βόλτα του club')}</button>` : ''}
-            ${staff && role === 'admin' ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία club')}</button>` : ''}
-            ${web ? `<button class="button button--quiet" data-share>📤 ${tr('Κάλεσε κόσμο')}</button>` : ''}
-        </div>
+        ${!status ? mainButton('data-join', 'group', c.visibility === 'private' ? tr('Αίτημα συμμετοχής') : tr('Γίνε μέλος')) + tiles(share)
+            : staff ? mainButton('data-walk', 'plus', tr('Βόλτα του club'))
+                + tiles(['data-post', 'pen', tr('Ανάρτηση')], share, role === 'admin' ? ['data-edit', 'gear', tr('Επεξεργασία club')] : ['data-members', 'group', tr('Μέλη')])
+            : member ? mainButton('data-post', 'pen', tr('Ανάρτηση στο club'))
+                + tiles(['data-walk', 'walk', tr('Νέα βόλτα')], share, ['data-members', 'group', tr('Μέλη')])
+            : tiles(share)}
         <h2 class="section-title">${tr('Προσεχείς βόλτες')}</h2>
         <div id="walks"><p class="muted">${tr('Φόρτωση…')}</p></div>
         <h2 class="section-title">${tr('Αναρτήσεις')}</h2>
         ${canSee ? `<div id="club-posts" class="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
             <div class="row" hidden><button class="button button--quiet" type="button" data-more-posts>${tr('Περισσότερες')}</button></div>`
             : `<p class="notice">${status === 'pending' ? tr('Ιδιωτικό club. Θα βλέπεις τις αναρτήσεις όταν εγκριθεί το αίτημά σου.')
-                : tr('Ιδιωτικό club. Τις αναρτήσεις τις βλέπουν μόνο τα μέλη του.')}</p>`}
-        <div class="row row--tools">
-            ${status ? `<button class="button button--quiet" data-leave>${status === 'pending' ? tr('Ακύρωση αιτήματος') : tr('Αποχώρηση από το club')}</button>` : ''}
-            ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-            ${role === 'admin' && member ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
-        </div>`;
+                : tr('Ιδιωτικό club. Τις αναρτήσεις τις βλέπουν μόνο τα μέλη του.')}</p>`}`;
     back();
     const err = app.querySelector('#err');
     const redraw = () => { if (alive()) viewClub(id, view, web); };
-    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('club', c.id));
+    bindMore(more, (x) => { err.textContent = firstError(x); });
     shareButton(app.querySelector('[data-share]'), err, {
         file: 'club-' + c.id, dialogTitle: tr('Κάλεσε κόσμο στο club'),
         kicker: tr('Έλα στο Walking Club μας'), big: '👟', title: c.name,
@@ -208,7 +209,7 @@ export async function viewClub(id, view = 'club', web = null) {
         footer: c.visibility === 'private' ? tr('Ιδιωτικό club: στείλε αίτημα από την εφαρμογή') : tr('Γίνε μέλος από την εφαρμογή'),
         link: web,
     });
-    app.querySelector('[data-members]').addEventListener('click', () => show('clubMembers', c.id));
+    app.querySelectorAll('[data-members]').forEach((b) => b.addEventListener('click', () => show('clubMembers', c.id)));
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('clubEdit', { id: c.id }));
     app.querySelector('[data-post]')?.addEventListener('click', () => show('compose', { club: { id: c.id, name: c.name, staff } }));
     app.querySelector('[data-walk]')?.addEventListener('click', () => show('eventEdit', { club: c.id }));
@@ -223,21 +224,16 @@ export async function viewClub(id, view = 'club', web = null) {
             btn.disabled = false;
         }
     });
-    app.querySelector('[data-leave]')?.addEventListener('click', async (ev) => {
-        const ask = status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;')
-            : c.member_count === 1 ? tr('Είσαι το μόνο μέλος. Αν αποχωρήσεις, το club κλείνει. Να συνεχίσω;')
-            : tr('Να αποχωρήσεις από το {name};', { name: c.name });
-        if (!confirm(ask)) return;
-        ev.currentTarget.disabled = true;
-        const btn = ev.currentTarget;
-        try {
-            await api('/clubs/' + c.id + '/membership', { method: 'DELETE' });
-            if (c.member_count === 1 && status === 'active') goBack('discover'); else redraw();
-        } catch (x) {
-            err.textContent = firstError(x);
-            btn.disabled = false;
-        }
-    });
+    async function leave() {
+        const last = status !== 'pending' && c.member_count === 1;
+        if (!(await confirmSheet({
+            title: status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;') : tr('Να αποχωρήσεις από το {name};', { name: c.name }),
+            text: last ? tr('Είσαι το μόνο μέλος. Αν αποχωρήσεις, το club κλείνει.') : '',
+            yes: status === 'pending' ? tr('Ακύρωση αιτήματος') : tr('Αποχώρηση'), no: tr('Όχι'), danger: true,
+        }))) return;
+        await api('/clubs/' + c.id + '/membership', { method: 'DELETE' });
+        if (last && status === 'active') goBack('discover'); else redraw();
+    }
 
     if (staff) {
         api('/clubs/' + c.id + '/members?status=pending&limit=100').then((r) => {
@@ -364,18 +360,23 @@ export async function viewClubMembers(id) {
         });
         app.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => act(b, () => api(`/clubs/${id}/members/${b.dataset.approve}/approve`, { method: 'POST' }))));
         app.querySelectorAll('[data-decline]').forEach((b) => b.addEventListener('click', () => act(b, () => api(`/clubs/${id}/members/${b.dataset.decline}`, { method: 'DELETE' }))));
-        app.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', () => {
+        app.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', async () => {
             const who = whoOf(s.dataset.role);
-            if (!confirm(tr('Ο/Η {name} θα γίνει: {role}. Να συνεχίσω;', { name: name(who), role: ROLE[s.value] }))) {
+            if (!(await confirmSheet({ title: tr('Ο/Η {name} θα γίνει: {role}', { name: name(who), role: ROLE[s.value] }), yes: tr('Συνέχεια') }))) {
                 s.value = active.find((m) => m.user.id === Number(s.dataset.role)).role;
                 return;
             }
             act(s, () => api(`/clubs/${id}/members/${s.dataset.role}`, { method: 'PATCH', body: { role: s.value } }));
         }));
-        app.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
+        app.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
             const who = whoOf(b.dataset.remove);
-            if (!confirm(tr('Να αφαιρεθεί ο/η {name} από το club;', { name: name(who) }))) return;
-            const ban = confirm(tr('Να μην μπορεί να ξαναζητήσει να γίνει μέλος; (OK: αποκλεισμός από το club, Άκυρο: απλή αφαίρεση)'));
+            const answer = await confirmSheet({
+                title: tr('Να αφαιρεθεί ο/η {name} από το club;', { name: name(who) }),
+                text: tr('Με τον αποκλεισμό δεν μπορεί και να ξαναζητήσει να γίνει μέλος.'),
+                yes: tr('Αφαίρεση'), other: tr('Αφαίρεση και αποκλεισμός'), danger: true,
+            });
+            if (!answer) return;
+            const ban = answer === 'other';
             act(b, () => api(`/clubs/${id}/members/${b.dataset.remove}`, { method: 'DELETE', body: { ban } }));
         }));
     } catch (x) {
@@ -451,7 +452,7 @@ export async function viewClubEdit(arg = {}) {
         };
         if (!editing) body.city_id = Number(f.get('city_id'));
         if (editing && c.visibility === 'public' && body.visibility === 'private'
-            && !confirm(tr('Το club θα γίνει ιδιωτικό: οι αναρτήσεις του θα φαίνονται μόνο στα μέλη. Να συνεχίσω;'))) return;
+            && !(await confirmSheet({ title: tr('Το club θα γίνει ιδιωτικό'), text: tr('Οι αναρτήσεις του θα φαίνονται μόνο στα μέλη.'), yes: tr('Συνέχεια') }))) return;
         const btn = form.querySelector('[type=submit]');
         btn.disabled = true;
         try {
@@ -488,7 +489,7 @@ async function deleteClubSheet(c) {
     try {
         d = (await api('/clubs/' + c.id + '/deletion')).data;
     } catch (x) {
-        alert(firstError(x));
+        tellSheet(firstError(x));
         return;
     }
     if (!isCurrent('clubEdit')) return;

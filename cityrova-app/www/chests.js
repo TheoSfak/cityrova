@@ -20,6 +20,7 @@ const ASK_M = 100;        // during a walk, ask again for chests every this many
 let day = null;           // the server's answer: { drawn, chests: [...] }
 let dayAt = 0;
 let walk = null;          // { clientId, after, last: [lat, lng], timer }
+let left = null;          // the same, of the walk whose screen was left last
 let map = null;           // the walk map, while it is shown
 let pins = {};
 let couponsActive = null;
@@ -86,14 +87,18 @@ function fill() {
 function start(clientId) {
     if (walk && walk.clientId === clientId) return;
     stop();
-    walk = { clientId, after: 0, last: null, timer: null, tried: {}, askedAt: null };
+    // Back on the Walk tab during the same walk: it goes on from where it was, with the chests put off still put off.
+    walk = left?.clientId === clientId ? { ...left, timer: null, asking: false, opening: false } : { clientId, after: 0, last: null, timer: null, tried: {}, askedAt: null };
     const w = walk;
     onLeave(() => { if (walk === w) stop(); });
     tick(w);
 }
 
 function stop() {
-    if (walk) clearTimeout(walk.timer);
+    if (walk) {
+        clearTimeout(walk.timer);
+        left = walk;
+    }
     walk = null;
 }
 

@@ -3,7 +3,7 @@
 // posts.js bindPosts() wires them. Shares app.js's helpers; only functions are used from it at run time.
 
 import { tr, intl } from './i18n.js';
-import { api, esc, name, cityName, show, own, Share } from './app.js';
+import { api, esc, name, cityName, show, own, copyText, Share } from './app.js';
 import { sheet } from './social.js';
 import { avatar } from './profile.js';
 import { resultRow, bindRows } from './people.js';
@@ -175,8 +175,7 @@ export async function sharePost(p) {
         if (/cancel|abort/i.test(e?.message || e?.name || '')) return '';
         throw e;
     }
-    await navigator.clipboard?.writeText(url);
-    return tr('Το link της ανάρτησης αντιγράφηκε.');
+    return copyText(url);
 }
 
 /** The share button of a post's "⋯" sheet; nothing for a post without a web page. */

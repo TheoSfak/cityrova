@@ -49,7 +49,7 @@ function start(live) {
         if (state !== s) return;
         s.map = await leafletMap(el);
         if (state !== s) return;
-        s.map.setView([35.3387, 25.1442], 16);
+        s.map.setView(s.map.home, 16);
         s.map.on('dragstart', () => { s.follow = false; });
         drawCards(s);
         mountChestPins(s.map);

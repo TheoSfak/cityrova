@@ -5,6 +5,8 @@ import { tr } from './i18n.js';
 import { achievementBadges, levelBadge } from './points.js';
 import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawPostMaps } from './app.js';
 import { reportSheet, blockUser, openConversation, myId } from './social.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
+import { confirmSheet } from './leave.js';
 import { avatar } from './profile.js';
 import { bindPosts } from './posts.js';
 import { bindPeople, listNames } from './postparts.js';
@@ -28,9 +30,9 @@ function followLabel(state, isPrivate, followsYou = false) {
 async function changeFollow(who, state) {
     if (state === 'none') return (await api('/users/' + who.id + '/follow', { method: 'POST' })).data.status;
     const ask = state === 'pending'
-        ? tr('Να ακυρωθεί το αίτημα να ακολουθήσεις τον/την {name};', { name: name(who) })
-        : tr('Να σταματήσεις να ακολουθείς τον/την {name};', { name: name(who) });
-    if (!confirm(ask)) return state;
+        ? { title: tr('Να ακυρωθεί το αίτημα να ακολουθήσεις τον/την {name};', { name: name(who) }), yes: tr('Ακύρωση αιτήματος'), no: tr('Όχι') }
+        : { title: tr('Να σταματήσεις να ακολουθείς τον/την {name};', { name: name(who) }), yes: tr('Διακοπή') };
+    if (!(await confirmSheet({ ...ask, danger: true }))) return state;
     await api('/users/' + who.id + '/follow', { method: 'DELETE' });
     return 'none';
 }
@@ -199,8 +201,18 @@ export async function viewUser(id, view = 'user', web = null) {
     const isPrivate = u.profile_visibility === 'private';
     const can = !!u.can_view_content;
     const count = (n) => (n === null || n === undefined ? '–' : n);
-    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button>
-        <header class="me" style="margin-top:0.5rem">
+    const state = rel.following || 'none';
+    const label = followLabel(state, isPrivate, rel.follows_you);
+    const more = [
+        web && { icon: 'out', label: tr('Άνοιγμα σελίδας'), run: () => window.open(web, '_blank') },
+        { icon: 'mute', label: rel.muted ? tr('Άρση σίγασης') : tr('Σίγαση'), run: mute },
+        { icon: 'flag', label: tr('Αναφορά'), run: () => { reportSheet('user', u.id, { user: u, onBlocked: () => show('home') }); } },
+        { icon: 'block', label: tr('Αποκλεισμός'), danger: true, run: async () => { if (await blockUser(u)) show('home'); } },
+    ];
+    // The one big button: the walk with a buddy, else following them, else writing to them.
+    const main = rel.is_buddy ? 'walk' : state === 'none' ? 'follow' : u.can_message ? 'message' : '';
+    app.innerHTML = `${topBar(more)}
+        <header class="me">
             ${avatar(u)}
             <div><h1>${esc(name(u))}</h1>${u.guide ? `<p class="guide-chip">🎧 ${tr('Πιστοποιημένος ξεναγός')}</p>` : ''}
                 ${levelBadge(u.level)}
@@ -218,17 +230,10 @@ export async function viewUser(id, view = 'user', web = null) {
         ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>`
             : `<p class="muted small" style="margin-top:1rem">${esc(buddyHint(rel, name(u)))}</p>`}
         <p class="error" id="err" role="alert"></p>
-        <div class="row">
-            <button class="button${rel.following === 'accepted' || rel.following === 'pending' ? ' button--quiet' : ' button--route'}" data-follow>${followLabel(rel.following || 'none', isPrivate, rel.follows_you)}</button>
-            ${rel.is_buddy ? `<button class="button button--route" data-walk>🚶 ${tr('Πάμε βόλτα;')}</button>` : ''}
-            ${u.can_message ? `<button class="button" data-message>💬 ${tr('Μήνυμα')}</button>` : ''}
-            ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-        </div>
-        <div class="row row--tools">
-            <button class="button button--quiet" data-mute>${rel.muted ? tr('Άρση σίγασης') : tr('Σίγαση')}</button>
-            <button class="button button--quiet" data-report>${tr('Αναφορά')}</button>
-            <button class="button button--quiet" data-block>${tr('Αποκλεισμός')}</button>
-        </div>
+        ${main === 'walk' ? mainButton('data-walk', 'walk', tr('Πάμε βόλτα;')) : main === 'follow' ? mainButton('data-follow', 'plus', label)
+            : main === 'message' ? mainButton('data-message', 'chat', tr('Μήνυμα')) : ''}
+        ${tiles(main !== 'message' && u.can_message && ['data-message', 'chat', tr('Μήνυμα')],
+            main !== 'follow' && ['data-follow', 'check', state === 'accepted' ? tr('Ακολουθείς') : label])}
         ${rel.muted ? `<p class="muted small">${tr('Σε σίγαση: οι αναρτήσεις του/της δεν εμφανίζονται στη ροή σου.')}</p>` : ''}
         ${u.achievements?.length ? `<h2 class="section-title">${tr('Επιτεύγματα')}</h2>${achievementBadges(u.achievements)}` : ''}
         <section id="user-tours" hidden></section>
@@ -244,47 +249,35 @@ export async function viewUser(id, view = 'user', web = null) {
     app.querySelectorAll('.followed-by').forEach(bindPeople);
     const redraw = () => { if (alive()) viewUser(id, view, web); };
     app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
-    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
+    bindMore(more, (e) => { err.textContent = e.message; });
     app.querySelectorAll('[data-people]').forEach((b) => b.addEventListener('click', () => show('people', { kind: b.dataset.people, id: u.id, who: name(u) })));
     app.querySelector('[data-jump]').addEventListener('click', () => app.querySelector('#user-posts-title').scrollIntoView({ behavior: 'smooth' }));
     app.querySelector('[data-follow]').addEventListener('click', async (ev) => {
-        ev.target.disabled = true;
+        const btn = ev.currentTarget;
+        btn.disabled = true;
         try {
-            const before = rel.following || 'none';
-            if ((await changeFollow(u, before)) !== before) return redraw();
+            if ((await changeFollow(u, state)) !== state) return redraw();
         } catch (e) {
             err.textContent = e.message;
         }
-        ev.target.disabled = false;
+        btn.disabled = false;
     });
     app.querySelector('[data-walk]')?.addEventListener('click', () => show('pingNew', {
-        to: { id: u.id, username: u.username, display_name: u.display_name, avatar: u.avatar },
+        to: { id: u.id, username: u.username, display_name: u.display_name, avatar_url: u.avatar_url },
     }));
     app.querySelector('[data-message]')?.addEventListener('click', (ev) => {
-        ev.target.disabled = true;
-        openConversation(u.id).catch((e) => { err.textContent = e.message; ev.target.disabled = false; });
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        openConversation(u.id).catch((e) => { err.textContent = e.message; btn.disabled = false; });
     });
-    app.querySelector('[data-mute]').addEventListener('click', async (ev) => {
-        if (!rel.muted && !confirm(tr('Σίγαση: {name}. Οι αναρτήσεις και οι προσκλήσεις για βόλτα του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.', { name: name(u) }))) return;
-        ev.target.disabled = true;
-        try {
-            await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });
-            redraw();
-        } catch (e) {
-            err.textContent = e.message;
-            ev.target.disabled = false;
-        }
-    });
-    app.querySelector('[data-report]').addEventListener('click', () => reportSheet('user', u.id, { user: u, onBlocked: () => show('home') }));
-    app.querySelector('[data-block]').addEventListener('click', async (ev) => {
-        ev.target.disabled = true;
-        try {
-            if (await blockUser(u)) show('home'); else ev.target.disabled = false;
-        } catch (e) {
-            err.textContent = e.message;
-            ev.target.disabled = false;
-        }
-    });
+    async function mute() {
+        if (!rel.muted && !(await confirmSheet({
+            title: tr('Σίγαση: {name};', { name: name(u) }), yes: tr('Σίγαση'),
+            text: tr('Οι αναρτήσεις και οι προσκλήσεις για βόλτα του/της δεν θα εμφανίζονται στη ροή σου. Δεν ειδοποιείται, και μπορείς να το αναιρέσεις όποτε θες.'),
+        }))) return;
+        await api('/users/' + u.id + '/mute', { method: rel.muted ? 'DELETE' : 'POST' });
+        redraw();
+    }
     if (can) loadPosts(u, me, alive);
 }
 

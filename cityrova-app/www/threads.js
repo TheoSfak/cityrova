@@ -4,6 +4,7 @@
 
 import { tr } from './i18n.js';
 import { app, api, esc, name, ago, show, goBack } from './app.js';
+import { confirmSheet } from './leave.js';
 import { reportSheet } from './social.js';
 import { textHtml, bindPeople, suggestPeople } from './postparts.js';
 
@@ -63,9 +64,9 @@ export async function loadThreads(p, me, onCount) {
             body.querySelector('[data-edit]')?.addEventListener('click', () => editForm(c, body, redraw));
             body.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('comment', c.id, { user: c.author, onBlocked: () => goBack('home') }));
             body.querySelector('[data-del]')?.addEventListener('click', async (e) => {
-                if (!confirm(tr('Να διαγραφεί το σχόλιο;'))) return;
-                e.currentTarget.disabled = true;
                 const btn = e.currentTarget;
+                if (!(await confirmSheet({ title: tr('Να διαγραφεί το σχόλιο;'), yes: tr('Διαγραφή'), danger: true }))) return;
+                btn.disabled = true;
                 try {
                     await api('/comments/' + c.id, { method: 'DELETE' });
                 } catch (x) { btn.disabled = false; said(x); return; }

@@ -5,11 +5,14 @@
 import { tr, intl } from './i18n.js';
 import {
     app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
-    backgrounded, BG_RECHECK_MS,
+    backgrounded, BG_RECHECK_MS, ICON,
 } from './app.js';
 import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
-import { shareButton } from './sharecard.js';
+import { shareCard } from './sharecard.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
+import { confirmSheet } from './leave.js';
+import { lightbox } from './posts.js';
 import { renderGateCard } from './points.js';
 import { afterWalk, asPerson, bindRecapToggles, recapToggle } from './recap.js';
 import { resultRow, bindRows } from './people.js';
@@ -66,7 +69,7 @@ export function bindEventCards(root) {
 
 // ====================================================================== list
 
-const listState = { scope: 'upcoming', city: '', when: '', pace: '', distance: '', near: '' };
+const listState = { scope: 'upcoming', city: '', cityName: '', when: '', pace: '', distance: '', near: '' };
 
 /** Midnight of a day, from today plus some days, in the phone's time. */
 const midnight = (days) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d; };
@@ -95,13 +98,57 @@ function dayTitle(iso) {
     return d.toLocaleDateString(intl, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-/** A small sheet to pick one value, or none. */
-function pickSheet(title, options, current, onPick) {
-    const el = sheet(`<h2>${esc(title)}</h2>
-        <div class="chips chips--wrap">${[['', tr('Όλα')], ...Object.entries(options)].map(([k, t]) =>
-            `<button type="button" data-pick="${k}" aria-pressed="${k === current}">${esc(t)}</button>`).join('')}</div>
-        <div class="row"><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
-    el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { el.remove(); onPick(b.dataset.pick); }));
+/** Everything the list can be narrowed by, in one sheet. Changes listState, then calls done. */
+function filterSheet(done) {
+    const f = { ...listState };
+    const group = (key, title, options) => `<fieldset class="pick-group"><legend>${title}</legend>
+        <div class="chips chips--wrap">${options.map(([k, t]) =>
+        `<button type="button" data-filter="${key}" data-value="${k}" aria-pressed="${k === f[key]}">${esc(t)}</button>`).join('')}</div></fieldset>`;
+    const any = ['', tr('Όλα')];
+    const el = sheet(`<h2>${tr('Φίλτρα')}</h2>
+        <label style="margin-top:0.8rem">${tr('Πόλη')}
+            <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>
+        <label class="switch" style="margin-top:0.8rem"><input type="checkbox" data-near ${f.near ? 'checked' : ''}><span>${tr('Κοντά μου')}</span></label>
+        <p class="muted small" data-out role="status"></p>
+        ${group('when', tr('Πότε'), [['', tr('Όλες')], ['today', tr('Σήμερα')], ['weekend', tr('Σαββατοκύριακο')], ['week', tr('7 μέρες')]])}
+        ${group('pace', tr('Ρυθμός'), [any, ...Object.entries(PACE_SHORT)])}
+        ${group('distance', tr('Απόσταση'), [any, ...Object.entries(DISTANCE)])}
+        <div class="row"><button type="button" class="button button--route" data-ok>${tr('Δείξε βόλτες')}</button>
+            <button type="button" class="button button--quiet" data-close>${tr('Άκυρο')}</button></div>`);
+    const city = el.querySelector('#city');
+    loadCityOptions(city, f.city || null);
+    el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+        f[b.dataset.filter] = b.dataset.value;
+        el.querySelectorAll(`[data-filter="${b.dataset.filter}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }));
+    const out = el.querySelector('[data-out]');
+    el.querySelector('[data-near]').addEventListener('change', async (ev) => {
+        const box = ev.currentTarget;
+        f.near = '';
+        out.textContent = '';
+        if (!box.checked) return;
+        const ok = el.querySelector('[data-ok]');
+        ok.disabled = true;
+        out.textContent = tr('Βρίσκω τη θέση σου…');
+        try {
+            f.near = await roughPosition();
+            out.textContent = '';
+        } catch {
+            box.checked = false;
+            out.textContent = tr('Δεν βρέθηκε η θέση σου. Δοκίμασε ξανά έξω ή διάλεξε πόλη.');
+        }
+        ok.disabled = false;
+    });
+    el.querySelector('[data-ok]').addEventListener('click', () => {
+        // Offline the list of cities stays empty: the city chosen before is kept.
+        if (city.options.length > 1) {
+            f.city = city.value;
+            f.cityName = city.value ? city.selectedOptions[0].textContent : '';
+        }
+        Object.assign(listState, f);
+        el.remove();
+        done();
+    });
 }
 
 /** The phone's position, rounded to about a kilometre: the list needs no more than that. */
@@ -120,7 +167,15 @@ function roughPosition() {
  */
 export async function viewEvents() {
     const up = listState.scope === 'upcoming';
-    const filtered = up && !!(listState.when || listState.pace || listState.distance || listState.near);
+    // What narrows the list now, each with its words; a tap takes it off.
+    const on = up ? [
+        listState.city && ['city', '📍 ' + (listState.cityName || tr('Πόλη'))],
+        listState.near && ['near', '📍 ' + tr('Κοντά μου')],
+        listState.when === 'week' && ['when', tr('7 μέρες')],
+        listState.pace && ['pace', PACE_SHORT[listState.pace]],
+        listState.distance && ['distance', DISTANCE[listState.distance]],
+    ].filter(Boolean) : [];
+    const filtered = on.length > 0 || (up && !!listState.when);
     app.innerHTML = `${backButton}
         <div class="title-row"><h1>${tr('Ομαδικές βόλτες')}</h1>
             <button class="button button--route button--small" type="button" data-new>＋ ${tr('Νέα')}</button></div>
@@ -128,18 +183,12 @@ export async function viewEvents() {
             ${[['upcoming', tr('Προσεχείς')], ['mine', tr('Οι δικές μου')], ['past', tr('Περασμένες')]].map(([k, t]) =>
                 `<button type="button" role="tab" data-scope="${k}" aria-selected="${k === listState.scope}">${t}</button>`).join('')}
         </div>
-        ${up ? `<label style="margin-top:0.8rem">${tr('Πόλη')}
-            <select id="city"><option value="">${tr('Όλες οι πόλεις')}</option></select></label>
-        <div class="chips" role="group" aria-label="${esc(tr('Πότε'))}">
-            ${[['', tr('Όλες')], ['today', tr('Σήμερα')], ['weekend', tr('Σαββατοκύριακο')], ['week', tr('7 μέρες')]].map(([k, t]) =>
+        ${up ? `<div class="chips chips--wrap" role="group" aria-label="${esc(tr('Φίλτρα'))}">
+            <button type="button" class="chip-icon" data-filters>${ICON.gear}${tr('Φίλτρα')}</button>
+            ${[['today', tr('Σήμερα')], ['weekend', tr('Σαββατοκύριακο')]].map(([k, t]) =>
                 `<button type="button" data-when="${k}" aria-pressed="${k === listState.when}">${t}</button>`).join('')}
-        </div>
-        <div class="chips" role="group" aria-label="${esc(tr('Φίλτρα'))}" style="margin-top:0.4rem">
-            <button type="button" data-near aria-pressed="${!!listState.near}">📍 ${tr('Κοντά μου')}</button>
-            <button type="button" data-pace aria-pressed="${!!listState.pace}">${listState.pace ? esc(PACE_SHORT[listState.pace]) : tr('Ρυθμός')} ▾</button>
-            <button type="button" data-distance aria-pressed="${!!listState.distance}">${listState.distance ? esc(DISTANCE[listState.distance]) : tr('Απόσταση')} ▾</button>
-        </div>
-        <p class="muted small" id="near-out" role="status"></p>` : ''}
+            ${on.map(([k, t]) => `<button type="button" data-off="${k}" aria-pressed="true" aria-label="${esc(tr('Αφαίρεση φίλτρου: {name}', { name: t }))}">${esc(t)} ✕</button>`).join('')}
+        </div>` : ''}
         <ul class="cards cards--days" id="list" style="margin-top:0.6rem"></ul>
         <p class="error" id="err" role="alert"></p>
         <div class="row" hidden><button class="button button--quiet" type="button" data-more>${tr('Περισσότερες')}</button></div>`;
@@ -149,27 +198,12 @@ export async function viewEvents() {
         listState.scope = b.dataset.scope;
         viewEvents();
     }));
-    app.querySelectorAll('[data-when]').forEach((b) => b.addEventListener('click', () => { listState.when = b.dataset.when; viewEvents(); }));
-    app.querySelector('[data-pace]')?.addEventListener('click', () =>
-        pickSheet(tr('Ρυθμός'), PACE_SHORT, listState.pace, (v) => { listState.pace = v; viewEvents(); }));
-    app.querySelector('[data-distance]')?.addEventListener('click', () =>
-        pickSheet(tr('Απόσταση'), DISTANCE, listState.distance, (v) => { listState.distance = v; viewEvents(); }));
-    app.querySelector('[data-near]')?.addEventListener('click', async () => {
-        if (listState.near) { listState.near = ''; return viewEvents(); }
-        const out = app.querySelector('#near-out');
-        out.textContent = tr('Βρίσκω τη θέση σου…');
-        try {
-            listState.near = await roughPosition();
-            if (isCurrent('events')) viewEvents();
-        } catch {
-            if (isCurrent('events')) out.textContent = tr('Δεν βρέθηκε η θέση σου. Δοκίμασε ξανά έξω ή διάλεξε πόλη.');
-        }
-    });
-    const city = app.querySelector('#city');
-    if (city) {
-        await loadCityOptions(city, listState.city || null);
-        city.addEventListener('change', () => { listState.city = city.value; viewEvents(); });
-    }
+    app.querySelectorAll('[data-when]').forEach((b) => b.addEventListener('click', () => {
+        listState.when = listState.when === b.dataset.when ? '' : b.dataset.when;
+        viewEvents();
+    }));
+    app.querySelector('[data-filters]')?.addEventListener('click', () => filterSheet(() => { if (isCurrent('events')) viewEvents(); }));
+    app.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => { listState[b.dataset.off] = ''; viewEvents(); }));
     const list = app.querySelector('#list');
     const more = app.querySelector('[data-more]');
     let cursor = null, lastDay = '', busy = false;
@@ -212,7 +246,7 @@ export async function viewEvents() {
                 list.outerHTML = `<p class="muted" style="margin-top:1rem">${empty}</p>
                     ${filtered ? `<div class="row"><button class="button button--quiet" type="button" data-clear>${tr('Καθάρισε τα φίλτρα')}</button></div>` : ''}`;
                 app.querySelector('[data-clear]')?.addEventListener('click', () => {
-                    Object.assign(listState, { when: '', pace: '', distance: '', near: '' });
+                    Object.assign(listState, { city: '', when: '', pace: '', distance: '', near: '' });
                     viewEvents();
                 });
             }
@@ -277,13 +311,28 @@ export async function viewEvent(id, view = 'event', web = null) {
     // Only a public walk that is still to come has a page anyone can open.
     const shareable = web && e.visibility === 'public' && e.status !== 'cancelled' && e.phase === 'upcoming';
     const leaveText = me?.status === 'pending' ? tr('Ακύρωση αιτήματος') : me?.status === 'waitlist' ? tr('Αποχώρηση από αναμονή') : me?.status === 'invited' ? tr('Δεν θα έρθω') : tr('Αποχώρηση');
-    app.innerHTML = `${backButton}
+    const upcoming = e.phase === 'upcoming' && e.status !== 'cancelled';
+    const canLeave = e.can?.leave && (e.phase === 'upcoming' || e.phase === 'live');
+    const at = e.meeting_point.lat !== null ? e.meeting_point : null;
+    const people = organizer ? tr('Άτομα') : e.phase === 'ended' ? tr('Ποιοι ήρθαν') : tr('Ποιοι έρχονται');
+    // The three tiles by who is looking; what does not fit goes in "⋯".
+    const directions = at && upcoming;
+    const more = [
+        organizer && directions && { icon: 'route', label: tr('Οδηγίες για το σημείο συνάντησης'), run: openDirections },
+        upcoming && going && { icon: 'calendar', label: tr('Προσθήκη στο ημερολόγιο Google'), run: () => { window.open(calendarLink(e, web), '_blank'); } },
+        organizer && e.can?.repeat && { icon: 'repeat', label: tr('Επανάληψη την επόμενη εβδομάδα'), run: repeat },
+        web && { icon: 'out', label: tr('Άνοιγμα σελίδας'), run: () => { window.open(web, '_blank'); } },
+        !organizer && { icon: 'flag', label: tr('Αναφορά'), run: () => { reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }); } },
+        canLeave && { icon: 'leave', label: leaveText, danger: true, run: leave },
+        organizer && e.can?.cancel && { icon: 'trash', label: tr('Ακύρωση βόλτας'), danger: true, run: cancel },
+    ];
+    app.innerHTML = `${topBar(more)}
         <h1>${esc(e.title)}</h1>
         <p class="muted small" style="margin-top:0.3rem">${esc(when(e.starts_at))}${e.city ? ' · ' + esc(cityName(e.city)) : ''}</p>
         <div class="stats">
             <div><strong>${e.participant_count}</strong><span>${spots}</span></div>
             <div><strong>~${e.expected_duration_minutes}′</strong><span>${tr('διάρκεια')}</span></div>
-            ${dist || `<div><strong>${esc(PACE[e.pace] || '')}</strong><span>${tr('ρυθμός')}</span></div>`}
+            ${dist || `<div><strong class="stats__word">${esc(PACE[e.pace] || '')}</strong><span>${tr('ρυθμός')}</span></div>`}
         </div>
         <p class="small" style="margin-top:0.8rem">📍 <strong>${esc(e.meeting_point.label)}</strong></p>
         ${e.meeting_point.lat !== null ? `<div class="lmap-wrap"><div id="lmap" class="lmap lmap--small"></div></div>`
@@ -300,34 +349,26 @@ export async function viewEvent(id, view = 'event', web = null) {
         <p class="error" id="err" role="alert"></p>
         ${(e.can?.join || e.can?.waitlist) ? `<form id="join" data-waitlist="${e.can?.waitlist ? '1' : '0'}" style="margin-top:1rem">
             ${e.safety_notice ? `<p class="muted small">${esc(e.safety_notice)}</p><label class="check" style="margin-top:0.5rem"><input type="checkbox" name="ack" required> ${tr('Το κατάλαβα')}</label>` : ''}
-            <button class="button button--route" type="submit">${e.can?.waitlist ? tr('Μπες στη λίστα αναμονής') : me?.status === 'invited' ? tr('Θα έρθω') : e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
+            <button class="button button--route main-act" type="submit">${e.can?.waitlist ? tr('Μπες στη λίστα αναμονής') : me?.status === 'invited' ? tr('Θα έρθω') : e.requires_approval ? tr('Αίτημα συμμετοχής') : tr('Συμμετέχω')}</button>
         </form>` : ''}
-        <div class="row">
-            ${e.can?.chat ? `<button class="button" data-chat>💬 ${tr('Συζήτηση')}${e.chat?.unread_count ? ` (${e.chat.unread_count})` : ''}</button>` : ''}
-            ${going ? `<button class="button button--quiet" data-people>👥 ${organizer ? (e.can?.invite ? tr('Συμμετέχοντες και προσκλήσεις') : tr('Συμμετέχοντες')) : e.phase === 'ended' ? tr('Ποιοι ήρθαν') : tr('Ποιοι έρχονται')}</button>` : ''}
-            ${e.can?.thank ? `<button class="button" data-thank>🙏 ${tr('Ευχαριστώ τον/την οργανωτή')}</button>` : ''}
-        </div>
+        ${e.can?.chat ? mainButton('data-chat', 'chat', tr('Συζήτηση') + (e.chat?.unread_count ? ` (${Number(e.chat.unread_count)})` : '')) : ''}
+        ${tiles(going && ['data-people', 'group', people],
+            !organizer && directions && ['data-directions', 'route', tr('Οδηγίες')],
+            shareable && ['data-share', 'share', tr('Κάλεσε')],
+            organizer && e.can?.edit && ['data-edit', 'pen', tr('Επεξεργασία βόλτας')])}
+        ${organizer && e.can?.repeat && e.phase === 'ended' ? `<div class="row"><button class="button button--quiet" data-repeat>🔁 ${tr('Επανάληψη την επόμενη εβδομάδα')}</button>
+            ${e.recap?.again.count ? `<span class="small">👟 ${e.recap.again.count === 1 ? tr('1 άτομο θα ξαναερχόταν: θα πάρει πρόσκληση') : tr('{n} άτομα θα ξαναέρχονταν: θα πάρουν πρόσκληση', { n: e.recap.again.count })}</span>` : ''}</div>` : ''}
+        ${e.can?.thank ? `<div class="row"><button class="button button--quiet" data-thank>🙏 ${tr('Ευχαριστώ τον/την οργανωτή')}</button></div>` : ''}
         ${me?.thanked_organizer ? `<p class="muted small">${tr('Ευχαρίστησες τον/την οργανωτή.')}</p>` : ''}
-        ${organizer ? `<div class="row">
-            ${e.can?.edit ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία βόλτας')}</button>` : ''}
-            ${e.can?.repeat ? `<button class="button button--quiet" data-repeat>🔁 ${tr('Επανάληψη την επόμενη εβδομάδα')}</button>` : ''}
-            ${e.can?.repeat && e.recap?.again.count ? `<span class="small">👟 ${e.recap.again.count === 1 ? tr('1 άτομο θα ξαναερχόταν: θα πάρει πρόσκληση') : tr('{n} άτομα θα ξαναέρχονταν: θα πάρουν πρόσκληση', { n: e.recap.again.count })}</span>` : ''}
-            ${e.can?.cancel ? `<button class="button button--danger" data-cancel>${tr('Ακύρωση βόλτας')}</button>` : ''}
-        </div>` : ''}
+        ${me?.status === 'invited' && canLeave ? `<div class="row"><button class="button button--quiet" data-leave>${leaveText}</button></div>` : ''}
         <div id="after"></div>
-        ${album ? `<h2 class="section-title">${tr('Άλμπουμ της βόλτας')}</h2><div id="album"><p class="muted">${tr('Φόρτωση…')}</p></div>` : ''}
-        <div class="row row--tools">
-            ${e.can?.leave && (e.phase === 'upcoming' || e.phase === 'live') ? `<button class="button button--quiet" data-leave>${leaveText}</button>` : ''}
-            ${web ? `<button class="button button--quiet" data-web>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-            ${shareable ? `<button class="button button--quiet" data-share>📤 ${tr('Κάλεσε κόσμο')}</button>` : ''}
-            ${organizer ? '' : `<button class="button button--quiet" data-report>${tr('Αναφορά')}</button>`}
-        </div>`;
+        ${album ? `<h2 class="section-title">${tr('Άλμπουμ της βόλτας')}</h2><div id="album"><p class="muted">${tr('Φόρτωση…')}</p></div>` : ''}`;
     back();
     const err = app.querySelector('#err');
     const redraw = () => { if (alive()) viewEvent(id, view, web); };
     const act = (sel, fn) => app.querySelector(sel)?.addEventListener('click', async (ev) => {
-        ev.currentTarget.disabled = true;
         const btn = ev.currentTarget;
+        btn.disabled = true;
         try {
             if ((await fn()) !== false) redraw(); else btn.disabled = false;
         } catch (x) {
@@ -337,43 +378,48 @@ export async function viewEvent(id, view = 'event', web = null) {
     });
     app.querySelector('[data-organizer]').addEventListener('click', () => show('user', e.organizer.id));
     app.querySelector('[data-club]')?.addEventListener('click', () => show('club', e.club.id));
-    app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));
-    app.querySelector('[data-report]')?.addEventListener('click', () => reportSheet('event', e.id, { user: e.organizer, onBlocked: () => show('home') }));
-    shareButton(app.querySelector('[data-share]'), app.querySelector('#err'), () => ({
+    bindMore(more, (x) => { err.textContent = firstError(x); });
+    app.querySelector('[data-directions]')?.addEventListener('click', openDirections);
+    function openDirections() {
+        window.open(`https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${at.lat},${at.lng}`, '_blank');
+    }
+    act('[data-share]', async () => { await shareCard({
         file: 'walk-' + e.id, dialogTitle: tr('Κάλεσε κόσμο στη βόλτα'),
         kicker: tr('Πάμε μια βόλτα μαζί;'), big: '🚶', title: e.title,
         lines: [when(e.starts_at), '📍 ' + (e.meeting_point?.label ?? e.meeting_point_label ?? ''),
             [e.pace ? PACE[e.pace] : null, e.expected_distance_meters ? (e.expected_distance_meters / 1000).toLocaleString(intl, { maximumFractionDigits: 1 }) + ' km' : null].filter(Boolean).join(' · ')],
         footer: e.max_participants ? tr('{n} από {max} θέσεις', { n: e.participant_count, max: e.max_participants }) : null,
         link: web,
-    }));
+    }); return false; });
     app.querySelector('[data-chat]')?.addEventListener('click', () => show('eventChat', e.id));
     app.querySelector('[data-people]')?.addEventListener('click', () => show('eventPeople', e.id));
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('eventEdit', { id: e.id }));
-    app.querySelector('[data-repeat]')?.addEventListener('click', async (ev) => {
-        const btn = ev.currentTarget;
-        btn.disabled = true;
+    async function repeat() {
         err.textContent = '';
-        try {
-            const r = await api('/walk-events/' + e.id + '/repeat', { method: 'POST', body: {} });
-            show('event', r.data.id);
-        } catch (x) {
-            err.textContent = firstError(x);
-            btn.disabled = false;
-        }
-    });
+        const r = await api('/walk-events/' + e.id + '/repeat', { method: 'POST', body: {} });
+        show('event', r.data.id);
+        return false;
+    }
+    act('[data-repeat]', repeat);
     act('[data-thank]', () => api('/walk-events/' + e.id + '/thanks', { method: 'POST' }));
-    act('[data-leave]', async () => {
-        const ask = me?.status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;')
-            : me?.status === 'waitlist' ? tr('Να γίνει δεκτή η αποχώρηση από τη λίστα αναμονής;')
+    async function leave() {
+        const title = me?.status === 'pending' ? tr('Να ακυρωθεί το αίτημά σου;')
+            : me?.status === 'waitlist' ? tr('Να βγεις από τη λίστα αναμονής;')
             : me?.status === 'invited' ? tr('Να απορριφθεί η πρόσκληση;') : tr('Να αποχωρήσεις από τη βόλτα;');
-        if (!confirm(ask)) return false;
+        if (!(await confirmSheet({ title, yes: leaveText, no: tr('Όχι'), danger: true }))) return false;
         await api('/walk-events/' + e.id + '/participation', { method: 'DELETE' });
-    });
-    act('[data-cancel]', async () => {
-        if (!confirm(tr('Να ακυρωθεί η βόλτα; Όσοι συμμετέχουν θα ειδοποιηθούν. Δεν αναιρείται.'))) return false;
+        redraw();
+        return false;
+    }
+    act('[data-leave]', leave);
+    async function cancel() {
+        if (!(await confirmSheet({
+            title: tr('Να ακυρωθεί η βόλτα;'), text: tr('Όσοι συμμετέχουν θα ειδοποιηθούν. Δεν αναιρείται.'),
+            yes: tr('Ακύρωση βόλτας'), no: tr('Όχι'), danger: true,
+        }))) return;
         await api('/walk-events/' + e.id + '/cancel', { method: 'POST' });
-    });
+        redraw();
+    }
     app.querySelector('#join')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const btn = ev.target.querySelector('button');
@@ -411,6 +457,16 @@ export async function viewEvent(id, view = 'event', web = null) {
     }
 }
 
+/** A page of Google Calendar with the walk filled in: when, about how long, where to meet, and its page. */
+function calendarLink(e, web) {
+    const stamp = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const from = new Date(e.starts_at);
+    const to = new Date(from.getTime() + (e.expected_duration_minutes || 60) * 60000);
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+        action: 'TEMPLATE', text: e.title, dates: stamp(from) + '/' + stamp(to), location: e.meeting_point.label || '', details: web || '',
+    });
+}
+
 /** The walk's shared album: everyone going sees it; while it is open they add photos; the uploader or organizer removes. */
 async function loadAlbum(e, alive) {
     const box = app.querySelector('#album');
@@ -429,11 +485,10 @@ async function loadAlbum(e, alive) {
         bindRecapToggles(box, e, () => items, draw, (text) => { box.querySelector('.error').textContent = text; });
         box.querySelectorAll('[data-full]').forEach((img) => img.addEventListener('click', () => {
             const a = items.find((x) => x.id === Number(img.dataset.full));
-            const url = a?.media?.url || a?.media?.thumb_url;
-            if (url) window.open(mediaUrl(url), '_blank');
+            if (a?.media?.url || a?.media?.thumb_url) lightbox(a.media);
         }));
         box.querySelectorAll('[data-unphoto]').forEach((b) => b.addEventListener('click', async () => {
-            if (!confirm(tr('Να αφαιρεθεί η φωτογραφία από το άλμπουμ;'))) return;
+            if (!(await confirmSheet({ title: tr('Να αφαιρεθεί η φωτογραφία από το άλμπουμ;'), yes: tr('Αφαίρεση'), danger: true }))) return;
             b.disabled = true;
             try {
                 await api('/walk-events/' + e.id + '/album/' + b.dataset.unphoto, { method: 'DELETE' });
@@ -537,7 +592,7 @@ export async function viewEventPeople(id) {
             box.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', async () => {
                 const [what, uid] = b.dataset.do.split(':');
                 const who = rows.find((p) => p.user.id === Number(uid))?.user;
-                if (what === 'remove' && !confirm(tr('Να αφαιρεθεί ο/η {name} από τη βόλτα;', { name: name(who) }))) return;
+                if (what === 'remove' && !(await confirmSheet({ title: tr('Να αφαιρεθεί ο/η {name} από τη βόλτα;', { name: name(who) }), yes: tr('Αφαίρεση'), danger: true }))) return;
                 b.disabled = true;
                 err.textContent = '';
                 try {
@@ -676,7 +731,7 @@ export async function viewEventChat(id) {
     const bind = (root, rows) => {
         root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
         root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-            if (!confirm(tr('Να διαγραφεί το μήνυμα για όλους;'))) return;
+            if (!(await confirmSheet({ title: tr('Να διαγραφεί το μήνυμα για όλους;'), yes: tr('Διαγραφή'), danger: true }))) return;
             try {
                 await api(`/walk-events/${id}/messages/${b.dataset.del}`, { method: 'DELETE' });
                 const li = b.closest('[data-msg]');
@@ -807,6 +862,20 @@ export async function viewEventEdit(arg = {}) {
         return;
     }
     if (!isCurrent('eventEdit')) return;
+    if (elig && !elig.event_private.eligible && !elig.event_public.eligible) {
+        // Nothing to fill in yet: what is missing, and how to get there.
+        app.innerHTML = `${backButton}<h1>${tr('Νέα ομαδική βόλτα')}</h1>
+            <div id="ev-gate">${renderGateCard(tr('Πώς ξεκλειδώνει η οργάνωση ομαδικής βόλτας'), elig.event_private)}</div>
+            <div class="stack-buttons" style="margin-top:1rem">
+                ${myCity ? '' : `<button type="button" class="button button--route" data-city>${tr('Διάλεξε την πόλη σου')}</button>`}
+                <button type="button" class="button ${myCity ? 'button--route' : 'button--quiet'}" data-record>${tr('Ξεκίνα βόλτα')}</button>
+                <button type="button" class="button button--quiet" data-events>${tr('Δες ομαδικές βόλτες')}</button></div>`;
+        back('discover');
+        app.querySelector('[data-city]')?.addEventListener('click', () => show('editProfile', 'city'));
+        app.querySelector('[data-record]').addEventListener('click', () => show('record'));
+        app.querySelector('[data-events]').addEventListener('click', () => show('events'));
+        return;
+    }
     const start = e ? new Date(e.starts_at) : (() => { const d = new Date(Date.now() + 86400000); d.setHours(10, 0, 0, 0); return d; })();
     const min = localInput(new Date(Date.now() + 20 * 60000));
     const max = localInput(new Date(Date.now() + 89 * 86400000));
@@ -842,6 +911,7 @@ export async function viewEventEdit(arg = {}) {
             <label>${tr('Όνομα σημείου')} <input name="meeting_point_label" maxlength="120" required value="${esc(e?.meeting_point.label || '')}" placeholder="${tr('π.χ. Λιοντάρια, πλατεία Βενιζέλου')}"></label>
             ${editing ? '' : `<label class="check"><input type="checkbox" name="public_place_confirmed" required> <span>${tr('Είναι δημόσιος χώρος (πλατεία, πάρκο, είσοδος μουσείου), όχι σπίτι ή άλλο ιδιωτικό σημείο.')}</span></label>`}
             <p class="error" id="err" role="alert"></p>
+            <p class="notice" id="ev-locked" hidden>${tr('Έτσι είναι ακόμη κλειδωμένη: δες επάνω τι λείπει. Με το «Μόνο όσοι προσκαλέσω» μπορείς να τη φτιάξεις και τώρα.')}</p>
             <div class="row"><button class="button button--route" type="submit">${editing ? tr('Αποθήκευση') : tr('Δημιουργία βόλτας')}</button></div>
         </form>`;
     back(editing ? 'events' : 'discover');
@@ -859,6 +929,7 @@ export async function viewEventEdit(arg = {}) {
                 const gate = vis === 'private' ? elig.event_private : elig.event_public;
                 gateBox.innerHTML = gate.eligible ? '' : renderGateCard(tr('Πώς ξεκλειδώνει η οργάνωση ομαδικής βόλτας'), gate);
                 if (subBtn) subBtn.disabled = !gate.eligible;
+                app.querySelector('#ev-locked').hidden = gate.eligible;
             }
         };
         form.querySelectorAll('input[name=visibility]').forEach((r) => r.addEventListener('change', sync));
@@ -869,7 +940,7 @@ export async function viewEventEdit(arg = {}) {
         map = await leafletMap(app.querySelector('#lmap'));
         if (!isCurrent('eventEdit')) return;
         if (e?.meeting_point.lat != null) map.setView([e.meeting_point.lat, e.meeting_point.lng], 16);
-        else map.setView([35.3387, 25.1442], 15);
+        else map.setView(map.home, 15);
     } catch (x) {
         err.textContent = x.message;
     }

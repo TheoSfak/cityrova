@@ -39,17 +39,52 @@ export function askBeforeLeaving(check) {
     onLeave(() => { own = null; });
 }
 
-/** A yes or no question in a sheet, over any sheet already open. False when it is closed in any other way. */
-export function confirmSheet({ title, text = '', yes, no = tr('Άκυρο'), danger = false }) {
+/**
+ * A yes or no question in a sheet, over any sheet already open. False when it is closed in any other way.
+ * other: a second, heavier way to say yes; answers 'other'.
+ */
+export function confirmSheet({ title, text = '', yes, no = tr('Άκυρο'), danger = false, other = '' }) {
     return new Promise((resolve) => {
         const el = sheet(`<h2>${esc(title)}</h2>
             ${text ? `<p class="muted">${esc(text)}</p>` : ''}
             <div class="row"><button type="button" class="button ${danger ? 'button--danger' : 'button--route'}" data-yes>${esc(yes)}</button>
+                ${other ? `<button type="button" class="button button--danger" data-other>${esc(other)}</button>` : ''}
                 <button type="button" class="button button--quiet" data-close>${esc(no)}</button></div>`, { over: true });
         let answer = false;
         const remove = el.remove;
         el.remove = () => { remove(); resolve(answer); };
         el.querySelector('[data-yes]').addEventListener('click', () => { answer = true; el.remove(); });
+        el.querySelector('[data-other]')?.addEventListener('click', () => { answer = 'other'; el.remove(); });
+    });
+}
+
+/** Something the person must know before going on, over any sheet already open. Resolves once it is closed. */
+export function tellSheet(title, text = '') {
+    return new Promise((resolve) => {
+        const el = sheet(`<h2>${esc(title)}</h2>
+            ${text ? `<p class="muted">${esc(text)}</p>` : ''}
+            <div class="row"><button type="button" class="button button--route" data-close>${tr('Εντάξει')}</button></div>`, { over: true });
+        const remove = el.remove;
+        el.remove = () => { remove(); resolve(); };
+    });
+}
+
+/** Asks for one short text. Null when it is closed without saving. */
+export function askText({ title, value = '', yes, max = 120 }) {
+    return new Promise((resolve) => {
+        const el = sheet(`<form novalidate><h2>${esc(title)}</h2>
+            <input name="text" maxlength="${max}" value="${esc(value)}" aria-label="${esc(title)}" autocomplete="off">
+            <div class="row"><button type="submit" class="button button--route">${esc(yes)}</button>
+                <button type="button" class="button button--quiet" data-close>${tr('Άκυρο')}</button></div></form>`, { over: true });
+        let answer = null;
+        const remove = el.remove;
+        el.remove = () => { remove(); resolve(answer); };
+        el.querySelector('form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            answer = e.target.text.value.trim() || null;
+            el.remove();
+        });
+        el.querySelector('input').select();
     });
 }
 

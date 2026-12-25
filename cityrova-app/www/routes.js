@@ -10,15 +10,16 @@
 
 import { tr } from './i18n.js';
 import {
-    app, api, esc, name, show, replace, goBack, isCurrent, onLeave, km, dateOnly, leafletMap, decode, clock, drawLine, Share,
+    app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, onLeave, km, dateOnly, leafletMap, decode, clock, drawLine, Share,
 } from './app.js';
 import { buddies, sheet, myProfile } from './social.js';
 import { avatar } from './profile.js';
-import { askBeforeLeaving } from './leave.js';
+import { askBeforeLeaving, askText, confirmSheet } from './leave.js';
+import { leaveTour } from './tours.js';
+import { topBar, mainButton, tiles, bindMore } from './actions.js';
 
 const FOLLOW = 'crv.follow';
 let flash = ''; // a line to show once on the route's page after it is redrawn
-const HERAKLION = [35.3387, 25.1342];
 
 const duration = (sec) => {
     const m = Math.max(1, Math.round(sec / 60));
@@ -31,11 +32,13 @@ export const routeFacts = (r) => [`${km(r.distance_meters)} km`, '~' + duration(
 /** The route's line on a Leaflet map, a start dot and a finish flag; returns its bounds. */
 export function drawPlan(map, polyline, { casing = true } = {}) {
     const L = window.L;
-    const line = decode(polyline);
+    // A ready route may come in pieces, with the hidden parts left out.
+    const parts = [polyline].flat().map(decode).filter((p) => p.length > 1);
+    const line = parts.flat();
     const group = L.featureGroup().addTo(map);
     if (line.length < 2) return { group, bounds: L.latLngBounds([]), line };
-    if (casing) L.polyline(line, { className: 'plan-line__casing', interactive: false }).addTo(group);
-    L.polyline(line, { className: 'plan-line', interactive: false }).addTo(group);
+    if (casing) L.polyline(parts, { className: 'plan-line__casing', interactive: false }).addTo(group);
+    L.polyline(parts, { className: 'plan-line', interactive: false }).addTo(group);
     L.circleMarker(line[0], { radius: 7, className: 'plan-line__start', interactive: false }).addTo(group);
     L.marker(line[line.length - 1], {
         icon: L.divIcon({ className: 'plan-flag', html: '🏁', iconSize: [24, 24], iconAnchor: [5, 22] }), interactive: false, keyboard: false,
@@ -71,7 +74,7 @@ export async function viewPlans() {
         ? `<h2 class="section-title">${tr('Διαδρομές άλλων που περπάτησες')}</h2><ul class="plans">${walked.map(planRow).join('')}</ul>` : '';
     app.querySelector('[data-new2]')?.addEventListener('click', () => show('planner'));
     app.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => show('plan', Number(b.dataset.plan))));
-    app.querySelectorAll('canvas[data-line]').forEach((c) => drawLine(c, [c.dataset.line]));
+    app.querySelectorAll('canvas[data-line]').forEach((c) => drawLine(c, [decode(c.dataset.line)]));
 }
 
 function planRow(r) {
@@ -220,7 +223,7 @@ export async function viewPlanner(editId) {
         draw(); showStats(); tools();
         map.fitBounds(layer ? layer.getBounds() : L.latLngBounds(editing.waypoints), { padding: [40, 40], maxZoom: 17 });
     } else {
-        map.setView(HERAKLION, 14);
+        map.setView(map.home, 14);
         // Start where the person is: the first fix centres the map, until they tap a point.
         let centred = false;
         map.on('locatefix', (e) => {
@@ -234,14 +237,16 @@ export async function viewPlanner(editId) {
     const drawn = JSON.stringify(pts);
     askBeforeLeaving(() => pts.length > 1 && JSON.stringify(pts) !== drawn);
 
-    saveBtn.addEventListener('click', () => {
+    saveBtn.addEventListener('click', async () => {
         if (!result || pts.length < 2) return;
         const body = {
             waypoints: pts, polyline: result.polyline, follows_streets: result.follows_streets,
             ascent_meters: result.ascent_meters, descent_meters: result.descent_meters,
         };
         if (editing) {
-            if (editing.leaderboard?.length && !confirm(tr('Η διαδρομή άλλαξε, οπότε οι χρόνοι που έχει θα σβηστούν. Συνέχεια;'))) return;
+            if (editing.leaderboard?.length && !(await confirmSheet({
+                title: tr('Να αποθηκευτεί η αλλαγή;'), text: tr('Η διαδρομή άλλαξε, οπότε οι χρόνοι που έχει θα σβηστούν.'), yes: tr('Συνέχεια'), danger: true,
+            }))) return;
             saveBtn.disabled = true;
             api('/planned-routes/' + editing.id, { method: 'PATCH', body })
                 .then(() => replace('plan', editing.id))
@@ -280,7 +285,8 @@ function titleSheet(body) {
 // ====================================================================== a route's page
 
 export async function viewPlan(id) {
-    app.innerHTML = `<p class="muted">${tr('Φόρτωση…')}</p>`;
+    app.innerHTML = `<button class="back" data-back>${tr('‹ Πίσω')}</button><p class="muted" style="margin-top:1rem">${tr('Φόρτωση…')}</p>`;
+    app.querySelector('[data-back]').addEventListener('click', () => goBack('plans'));
     let r;
     try {
         r = (await api('/planned-routes/' + id)).data;
@@ -291,8 +297,11 @@ export async function viewPlan(id) {
     }
     if (!isCurrent('plan')) return;
     const board = r.leaderboard;
-    app.innerHTML = `
-        <button class="back" data-back>${tr('‹ Πίσω')}</button>
+    const more = r.mine ? [
+        { icon: 'pen', label: tr('Μετονομασία'), run: rename },
+        { icon: 'trash', label: tr('Διαγραφή'), danger: true, run: remove },
+    ] : [];
+    app.innerHTML = `${topBar(more)}
         <h1>${esc(r.title)}</h1>
         <p class="muted">${r.mine ? (r.shared ? '🔗 ' + tr('Κοινή με link') : '🔒 ' + tr('Μόνο εσύ τη βλέπεις')) : tr('Τη σχεδίασε') + ' ' + esc(name(r.author))}</p>
         <div class="lmap-wrap"><div id="lmap" class="lmap lmap--small"></div></div>
@@ -302,11 +311,8 @@ export async function viewPlan(id) {
             <div><strong>${r.ascent_meters !== null ? '↑ ' + r.ascent_meters + ' m' : '—'}</strong><span>${tr('ανηφόρα')}</span></div>
         </div>
         ${r.follows_streets ? '' : `<p class="muted small">${tr('Σχεδιάστηκε με ευθείες γραμμές: ακολούθησε τους δρόμους ανάμεσα στα σημεία.')}</p>`}
-        <div class="row plan-actions">
-            <button class="button button--route" data-walk>▶ ${tr('Περπάτησέ την')}</button>
-            <button class="button button--quiet" data-share>🔗 ${tr('Μοιράσου')}</button>
-            <button class="button button--quiet" data-challenge>🏁 ${tr('Πρόκληση')}</button>
-        </div>
+        ${mainButton('data-walk', 'play', tr('Περπάτησέ την'))}
+        ${tiles(['data-share', 'share', tr('Μοιράσου')], ['data-challenge', 'trophy', tr('Πρόκληση')], r.mine && ['data-edit', 'pen', tr('Επεξεργασία διαδρομής')])}
         ${r.tour ? `<button type="button" class="tour-link" data-open-tour="${r.tour.id}">🎧 <span><strong>${r.mine && r.tour.status !== 'published' ? tr('Η ξενάγησή σου (πρόχειρη)') : tr('Ξενάγηση με στάσεις')}</strong>
             <small class="muted">${r.mine ? tr('Δες ή άλλαξε τις στάσεις') : tr('Οι ιστορίες κάθε στάσης ανοίγουν όταν φτάνεις')}</small></span><span aria-hidden="true">›</span></button>` : ''}
         <div data-make-tour></div>
@@ -322,11 +328,8 @@ export async function viewPlan(id) {
                 · <button type="button" class="linkish" data-unrank>${tr('Αφαίρεσέ τον από την κατάταξη')}</button></p>` : ''}
             <p class="muted small">${tr('Ο χρόνος μετρά από τη στιγμή που φεύγεις από την αρχή μέχρι να φτάσεις στο τέλος, αν περπάτησες όλη τη διαδρομή. Μετρά και ανάποδα.')}</p>
         </section>
-        ${r.mine ? `<section class="block"><h2>${tr('Ρυθμίσεις')}</h2>
-            <label class="switch"><input type="checkbox" data-shared ${r.shared ? 'checked' : ''}><span>${tr('Όποιος έχει το link τη βλέπει, στην εφαρμογή και στο web')}</span></label>
-            <div class="row"><button class="button button--quiet" data-edit>✏️ ${tr('Αλλαγή διαδρομής')}</button>
-                <button class="button button--quiet" data-rename>${tr('Μετονομασία')}</button>
-                <button class="button button--danger" data-delete>${tr('Διαγραφή')}</button></div></section>` : ''}`;
+        ${r.mine ? `<section class="block"><h2>${tr('Ποιος τη βλέπει')}</h2>
+            <label class="switch"><input type="checkbox" data-shared ${r.shared ? 'checked' : ''}><span>${tr('Όποιος έχει το link τη βλέπει, στην εφαρμογή και στο web')}</span></label></section>` : ''}`;
     app.querySelector('[data-back]').addEventListener('click', () => goBack('plans'));
     const err = app.querySelector('#err'), done = app.querySelector('#done');
     const say = (text) => { done.textContent = text; done.hidden = !text; };
@@ -339,6 +342,7 @@ export async function viewPlan(id) {
     }).catch(() => {});
 
     app.querySelector('[data-walk]').addEventListener('click', () => {
+        leaveTour();
         setFollow(r);
         show('record');
     });
@@ -356,7 +360,7 @@ export async function viewPlan(id) {
     /** The author's route becomes shared (after asking); others' routes are shared already. */
     const ensureShared = async (question) => {
         if (r.shared) return true;
-        if (!confirm(question)) return false;
+        if (!(await confirmSheet({ title: tr('Να γίνει κοινή η διαδρομή;'), text: question, yes: tr('Συνέχεια') }))) return false;
         r = (await api('/planned-routes/' + r.id, { method: 'PATCH', body: { shared: true } })).data;
         const box = app.querySelector('[data-shared]');
         if (box) box.checked = true;
@@ -365,11 +369,11 @@ export async function viewPlan(id) {
     app.querySelector('[data-share]').addEventListener('click', async () => {
         err.textContent = '';
         try {
-            if (!(await ensureShared(tr('Για να τη μοιραστείς, θα τη βλέπει όποιος έχει το link. Συνέχεια;')))) return;
+            if (!(await ensureShared(tr('Για να τη μοιραστείς, θα τη βλέπει όποιος έχει το link.')))) return;
             const text = [r.title, routeFacts(r)].join(' · ');
             if (Share) await Share.share({ title: r.title, text, url: r.web_url, dialogTitle: tr('Μοιράσου τη διαδρομή') });
             else if (navigator.share) await navigator.share({ title: r.title, text, url: r.web_url });
-            else { await navigator.clipboard?.writeText(r.web_url); say(tr('Το link αντιγράφηκε.')); }
+            else say(await copyText(r.web_url));
         } catch (e) {
             if (!/cancel/i.test(e?.message || '')) err.textContent = e.message;
         }
@@ -381,7 +385,7 @@ export async function viewPlan(id) {
         show('plan', route.id);
     }));
     app.querySelector('[data-unrank]')?.addEventListener('click', async () => {
-        if (!confirm(tr('Να αφαιρεθεί ο καλύτερός σου χρόνος από την κατάταξη;'))) return;
+        if (!(await confirmSheet({ title: tr('Να αφαιρεθεί ο καλύτερός σου χρόνος από την κατάταξη;'), yes: tr('Αφαίρεση'), danger: true }))) return;
         try {
             await api('/planned-route-attempts/' + r.my_best.id, { method: 'DELETE' });
             show('plan', r.id);
@@ -396,22 +400,19 @@ export async function viewPlan(id) {
         }
     });
     app.querySelector('[data-edit]')?.addEventListener('click', () => show('planner', r.id));
-    app.querySelector('[data-rename]')?.addEventListener('click', async () => {
-        const title = prompt(tr('Νέο όνομα'), r.title)?.trim();
+    bindMore(more);
+    async function rename() {
+        const title = await askText({ title: tr('Νέο όνομα'), value: r.title, yes: tr('Αποθήκευση') });
         if (!title || title === r.title) return;
-        try {
-            await api('/planned-routes/' + r.id, { method: 'PATCH', body: { title } });
-            show('plan', r.id);
-        } catch (e) { err.textContent = Object.values(e.fields || {})[0] || e.message; }
-    });
-    app.querySelector('[data-delete]')?.addEventListener('click', async () => {
-        if (!confirm(tr('Να διαγραφεί η διαδρομή; Θα σβηστούν και οι χρόνοι της.'))) return;
-        try {
-            await api('/planned-routes/' + r.id, { method: 'DELETE' });
-            if (followed()?.id === r.id) setFollow(null);
-            goBack('plans');
-        } catch (e) { err.textContent = e.message; }
-    });
+        await api('/planned-routes/' + r.id, { method: 'PATCH', body: { title } });
+        show('plan', r.id);
+    }
+    async function remove() {
+        if (!(await confirmSheet({ title: tr('Να διαγραφεί η διαδρομή;'), text: tr('Θα σβηστούν και οι χρόνοι της.'), yes: tr('Διαγραφή'), danger: true }))) return;
+        await api('/planned-routes/' + r.id, { method: 'DELETE' });
+        if (followed()?.id === r.id) setFollow(null);
+        leaveTo('plans', undefined, ['plan', 'planner']);
+    }
 
     async function challengeSheet(route, onSent) {
         const el = sheet(`<h2>🏁 ${tr('Πρόκληση')}</h2>
@@ -449,14 +450,17 @@ export async function viewPlan(id) {
 
 // ====================================================================== "Walk it" in the recorder
 
-/** The route the next (or current) walk follows: {id, title, polyline, distance_meters, attached}. */
+/**
+ * The route the next (or current) walk follows: {id, title, polyline, distance_meters, local, attached}.
+ * local: a ready route, shown on the phone's map only; the server ties walks to drawn routes, not to these.
+ */
 export function followed() {
     try { return JSON.parse(localStorage.getItem(FOLLOW) || 'null'); } catch { return null; }
 }
 
 export function setFollow(route) {
     if (!route) localStorage.removeItem(FOLLOW);
-    else localStorage.setItem(FOLLOW, JSON.stringify({ id: route.id, title: route.title, polyline: route.polyline, distance_meters: route.distance_meters, attached: null }));
+    else localStorage.setItem(FOLLOW, JSON.stringify({ id: route.id, title: route.title, polyline: route.polyline, distance_meters: route.distance_meters, local: !!route.local, attached: null }));
     // The screen's own clean-up removes the old map when it is left; here it is only forgotten.
     followMap = null;
 }
@@ -476,7 +480,7 @@ export async function followTick(s) {
         return;
     }
     if (!f.started) localStorage.setItem(FOLLOW, JSON.stringify({ ...f, started: true }));
-    if (!s.serverId || f.attached === s.serverId || attaching) return;
+    if (f.local || !s.serverId || f.attached === s.serverId || attaching) return;
     attaching = true;
     try {
         await api('/walk-sessions/' + s.serverId + '/planned-route', { method: 'PUT', body: { route_id: f.id } });
@@ -512,7 +516,7 @@ export function bindFollow(root, onChange) {
     if (!slot || !f) return;
     if (followMap && followMap.id === f.id && followMap.box) {
         slot.replaceWith(followMap.box);
-        followMap.map.invalidateSize();
+        followMap.map?.invalidateSize(); // still being made when the page is drawn again at once
         left(root);
         return;
     }

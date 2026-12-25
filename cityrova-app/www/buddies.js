@@ -5,7 +5,8 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, onLeave, Share } from './app.js';
+import { app, api, esc, name, show, goBack, isCurrent, onLeave, copyText, Share } from './app.js';
+import { confirmSheet } from './leave.js';
 import { avatar } from './profile.js';
 import { bindPeopleSearch, resultRow, bindRows } from './people.js';
 
@@ -32,8 +33,7 @@ export async function shareInvite() {
         if (/cancel|abort/i.test(e?.message || e?.name || '')) return '';
         throw e;
     }
-    await navigator.clipboard?.writeText(url);
-    return tr('Το link αντιγράφηκε. Στείλ\' το σε έναν φίλο.');
+    return copyText(url);
 }
 
 // ====================================================================== the Profile card
@@ -108,7 +108,7 @@ export async function viewBuddies() {
         } catch (e) { say(e.message || tr('Δεν αντιγράφηκε. Κράτα πατημένο το link για να το αντιγράψεις.'), true); }
     });
     app.querySelector('[data-reset]').addEventListener('click', async (ev) => {
-        if (!confirm(tr('Να φτιαχτεί νέο link; Όποιος έχει το παλιό δεν θα μπορεί πια να το χρησιμοποιήσει. Οι Walking Buddies σου μένουν όπως είναι.'))) return;
+        if (!(await confirmSheet({ title: tr('Να φτιαχτεί νέο link;'), text: tr('Όποιος έχει το παλιό δεν θα μπορεί πια να το χρησιμοποιήσει. Οι Walking Buddies σου μένουν όπως είναι.'), yes: tr('Νέο link') }))) return;
         ev.target.disabled = true;
         try {
             urlBox.textContent = (await myInvite(true)).url;

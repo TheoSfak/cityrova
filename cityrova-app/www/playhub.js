@@ -84,7 +84,7 @@ export async function viewPlay(box) {
     sub('coupons', tr('Από τα σεντούκια'));
     achievementSummary(box.querySelector('#ach-sum'));
     rankingCard(box.querySelector('#ranking-box'));
-    myProfile().then((me) => { if (alive() && me?.profile?.xp_level) box.querySelector('#level').innerHTML = levelHtml(me.profile.xp_level); }).catch(() => {});
+    myProfile(60000).then((me) => { if (alive() && me?.profile?.xp_level) box.querySelector('#level').innerHTML = levelHtml(me.profile.xp_level); }).catch(() => {});
     api('/places').then(({ data: d }) => {
         if (!alive() || !d.city || !d.total) return;
         const mine = d.cards.filter((c) => c.unlocked).sort((a, b) => new Date(b.unlocked_at) - new Date(a.unlocked_at));

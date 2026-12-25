@@ -87,6 +87,8 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 
 ## E. Push notifications (needs Firebase switched on)
 
+Since 0.22.0, comments on the same post and cheers on the same walk ring at once the first time, then at most every half hour. Reactions wait for the evening (N11, N13). So use a new post, a new walk or a follow for each test here.
+
 | # | What to do | What should happen | Pass | Fail | Notes |
 |---|---|---|---|---|---|
 | E1 | Open the bell (notifications screen). On Android 13 and later, tap «Άνοιξε τις ειδοποιήσεις» / "Turn on notifications". | Android asks for permission. After "Allow", the card says notifications are on. | ☐ | ☐ | |
@@ -182,22 +184,23 @@ After each walk, check it in the app (Profile → All my walks): distance, time 
 
 ## N. The Feed as a place where people talk (app 0.22.0)
 
-Needs two phones or accounts, A and B, in the same city, and a third person for N7.
+Needs two phones or accounts, A and B, in the same city, and a third person for N7. Everyone needs app 0.22.0: an older app does not have most of this. Alone, with one phone, you can do N2, N6, N10 and most of N12.
 
 | # | What to do | What should happen | Pass | Fail | Notes |
 |---|---|---|---|---|---|
 | N1 | A new account that follows nobody opens the Feed and scrolls to the end. | Under the big card: "Από την πόλη σου", the week's photo theme, the next group walks, new clubs, then posts. More posts load by themselves. At the end: "Αυτά ήταν όλα. Καλή βόλτα!". | ☐ | ☐ | |
 | N2 | Scroll far down, open a post, press Back. | The Feed is at the same post, not at the top. | ☐ | ☐ | |
-| N3 | A writes a post for "Η πόλη μου". B, who does not follow A, opens the Feed. Then B changes city. | B sees it under the city's name, and no longer after changing city. | ☐ | ☐ | |
+| N3 | A writes a post for "Η πόλη μου". B, who does not follow A, opens the Feed. Then B changes city (possible three times in 30 days). | B sees it under the city's name, and no longer after changing city. | ☐ | ☐ | |
 | N4 | B reacts to A's post for the first time. A taps the names under the reactions. | B is told once that names show. A sees who reacted, with a Follow button. | ☐ | ☐ | |
 | N5 | B comments, A replies, B gives a heart to the reply. In a comment, type @ and the first letters of a buddy's name. | The reply sits under the comment. The buddy is in the list, becomes a link and gets a notification that opens the post. | ☐ | ☐ | |
 | N6 | Finish a walk and tap "Γράψε κάτι". | The post has only the distance and time, and goes to the city unless you change it. No route is attached. | ☐ | ☐ | |
-| N7 | After a group walk of three has ended, open it on all phones. | "Ποιοι ήρθαν" with Follow buttons, "Θα ξαναερχόμουν" for those who did not organise it, the recap for the organiser on the first day. The recap names only those who tapped "Ναι" and shows only photos their owner put in. | ☐ | ☐ | |
+| N7 | After a group walk of three has ended, open it on all phones. | "Ποιοι ήρθαν" with Follow buttons, "Θα ξαναερχόμουν" for those who did not organise it, the recap for the organiser on the first day. The recap names only the one who made it and those who tapped "Ναι", and shows only photos their owner put in. | ☐ | ☐ | |
 | N8 | The organiser repeats the walk. | Those who tapped "Θα ξαναερχόμουν" get an invitation. | ☐ | ☐ | |
-| N9 | As a club's admin, post a question with three answers. Vote from the other phone, then change the vote. | Results show after voting, in percentages. Nobody sees who voted for what. | ☐ | ☐ | |
-| N10 | Share a public post from its "⋯" menu and open the link on a computer, then on a phone with the app. | The web page shows the post with counts, without comments or names. On the phone the app opens the post. | ☐ | ☐ | |
-| N11 | Get four people to react to one post while the phone is locked. | One notification that is updated ("… και 2 ακόμη"), not four. | ☐ | ☐ | |
+| N9 | As a club's admin, post a question with three answers. Vote from the other phone, then change the vote. | Results show after voting, in percentages; the one who asked sees them from the start. Nobody sees who voted for what. | ☐ | ☐ | |
+| N10 | From its "⋯" menu, share a public post of someone with a public profile ("📤 Κοινοποίηση"). Open the link on a computer, then on a phone with the app. | The web page shows the post, its author and how many reactions and comments it has, but no comments and not who reacted. On the phone the app opens the post. | ☐ | ☐ | |
+| N11 | During the day, get two or more people to react to a post of yours. **Do not open the bell:** that marks the reactions as read. Look at the phone between 19:00 and 21:00, then open the bell. | No notification during the day. In the evening one for all of them ("… και άλλος ένας" for two people, "… και 2 ακόμη" for three). It waits if CITYROVA sent something else in the last three hours. In the bell they are one line. | ☐ | ☐ | |
 | N12 | Dark theme, and the largest font: Feed, post, new post with a question, ended group walk. | Every button is readable and nothing is cut off at the right edge. | ☐ | ☐ | |
+| N13 | With the phone locked, get three comments on one post within a few minutes, from two people or more. | The first arrives at once. The others come together, about half an hour after it. | ☐ | ☐ | |
 
 ## H. Account and stability
 
