@@ -78,6 +78,9 @@ const AUDIT_ALLOW = [
     'DELETE /api/v1/live-locations/{id}' => "ends only the caller's own view of a shared walk (no-op for anyone else)",
     'DELETE /api/v1/challenges/{id}/participation' => "removes only the caller's own participant row",
     'DELETE /api/v1/squads/{id}/membership' => "removes only the caller's own squad row (a no-op for anyone else)",
+    'GET /api/v1/themes/{week}/posts' => 'a calendar week, not a record; only posts the caller may see (CityFeedTest)',
+    'GET /api/v1/places/{id}/posts' => 'a public landmark; only posts the caller may see (SharedWalksTest)',
+    'GET /p/{id}' => 'public posts of public profiles only, 404 otherwise (SharedWalksTest)',
     'GET /api/v1/places/{id}' => "a public OpenStreetMap landmark with only the caller's own unlock state (PlacesTest)",
     'DELETE /api/v1/planned-route-attempts/{id}' => "deletes only the caller's own time (404 for anyone else's)",
     'DELETE /api/v1/posts/{id}/save' => "deletes only the caller's own bookmark, answers the same for any id (and must work for a post since hidden)",
@@ -167,6 +170,11 @@ function audit_matrix(array $o): array
         ['B', 'PUT', '/api/v1/posts/{id}/reaction', '/api/v1/posts/' . $v('P') . '/reaction', ['type' => 'like']],
         ['C', 'DELETE', '/api/v1/posts/{id}/reaction', '/api/v1/posts/' . $v('Ppub') . '/reaction', null],
         ['B', 'GET', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('P') . '/comments', null],
+        ['B', 'GET', '/api/v1/posts/{id}/reactions', '/api/v1/posts/' . $v('P') . '/reactions', null],
+        ['B', 'PUT', '/api/v1/posts/{id}/vote', '/api/v1/posts/' . $v('P') . '/vote', ['option_id' => 1]],
+        ['C', 'GET', '/api/v1/comments/{id}/replies', '/api/v1/comments/' . $v('K') . '/replies', null],
+        ['C', 'PUT', '/api/v1/comments/{id}/heart', '/api/v1/comments/' . $v('K') . '/heart', null],
+        ['C', 'DELETE', '/api/v1/comments/{id}/heart', '/api/v1/comments/' . $v('K') . '/heart', null],
         ['C', 'POST', '/api/v1/posts/{id}/comments', '/api/v1/posts/' . $v('Ppub') . '/comments', ['body' => 'x']],
         ['B', 'PATCH', '/api/v1/comments/{id}', '/api/v1/comments/' . $v('K'), ['body' => 'hacked']],
         ['B', 'DELETE', '/api/v1/comments/{id}', '/api/v1/comments/' . $v('K'), null],
@@ -207,11 +215,16 @@ function audit_matrix(array $o): array
         ['B', 'DELETE', '/api/v1/walk-events/{id}/participants/{userId}', '/api/v1/walk-events/' . $v('E') . '/participants/' . $v('A'), null],
         ['B', 'POST', '/api/v1/walk-events/{id}/invites', '/api/v1/walk-events/' . $v('E') . '/invites', ['user_ids' => [(int) $v('B')]]],
         ['B', 'POST', '/api/v1/walk-events/{id}/thanks', '/api/v1/walk-events/' . $v('E') . '/thanks', null],
+        ['B', 'POST', '/api/v1/walk-events/{id}/recap', '/api/v1/walk-events/' . $v('E') . '/recap', ['visibility' => 'public']],
+        ['B', 'PUT', '/api/v1/walk-events/{id}/recap/name', '/api/v1/walk-events/' . $v('E') . '/recap/name', ['show' => true]],
+        ['B', 'PUT', '/api/v1/walk-events/{id}/again', '/api/v1/walk-events/' . $v('E') . '/again', null],
+        ['B', 'DELETE', '/api/v1/walk-events/{id}/again', '/api/v1/walk-events/' . $v('E') . '/again', null],
         ['B', 'GET', '/api/v1/walk-events/{id}/messages', '/api/v1/walk-events/' . $v('E') . '/messages', null],
         ['B', 'POST', '/api/v1/walk-events/{id}/messages', '/api/v1/walk-events/' . $v('E') . '/messages', ['body' => 'x']],
         ['B', 'DELETE', '/api/v1/walk-events/{id}/messages/{messageId}', '/api/v1/walk-events/' . $v('E') . '/messages/' . $v('M'), null],
         ['B', 'GET', '/api/v1/walk-events/{id}/album', '/api/v1/walk-events/' . $v('E') . '/album', null],
         ['B', 'POST', '/api/v1/walk-events/{id}/album', '/api/v1/walk-events/' . $v('E') . '/album', ['media_ids' => [(int) $v('MDB')]]],
+        ['B', 'PATCH', '/api/v1/walk-events/{id}/album/{photoId}', '/api/v1/walk-events/' . $v('E') . '/album/1', ['in_recap' => true]],
         ['B', 'DELETE', '/api/v1/walk-events/{id}/album/{photoId}', '/api/v1/walk-events/' . $v('E') . '/album/1', null],
         // A's recorded walk, route, zone, moments, companions.
         ['B', 'GET', '/api/v1/walk-sessions/{id}', '/api/v1/walk-sessions/' . $v('S'), null],
@@ -495,7 +508,7 @@ T::test('unauthenticated: every protected API route answers 401', function () us
         // A value each parameter's pattern accepts, so the route matches and only auth decides.
         // A sample value the placeholder's own pattern accepts (an invite code is exactly 10 characters).
         $path = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', static function (array $m): string {
-            foreach (['1', 'abc1', 'abc1abc1ab'] as $sample) {
+            foreach (['1', 'abc1', 'abc1abc1ab', '2026-W01'] as $sample) {
                 if (!isset($m[2]) || preg_match('~^(?:' . $m[2] . ')$~', $sample)) {
                     return $sample;
                 }

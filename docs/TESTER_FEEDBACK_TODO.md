@@ -217,7 +217,7 @@ Full part (L):
 
 **Today:** challenges, group walks, clubs, squads, bingo, missions, city battle and buddies all exist. The problem is that a new user does not meet them: the empty Feed is one sentence with no button (`app.js:996`), and challenges, squads and bingo are at the bottom of Discover.
 
-- [ ] Empty Feed: buttons for "Βρες περιπατητές", "Ομαδικές βόλτες" and "Walking Clubs", plus the city's next group walk and most active club.
+- [x] Empty Feed: since 0.22.0 the Feed goes on with the person's city (posts to "My city", public posts, the next group walks, new Walking Clubs, the week's photo theme), so a new account sees people from the first minute. Without a city it asks for one. Not released yet.
 - [ ] Discover: move challenges higher and show the current official one with its end date and number of people.
 - [ ] Announcements: add an optional button that opens a screen (challenge, group walk, club). Today they have only title and text.
 - [ ] One official challenge every month, made from Admin, with an announcement and a share card. **(you, monthly)**

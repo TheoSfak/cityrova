@@ -390,6 +390,29 @@ final class GraphService
     }
 
     /**
+     * "Followed by Eleni and 2 others you follow". Only from lists the viewer can already open: a person's following
+     * list is open to whoever follows them.
+     * @return null|array{people:list<array>, count:int}
+     */
+    public static function followedByMine(int $viewerId, int $userId): ?array
+    {
+        $rows = Database::fetchAll(
+            "SELECT f1.followed_user_id AS id FROM user_follows f1
+             JOIN user_follows f2 ON f2.follower_user_id = f1.followed_user_id AND f2.followed_user_id = :t AND f2.status = 'accepted'
+             JOIN users u ON u.id = f1.followed_user_id AND u.status = 'active'
+             WHERE f1.follower_user_id = :v AND f1.status = 'accepted'" . self::notBlockedSql('f1.followed_user_id', $viewerId) . '
+             ORDER BY f1.accepted_at DESC, f1.followed_user_id LIMIT 500',
+            ['t' => $userId, 'v' => $viewerId] + self::notBlockedParams($viewerId)
+        );
+        if (!$rows) {
+            return null;
+        }
+        $ids = array_map(static fn ($r) => (int) $r['id'], array_slice($rows, 0, 2));
+        $cards = UserCards::load($ids);
+        return ['people' => array_values(array_filter(array_map(static fn (int $id) => $cards[$id] ?? null, $ids))), 'count' => count($rows)];
+    }
+
+    /**
      * People cards, in the given order, with how the viewer stands with each person, so a row can say
      * Follow, Requested or Following without opening the profile.
      * @param list<int> $ids

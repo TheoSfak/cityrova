@@ -28,11 +28,11 @@ final class PushService
     public static ?\Closure $transport = null;
 
     /** Queues push for stored notifications (they carry type, actor and payload). */
-    public static function queueNotifications(array $notificationIds): void
+    public static function queueNotifications(array $notificationIds, int $delaySeconds = 0): void
     {
         $ids = array_values(array_unique(array_map('intval', $notificationIds)));
         if ($ids && config('push.driver', 'log') !== 'none') {
-            Queue::push('push.notifications', ['ids' => $ids], 'push');
+            Queue::push('push.notifications', ['ids' => $ids], 'push', $delaySeconds);
         }
     }
 

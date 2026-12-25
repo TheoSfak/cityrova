@@ -4,6 +4,7 @@
 import { tr } from './i18n.js';
 import { api, esc, name, cityName, show, goBack, km, ago, time, when, mediaUrl, leafletMap, onLeave, isCurrent, app, backgrounded, BG_RECHECK_MS } from './app.js';
 import { closeSheet } from './leave.js';
+import { bindShareRow, shareRow } from './postparts.js';
 
 /** "‹ Back": the screen below, else the given screen. */
 function bindBack(view) {
@@ -709,10 +710,12 @@ export function postMenu(post, onBlocked) {
     const el = sheet(`<h2>${esc(name(post.author))}</h2>
         <p class="error" role="alert" data-err></p>
         <div class="stack-buttons">
+            ${shareRow(post)}
             <button class="button" data-report>${tr('Αναφορά ανάρτησης')}</button>
             <button class="button button--danger" data-block>${tr('Αποκλεισμός')}</button>
             <button class="button button--quiet" data-close>${tr('Άκυρο')}</button>
         </div>`);
+    bindShareRow(el, post);
     el.querySelector('[data-report]').addEventListener('click', () => reportSheet('post', post.id, { user: post.author, onBlocked }));
     el.querySelector('[data-block]').addEventListener('click', async (ev) => {
         ev.target.disabled = true;

@@ -61,7 +61,9 @@ export async function cardSheet(id, slug) {
             ${c.story ? `<p class="pcard-story">${esc(c.story)}</p>
                 ${c.source ? `<p class="small"><a href="${esc(c.source)}" target="_blank" rel="noopener">${tr('Από τη Βικιπαίδεια')} ↗</a></p>` : ''}` : ''}
             <p class="muted small">${tr('Ξεκλειδώθηκε στις {date}.', { date: esc(day(c.unlocked_at)) })}</p>
-            <div class="row"><button class="button button--route" data-fogmap>🌫️ ${tr('Στον χάρτη')}</button>
+            <div class="stack-buttons"><button class="button button--route" data-write>✍️ ${tr('Γράψε για αυτό το μέρος')}</button>
+                <button class="button button--quiet" data-posts>💬 ${tr('Τι έγραψαν για εδώ')}</button></div>
+            <div class="row"><button class="button button--quiet" data-fogmap>🌫️ ${tr('Στον χάρτη')}</button>
                 ${c.walk_id ? `<button class="button button--quiet" data-walk>🚶 ${tr('Η βόλτα')}</button>` : ''}
                 <button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`)
         : sheet(`<div class="pcard-big pcard-big--locked">
@@ -75,6 +77,9 @@ export async function cardSheet(id, slug) {
                 <button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
     el.querySelector('[data-fogmap]').addEventListener('click', () => { el.remove(); showOnFog(c, slug || c.city); });
     el.querySelector('[data-walk]')?.addEventListener('click', () => { el.remove(); show('walk', String(c.walk_id)); });
+    const place = { id: Number(c.id), name: c.name, kind: c.kind };
+    el.querySelector('[data-write]')?.addEventListener('click', () => { el.remove(); show('compose', { place }); });
+    el.querySelector('[data-posts]')?.addEventListener('click', () => { el.remove(); show('place', place); });
 }
 
 /** The album. `arg` is a city's slug, or a card's id to open it straight away (from a notification). */

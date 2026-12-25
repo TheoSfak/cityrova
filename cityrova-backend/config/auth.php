@@ -21,5 +21,5 @@ return [
 
     // Legal document versions recorded in privacy_consents
     'terms_version' => '2026-12-12',
-    'privacy_version' => '2026-12-24',
+    'privacy_version' => '2026-12-25',
 ];

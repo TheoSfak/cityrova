@@ -234,7 +234,18 @@ final class AccountDeletionService
             Database::fetchAll('SELECT id FROM media_files WHERE owner_user_id = :u', $u),
             'id'
         )));
+        // A recap they published goes; the others' photos in it are only the album's again.
+        foreach (Database::fetchAll("SELECT walk_event_id FROM posts WHERE user_id = :u AND post_type = 'walk_recap' AND walk_event_id IS NOT NULL AND deleted_at IS NULL", $u) as $r) {
+            \Cityrova\Modules\Event\RecapService::forget((int) $r['walk_event_id']);
+        }
         Database::execute('DELETE FROM posts WHERE user_id = :u', $u);
+        Database::execute('DELETE FROM mentions WHERE user_id = :u', $u);
+        Database::execute('DELETE FROM poll_votes WHERE user_id = :u', $u);
+        $hearted = array_map('intval', array_column(Database::fetchAll('SELECT comment_id FROM comment_reactions WHERE user_id = :u', $u), 'comment_id'));
+        Database::execute('DELETE FROM comment_reactions WHERE user_id = :u', $u);
+        foreach ($hearted as $commentId) {
+            \Cityrova\Modules\Post\PostSocial::recountHearts($commentId);
+        }
 
         $touched = array_map('intval', array_column(Database::fetchAll(
             'SELECT DISTINCT post_id FROM comments WHERE user_id = :u UNION SELECT DISTINCT post_id FROM post_reactions WHERE user_id = :u2',

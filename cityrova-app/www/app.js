@@ -11,7 +11,10 @@ import {
     reportSheet, blockUser, myId, forgetMe,
 } from './social.js';
 import { viewEditProfile, viewPeople, viewRequests, viewSafety, viewZone, viewPendingDeletion, avatar } from './profile.js';
-import { bindPosts, viewPost, viewCompose, viewSaved, postPhotos, POST_VISIBILITY } from './posts.js';
+import { bindPosts, viewPost, viewSaved, postPhotos, POST_VISIBILITY, CITY_AUDIENCE } from './posts.js';
+import { viewCompose } from './compose.js';
+import { loadFeed, viewTheme, viewPlacePosts, forgetFeed, staleFeed } from './feed.js';
+import { textHtml, postTags, recapBlock, pollBlock, reactedLine, lastComments } from './postparts.js';
 import { viewUser } from './people.js';
 import { viewBuddies, buddiesCard, viewInvite } from './buddies.js';
 import { viewWalkers } from './walkers.js';
@@ -192,6 +195,9 @@ class ApiError extends Error {
     }
 }
 
+/** Calls after which the Feed kept for Back no longer holds: whom I block or mute, my city, and what a recap shows. */
+const CHANGES_FEED = /^\/users\/\d+\/(block|mute)$|^\/profile\/me$|^\/walk-events\/\d+\/(recap\/name|album\/\d+)$/;
+
 async function api(path, { method = 'GET', body, auth = true, retry = true } = {}) {
     const headers = { Accept: 'application/json', 'Accept-Language': locale };
     const form = body instanceof FormData;
@@ -204,7 +210,11 @@ async function api(path, { method = 'GET', body, auth = true, retry = true } = {
         console.warn("fetch failed", String(e));
         throw new ApiError(0, { error: { message: tr('Δεν υπάρχει σύνδεση με τον διακομιστή.') } });
     }
-    const json = await res.json().catch(() => null);
+    let json = null, cut = false;
+    try {
+        const text = await res.text();
+        json = text ? JSON.parse(text) : null;
+    } catch { cut = true; }
     if (res.status === 401 && auth && retry && store.tokens?.refresh_token) {
         const renewed = await refresh();
         if (renewed) return api(path, { method, body, auth, retry: false });
@@ -215,6 +225,12 @@ async function api(path, { method = 'GET', body, auth = true, retry = true } = {
         if (res.status === 401 && auth) signOut();
         throw new ApiError(res.status, json);
     }
+    // The connection was lost in the middle of the answer. Reading can simply be asked again; a change was made.
+    if (cut && method === 'GET') {
+        if (retry) return api(path, { method, body, auth, retry: false });
+        throw new ApiError(0, { error: { message: tr('Δεν υπάρχει σύνδεση με τον διακομιστή.') } });
+    }
+    if (method !== 'GET' && CHANGES_FEED.test(path)) staleFeed();
     return json;
 }
 
@@ -241,6 +257,7 @@ function signOut(arg) {
     store.tokens = null;
     localStorage.removeItem(SAFETY_APPLIED);
     forgetMe();
+    forgetFeed();
     stopSending();
     Recorder?.setToken({ token: null });
     show('login', arg);
@@ -277,7 +294,7 @@ const SCREENS = {
     friends: [viewFriends, 'map'], plans: [viewPlans, 'map'], plan: [viewPlan, 'map'], planner: [viewPlanner, 'map'],
     messages: [viewMessages, 'home'], thread: [viewThread, 'home'], follow: [viewFollow, 'home'], ping: [viewPing, 'home'], pingNew: [viewPingNew, 'home'], notifications: [viewNotifications, 'home'],
     walkers: [viewWalkers, 'discover'], challenges: [viewChallenges, 'profile'], challenge: [viewChallenge, 'profile'], events: [viewEvents, 'discover'], clubs: [viewClubs, 'discover'],
-    link: [viewLink, 'stays'], post: [viewPost, 'stays'], compose: [viewCompose, 'stays'], user: [viewUser, 'stays'], people: [viewPeople, 'stays'],
+    link: [viewLink, 'stays'], post: [viewPost, 'stays'], compose: [viewCompose, 'stays'], theme: [viewTheme, 'stays'], place: [viewPlacePosts, 'stays'], user: [viewUser, 'stays'], people: [viewPeople, 'stays'],
     event: [viewEvent, 'stays'], eventEdit: [viewEventEdit, 'stays'], eventChat: [viewEventChat, 'stays'], eventPeople: [viewEventPeople, 'stays'],
     club: [viewClub, 'stays'], clubEdit: [viewClubEdit, 'stays'], clubMembers: [viewClubMembers, 'stays'],
 };
@@ -974,32 +991,6 @@ async function loadAnnouncement() {
     } catch { /* announcement is optional */ }
 }
 
-async function loadFeed() {
-    const box = app.querySelector('#feed');
-    try {
-        const r = await api('/feed?limit=20');
-        if (!box || current !== 'home') return;
-        if (!r.data.length) {
-            box.innerHTML = `<p class="notice">${tr('Η ροή σου είναι άδεια. Βρες ανθρώπους στην Ανακάλυψη ή μοιράσου την επόμενη βόλτα σου.')}</p>`;
-            return;
-        }
-        // The two newest with a photo open the feed side by side; the rest follow as whole cards.
-        const two = r.data.slice(0, 8).filter((p) => postPhotos(p).length).slice(0, 2);
-        const peek = two.length === 2 ? app.querySelector('#peek') : null;
-        if (peek) {
-            peek.innerHTML = two.map((p) => `<button type="button" class="peek__tile" data-peek="${p.id}">
-                <img src="${esc(mediaUrl(postPhotos(p)[0].thumb_url))}" alt=""><span>${avatar(p.author, 'mini-avatar')}${esc(name(p.author))}${p.walk ? ', ' + km(p.walk.distance_meters) + ' km' : ''}</span></button>`).join('');
-            peek.querySelectorAll('[data-peek]').forEach((b) => b.addEventListener('click', () => show('post', Number(b.dataset.peek))));
-        }
-        const rest = peek ? r.data.filter((p) => !two.includes(p)) : r.data;
-        box.innerHTML = rest.map((p) => postCard(p)).join('');
-        drawPostMaps(box, rest);
-        bindPosts(box, rest, { onGone: () => { if (current === 'home') loadFeed(); } });
-    } catch (e) {
-        if (box) box.innerHTML = `<p class="error">${esc(e.message)}</p>`;
-    }
-}
-
 /** Draws the route of each walk post in box that has not been drawn yet. */
 function drawPostMaps(box, posts) {
     box.querySelectorAll('canvas[data-post]:not([data-drawn])').forEach((c) => {
@@ -1010,6 +1001,7 @@ function drawPostMaps(box, posts) {
     });
 }
 
+const AUDIENCE = { ...POST_VISIBILITY, ...CITY_AUDIENCE };
 const REACTIONS = { like: ['👍', tr('Μου αρέσει')], kudos: ['🙌', 'Kudos'], fire: ['🔥', tr('Φωτιά')], heart: ['❤️', tr('Καρδιά')] };
 
 /**
@@ -1028,9 +1020,12 @@ function postCard(p, opts = {}) {
     return `<article class="post post--more" data-post-id="${p.id}">
         <button type="button" class="post__more" data-more aria-label="${tr('Επιλογές ανάρτησης')}">⋯</button>
         <header>${avatar(p.author, 'mini-avatar')}<div><button type="button" class="post__who" data-author><strong>${esc(name(p.author))}</strong></button>${people}${p.club ? ` <span class="muted small">· <button type="button" class="post__club" data-club-of>${esc(p.club.name)}</button></span>` : ''}${p.type === 'club_announcement' ? ` <span class="tag">📣 ${tr('Ανακοίνωση')}</span>` : ''}
-            <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && p.visibility && POST_VISIBILITY[p.visibility] ? ' · ' + esc(POST_VISIBILITY[p.visibility]) : ''}</span></div></header>
+            <span class="muted small"> · ${esc(ago(p.created_at))}${p.edited ? ' · ' + tr('επεξεργάστηκε') : ''}${p.is_mine && AUDIENCE[p.visibility] ? ' · ' + esc(p.type === 'walk_recap' && p.visibility === 'private' ? tr('Μόνο όσοι ήρθαν') : AUDIENCE[p.visibility]) : ''}</span></div></header>
+        ${postTags(p)}
         ${p.type === 'achievement' && p.achievement ? achievementBlock(p.achievement) : ''}
-        ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${esc(p.text)}</p>` : ''}
+        ${p.text ? `<p class="post__text" ${opts.full ? '' : 'data-open'}>${textHtml(p.text, p.mentions)}</p>` : ''}
+        ${pollBlock(p)}
+        ${recapBlock(p)}
         ${p.walk_event ? `<button type="button" class="post__event" data-event-of>
             <strong>🚶 ${esc(p.walk_event.title)}</strong>
             <span class="muted small">${esc(when(p.walk_event.starts_at))}</span>
@@ -1058,6 +1053,8 @@ function postCard(p, opts = {}) {
                 return `<button type="button" data-react="${t}" aria-pressed="${p.my_reaction === t}" title="${esc(label)}" aria-label="${esc(label)}${n ? ' ' + n : ''}"><span aria-hidden="true">${icon}</span>${n ? ` <b>${n}</b>` : ''}</button>`;
             }).join('')}
         </div>
+        ${reactedLine(p)}
+        ${lastComments(p, opts.full)}
         <div class="post__actions">
             <button type="button" data-comments>💬 ${comments}</button>
             <button type="button" data-save aria-pressed="${!!p.saved}">${p.saved ? '🔖 ' + tr('Αποθηκεύτηκε') : '🔖 ' + tr('Αποθήκευση')}</button>
@@ -1522,11 +1519,17 @@ function renderResult(r) {
         const w = r.walk;
         const flag = VALIDATION[w.validation_status];
         box.innerHTML = `<div class="notice"><strong>${km(w.distance_meters)} ${tr('km σε')} ${clock(w.active_duration_seconds * 1000)}</strong>
-            ${flag ? `<p class="muted small">${esc(flag)}${tr(': η βόλτα μένει ιδιωτική.')}</p>` : `<p class="muted small">${tr('Πρόσθεσε συνοδοιπόρους, μοιράσου τη βόλτα ή φτιάξε Story Card.')}</p>`}
+            ${flag ? `<p class="muted small">${esc(flag)}${tr(': η βόλτα μένει ιδιωτική.')}</p>` : `<p class="muted small">${tr('Στη διαδρομή προσθέτεις συνοδοιπόρους, τη μοιράζεσαι ή φτιάχνεις Story Card.')}</p>`}
             ${vehicleNote(w)}
             ${flag ? '' : ghostResult(w, r.ghost)}
-            <div class="row"><button class="button" data-open="${w.id}">${tr('Δες τη διαδρομή')}</button></div></div>`;
+            ${flag ? '' : `<p style="margin-top:0.6rem">${tr('Μπράβο! Θες να μοιραστείς μια στιγμή με την πόλη σου;')}</p>`}
+            <div class="row">${flag ? '' : `<button class="button button--route" data-moment>${tr('Γράψε κάτι')}</button>`}
+                <button class="button button--quiet" data-open="${w.id}">${tr('Δες τη διαδρομή')}</button></div>
+            ${flag ? '' : `<p class="muted small">${tr('Στην ανάρτηση μπαίνουν μόνο τα χιλιόμετρα και ο χρόνος, όχι από πού πέρασες.')}</p>`}</div>`;
         box.querySelector('[data-open]').addEventListener('click', () => show('walk', w.id));
+        box.querySelector('[data-moment]')?.addEventListener('click', () => show('compose', {
+            text: tr('🚶 {km} km σε {time}', { km: km(w.distance_meters), time: minutes(w.active_duration_seconds) }), audience: 'city',
+        }));
         // The walk may have done today's mission while it was processed.
         if (!r.missionChecked) {
             r.missionChecked = true;
@@ -2418,6 +2421,7 @@ async function viewLink(target) {
     }
     if (link.type === 'plan') return replace('plan', link.id);
     if (link.type === 'tour') return replace('tour', link.id);
+    if (link.type === 'post') return replace('post', link.id);
     if (link.type === 'invite') return viewInvite(link);
     try {
         await ({ route: linkRoute, walk: linkWalk, club: linkClub, user: linkUser })[link.type](link);
@@ -2728,6 +2732,8 @@ function viewSettings() {
         </nav>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="recap-on" disabled>
             <span>${tr('Ειδοποίηση στην αρχή κάθε μήνα με τον μήνα μου')}</span></label>
+        <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="memories-on" disabled>
+            <span>${tr('Να μου θυμίζει στη ροή παλιές βόλτες με Walking Buddies. Τις βλέπω μόνο εγώ.')}</span></label>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="battle-on" disabled>
             <span>${tr('Ειδοποίηση όταν η πόλη μου πλησιάζει την από πάνω στη μάχη των πόλεων')}</span></label>
         <label class="switch" style="margin-top:1.5rem"><input type="checkbox" id="pings-on" disabled>
@@ -2794,6 +2800,18 @@ function viewSettings() {
             recapOn.disabled = false;
         }
     });
+    const memoriesOn = app.querySelector('#memories-on');
+    memoriesOn.addEventListener('change', async () => {
+        memoriesOn.disabled = true;
+        try {
+            const r = await api('/profile/me/privacy', { method: 'PATCH', body: { show_memories: memoriesOn.checked } });
+            memoriesOn.checked = r.data.privacy?.show_memories !== false;
+        } catch {
+            memoriesOn.checked = !memoriesOn.checked;
+        } finally {
+            memoriesOn.disabled = false;
+        }
+    });
     const lang = app.querySelector('#lang');
     lang.value = languageChoice();
     app.querySelector('[data-safety]').addEventListener('click', () => show('safety'));
@@ -2810,6 +2828,8 @@ function viewSettings() {
         recapOn.disabled = false;
         battleOn.checked = r.data.privacy?.city_battle_nudges !== false;
         battleOn.disabled = false;
+        memoriesOn.checked = r.data.privacy?.show_memories !== false;
+        memoriesOn.disabled = false;
     }).catch(() => {});
     pingsOn.addEventListener('change', async () => {
         pingsOn.disabled = true;
@@ -2873,7 +2893,7 @@ function viewSettings() {
 export {
     app, api, esc, name, cityName, show, replace, goBack, km, ago, time, when, dateOnly, mediaUrl, leafletMap, onLeave, isCurrent,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, postCard, drawPostMaps, isShowing, askLocation, locationAllowed,
-    decode, clock, drawLine, Share, Files, Recorder, own, store, walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement, loadFeed,
+    decode, clock, drawLine, Share, Files, Recorder, own, store, walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement,
     curatedNearby, curatedList, bindCurated, curatedDetail, cityButton, openMap, isReturning,
 };
 

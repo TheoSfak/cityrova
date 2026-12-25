@@ -6,6 +6,7 @@ namespace Cityrova\Modules\User;
 
 use Cityrova\Core\Database;
 use Cityrova\Core\Http\ValidationException;
+use Cityrova\Core\RateLimiter;
 use Cityrova\Core\Validator;
 use Cityrova\Modules\Account\AccountDeletionService;
 use Cityrova\Modules\City\CityService;
@@ -18,6 +19,8 @@ use Cityrova\Modules\Social\GraphService;
 final class UserService
 {
     public const USERNAME_REGEX = '/^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/';
+    /** How often someone may move to another city, in 30 days (the first choice is free). */
+    private const CITY_CHANGES = 3;
 
     public static function findById(int $id): ?array
     {
@@ -145,7 +148,7 @@ final class UserService
                     p.walk_pace, p.walk_times, p.open_to_walk,
                     s.default_route_visibility, s.default_post_visibility, s.allow_walk_pings,
                     s.allow_live_cheers, s.allow_messages_from, s.contribute_city_heatmap, s.show_achievements,
-                    s.leaderboard_opt_in, s.leaderboard_name, s.monthly_recap, s.city_battle_nudges, s.bingo_buddies
+                    s.leaderboard_opt_in, s.leaderboard_name, s.monthly_recap, s.city_battle_nudges, s.bingo_buddies, s.show_memories
              FROM users u
              JOIN user_profiles p ON p.user_id = u.id
              JOIN user_privacy_settings s ON s.user_id = u.id
@@ -205,6 +208,7 @@ final class UserService
                 'monthly_recap' => (bool) $row['monthly_recap'],
                 'city_battle_nudges' => (bool) $row['city_battle_nudges'],
                 'bingo_buddies' => (bool) $row['bingo_buddies'],
+                'show_memories' => (bool) $row['show_memories'],
             ],
         ];
     }
@@ -246,6 +250,13 @@ final class UserService
         if (isset($data['city_id']) && !CityService::isActive($data['city_id'])) {
             throw new ValidationException(['city_id' => __('validation.city')]);
         }
+        // "My city" decides whose posts someone sees and who sees theirs, so it is not for hopping around.
+        if (array_key_exists('city_id', $data)) {
+            $city = Database::fetchValue('SELECT city_id FROM user_profiles WHERE user_id = :u', ['u' => $userId]);
+            if ($city !== null && (int) $city !== (int) $data['city_id'] && RateLimiter::hit('city-change:' . $userId, self::CITY_CHANGES, 30 * 86400) > 0) {
+                throw new ValidationException(['city_id' => __('profile.city_changes', ['n' => self::CITY_CHANGES])]);
+            }
+        }
         if (!$data) {
             return;
         }
@@ -282,6 +293,7 @@ final class UserService
             'monthly_recap' => 'bool',
             'city_battle_nudges' => 'bool',
             'bingo_buddies' => 'bool',
+            'show_memories' => 'bool',
         ]);
         // The city ranking: a checked pseudonym, and joining only with one.
         $data += \Cityrova\Modules\City\LeaderboardService::validate($userId, $input);

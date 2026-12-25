@@ -131,6 +131,7 @@ final class EventAlbumService
             'media' => $media[(int) $a['media_id']] ?? null,
             'caption' => $a['caption'],
             'is_mine' => (int) $a['user_id'] === $viewerId,
+            'in_recap' => (bool) $a['in_recap'],
             'can_delete' => (int) $a['user_id'] === $viewerId || $organizerId === $viewerId,
             'created_at' => iso8601($a['created_at']),
         ], $rows);

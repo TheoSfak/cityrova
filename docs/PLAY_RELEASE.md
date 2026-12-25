@@ -70,7 +70,7 @@ gradlew.bat bundleRelease
 
 ### Data safety
 
-The form in Play Console was brought in line with this table on 2026-12-24.
+The form in Play Console was brought in line with this table on 2026-12-24. App 0.22.0 needs no new answer in the form: mentions, votes, replies and hearts on comments are the "Messages, posts, comments" and "App interactions" already declared, and a place on a post is a sight's name, not a position of the phone.
 
 | Data | Collected | Shared | Purpose | Optional | Notes |
 |---|---|---|---|---|---|
@@ -79,8 +79,8 @@ The form in Play Console was brought in line with this table on 2026-12-24.
 | Name (display name), username | Yes | No | App functionality | Display name optional | |
 | Date of birth | Yes | No | Age check (18+) | No | Never shown |
 | Photos | Yes | No | App functionality (posts, moments, avatars) | Yes | Re-encoded, EXIF/GPS removed |
-| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them; (Phase 10) the author can edit them, and they then show "edited". Ping messages (0.9): Walking Buddies only; (Phase 10) the sender can delete their own. A report keeps a copy of the reported text for moderators, erased with the reported person's account |
-| App interactions (follows, reactions, cheers, challenges, points, achievements) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on |
+| Messages, posts, comments | Yes | No | App functionality | Yes | Direct messages (0.8): only the two people see them; each person chooses who may write (buddies, people they follow, nobody); a reported message is seen by moderators. Comments (0.9): seen by whoever may see the post; the comment's author and the post's author can delete them, anyone else can report them; (Phase 10) the author can edit them, and they then show "edited". Ping messages (0.9): Walking Buddies only; (Phase 10) the sender can delete their own. A report keeps a copy of the reported text for moderators, erased with the reported person's account. (0.22) A post can go to "My city": followers and people who declare the same city. Public posts of public profiles have a web page (`/p/{id}`) with counts, not names |
+| App interactions (follows, reactions, cheers, challenges, points, achievements, votes, mentions) | Yes | No | App functionality | Yes | Challenge leaderboards show name and progress only, to participants, and each person can hide from them. Points are shown only to their owner; achievements show on the profile only when the person turns that on. (0.22) Whoever sees a post sees who reacted; nobody sees who voted for what; a group walk's recap names only people who said yes |
 | Other info (city, walking pace and times) | Yes | No | App functionality, on top of the age check of the date of birth row | Yes | The form has one "Other info" answer for this and the date of birth, so it says "required" |
 | Other actions (reactions, chests, missions, coupons used) | Yes | No | App functionality | Yes | A shop never sees who used a coupon |
 | In-app search history (people and club searches) | Yes | No | App functionality | Yes | The app does not store searches. The words are in the web address, so the hosting's access logs can keep them; that is why the form says "not processed ephemerally" |

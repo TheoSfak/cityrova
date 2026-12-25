@@ -10,6 +10,7 @@ use Cityrova\Core\Queue;
 use Cityrova\Core\RateLimiter;
 use Cityrova\Modules\Mail\Mailer;
 use Cityrova\Modules\Media\MediaUrl;
+use Cityrova\Modules\Post\PostVisibility;
 use Cityrova\Modules\User\UserService;
 use Cityrova\Modules\Walk\MomentService;
 use Cityrova\Modules\Walk\PrivacyZoneService;
@@ -163,12 +164,14 @@ final class ExportService
     private static function collect(int $userId): array
     {
         $u = ['u' => $userId];
+        [$vis, $visParams] = PostVisibility::where($userId);
         $photo = static fn (?int $mediaId): ?string => $mediaId ? MediaUrl::sign($mediaId, 'full', self::TTL) : null;
         $username = static fn (string $sql, array $params): array => array_column(Database::fetchAll($sql, $params), 'username');
 
         $posts = Database::fetchAll(
-            'SELECT id, club_id, post_type, text_content, visibility, moderation_status, created_at, updated_at
-             FROM posts WHERE user_id = :u AND deleted_at IS NULL ORDER BY id',
+            'SELECT p.id, p.club_id, p.post_type, p.text_content, p.visibility, c.name AS city, l.name AS place, p.theme_week, p.walk_event_id, p.moderation_status, p.created_at, p.updated_at
+             FROM posts p LEFT JOIN cities c ON c.id = p.city_id LEFT JOIN city_places l ON l.id = p.place_id
+             WHERE p.user_id = :u AND p.deleted_at IS NULL ORDER BY p.id',
             $u
         );
         $postMedia = [];
@@ -179,8 +182,17 @@ final class ExportService
         ) as $m) {
             $postMedia[(int) $m['post_id']][] = $photo((int) $m['media_id']);
         }
+        $polls = [];
+        foreach (Database::fetchAll(
+            'SELECT o.post_id, o.label, (SELECT COUNT(*) FROM poll_votes v WHERE v.option_id = o.id) AS votes
+             FROM poll_options o JOIN posts p ON p.id = o.post_id WHERE p.user_id = :u AND p.deleted_at IS NULL ORDER BY o.post_id, o.sort_order',
+            $u
+        ) as $o) {
+            $polls[(int) $o['post_id']][] = ['answer' => $o['label'], 'votes' => (int) $o['votes']];
+        }
         foreach ($posts as &$post) {
             $post['photos'] = $postMedia[(int) $post['id']] ?? [];
+            $post['poll'] = $polls[(int) $post['id']] ?? null;
         }
         unset($post);
 
@@ -208,6 +220,9 @@ final class ExportService
             'language' => (string) Database::fetchValue('SELECT locale FROM users WHERE id = :u', $u),
             'comments' => Database::fetchAll('SELECT id, post_id, parent_comment_id, body, created_at, edited_at FROM comments WHERE user_id = :u AND deleted_at IS NULL ORDER BY id', $u),
             'reactions' => Database::fetchAll('SELECT post_id, reaction_type, created_at FROM post_reactions WHERE user_id = :u ORDER BY id', $u),
+            'comment_hearts' => Database::fetchAll('SELECT comment_id, created_at FROM comment_reactions WHERE user_id = :u ORDER BY created_at', $u),
+            'poll_votes' => Database::fetchAll('SELECT v.post_id, o.label AS answer, v.created_at FROM poll_votes v JOIN poll_options o ON o.id = v.option_id WHERE v.user_id = :u ORDER BY v.created_at', $u),
+            'mentions_of_me' => Database::fetchAll("SELECT m.post_id, m.comment_id, m.created_at FROM mentions m JOIN posts p ON p.id = m.post_id WHERE m.user_id = :u AND {$vis} ORDER BY m.id", $u + $visParams), // only where the post can still be seen
             'saved_posts' => Database::fetchAll('SELECT post_id, created_at FROM saved_posts WHERE user_id = :u', $u),
             'following' => $username('SELECT p.username FROM user_follows f JOIN user_profiles p ON p.user_id = f.followed_user_id WHERE f.follower_user_id = :u AND f.status = \'accepted\'', $u),
             'followers' => $username('SELECT p.username FROM user_follows f JOIN user_profiles p ON p.user_id = f.follower_user_id WHERE f.followed_user_id = :u AND f.status = \'accepted\'', $u),
@@ -233,7 +248,7 @@ final class ExportService
                 $u
             ),
             'walk_event_participations' => Database::fetchAll(
-                'SELECT e.id AS event_id, e.title, e.starts_at, p.role, p.status, p.thanked_organizer, p.safety_ack_at, p.requested_at, p.decided_at
+                'SELECT e.id AS event_id, e.title, e.starts_at, p.role, p.status, p.thanked_organizer, p.show_name AS named_in_recap, p.wants_again, p.safety_ack_at, p.requested_at, p.decided_at
                  FROM walk_event_participants p JOIN walk_events e ON e.id = p.event_id WHERE p.user_id = :u ORDER BY p.id',
                 $u
             ),
@@ -242,8 +257,8 @@ final class ExportService
                 Database::fetchAll('SELECT event_id, body, media_id, created_at FROM walk_event_messages WHERE sender_user_id = :u AND deleted_at IS NULL ORDER BY id', $u)
             ),
             'walk_event_album_photos' => array_map(
-                static fn (array $a): array => ['event_id' => (int) $a['event_id'], 'photo' => $photo((int) $a['media_id']), 'caption' => $a['caption'], 'created_at' => $a['created_at']],
-                Database::fetchAll('SELECT event_id, media_id, caption, created_at FROM walk_event_album WHERE user_id = :u ORDER BY id', $u)
+                static fn (array $a): array => ['event_id' => (int) $a['event_id'], 'photo' => $photo((int) $a['media_id']), 'caption' => $a['caption'], 'in_recap' => (bool) $a['in_recap'], 'created_at' => $a['created_at']],
+                Database::fetchAll('SELECT event_id, media_id, caption, in_recap, created_at FROM walk_event_album WHERE user_id = :u ORDER BY id', $u)
             ),
             'walks' => self::walks($userId),
             'routes' => array_map(

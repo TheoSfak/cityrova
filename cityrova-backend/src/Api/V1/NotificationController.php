@@ -14,13 +14,15 @@ final class NotificationController
 {
     public function index(Request $r): Response
     {
-        [$items, $next] = NotificationService::list($r->userId(), $r->input('cursor'), $r->input('limit'));
-        return Response::ok($items, 200, ['next_cursor' => $next, 'unread' => NotificationService::unreadCount($r->userId())]);
+        // grouped=1: many about the same thing as one (apps before 0.22 read them one by one).
+        $grouped = (string) $r->input('grouped', '') === '1';
+        [$items, $next] = NotificationService::list($r->userId(), $r->input('cursor'), $r->input('limit'), $grouped);
+        return Response::ok($items, 200, ['next_cursor' => $next, 'unread' => NotificationService::unreadCount($r->userId(), $grouped)]);
     }
 
     public function unreadCount(Request $r): Response
     {
-        return Response::ok(['unread' => NotificationService::unreadCount($r->userId())]);
+        return Response::ok(['unread' => NotificationService::unreadCount($r->userId(), (string) $r->input('grouped', '') === '1')]);
     }
 
     public function markRead(Request $r): Response

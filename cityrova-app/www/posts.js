@@ -1,11 +1,14 @@
 // Phase 9 step 4: posts. Reactions, save and the "⋯" menu on every post card; the post screen with all photos,
-// the shared co-walk album and comments; writing, editing and deleting your own posts; the Saved list.
+// the shared co-walk album and comments (threads.js); deleting your own posts; the Saved list. Writing: compose.js.
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, ago, show, goBack, onLeave, isCurrent, postCard, drawPostMaps, fieldErrors, mediaUrl } from './app.js';
-import { postMenu, reportSheet, myId, sheet } from './social.js';
+import { app, api, esc, show, goBack, isCurrent, postCard, drawPostMaps, mediaUrl } from './app.js';
+import { postMenu, myId, sheet } from './social.js';
 import { mediaReady } from './profile.js';
+import { bindParts, bindPeople, bindShareRow, namedNote, shareRow } from './postparts.js';
+import { loadThreads } from './threads.js';
+import { forgetFeed } from './feed.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = (fallback) => app.querySelector('[data-back]')?.addEventListener('click', () => goBack(fallback));
@@ -16,6 +19,9 @@ export const POST_VISIBILITY = {
     buddies: tr('Μόνο οι Walking Buddies μου'),
     private: tr('Μόνο εγώ'),
 };
+
+/** Offered by the composer only: never for a route, nor as an account's own choice. */
+export const CITY_AUDIENCE = { city: tr('Η πόλη μου') };
 
 /** Every photo of a post, in the order shown: moments of the walk, then the post's own photos. */
 export function postPhotos(p) {
@@ -59,8 +65,9 @@ function bindCard(card, p, opts) {
     card.querySelector('[data-author]')?.addEventListener('click', () => {
         if (!p.is_mine) show('user', p.author.id);
     });
-    // The people who walked together (a co-walk post): my own name opens my Profile.
-    card.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.person))));
+    // The people who walked together (a co-walk post, a recap) or are mentioned: my own name opens my Profile.
+    bindPeople(card);
+    bindParts(card, p, { fail: err, changed: (post) => { Object.assign(p, post); redraw(card, p, opts); } });
     // An invitation post opens its group walk; a club post's club name opens the club.
     card.querySelector('[data-event-of]')?.addEventListener('click', () => show('event', p.walk_event.id));
     card.querySelector('[data-club-of]')?.addEventListener('click', () => show('club', p.club.id));
@@ -76,18 +83,20 @@ function bindCard(card, p, opts) {
         const type = b.dataset.react;
         card.querySelectorAll('[data-react]').forEach((x) => { x.disabled = true; });
         try {
-            const r = await api('/posts/' + p.id + '/reaction', p.my_reaction === type ? { method: 'DELETE' } : { method: 'PUT', body: { type } });
+            // named: this app shows who reacted, so the reaction may carry the name.
+            const r = await api('/posts/' + p.id + '/reaction', p.my_reaction === type ? { method: 'DELETE' } : { method: 'PUT', body: { type, named: true } });
             Object.assign(p, r.data);
-            redraw(card, p, opts);
+            const next = redraw(card, p, opts);
+            if (p.my_reaction) namedNote(next);
         } catch (e) {
             card.querySelectorAll('[data-react]').forEach((x) => { x.disabled = false; });
             err(e.message);
         }
     }));
-    card.querySelector('[data-comments]')?.addEventListener('click', () => {
+    card.querySelectorAll('[data-comments]').forEach((b) => b.addEventListener('click', () => {
         if (opts.full) document.querySelector('#comment-body')?.focus();
         else show('post', p.id);
-    });
+    }));
     card.querySelector('[data-save]')?.addEventListener('click', async (e) => {
         e.currentTarget.disabled = true;
         try {
@@ -124,16 +133,19 @@ function ownPostMenu(p, opts) {
     const el = sheet(`<h2>${tr('Η ανάρτησή σου')}</h2>
         <p class="error" role="alert" data-err></p>
         <div class="stack-buttons">
+            ${shareRow(p)}
             <button class="button" data-edit>${tr('Επεξεργασία ανάρτησης')}</button>
             <button class="button button--danger" data-delete>${tr('Διαγραφή ανάρτησης')}</button>
             <button class="button button--quiet" data-close>${tr('Άκυρο')}</button>
         </div>`);
+    bindShareRow(el, p);
     el.querySelector('[data-edit]').addEventListener('click', () => { el.remove(); show('compose', { edit: p }); });
     el.querySelector('[data-delete]').addEventListener('click', async (ev) => {
         if (!confirm(tr('Να διαγραφεί η ανάρτηση; Χάνονται και οι φωτογραφίες, οι αντιδράσεις και τα σχόλιά της.'))) return;
         ev.target.disabled = true;
         try {
             await api('/posts/' + p.id, { method: 'DELETE' });
+            forgetFeed();
             el.remove();
             opts.onGone?.(p);
         } catch (x) {
@@ -157,7 +169,7 @@ export async function viewPost(id) {
         return;
     }
     if (!isCurrent('post')) return;
-    const opts = { full: true, me, onGone: () => goBack('home') };
+    const opts = { full: true, me, onGone: () => { forgetFeed(); goBack('home'); } };
     app.innerHTML = `${backButton}
         <div id="post" style="margin-top:0.5rem">${postCard(p, opts)}</div>
         <div id="album"></div>
@@ -166,7 +178,7 @@ export async function viewPost(id) {
         <ul class="comments" id="comments"><li class="muted">${tr('Φόρτωση…')}</li></ul>
         <form id="comment-form" class="comment-form" novalidate>
             <label class="visually-hidden" for="comment-body">${tr('Γράψε ένα σχόλιο')}</label>
-            <textarea id="comment-body" name="body" maxlength="1000" rows="2" placeholder="${tr('Γράψε ένα σχόλιο…')}"></textarea>
+            <div><textarea id="comment-body" name="body" maxlength="1000" rows="2" placeholder="${tr('Γράψε ένα σχόλιο…')}"></textarea></div>
             <button class="button button--route" type="submit">${tr('Αποστολή')}</button>
         </form>
         <p class="error" id="comment-err" role="alert"></p>`;
@@ -176,7 +188,7 @@ export async function viewPost(id) {
     bindPosts(box, [p], opts);
     renderAlbumTools(p, opts);
     // The card's comment count follows what happens below it.
-    loadComments(p, me, () => redraw(app.querySelector('#post article'), p, opts));
+    loadThreads(p, me, () => redraw(app.querySelector('#post article'), p, opts));
 }
 
 /** Owner and confirmed companions of a co-walk add their own photos to its album. */
@@ -213,143 +225,10 @@ function renderAlbumTools(p, opts) {
     });
 }
 
-function commentItem(c, me) {
-    return `<li data-comment="${c.id}">
-        <div class="comment__head"><button type="button" class="linkish" data-author="${c.author.id}">${esc(name(c.author))}</button>
-            <span class="muted small">${esc(ago(c.created_at))}${c.edited_at ? ' · ' + tr('επεξεργάστηκε') : ''}</span></div>
-        <p class="comment__body">${esc(c.body)}</p>
-        <div class="comment__tools">
-            ${c.can_edit ? `<button type="button" class="linkish small" data-edit>${tr('Αλλαγή')}</button>` : ''}
-            ${c.can_delete ? `<button type="button" class="linkish small" data-del>${tr('Διαγραφή')}</button>` : ''}
-            ${c.author.id !== me ? `<button type="button" class="linkish small" data-report>${tr('Αναφορά')}</button>` : ''}
-        </div>
-    </li>`;
-}
-
-async function loadComments(p, me, onCount) {
-    const list = app.querySelector('#comments');
-    const olderRow = app.querySelector('[data-older]').parentElement;
-    const title = app.querySelector('#comments-title');
-    const err = app.querySelector('#comment-err');
-    let cursor = null;
-    let count = p.comment_count;
-    const setTitle = () => { title.textContent = count ? tr('Σχόλια ({n})', { n: count }) : tr('Σχόλια'); };
-    const counted = () => { p.comment_count = count; setTitle(); onCount?.(); };
-    const empty = () => { if (!list.querySelector('[data-comment]')) list.innerHTML = `<li class="muted" data-empty>${tr('Κανένα σχόλιο ακόμη. Γράψε το πρώτο.')}</li>`; };
-    const bind = (root) => {
-        root.querySelectorAll('[data-author]').forEach((b) => b.addEventListener('click', () => {
-            if (Number(b.dataset.author) !== me) show('user', Number(b.dataset.author));
-        }));
-        root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-            if (!confirm(tr('Να διαγραφεί το σχόλιο;'))) return;
-            const li = b.closest('[data-comment]');
-            b.disabled = true;
-            try {
-                await api('/comments/' + li.dataset.comment, { method: 'DELETE' });
-                li.remove();
-                count = Math.max(0, count - 1);
-                counted();
-                empty();
-            } catch (x) {
-                b.disabled = false;
-                err.textContent = x.message;
-            }
-        }));
-        root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
-            const li = b.closest('[data-comment]');
-            if (li.querySelector('form')) return;
-            const body = li.querySelector('.comment__body');
-            const tools = li.querySelector('.comment__tools');
-            const f = document.createElement('form');
-            f.className = 'comment-form comment-form--edit';
-            f.noValidate = true;
-            f.innerHTML = `<label class="visually-hidden" for="ce-${li.dataset.comment}">${tr('Αλλαγή σχολίου')}</label>
-                <textarea id="ce-${li.dataset.comment}" name="body" maxlength="1000" rows="2"></textarea>
-                <div class="comment-form__actions"><button type="submit" class="button button--route">${tr('Αποθήκευση')}</button>
-                <button type="button" class="linkish small" data-cancel>${tr('Άκυρο')}</button></div>`;
-            f.body.value = body.textContent;
-            body.hidden = true;
-            tools.hidden = true;
-            body.after(f);
-            f.body.focus();
-            const close = () => { f.remove(); body.hidden = false; tools.hidden = false; };
-            f.querySelector('[data-cancel]').addEventListener('click', close);
-            f.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const text = f.body.value.trim();
-                if (!text) { err.textContent = tr('Γράψε ένα σχόλιο'); return; }
-                const save = f.querySelector('[type=submit]');
-                save.disabled = true;
-                err.textContent = '';
-                try {
-                    const r = await api('/comments/' + li.dataset.comment, { method: 'PATCH', body: { body: text } });
-                    const holder = document.createElement('ul');
-                    holder.innerHTML = commentItem(r.data, me);
-                    bind(holder);
-                    li.replaceWith(...holder.children);
-                } catch (x) {
-                    save.disabled = false;
-                    err.textContent = Object.values(x.fields || {})[0] || x.message;
-                }
-            });
-        }));
-        root.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => {
-            const li = b.closest('[data-comment]');
-            const author = { id: Number(li.querySelector('[data-author]').dataset.author), display_name: li.querySelector('[data-author]').textContent };
-            reportSheet('comment', Number(li.dataset.comment), { user: author, onBlocked: () => goBack('home') });
-        }));
-    };
-    // The server gives newest first; each page is shown oldest to newest, older pages above.
-    const page = async () => {
-        try {
-            const r = await api('/posts/' + p.id + '/comments?limit=30' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
-            if (!list.isConnected) return;
-            list.querySelector('.muted:not([data-comment])')?.remove();
-            const holder = document.createElement('ul');
-            holder.innerHTML = r.data.slice().reverse().map((c) => commentItem(c, me)).join('');
-            bind(holder);
-            list.prepend(...holder.children);
-            cursor = r.meta?.next_cursor || null;
-            olderRow.hidden = !cursor;
-            empty();
-        } catch (x) {
-            err.textContent = x.message;
-        }
-    };
-    app.querySelector('[data-older]').addEventListener('click', page);
-    setTitle();
-    await page();
-
-    const form = app.querySelector('#comment-form');
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const body = form.body.value.trim();
-        if (!body) return;
-        const btn = form.querySelector('[type=submit]');
-        btn.disabled = true;
-        err.textContent = '';
-        try {
-            const r = await api('/posts/' + p.id + '/comments', { method: 'POST', body: { body } });
-            list.querySelector('[data-empty]')?.remove();
-            const holder = document.createElement('ul');
-            holder.innerHTML = commentItem(r.data, me);
-            bind(holder);
-            list.append(...holder.children);
-            form.body.value = '';
-            count += 1;
-            counted();
-        } catch (x) {
-            err.textContent = Object.values(x.fields || {})[0] || x.message;
-        } finally {
-            btn.disabled = false;
-        }
-    });
-}
-
-// ====================================================================== write and edit
+// ====================================================================== photos
 
 /** Uploads photos one after another (purpose "post") and waits for them to be processed; returns their ids. */
-async function uploadPhotos(files, onEach) {
+export async function uploadPhotos(files, onEach) {
     const ids = [];
     for (const [i, f] of files.entries()) {
         onEach?.(i + 1);
@@ -360,99 +239,6 @@ async function uploadPhotos(files, onEach) {
     }
     for (const id of ids) await mediaReady(id);
     return ids;
-}
-
-/** arg: { edit: post } to edit one of mine; { club: { id, name, staff } } for a post in a club; otherwise a new post. */
-export async function viewCompose(arg = {}) {
-    const edit = arg.edit || null;
-    const club = edit ? edit.club : arg.club || null;
-    const title = edit ? tr('Επεξεργασία ανάρτησης') : tr('Νέα ανάρτηση');
-    app.innerHTML = `${backButton}
-        <h1>${title}</h1>
-        <form id="compose" class="stack-form" novalidate>
-            <label>${tr('Κείμενο')} <textarea name="text" maxlength="2000" rows="5" placeholder="${tr('Πώς ήταν η βόλτα σου;')}">${esc(edit?.text || '')}</textarea></label>
-            <small class="field-hint" id="count"></small>
-            ${edit ? (edit.media.length ? `<p class="muted small">${tr('Οι φωτογραφίες μιας ανάρτησης δεν αλλάζουν. Για άλλες φωτογραφίες, κάνε νέα ανάρτηση.')}</p>` : '')
-            : `<label class="photo-pick"><input type="file" name="photos" accept="image/*" multiple><span>${tr('📷 Φωτογραφίες (έως 10, προαιρετικά)')}</span></label>
-               <div class="thumbs thumbs--pick" id="picked"></div>
-               <p class="muted small">${tr('Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας από κάθε φωτογραφία.')}</p>`}
-            ${club && !edit && arg.club.staff ? `<label class="switch"><input type="checkbox" name="announcement"> <span>${tr('Ανακοίνωση του club')}</span></label>` : ''}
-            ${club ? `<p class="muted small">${tr('Ανάρτηση στο club {name}: τη βλέπουν τα μέλη του.', { name: esc(club.name) })}</p>`
-            : `<label>${tr('Ποιος τη βλέπει')} <select name="visibility">${Object.entries(POST_VISIBILITY).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`}
-            <p class="error" id="err" role="alert"></p>
-            <div class="row"><button class="button button--route" type="submit">${edit ? tr('Αποθήκευση') : tr('Δημοσίευση')}</button></div>
-        </form>`;
-    back(club ? 'discover' : 'home');
-    const form = app.querySelector('#compose');
-    const err = app.querySelector('#err');
-    const count = app.querySelector('#count');
-    const counter = () => { count.textContent = tr('{n} από 2000', { n: form.text.value.length }); };
-    form.text.addEventListener('input', () => { counter(); err.textContent = ''; });
-    counter();
-    if (form.visibility) {
-        if (edit) form.visibility.value = edit.visibility;
-        else api('/profile/me').then((r) => { if (form.isConnected) form.visibility.value = r.data.privacy?.default_post_visibility || 'followers'; }).catch(() => {});
-    }
-
-    // Chosen photos, each with a preview and ×; the input can be used again to add more.
-    const files = [];
-    const urls = new Map();
-    const picked = app.querySelector('#picked');
-    const drawPicked = () => {
-        picked.innerHTML = files.map((f, i) => `<span class="pick"><img src="${esc(urls.get(f))}" alt="">
-            <button type="button" data-drop="${i}" aria-label="${tr('Αφαίρεση φωτογραφίας')}">×</button></span>`).join('');
-        picked.querySelectorAll('[data-drop]').forEach((b) => b.addEventListener('click', () => {
-            const [f] = files.splice(Number(b.dataset.drop), 1);
-            URL.revokeObjectURL(urls.get(f));
-            urls.delete(f);
-            drawPicked();
-        }));
-    };
-    form.photos?.addEventListener('change', () => {
-        let dropped = 0;
-        for (const f of form.photos.files) {
-            if (files.length >= 10) { dropped += 1; continue; }
-            files.push(f);
-            urls.set(f, URL.createObjectURL(f));
-        }
-        form.photos.value = '';
-        err.textContent = dropped ? tr('Έως 10 φωτογραφίες σε μια ανάρτηση.') : '';
-        drawPicked();
-    });
-    onLeave(() => urls.forEach((u) => URL.revokeObjectURL(u)));
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        err.textContent = '';
-        fieldErrors(form, {});
-        const text = form.text.value.trim();
-        if (!text && !files.length && !edit?.media.length) {
-            err.textContent = tr('Γράψε κάτι ή διάλεξε μια φωτογραφία.');
-            return;
-        }
-        const btn = form.querySelector('[type=submit]');
-        btn.disabled = true;
-        try {
-            const body = { text: text || null };
-            if (form.visibility) body.visibility = form.visibility.value;
-            if (club && !edit) {
-                body.club_id = club.id;
-                if (form.announcement?.checked) body.post_type = 'club_announcement';
-            }
-            if (edit) {
-                await api('/posts/' + edit.id, { method: 'PATCH', body });
-            } else {
-                if (files.length) body.media_ids = await uploadPhotos(files, (i) => { btn.textContent = tr('Ανέβασμα {i} από {n}…', { i, n: files.length }); });
-                btn.textContent = tr('Δημοσίευση…');
-                await api('/posts', { method: 'POST', body });
-            }
-            if (isCurrent('compose')) goBack('home');
-        } catch (x) {
-            btn.disabled = false;
-            btn.textContent = edit ? tr('Αποθήκευση') : tr('Δημοσίευση');
-            if (!fieldErrors(form, x.fields)) err.textContent = Object.values(x.fields || {})[0] || x.message;
-        }
-    });
 }
 
 // ====================================================================== saved

@@ -6,8 +6,9 @@
 import { tr, intl } from './i18n.js';
 import {
     app, api, esc, name, show, km, time, mediaUrl, isCurrent, onLeave, own, store, ICON, backgrounded, BG_RECHECK_MS,
-    walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement, loadFeed, curatedNearby, curatedDetail,
+    walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement, curatedNearby, curatedDetail,
 } from './app.js';
+import { loadFeed } from './feed.js';
 import { myProfile, buddies, loadBadge, renderFollowing, sheet } from './social.js';
 import { avatar } from './profile.js';
 import { loadPings, answerPing } from './pings.js';
@@ -49,9 +50,14 @@ export function viewHome() {
             </div>
             <div id="peek" class="peek"></div>
         </div>
-        <section id="week-box" class="week-box" aria-label="${tr('Αυτή την εβδομάδα')}"></section>
-        <h2 class="section-title">${tr('Ροή')}</h2>
-        <div id="feed"><p class="muted">${tr('Φόρτωση…')}</p></div>
+        <h2 class="visually-hidden">${tr('Ροή')}</h2>
+        <div id="feeds">
+            <div id="feed-top" class="feed"></div>
+            <div id="memory"></div>
+            <section id="week-box" class="week-box" aria-label="${tr('Αυτή την εβδομάδα')}"></section>
+            <div id="feed"></div>
+            <div id="feed-end" aria-hidden="true"></div>
+        </div>
         <p class="error" id="err" role="alert"></p>`;
     app.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
     app.querySelector('[data-new]').addEventListener('click', newSheet);
@@ -111,13 +117,13 @@ export function viewHome() {
     intro.then((on) => { if (!on) loadAnnouncement(); });
     weekBox(app.querySelector('#week-box'));
     loadTags();
-    Promise.all([loadFeed(), routes]).then(([, list]) => peekRoutes(list));
+    Promise.all([loadFeed(), routes]).then(([any, list]) => { if (!any) peekRoutes(list); });
     // New badges unlocked since the app last looked (a confirmed co-walk, older walks counted now…).
     setTimeout(async () => { if (!(await intro) && isCurrent('home')) celebrate(); }, 1200);
     onLeave(() => { clearTimeout(timer); clearTimeout(late); });
 }
 
-/** No photos in the feed yet (a newcomer follows nobody): two ready routes of the city take their place under the line. */
+/** Nothing in the feed yet, not even from the city: two ready routes take its place under the line. */
 function peekRoutes(list) {
     const box = app.querySelector('#peek');
     if (!box || !isCurrent('home') || box.childElementCount || list.length < 2) return;
@@ -134,7 +140,7 @@ function newSheet() {
     const el = sheet(`<h2>${tr('Τι θέλεις να ξεκινήσεις;')}</h2>
         <nav class="menu">
             ${item('pingNew', '👋', tr('Πάμε βόλτα;'), tr('Ρώτα τους Walking Buddies σου ποιος έρχεται'))}
-            ${item('compose', '📸', tr('Ανάρτηση'), tr('Μοιράσου μια φωτογραφία ή μια βόλτα'))}
+            ${item('compose', '📸', tr('Ανάρτηση'), tr('Γράψε στην πόλη σου ή σε όσους σε ακολουθούν'))}
             ${item('eventEdit', '📅', tr('Νέα ομαδική βόλτα'), tr('Διάλεξε μέρα, ώρα και σημείο συνάντησης'))}
         </nav>
         <div class="row"><button type="button" class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
@@ -313,8 +319,7 @@ async function drawStops(days) {
 
 /**
  * Draws the pink line over the screen, measured from what is there: from the card's pin, around its buttons,
- * through every stop, and down the middle to what is happening now, or between the feed's first two photos to
- * the Walk button. Again whenever something above changes its size; it draws itself in only the first time.
+ * through every stop, and down the middle to what is happening now, or to the feed's first post. Again whenever something above changes its size; it draws itself in only the first time.
  */
 function routeLine(root) {
     const svg = root.querySelector('.route__line'), path = svg.querySelector('path');
@@ -343,7 +348,7 @@ function routeLine(root) {
             d += `H${cx + 30}C${cx + 8} ${under} ${cx} ${under + 10} ${cx} ${under + 28}`;
             y = under + 28;
         }
-        const end = lively.h > 4 ? lively.top - 8 : peek.h > 4 ? peek.bottom : y + 6;
+        const end = lively.h > 4 ? lively.top - 8 : peek.h > 4 ? peek.bottom : box.height;
         d += `V${Math.max(y, end)}`;
         svg.setAttribute('viewBox', `0 0 ${w} ${box.height}`);
         svg.setAttribute('width', w);

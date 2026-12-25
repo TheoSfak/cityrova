@@ -166,6 +166,26 @@ $support = config('app.support_email');
                 <p>By default only your Walking Buddies. You can change it to “people I follow” or “nobody”, and mute a conversation.</p>
             </details>
             <details>
+                <summary>Who sees my posts?</summary>
+                <p>You choose for each post: everyone, your city, your followers, your Walking Buddies or only you. With “My city” it is also seen by people who declare the same city. We don’t check where anyone lives, so write what you would also say in a public square.</p>
+            </details>
+            <details>
+                <summary>Can others see that I reacted?</summary>
+                <p>Yes. Whoever sees the post can also see who reacted. In questions with votes, on the other hand, nobody sees what you chose.</p>
+            </details>
+            <details>
+                <summary>How do I mention someone in a post or a comment?</summary>
+                <p>Type @ and the first letters of their name, then pick them from the list. You can mention your Walking Buddies, members of a club you are both in, and people already writing in the conversation.</p>
+            </details>
+            <details>
+                <summary>What is a group walk’s recap?</summary>
+                <p>One post shared by those who came. On the first day it is the organiser’s to make, after that anyone who came can. Your name shows only if you say yes, a photo goes in only if the person who uploaded it chooses it, and the meeting point never shows.</p>
+            </details>
+            <details>
+                <summary>Who can ask a question with votes?</summary>
+                <p>Anyone who has organised a group walk that took place with at least one more person, and the staff of a Walking Club inside their club. Two to five answers, for one day, three days or a week.</p>
+            </details>
+            <details>
                 <summary>Someone is bothering me. What can I do?</summary>
                 <p>Block them, and they can no longer see your profile, posts or walks or send you anything. Use “Report” on the profile, post or message, and the moderation team will review it. In danger, call 112.</p>
             </details>

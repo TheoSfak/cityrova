@@ -114,6 +114,7 @@ final class Worker
         \Cityrova\Modules\Explore\ExploreService::housekeeping(); // settles last month's neighbourhood turf
         ExportService::purge();
         \Cityrova\Modules\Notification\NotificationService::housekeeping();
+        \Cityrova\Modules\Notification\NotificationService::eveningDigest(); // once a day: who reacted
         HeatmapService::schedule();
         \Cityrova\Modules\City\LeaderboardService::recordWinners();
         \Cityrova\Modules\City\CityRankingService::nudge(); // once a day: cities close behind the one above

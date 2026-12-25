@@ -180,7 +180,7 @@ final class ReportService
     private static function contentRow(string $type, int $id): ?array
     {
         return match ($type) {
-            'post' => Database::fetch('SELECT text_content AS text, moderation_status AS state, user_id FROM posts WHERE id = :id', ['id' => $id]),
+            'post' => Database::fetch("SELECT CONCAT_WS(' – ', text_content, (SELECT GROUP_CONCAT(o.label ORDER BY o.sort_order SEPARATOR ' | ') FROM poll_options o WHERE o.post_id = posts.id)) AS text, moderation_status AS state, user_id FROM posts WHERE id = :id", ['id' => $id]),
             'comment' => Database::fetch('SELECT body AS text, moderation_status AS state, user_id FROM comments WHERE id = :id', ['id' => $id]),
             'club' => Database::fetch('SELECT CONCAT(name, \' – \', COALESCE(description, \'\')) AS text, status AS state, creator_user_id AS user_id FROM walking_clubs WHERE id = :id', ['id' => $id]),
             'ping' => Database::fetch('SELECT CONCAT(message, \' (\', COALESCE(area_label, \'—\'), \')\') AS text, status AS state, user_id FROM walk_pings WHERE id = :id', ['id' => $id]),

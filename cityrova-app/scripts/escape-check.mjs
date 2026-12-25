@@ -23,8 +23,9 @@ export const TEXT_FIELDS = [
 // Functions that return such text.
 export const TEXT_HELPERS = ['name', 'cityName'];
 // What makes it safe: HTML escaping, URL encoding for a path or query, or a helper reviewed to escape all it
-// inserts (profile.js avatar(): its URL and initial go through esc()).
-const SAFE_WRAPPERS = ['esc', 'encodeURIComponent', 'avatar'];
+// inserts (profile.js avatar(): its URL and initial go through esc(); postparts.js textHtml(): every piece of the
+// text goes through esc(), only the buttons around mentioned names are added).
+const SAFE_WRAPPERS = ['esc', 'encodeURIComponent', 'avatar', 'textHtml'];
 
 const FIELD = new RegExp(`\\.(?:${TEXT_FIELDS.join('|')})\\b(?!\\s*\\()`, 'g');
 const HELPER = new RegExp(`(?<![\\w.$])(?:${TEXT_HELPERS.join('|')})\\s*\\(`, 'g');

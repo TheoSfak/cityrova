@@ -42,11 +42,11 @@ final class PostAdminController
             $where[] = 'po.moderation_status = :ms';
             $params['ms'] = $modStatus;
         }
-        if (in_array($type, ['photo', 'text', 'route', 'co_walk', 'walk_invitation', 'club_announcement', 'achievement'], true)) {
+        if (in_array($type, ['photo', 'text', 'route', 'co_walk', 'walk_invitation', 'club_announcement', 'achievement', 'walk_recap'], true)) {
             $where[] = 'po.post_type = :pt';
             $params['pt'] = $type;
         }
-        if (in_array($visibility, ['public', 'followers', 'buddies', 'private', 'club'], true)) {
+        if (in_array($visibility, ['public', 'city', 'followers', 'buddies', 'private', 'club'], true)) {
             $where[] = 'po.visibility = :vis';
             $params['vis'] = $visibility;
         }

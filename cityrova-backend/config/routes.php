@@ -136,16 +136,27 @@ return static function (Router $r): void {
             // Posts & feeds
             $r->get('/feed', [PostController::class, 'home']);
             $r->get('/feed/public', [PostController::class, 'public']);
+            $r->get('/feed/city', [PostController::class, 'city']);
+            $r->get('/me/memories', [PostController::class, 'memories']);
+            $r->get('/me/can-poll', [PostController::class, 'canPoll']);
+            $r->get('/themes/current', [PostController::class, 'theme']);
+            $r->get('/themes/{week:20\d{2}-W\d{2}}/posts', [PostController::class, 'themePosts']);
+            $r->get('/mentions/suggest', [PostController::class, 'mentionable']);
             $r->post('/posts', [PostController::class, 'create']);
             $r->get('/posts/{id:\d+}', [PostController::class, 'show']);
             $r->patch('/posts/{id:\d+}', [PostController::class, 'update']);
             $r->delete('/posts/{id:\d+}', [PostController::class, 'delete']);
             $r->put('/posts/{id:\d+}/reaction', [PostController::class, 'react']);
             $r->delete('/posts/{id:\d+}/reaction', [PostController::class, 'unreact']);
+            $r->get('/posts/{id:\d+}/reactions', [PostController::class, 'reactors']);
+            $r->put('/posts/{id:\d+}/vote', [PostController::class, 'vote']);
             $r->get('/posts/{id:\d+}/comments', [PostController::class, 'comments']);
             $r->post('/posts/{id:\d+}/comments', [PostController::class, 'comment']);
             $r->patch('/comments/{id:\d+}', [PostController::class, 'updateComment']);
             $r->delete('/comments/{id:\d+}', [PostController::class, 'deleteComment']);
+            $r->get('/comments/{id:\d+}/replies', [PostController::class, 'replies']);
+            $r->put('/comments/{id:\d+}/heart', [PostController::class, 'heart']);
+            $r->delete('/comments/{id:\d+}/heart', [PostController::class, 'unheart']);
             $r->post('/posts/{id:\d+}/save', [PostController::class, 'save']);
             $r->delete('/posts/{id:\d+}/save', [PostController::class, 'unsave']);
 
@@ -189,6 +200,10 @@ return static function (Router $r): void {
             $r->delete('/walk-events/{id:\d+}/participants/{userId:\d+}', [EventController::class, 'removeParticipant']);
             $r->post('/walk-events/{id:\d+}/invites', [EventController::class, 'invite']);
             $r->post('/walk-events/{id:\d+}/thanks', [EventController::class, 'thank']);
+            $r->post('/walk-events/{id:\d+}/recap', [EventController::class, 'recap']);
+            $r->put('/walk-events/{id:\d+}/recap/name', [EventController::class, 'recapName']);
+            $r->put('/walk-events/{id:\d+}/again', [EventController::class, 'again']);
+            $r->delete('/walk-events/{id:\d+}/again', [EventController::class, 'notAgain']);
             $r->get('/walk-events/{id:\d+}/messages', [EventController::class, 'messages']);
             $r->post('/walk-events/{id:\d+}/messages', [EventController::class, 'postMessage']);
             $r->delete('/walk-events/{id:\d+}/messages/{messageId:\d+}', [EventController::class, 'deleteMessage']);
@@ -230,6 +245,7 @@ return static function (Router $r): void {
             $r->post('/posts/{id:\d+}/album', [SocialWalkController::class, 'addAlbumPhotos']);
             $r->delete('/posts/{id:\d+}/album/{mediaId:\d+}', [SocialWalkController::class, 'removeAlbumPhoto']);
             $r->delete('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'removePhoto']);
+            $r->patch('/walk-events/{id:\d+}/album/{photoId:\d+}', [EventController::class, 'recapPhoto']);
 
             // Map: personal heatmap (owner only), city heatmap (aggregated), curated routes, discovery
             $r->get('/heatmap/personal', [MapController::class, 'personal']);
@@ -340,6 +356,7 @@ return static function (Router $r): void {
             $r->get('/explore/brief', [FogController::class, 'brief']);
             $r->get('/places', [PlaceController::class, 'album']);
             $r->get('/places/{id:\d+}', [PlaceController::class, 'show']);
+            $r->get('/places/{id:\d+}/posts', [PlaceController::class, 'posts']);
 
             // Deep links: App Links and the Play Install Referrer, resolved for the signed-in viewer
             $r->get('/links/resolve', [LinkController::class, 'resolve']);
@@ -376,6 +393,7 @@ return static function (Router $r): void {
     $r->get('/b/{code:[a-z0-9]{10}}', [PublicProfileController::class, 'buddyInvite']);
     $r->get('/clubs/{slug:[a-z0-9-]{1,90}}', [PublicProfileController::class, 'club']);
     $r->get('/walks/{slug:[a-z0-9-]{3,100}}', [PublicProfileController::class, 'walk']);
+    $r->get('/p/{id:\d{1,18}}', [PublicProfileController::class, 'post']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}', [PublicProfileController::class, 'route']);
     $r->get('/r/{slug:[a-z0-9]{8,40}}/qr', [PublicProfileController::class, 'tourQr']);
     $r->get('/explore', [ExploreController::class, 'index']);

@@ -54,6 +54,32 @@ final class PublicProfileController
     }
 
     /**
+     * /p/{id}: one post, when its author shows it to everyone and has a public profile; anything else is a plain 404.
+     * Checked on every request and never cached or indexed, so taking a post back takes its page with it. Its
+     * comments stay in the app: the people who wrote them did not choose the web.
+     */
+    public function post(Request $request): Response
+    {
+        $row = PostService::findVisible(0, (int) $request->param('id'));
+        $post = $row ? PostService::hydrate([$row], 0)[0] : null;
+        if ($post === null || $post['web_url'] === null) {
+            throw HttpException::notFound(__('posts.not_found'));
+        }
+        $name = (string) $post['author']['display_name'];
+        $text = trim(preg_replace('/\s+/u', ' ', (string) $post['text']) ?? '');
+        return Response::html(View::render('public/post', [
+            'title' => __('public.post_title', ['name' => $name]),
+            'description' => $text !== '' ? mb_strimwidth($text, 0, 160, '…') : __('public.profile_description', ['name' => $name]),
+            'canonical' => $post['web_url'],
+            'ogImage' => ($og = OgImageService::specFor('user', (int) $post['author']['id'])) ? OgImageService::url($og) : null,
+            'showAppBanner' => true,
+            'post' => $post,
+        ] + self::app('post', $post['id']) + PageController::playful(), 'layouts/site'))
+            ->withHeader('Cache-Control', 'private, no-store')
+            ->withHeader('X-Robots-Tag', 'noindex');
+    }
+
+    /**
      * /b/{code}: a Walking Buddy invite, for a friend who opened it outside the app (or has no app yet). It shows
      * only who invites (their name and photo, which are public anyway) and the way in: the store button carries
      * the invite as the install referrer, so the app opens it after the first sign-in. Never indexed.

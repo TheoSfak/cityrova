@@ -86,7 +86,8 @@ T::test('install referrer values: plain, URL-encoded, as a query; organic instal
     check_same(['walk', 7], DeepLinkService::referrer('walk%3A7'));
     check_same(['club', 3], DeepLinkService::referrer('referrer=club%3A3&utm_source=share'));
     check_same(['user', 9], DeepLinkService::referrer('utm_source=x&referrer=user%253A9'), 'double-encoded by a share sheet');
-    foreach (['utm_source=google-play&utm_medium=organic', 'route:0', 'route:-1', 'route:abc', 'post:4', 'route:12;drop', ''] as $v) {
+    check_same(['post', 4], DeepLinkService::referrer('post:4'));
+    foreach (['utm_source=google-play&utm_medium=organic', 'route:0', 'route:-1', 'route:abc', 'comment:4', 'route:12;drop', ''] as $v) {
         check_same(null, DeepLinkService::referrer($v), $v);
     }
 });

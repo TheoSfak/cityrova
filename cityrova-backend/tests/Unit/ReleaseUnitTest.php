@@ -129,7 +129,7 @@ T::test('preflight: the Firebase key file is inspected without revealing it', fu
 
 T::test('SQL: only reviewed fragments are spliced into query text', function () {
     $reviewed = [
-        'in', 'cin', 'gin', 'oin', 'tin', 'exactIn',        // Database::in() placeholder lists
+        'in', 'in2', 'inZones', 'cin', 'gin', 'oin', 'tin', 'exactIn', // Database::in() placeholder lists
         'match',                                             // PeopleSearch::matchSql: fixed SQL with :named params
         'where', 'whereSql', 'extraWhere', 'sessionWhere', 'vis', 'box', 'sets', 'liveSql', 'notBlocked', // fixed SQL with :named params
         // (ClubAdminController::index splices 'where' too: a fixed name/slug LIKE filter, the search text bound as :q/:q2.
@@ -137,6 +137,8 @@ T::test('SQL: only reviewed fragments are spliced into query text', function () 
         'table',                                             // from a match / constant map
         'order',                                             // a fixed ORDER BY chosen by a match
         'tooOld',                                            // NotificationService::housekeeping: fixed age conditions from constants
+        'reach', 'scope', 'column',                          // MentionService: reachSql() and two fixed columns/conditions, ids bound
+        'here', 'below', 'shown',                            // PostSocial::shown(): fixed SQL for a fixed alias, viewer bound
         'scoreSql', 'from',                                  // WalkerDiscovery: filters and score from whitelisted values, :named params
     ];
     $found = [];
@@ -168,7 +170,7 @@ T::test('iOS Universal Links: apple-app-site-association lists the app paths, on
     check_same(['applinks' => ['details' => []]], DeepLinkService::appleAssociation(['gr.cityrova.app', 'abcde12345.gr.cityrova.app']), 'malformed ids are left out');
     $a = DeepLinkService::appleAssociation(['ABCDE12345.gr.cityrova.app']);
     check_same(['ABCDE12345.gr.cityrova.app'], $a['applinks']['details'][0]['appIDs']);
-    check_same([['/' => '/r/*'], ['/' => '/walks/*'], ['/' => '/clubs/*'], ['/' => '/explore/*'], ['/' => '/@*'], ['/' => '/b/*']], $a['applinks']['details'][0]['components']);
+    check_same([['/' => '/r/*'], ['/' => '/walks/*'], ['/' => '/clubs/*'], ['/' => '/explore/*'], ['/' => '/@*'], ['/' => '/p/*'], ['/' => '/b/*']], $a['applinks']['details'][0]['components']);
     check(DeepLinkService::validAppleAppId('ABCDE12345.gr.cityrova.app') && !DeepLinkService::validAppleAppId('ABCDE12345.app'), 'needs a bundle id with a dot');
 });
 

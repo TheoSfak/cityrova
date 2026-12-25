@@ -96,7 +96,8 @@ T::test('achievements API: list with progress, setting, profile field, share onc
     $me = http('PATCH', "$base/api/v1/profile/me/privacy", ['show_achievements' => true], $h);
     check_same([200, true], [$me['status'], $me['json']['data']['privacy']['show_achievements']]);
     $seen = http('GET', "$base/api/v1/users/{$u}", null, $hx)['json']['data'];
-    check_same(['first_walk'], array_column($seen['achievements'], 'code'));
+    // The walk was two hours ago: run at night or early in the morning, it earns that badge too.
+    check_same(['first_walk'], array_values(array_diff(array_column($seen['achievements'], 'code'), ['night_owl', 'early_bird', 'new_year'])));
     check(!array_key_exists('points', $seen));
 
     $locked = http('POST', "$base/api/v1/achievements/km_10/post", [], $h);

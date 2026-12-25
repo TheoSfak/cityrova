@@ -7,6 +7,8 @@ import { tr, intl } from './i18n.js';
 import { app, api, esc, name, show, goBack, isCurrent, isShowing, ago, clock } from './app.js';
 import { avatar } from './profile.js';
 import { ACHIEVEMENTS } from './points.js';
+import { listNames } from './postparts.js';
+import { myId } from './social.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const REACTION = { like: '👍', kudos: '🙌', fire: '🔥', heart: '❤️' };
@@ -18,21 +20,26 @@ const num = (v) => (/^[1-9]\d{0,15}$/.test(String(v ?? '')) ? Number(v) : null);
 /**
  * What a notification says (HTML: the person's name in bold, a walk's or challenge's title quoted) and the screen it
  * opens, as [view, arg] or null. Works for a stored notification and for a push's data (where every value is a string).
+ * others, count: the next person who did the same and how many they are in all, when it stands for several.
  */
-function describe(type, data, actor) {
-    const who = `<strong>${esc(actor ? name(actor) : tr('Κάποιος'))}</strong>`;
+function describe(type, data, actor, others = [], count = 1) {
+    const names = [actor, ...others].slice(0, count > 1 ? 2 : 1).map((u) => `<strong>${esc(u ? name(u) : tr('Κάποιος'))}</strong>`);
+    const who = listNames(names, Math.max(0, count - names.length));
+    const many = count > 1;
     const title = esc(data.title || '');
     const post = num(data.post_id);
     const event = num(data.event_id);
     const actorId = actor?.id ?? num(data.actor_id);
     const p = { name: who, title };
     switch (type) {
-        case 'new_follower': return ['👤', tr('{name} σε ακολουθεί.', p), actorId && ['user', actorId]];
+        case 'new_follower': return many ? ['👤', tr('{name} σε ακολουθούν.', p), ['myFollowers']] : ['👤', tr('{name} σε ακολουθεί.', p), actorId && ['user', actorId]];
         case 'follow_request': return ['👤', tr('{name} θέλει να σε ακολουθήσει.', p), ['requests']];
         case 'follow_accepted': return ['👤', tr('{name} αποδέχτηκε το αίτημά σου.', p), actorId && ['user', actorId]];
         case 'buddy_joined': return ['👟', tr('{name} δέχτηκε την πρόσκλησή σου. Είστε Walking Buddies!', p), actorId && ['user', actorId]];
-        case 'post_reaction': return [REACTION[data.reaction] || '👍', tr('{name} αντέδρασε στην ανάρτησή σου.', p), post && ['post', post]];
-        case 'post_comment': return ['💬', tr('{name} σχολίασε την ανάρτησή σου.', p), post && ['post', post]];
+        case 'post_reaction': return [REACTION[data.reaction] || '👍', many ? tr('{name} αντέδρασαν στην ανάρτησή σου.', p) : tr('{name} αντέδρασε στην ανάρτησή σου.', p), post && ['post', post]];
+        case 'post_comment': return ['💬', many ? tr('{name} σχολίασαν την ανάρτησή σου.', p) : tr('{name} σχολίασε την ανάρτησή σου.', p), post && ['post', post]];
+        case 'comment_reaction': return ['❤️', many ? tr('{name} έδωσαν καρδιά στο σχόλιό σου.', p) : tr('{name} έδωσε καρδιά στο σχόλιό σου.', p), post && ['post', post]];
+        case 'mention': return ['💬', num(data.comment_id) ? tr('{name} σε ανέφερε σε ένα σχόλιο.', p) : tr('{name} σε ανέφερε σε μια ανάρτηση.', p), post && ['post', post]];
         case 'comment_reply': return ['💬', tr('{name} σου απάντησε σε ένα σχόλιο.', p), post && ['post', post]];
         case 'club_join_request': return ['👥', tr('{name} θέλει να μπει στο club σου.', p), num(data.club_id) && ['clubMembers', num(data.club_id)]];
         case 'club_join_approved': return ['👥', tr('Έγινες μέλος του club.', p), num(data.club_id) && ['club', num(data.club_id)]];
@@ -45,18 +52,20 @@ function describe(type, data, actor) {
             num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'ping_cancelled': return ['🚶', tr('{name} ακύρωσε την πρόσκληση για βόλτα.', p), num(data.ping_id) && ['ping', num(data.ping_id)]];
         case 'event_join_request': return ['🗓️', tr('{name} ζητά να έρθει στη βόλτα «{title}».', p), event && ['eventPeople', event]];
-        case 'event_joined': return ['🗓️', tr('{name} έρχεται στη βόλτα «{title}».', p), event && ['event', event]];
+        case 'event_joined': return ['🗓️', many ? tr('{name} έρχονται στη βόλτα «{title}».', p) : tr('{name} έρχεται στη βόλτα «{title}».', p), event && ['event', event]];
         case 'event_approved': return ['🗓️', tr('Σε δέχτηκαν στη βόλτα «{title}».', p), event && ['event', event]];
         case 'event_invite': return ['🗓️', tr('{name} σε προσκαλεί στη βόλτα «{title}».', p), event && ['event', event]];
         case 'event_reminder': return ['⏰', tr('Η βόλτα «{title}» ξεκινά σε λιγότερο από μία ώρα.', p), event && ['event', event]];
         case 'event_updated': return ['🗓️', tr('Άλλαξε η ώρα ή το σημείο συνάντησης για τη βόλτα «{title}».', p), event && ['event', event]];
         case 'event_cancelled': return ['🗓️', tr('Η βόλτα «{title}» ακυρώθηκε.', p), event && ['event', event]];
         case 'event_completed': return ['📷', tr('Πώς ήταν η βόλτα «{title}»; Ανέβασε φωτογραφίες στο άλμπουμ.', p), event && ['event', event]];
-        case 'event_thanks': return ['🙏', tr('{name} σε ευχαρίστησε για τη βόλτα «{title}».', p), event && ['event', event]];
+        case 'event_thanks': return ['🙏', many ? tr('{name} σε ευχαρίστησαν για τη βόλτα «{title}».', p) : tr('{name} σε ευχαρίστησε για τη βόλτα «{title}».', p), event && ['event', event]];
+        case 'event_again': return ['👟', many ? tr('{name} θα ξαναέρχονταν στη βόλτα «{title}». Πότε η επόμενη;', p) : tr('{name} θα ξαναερχόταν στη βόλτα «{title}». Πότε η επόμενη;', p), event && ['event', event]];
+        case 'walk_recap': return ['✨', tr('{name} έφτιαξε την ανάμνηση της βόλτας «{title}». Δες τη και πες αν θες να φαίνεται το όνομά σου.', p), event && ['event', event]];
         case 'event_message': return ['💬', tr('{name} έγραψε στη συζήτηση της βόλτας «{title}».', p), event && ['eventChat', event]];
         case 'cowalk_tag': return ['👣', tr('{name} σε πρόσθεσε σε μια κοινή βόλτα.', p), ['home']];
         case 'cowalk_accepted': return ['👣', tr('{name} επιβεβαίωσε ότι περπατήσατε μαζί.', p), num(data.session_id) && ['walk', num(data.session_id)]];
-        case 'walk_cheer': return [CHEER[data.cheer_type] || '👏', tr('{name} σου έστειλε ένα cheer.', p), num(data.session_id) && ['walk', num(data.session_id)]];
+        case 'walk_cheer': return [CHEER[data.cheer_type] || '👏', many ? tr('{name} σου έστειλαν cheers.', p) : tr('{name} σου έστειλε ένα cheer.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'walk_together': return ['🚶‍♀️🚶', tr('Περπατήσατε μαζί με {name}! Δες την κοινή σας στιγμή.', p), num(data.session_id) && ['walk', num(data.session_id)]];
         case 'live_location_shared': return ['📍', tr('{name} σου δείχνει πού περπατά τώρα.', p), ['home']];
         case 'location_shared': return num(data.ping_id)
@@ -145,6 +154,14 @@ GONE.clubMembers = GONE.club;
 async function open(target, onGone) {
     if (!target) return;
     const [view, arg] = target;
+    if (view === 'myFollowers') {
+        try {
+            show('people', { kind: 'followers', id: await myId(), mine: true });
+        } catch (x) {
+            onGone(x.message);
+        }
+        return;
+    }
     if (PROBE[view]) {
         try {
             await api(PROBE[view](arg));
@@ -164,7 +181,7 @@ const openFromPush = (target) => open(target, (text) => { goneNotice = text; sho
 /** The unread count on the Feed's bell. */
 export async function loadNoteBadge() {
     try {
-        const n = (await api('/notifications/unread-count')).data.unread;
+        const n = (await api('/notifications/unread-count?grouped=1')).data.unread;
         const badge = app.querySelector('#note-badge');
         if (badge && isCurrent('home')) {
             badge.textContent = n > 99 ? '99+' : String(n);
@@ -197,7 +214,7 @@ export async function viewNotifications() {
     }
 
     const item = (n) => {
-        const [icon, text, target] = describe(n.type, n.data || {}, n.actor);
+        const [icon, text, target] = describe(n.type, n.data || {}, n.actor, n.others, n.count);
         const pic = n.actor ? avatar(n.actor, 'mini-avatar') : `<span class="note__icon" aria-hidden="true">${icon}</span>`;
         const body = `${pic}<span class="note__text"><span>${text}</span><small>${esc(ago(n.created_at))}</small></span>`;
         return { html: `<li class="note ${n.read ? '' : 'note--unread'}">${target
@@ -206,7 +223,7 @@ export async function viewNotifications() {
     const load = async () => {
         more.disabled = true;
         try {
-            const r = await api('/notifications?limit=30' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+            const r = await api('/notifications?grouped=1&limit=30' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
             if (!isCurrent('notifications')) return;
             if (first) list.innerHTML = '';
             const rows = r.data.map(item);
@@ -275,7 +292,7 @@ export function setUpPush(plugin, { platform, signedIn }) {
 }
 
 /** Pushes that say someone is waiting on you: shown in the app too, as a banner that opens them. */
-const TOAST_TYPES = new Set(['walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared', 'route_challenge']);
+const TOAST_TYPES = new Set(['mention', 'comment_reply', 'walk_invite', 'walk_ping', 'ping_response', 'ping_message', 'dm_message', 'event_message', 'location_shared', 'route_challenge']);
 
 /** A push that arrives while the app is open: a banner on top, unless its screen is already showing. */
 function toast(n) {

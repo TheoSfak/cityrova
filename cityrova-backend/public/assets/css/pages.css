@@ -734,6 +734,7 @@
 /* Each page sits on its own colour panel (profile lemon, club mint, walk blush, route sky) and the white card pops off it.
    The panel keeps overflow visible so the card can stay sticky while the feed scrolls. */
 .shared-panel { padding: clamp(2.5rem, 5vw, 4.5rem) 0 clamp(3rem, 6vw, 5rem); overflow: visible; }
+.shared-post + p { margin-top: 1.4rem; }
 .shared-panel .profile { width: auto; padding: 0; justify-content: center; }
 
 /* two tilted fact stickers: one on the card's top corner, one hanging off its bottom edge, both in the card's padding */

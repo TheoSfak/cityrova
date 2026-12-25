@@ -25,6 +25,18 @@ $initial = mb_strtoupper(mb_substr((string) $author['display_name'], 0, 1));
                     <small><?= e(\Cityrova\Support\Dates::full($walk['starts_at'], $walk['timezone'] ?? null)) ?> · <?= e($walk['meeting_point_label']) ?></small></span>
             </a>
         <?php endif; ?>
+        <?php if (!empty($post['recap'])): $recap = $post['recap']; ?>
+            <p class="post-card__flag"><?= e(__('public.recap', ['title' => $recap['title']])) ?></p>
+            <p class="post-card__text"><small><?= e(implode(' · ', array_filter([
+                \Cityrova\Support\Dates::full($recap['date'], $recap['timezone'] ?? null),
+                $recap['city'] ? city_name($recap['city']) : null,
+                $recap['more'] ? __('public.recap_people', ['n' => $recap['more']]) : null,
+            ]))) ?></small></p>
+        <?php endif; ?>
+        <?php if (!empty($post['poll'])): ?>
+            <ul class="post-card__poll"><?php foreach ($post['poll']['options'] as $o): ?><li><?= e($o['label']) ?></li><?php endforeach; ?></ul>
+        <?php endif; ?>
+        <?php if (!empty($post['place'])): ?><p class="post-card__text"><small>📍 <?= e($post['place']['name']) ?></small></p><?php endif; ?>
         <?php $photos = array_values(array_filter($post['media'], static fn ($m) => $m['status'] === 'ready')); ?>
         <?php if ($photos): ?>
             <div class="post-card__photos post-card__photos--<?= min(count($photos), 3) ?>">

@@ -9,7 +9,7 @@
 /** @var int $pages */
 /** @var int $total */
 /** @var ?string $flash */
-$typeLabels = ['photo' => 'Φωτογραφία', 'text' => 'Κείμενο', 'route' => 'Διαδρομή', 'co_walk' => 'Μαζί βόλτα', 'walk_invitation' => 'Πρόσκληση', 'club_announcement' => 'Club ανακοίνωση', 'achievement' => 'Επίτευγμα'];
+$typeLabels = ['photo' => 'Φωτογραφία', 'text' => 'Κείμενο', 'route' => 'Διαδρομή', 'co_walk' => 'Μαζί βόλτα', 'walk_invitation' => 'Πρόσκληση', 'club_announcement' => 'Club ανακοίνωση', 'achievement' => 'Επίτευγμα', 'walk_recap' => 'Ανάμνηση ομαδικής βόλτας'];
 $modLabels = ['visible' => 'Ορατή', 'flagged' => 'Επισημασμένη', 'removed' => 'Αφαιρέθηκε'];
 $queryBase = array_filter(['q' => $q, 'moderation' => $modStatus, 'type' => $type, 'visibility' => $visibility], static fn ($v) => $v !== '');
 ?>

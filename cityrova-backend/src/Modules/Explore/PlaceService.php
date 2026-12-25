@@ -547,6 +547,46 @@ final class PlaceService
         ];
     }
 
+    // ------------------------------------------------------------------ places in posts
+
+    /** A place the person may put on a post: one whose card they unlocked by walking there, outside their privacy zones. */
+    public static function attachable(int $userId, int $placeId): int
+    {
+        $p = Database::fetch(
+            'SELECT p.id, p.lat, p.lng FROM city_places p JOIN user_place_cards k ON k.place_id = p.id AND k.user_id = :u WHERE p.id = :id',
+            ['u' => $userId, 'id' => $placeId]
+        );
+        if (!$p) {
+            throw new \Cityrova\Core\Http\ValidationException(['place_id' => __('posts.place_locked')]);
+        }
+        foreach (\Cityrova\Modules\Walk\PrivacyZoneService::activeCircles($userId) as $zone) {
+            if (\Cityrova\Modules\Walk\Geo::distance((float) $p['lat'], (float) $p['lng'], $zone['lat'], $zone['lng']) <= $zone['radius']) {
+                throw new \Cityrova\Core\Http\ValidationException(['place_id' => __('posts.place_private')]);
+            }
+        }
+        return (int) $p['id'];
+    }
+
+    /**
+     * What a post says about its place. The name shows to everyone who sees the post, also to someone whose own card is
+     * still locked: the author chose to say it.
+     * @param list<int> $ids
+     * @return array<int,array{id:int,name:string,kind:string}>
+     */
+    public static function labels(array $ids): array
+    {
+        $ids = array_values(array_filter($ids));
+        if (!$ids) {
+            return [];
+        }
+        [$in, $params] = Database::in($ids, 'pn');
+        $out = [];
+        foreach (Database::fetchAll("SELECT id, kind, name, name_el, name_en FROM city_places WHERE id IN ({$in})", $params) as $p) {
+            $out[(int) $p['id']] = ['id' => (int) $p['id'], 'name' => self::name($p), 'kind' => $p['kind']];
+        }
+        return $out;
+    }
+
     // ------------------------------------------------------------------ achievements, export, deletion
 
     /** For achievements: cards, rare cards, and neighbourhoods whose cards (SET_MIN or more) are all unlocked. */

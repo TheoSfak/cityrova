@@ -276,7 +276,7 @@ final class EventService
             }
             $startsAt = gmdate('Y-m-d\TH:i:s\Z', $ts);
         }
-        return self::create($organizerId, [
+        $next = self::create($organizerId, [
             'title' => (string) $src['title'],
             'description' => $src['description'],
             'club_id' => $src['club_id'] !== null ? (int) $src['club_id'] : null,
@@ -294,6 +294,8 @@ final class EventService
             'share_to_feed' => !empty($input['share_to_feed']),
             'public_place_confirmed' => true,
         ]);
+        // Whoever tapped "I'd come again" after the last one is invited to this one.
+        return RecapService::inviteAgain($src, $next) > 0 ? self::show($organizerId, $next['id']) : $next;
     }
 
     /** Invites people the organizer is connected with (a follow either way). @return array{invited:int, skipped:list<int>} */
@@ -514,7 +516,8 @@ final class EventService
             ['e' => $eventId, 's' => $status, 'after' => $after] + GraphService::notBlockedParams($viewerId)
         );
         [$rows, $next] = Cursor::page($rows, $limit);
-        $cards = UserCards::load(array_map(static fn ($r) => (int) $r['user_id'], $rows));
+        // With how the viewer stands with each, so the list can offer Follow after the walk.
+        $cards = array_column(GraphService::withStanding($viewerId, array_map(static fn ($r) => (int) $r['user_id'], $rows)), null, 'id');
         $items = [];
         foreach ($rows as $r) {
             if (isset($cards[(int) $r['user_id']])) {
@@ -802,6 +805,7 @@ final class EventService
                     'thank' => $going && !$isOrganizer && $phase === 'ended' && !($me['thanked_organizer'] ?? 0),
                 ],
                 'is_full' => $full,
+                'recap' => $detail ? RecapService::state($e, $me, $viewerId) : null,
                 'web_url' => absolute_url('/walks/' . $e['slug']),
                 'created_at' => iso8601($e['created_at']),
             ];
@@ -887,6 +891,8 @@ final class EventService
                  UNION SELECT media_id FROM walk_event_messages WHERE event_id = :e2 AND media_id IS NOT NULL',
                 ['e' => $eventId, 'e2' => $eventId]
             ), 'media_id')));
+            // A recap without its walk would be an empty post.
+            Database::execute("DELETE FROM posts WHERE walk_event_id = :e AND post_type = 'walk_recap'", ['e' => $eventId]);
             Database::execute('DELETE FROM walk_events WHERE id = :id', ['id' => $eventId]);
         }
 

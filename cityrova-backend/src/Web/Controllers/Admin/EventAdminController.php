@@ -128,6 +128,13 @@ final class EventAdminController
                 ['id' => $id]
             );
         }
+        // The walk's recap goes with it, and comes back with it.
+        if ($action !== 'cancel') {
+            Database::execute(
+                "UPDATE posts SET moderation_status = :s WHERE walk_event_id = :id AND post_type = 'walk_recap'",
+                ['s' => $action === 'remove' ? 'removed' : 'visible', 'id' => $id]
+            );
+        }
         AuditLog::record((int) $request->attributes['admin']['id'], 'event.' . $action, 'event', $id, [], $request->ip());
         Session::flash('admin_flash', __('admin.saved'));
         return Response::redirect(url('/admin/events/' . $id), 303);

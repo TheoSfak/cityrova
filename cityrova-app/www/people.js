@@ -7,6 +7,7 @@ import { app, api, esc, name, cityName, show, goBack, isCurrent, postCard, drawP
 import { reportSheet, blockUser, openConversation, myId } from './social.js';
 import { avatar } from './profile.js';
 import { bindPosts } from './posts.js';
+import { bindPeople, listNames } from './postparts.js';
 import { profileTours } from './tours.js';
 
 /**
@@ -213,6 +214,7 @@ export async function viewUser(id, view = 'user', web = null) {
             <button type="button" data-people="followers" ${can ? '' : 'disabled'}><strong>${count(u.counts?.followers)}</strong><span>${u.counts?.followers === 1 ? tr('ακόλουθος') : tr('ακόλουθοι')}</span></button>
             <button type="button" data-people="following" ${can ? '' : 'disabled'}><strong>${count(u.counts?.following)}</strong><span>${tr('ακολουθεί')}</span></button>
         </div>
+        ${u.followed_by?.people?.length ? `<p class="small followed-by">👥 ${tr('Ακολουθούν επίσης: {names}', { names: listNames(u.followed_by.people.map((x) => `<button type="button" class="post__with" data-person="${x.id}">${esc(name(x))}</button>`), u.followed_by.count - u.followed_by.people.length) })}</p>` : ''}
         ${rel.is_buddy ? `<p class="notice" style="margin-top:1rem">${tr('Είστε Walking Buddies.')}</p>`
             : `<p class="muted small" style="margin-top:1rem">${esc(buddyHint(rel, name(u)))}</p>`}
         <p class="error" id="err" role="alert"></p>
@@ -239,6 +241,7 @@ export async function viewUser(id, view = 'user', web = null) {
 
     const err = app.querySelector('#err');
     if (u.guide) profileTours(app.querySelector('#user-tours'), u.id);
+    app.querySelectorAll('.followed-by').forEach(bindPeople);
     const redraw = () => { if (alive()) viewUser(id, view, web); };
     app.querySelector('[data-back]').addEventListener('click', () => goBack('home'));
     app.querySelector('[data-web]')?.addEventListener('click', () => window.open(web, '_blank'));

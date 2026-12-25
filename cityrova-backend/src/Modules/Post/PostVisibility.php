@@ -10,8 +10,11 @@ namespace Cityrova\Modules\Post;
  *
  *   own posts ............ always (unless removed by moderation)
  *   blocked either way ... never
+ *   walk_recap ........... also everyone who went on that group walk, whatever its audience
  *   club ................. active club, and public club or active member
  *   public ............... author's profile is public, or viewer is an accepted follower
+ *   city ................. accepted followers, and signed-in people who declare the post's city.
+ *                          Cities are self-declared, so this is not strong privacy (the app says so)
  *   followers ............ accepted followers
  *   buddies .............. mutual accepted follows
  *   private .............. owner only
@@ -38,11 +41,16 @@ final class PostVisibility
                           AND ({$prefix}c.visibility = 'public' OR EXISTS (
                               SELECT 1 FROM walking_club_members {$prefix}m WHERE {$prefix}m.club_id = {$prefix}c.id
                                 AND {$prefix}m.user_id = {$v(4)} AND {$prefix}m.status = 'active'))))
+                    OR ({$alias}.post_type = 'walk_recap' AND EXISTS (
+                        SELECT 1 FROM walk_event_participants {$prefix}w WHERE {$prefix}w.event_id = {$alias}.walk_event_id
+                          AND {$prefix}w.user_id = {$v(9)} AND {$prefix}w.status = 'going'))
                     OR ({$alias}.club_id IS NULL AND (
                         ({$alias}.visibility = 'public' AND (
                             EXISTS (SELECT 1 FROM user_profiles {$prefix}p WHERE {$prefix}p.user_id = {$alias}.user_id AND {$prefix}p.profile_visibility = 'public')
                             OR {$follows(5)}))
                         OR ({$alias}.visibility = 'followers' AND {$follows(6)})
+                        OR ({$alias}.visibility = 'city' AND ({$follows(10)} OR EXISTS (
+                            SELECT 1 FROM user_profiles {$prefix}h WHERE {$prefix}h.user_id = {$v(11)} AND {$prefix}h.city_id = {$alias}.city_id)))
                         OR ({$alias}.visibility = 'buddies' AND {$follows(7)} AND EXISTS (
                             SELECT 1 FROM user_follows {$prefix}r WHERE {$prefix}r.follower_user_id = {$alias}.user_id
                               AND {$prefix}r.followed_user_id = {$v(8)} AND {$prefix}r.status = 'accepted'))
@@ -51,7 +59,7 @@ final class PostVisibility
             )))";
 
         $params = [];
-        for ($i = 1; $i <= 8; $i++) {
+        for ($i = 1; $i <= 11; $i++) {
             $params[$prefix . $i] = $viewerId;
         }
         return [$sql, $params];

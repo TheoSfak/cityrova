@@ -9,6 +9,7 @@ use Cityrova\Core\Http\ValidationException;
 use Cityrova\Modules\City\CityService;
 use Cityrova\Modules\Club\ClubService;
 use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Post\PostService;
 use Cityrova\Modules\Social\BuddyInviteService;
 use Cityrova\Modules\Social\GraphService;
 use Cityrova\Modules\Social\ProfileViewService;
@@ -19,7 +20,7 @@ use Cityrova\Modules\Walk\RouteService;
 /**
  * Spec 5.3: what a shared link points at, for the app. Two inputs:
  *  - an Android App Link the app was opened with (https://cityrova.gr/r/{slug}, /walks/{slug},
- *    /clubs/{slug}, /@{username}, /explore/{city}, /b/{code} for a Walking Buddy invite), or its path;
+ *    /clubs/{slug}, /@{username}, /explore/{city}, /p/{id} for a post, /b/{code} for a Walking Buddy invite), or its path;
  *  - the Play Install Referrer on first launch, "target_type:target_id" (deferred deep linking), or
  *    "invite:{code}" for a Walking Buddy invite.
  * The same visibility rules as everywhere else apply to the signed-in viewer: anything they could
@@ -27,9 +28,9 @@ use Cityrova\Modules\Walk\RouteService;
  */
 final class DeepLinkService
 {
-    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan', 'tour', 'invite'];
+    public const TYPES = ['route', 'walk', 'club', 'user', 'city', 'plan', 'tour', 'post', 'invite'];
     /** The path prefixes the apps open (Android manifest, iOS Universal Links); the rest stays on the web. */
-    public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@', '/b/'];
+    public const APP_PATHS = ['/r/', '/walks/', '/clubs/', '/explore/', '/@', '/p/', '/b/'];
     private const MAX_LENGTH = 500;
 
     /**
@@ -77,6 +78,7 @@ final class DeepLinkService
             (bool) preg_match('#^/clubs/([a-z0-9-]{1,90})$#', $path, $m) => self::club($viewerId, ClubService::findBySlug($m[1])),
             (bool) preg_match('#^/@([a-z0-9._]{3,30})$#', $path, $m) => self::user(ProfileViewService::byUsername($viewerId, $m[1])),
             (bool) preg_match('#^/explore/([a-z0-9-]{2,80})$#', $path, $m) => self::city(CityService::findActiveBySlug($m[1])),
+            (bool) preg_match('#^/p/([1-9]\d{0,17})$#', $path, $m) => self::post($viewerId, (int) $m[1]),
             (bool) preg_match('#^/b/(' . BuddyInviteService::CODE_PATTERN . ')$#', $path, $m) => self::invite($viewerId, $m[1]),
             default => throw HttpException::notFound(__('links.not_found')),
         };
@@ -95,7 +97,7 @@ final class DeepLinkService
             $value = is_string($q['referrer'] ?? null) ? $q['referrer'] : '';
         }
         $value = rawurldecode($value);
-        if (preg_match('/^(route|walk|club|user|city|plan|tour):([1-9]\d{0,17})$/', $value, $m)) {
+        if (preg_match('/^(route|walk|club|user|city|plan|tour|post):([1-9]\d{0,17})$/', $value, $m)) {
             return [$m[1], (int) $m[2]];
         }
         if (preg_match('/^invite:(' . BuddyInviteService::CODE_PATTERN . ')$/', $value, $m)) {
@@ -145,6 +147,7 @@ final class DeepLinkService
             'city' => self::city(($c = CityService::find($id)) && (int) $c['is_active'] === 1 ? $c : null),
             'plan' => self::plan($viewerId, PlannedRouteService::forLinkId($viewerId, $id)),
             'tour' => self::tour(\Cityrova\Modules\Walk\TourService::forLinkId($viewerId, $id)),
+            'post' => self::post($viewerId, $id),
         };
     }
 
@@ -206,6 +209,16 @@ final class DeepLinkService
         }
         $event = EventService::hydrate([$row], $viewerId)[0];
         return ['type' => 'walk', 'id' => $event['id'], 'title' => (string) $event['title'], 'web_url' => $event['web_url'] ?? null];
+    }
+
+    private static function post(int $viewerId, int $id): array
+    {
+        $row = PostService::findVisible($viewerId, $id);
+        if (!$row) {
+            throw HttpException::notFound(__('links.not_found'));
+        }
+        $post = PostService::hydrate([$row], $viewerId)[0];
+        return ['type' => 'post', 'id' => $post['id'], 'title' => (string) $post['author']['display_name'], 'web_url' => $post['web_url']];
     }
 
     private static function club(int $viewerId, ?array $row): array

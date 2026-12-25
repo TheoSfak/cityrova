@@ -11,6 +11,8 @@ import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { shareButton } from './sharecard.js';
 import { renderGateCard } from './points.js';
+import { afterWalk, asPerson, bindRecapToggles, recapToggle } from './recap.js';
+import { resultRow, bindRows } from './people.js';
 
 export const PACE = { relaxed: tr('Χαλαρός ρυθμός'), moderate: tr('Μέτριος ρυθμός'), brisk: tr('Γρήγορος ρυθμός') };
 const WHO_SEES = {
@@ -309,8 +311,10 @@ export async function viewEvent(id, view = 'event', web = null) {
         ${organizer ? `<div class="row">
             ${e.can?.edit ? `<button class="button button--quiet" data-edit>${tr('Επεξεργασία βόλτας')}</button>` : ''}
             ${e.can?.repeat ? `<button class="button button--quiet" data-repeat>🔁 ${tr('Επανάληψη την επόμενη εβδομάδα')}</button>` : ''}
+            ${e.can?.repeat && e.recap?.again.count ? `<span class="small">👟 ${e.recap.again.count === 1 ? tr('1 άτομο θα ξαναερχόταν: θα πάρει πρόσκληση') : tr('{n} άτομα θα ξαναέρχονταν: θα πάρουν πρόσκληση', { n: e.recap.again.count })}</span>` : ''}
             ${e.can?.cancel ? `<button class="button button--danger" data-cancel>${tr('Ακύρωση βόλτας')}</button>` : ''}
         </div>` : ''}
+        <div id="after"></div>
         ${album ? `<h2 class="section-title">${tr('Άλμπουμ της βόλτας')}</h2><div id="album"><p class="muted">${tr('Φόρτωση…')}</p></div>` : ''}
         <div class="row row--tools">
             ${e.can?.leave && (e.phase === 'upcoming' || e.phase === 'live') ? `<button class="button button--quiet" data-leave>${leaveText}</button>` : ''}
@@ -396,6 +400,7 @@ export async function viewEvent(id, view = 'event', web = null) {
         }).catch(() => {});
     }
     if (album) loadAlbum(e, alive);
+    afterWalk(app.querySelector('#after'), e, { alive, redraw });
     if (e.meeting_point.lat !== null) {
         try {
             const map = await leafletMap(app.querySelector('#lmap'));
@@ -411,15 +416,17 @@ async function loadAlbum(e, alive) {
     const box = app.querySelector('#album');
     let items = [];
     const draw = () => {
-        box.innerHTML = `${items.length ? `<div class="thumbs">${items.map((a) => `<span class="thumb">
+        box.innerHTML = `${items.length ? `<div class="thumbs">${items.map((a, i) => `<span class="thumb">
                 ${a.media?.thumb_url ? `<img src="${esc(mediaUrl(a.media.thumb_url))}" alt="${esc(a.caption || tr('Φωτογραφία από {name}', { name: name(a.user) }))}" loading="lazy" data-full="${a.id}">`
                     : `<span class="muted small">${tr('Επεξεργασία…')}</span>`}
                 ${a.can_delete ? `<button type="button" class="thumb__x" data-unphoto="${a.id}" aria-label="${tr('Αφαίρεση φωτογραφίας')}">×</button>` : ''}
+                ${e.recap ? recapToggle(a, i + 1) : ''}
             </span>`).join('')}</div>` : `<p class="muted">${e.can.album_upload ? tr('Δεν έχει φωτογραφίες ακόμη. Πρόσθεσε τις δικές σου.') : tr('Δεν μπήκαν φωτογραφίες.')}</p>`}
             ${e.can.album_upload ? `<label class="photo-pick" style="margin-top:0.8rem"><input type="file" accept="image/*" multiple data-add><span>📷 ${tr('Πρόσθεσε φωτογραφίες')}</span></label>
-                <p class="muted small">${tr('Τις βλέπουν μόνο όσοι ήρθαν στη βόλτα. Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας.')}</p>` : ''}
+                <p class="muted small">${tr('Τις βλέπουν μόνο όσοι ήρθαν στη βόλτα. Αφαιρούμε την τοποθεσία και τα στοιχεία της κάμερας.')}${e.recap ? ' ' + tr('Όσες βάλεις στην ανάμνηση τις βλέπει και όποιος βλέπει την ανάμνηση.') : ''}</p>` : ''}
             <p class="error" role="alert"></p>`;
         const err = box.querySelector('.error');
+        bindRecapToggles(box, e, () => items, draw, (text) => { box.querySelector('.error').textContent = text; });
         box.querySelectorAll('[data-full]').forEach((img) => img.addEventListener('click', () => {
             const a = items.find((x) => x.id === Number(img.dataset.full));
             const url = a?.media?.url || a?.media?.thumb_url;
@@ -501,7 +508,7 @@ export async function viewEventPeople(id) {
         ${manage ? `<h2 class="section-title">${tr('Αιτήματα')}</h2><div id="pending"></div>
             <h2 class="section-title">${tr('Λίστα αναμονής')}</h2><div id="waitlist"></div>
             <h2 class="section-title">${tr('Προσκεκλημένοι')}</h2><div id="invited"></div>` : ''}
-        <h2 class="section-title">${tr('Έρχονται')}</h2><div id="going"></div>`;
+        ${e.phase === 'ended' ? '' : `<h2 class="section-title">${tr('Έρχονται')}</h2>`}<div id="going" style="margin-top:0.8rem"></div>`;
     back();
     const err = app.querySelector('#err');
     const me = await myId();
@@ -515,6 +522,13 @@ export async function viewEventPeople(id) {
                 cursor = r.meta?.next_cursor || null;
             } while (cursor && rows.length < 300);
             if (!isCurrent('eventPeople')) return;
+            if (e.phase === 'ended' && rows.length) {
+                // After the walk: the people you met, each one tap from following them.
+                const people = rows.map(asPerson);
+                box.innerHTML = `<ul class="people people--list people--results">${people.map(resultRow).join('')}</ul>`;
+                bindRows(box, people);
+                return;
+            }
             box.innerHTML = rows.length ? `<ul class="people people--list">${rows.map((p) => `<li data-row="${p.user.id}">
                 <button type="button" class="person" data-user="${p.user.id}">${avatar(p.user, 'mini-avatar')}
                     <span><strong>${esc(name(p.user))}</strong><span class="muted small">${p.role === 'organizer' ? tr('Οργανώνει') : '@' + esc(p.user.username || '')}</span></span></button>

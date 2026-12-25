@@ -9,6 +9,7 @@ use Cityrova\Core\Http\Response;
 use Cityrova\Modules\Event\EventAlbumService;
 use Cityrova\Modules\Event\EventChatService;
 use Cityrova\Modules\Event\EventService;
+use Cityrova\Modules\Event\RecapService;
 
 /** Group walks: /walk-events… (spec §7). */
 final class EventController
@@ -98,6 +99,35 @@ final class EventController
     public function thank(Request $r): Response
     {
         return Response::ok(EventService::thank($r->userId(), $this->id($r)));
+    }
+
+    // recap
+
+    public function recap(Request $r): Response
+    {
+        return Response::ok(RecapService::create($r->userId(), $this->id($r), $r->body), 201);
+    }
+
+    public function recapName(Request $r): Response
+    {
+        return Response::ok(RecapService::showName($r->userId(), $this->id($r), $r->input('show') === true));
+    }
+
+    public function again(Request $r): Response
+    {
+        return Response::ok(RecapService::again($r->userId(), $this->id($r), true));
+    }
+
+    public function notAgain(Request $r): Response
+    {
+        return Response::ok(RecapService::again($r->userId(), $this->id($r), false));
+    }
+
+    public function recapPhoto(Request $r): Response
+    {
+        $show = $r->input('in_recap') === true;
+        RecapService::showPhoto($r->userId(), $this->id($r), (int) $r->param('photoId'), $show);
+        return Response::ok(['in_recap' => $show]);
     }
 
     // chat
