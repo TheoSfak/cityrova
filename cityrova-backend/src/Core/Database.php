@@ -41,7 +41,7 @@ final class Database
     }
 
     /**
-     * Shared hosting allows a user only so many connections at once (about 20 on Hostinger), and the app's Home alone
+     * Shared hosting allows an account only so many connections at once (about 20 on Hostinger), and the app's Home alone
      * asks for more than 20 things together. Each connection is held for some milliseconds, so a request that finds
      * them all taken waits its turn instead of answering 500. Any other failure is thrown at once.
      *
@@ -71,7 +71,9 @@ final class Database
         return match ((int) ($e->errorInfo[1] ?? $e->getCode())) {
             1040, 1203 => true, // too many connections: of everybody, of this user
             1226 => str_contains($e->getMessage(), 'max_user_connections'), // the same code tells of hourly limits, which do not pass soon
-            2002 => str_contains($e->getMessage(), 'temporarily unavailable'), // the socket's queue is full
+            // Not reached at all. Hostinger refuses the connections over its limit with "Operation not permitted", before
+            // the database hears of them; "temporarily unavailable" is a full socket queue.
+            2002 => str_contains($e->getMessage(), 'Operation not permitted') || str_contains($e->getMessage(), 'temporarily unavailable'),
             default => false,
         };
     }

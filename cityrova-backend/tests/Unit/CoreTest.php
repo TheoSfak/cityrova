@@ -159,7 +159,8 @@ $refused = static function (int $code, string $message): PDOException {
 
 T::test('A full database is waited for, not answered with an error', function () use ($refused) {
     foreach ([[1040, 'Too many connections'], [1203, "User u already has more than 'max_user_connections' active connections"],
-        [1226, "User 'u' has exceeded the 'max_user_connections' resource (current value: 20)"], [2002, 'Resource temporarily unavailable']] as [$code, $message]) {
+        [1226, "User 'u' has exceeded the 'max_user_connections' resource (current value: 20)"],
+        [2002, 'SQLSTATE[HY000] [2002] Operation not permitted'], [2002, 'Resource temporarily unavailable']] as [$code, $message]) {
         $tries = 0;
         check_same('open', Cityrova\Core\Database::patiently(function () use (&$tries, $refused, $code, $message) {
             return ++$tries < 3 ? throw $refused($code, $message) : 'open';
