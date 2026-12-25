@@ -142,6 +142,7 @@ Changes in the server, the app and the privacy policy (live on cityrova.gr since
 - [ ] Try 0.21.0 on a real phone: a walk with the screen locked for part of it.
 - [x] 0.22.0 (40), the more social Feed, was sent for Google's review for the **closed** track on 2026-12-25, 08:33, on your go-ahead. Google approved it and the closed testers have it since 08:44.
 - [ ] Try 0.22.0 on a real phone: section N of `PHONE_TEST_SHEET.md`. No results are noted yet.
+- [ ] 0.23.0 (41), buttons that fit and features that are easy to find, is in **internal** testing since 2026-12-25, 09:25. Try it on a real phone, then decide about the closed track. **(you)**
 - [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
 
 | Question | Problem in the draft | What to do |
