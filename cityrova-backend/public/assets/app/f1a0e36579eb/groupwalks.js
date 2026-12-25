@@ -7,6 +7,7 @@ import {
     app, api, esc, name, cityName, show, goBack, isCurrent, onLeave, when, time, mediaUrl, leafletMap, fieldErrors, loadCityOptions,
     backgrounded, BG_RECHECK_MS, ICON,
 } from './app.js';
+import { web } from './web.js';
 import { reportSheet, myId, sheet } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { shareCard } from './sharecard.js';
@@ -305,7 +306,7 @@ export async function viewEvent(id, view = 'event', web = null) {
         : me?.status === 'invited' ? tr('Σε προσκάλεσαν σε αυτή τη βόλτα.') : null;
     const phase = e.status === 'cancelled' ? null : e.phase === 'live' ? tr('Η βόλτα γίνεται τώρα.') : e.phase === 'ended' ? tr('Η βόλτα έχει γίνει.') : null;
     const spots = e.max_participants ? tr('από {max} θέσεις', { max: e.max_participants }) : e.participant_count === 1 ? tr('συμμετέχει') : tr('συμμετέχουν');
-    const dist = e.expected_distance_meters ? `<div><strong>${(e.expected_distance_meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km</strong><span>${tr('απόσταση')}</span></div>` : '';
+    const dist = e.expected_distance_meters ? `<div><strong>${(e.expected_distance_meters / 1000).toLocaleString(intl, { maximumFractionDigits: 1 })} km</strong><span>${tr('απόσταση')}</span></div>` : '';
     // The album opens when the walk starts; before that there is nothing to show.
     const album = e.can?.album && (e.phase === 'live' || e.phase === 'ended');
     // Only a public walk that is still to come has a page anyone can open.
@@ -868,7 +869,7 @@ export async function viewEventEdit(arg = {}) {
             <div id="ev-gate">${renderGateCard(tr('Πώς ξεκλειδώνει η οργάνωση ομαδικής βόλτας'), elig.event_private)}</div>
             <div class="stack-buttons" style="margin-top:1rem">
                 ${myCity ? '' : `<button type="button" class="button button--route" data-city>${tr('Διάλεξε την πόλη σου')}</button>`}
-                <button type="button" class="button ${myCity ? 'button--route' : 'button--quiet'}" data-record>${tr('Ξεκίνα βόλτα')}</button>
+                <button type="button" class="button ${myCity ? 'button--route' : 'button--quiet'}" data-record>${web ? tr('Πώς καταγράφω βόλτα;') : tr('Ξεκίνα βόλτα')}</button>
                 <button type="button" class="button button--quiet" data-events>${tr('Δες ομαδικές βόλτες')}</button></div>`;
         back('discover');
         app.querySelector('[data-city]')?.addEventListener('click', () => show('editProfile', 'city'));

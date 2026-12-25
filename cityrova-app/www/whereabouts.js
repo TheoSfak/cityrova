@@ -7,8 +7,8 @@
 // Also here: the "Friends on the map" screen, the Feed's "out now" cards and the invite's meet-up map.
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
-import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, onLeave, time, leafletMap, askLocation, locationAllowed, backgrounded, BG_RECHECK_MS } from './app.js';
+import { tr, intl } from './i18n.js';
+import { app, api, esc, name, show, goBack, isCurrent, onLeave, time, leafletMap, askLocation, locationAllowed, NO_LOCATION, backgrounded, BG_RECHECK_MS } from './app.js';
 import { buddies, openConversation, sheet } from './social.js';
 import { avatar } from './profile.js';
 import { confirmSheet, tellSheet } from './leave.js';
@@ -111,7 +111,7 @@ function metres(a, b) {
 function howFar(from, to) {
     if (!from || !to) return '';
     const m = metres(from, to);
-    const dist = m < 1000 ? tr('{n} μ.', { n: Math.round(m / 10) * 10 }) : tr('{n} χλμ.', { n: (m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) });
+    const dist = m < 1000 ? tr('{n} μ.', { n: Math.round(m / 10) * 10 }) : tr('{n} χλμ.', { n: (m / 1000).toLocaleString(intl, { maximumFractionDigits: 1 }) });
     const min = Math.max(1, Math.round(m / WALK_M_PER_MIN));
     return `${dist} · ${tr('~{n} λεπτά με τα πόδια', { n: min })}`;
 }
@@ -210,7 +210,7 @@ export async function shareSheet(onDone) {
     const save = async (ids) => {
         out.textContent = '';
         if (ids.length && !(await askLocation())) {
-            out.textContent = tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.');
+            out.textContent = NO_LOCATION;
             return;
         }
         try {
@@ -442,7 +442,7 @@ export function meetSection(box, pingId) {
         busy = true;
         try {
             if (!(await askLocation())) {
-                tellSheet(tr('Χρειάζεται η τοποθεσία'), tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.'));
+                tellSheet(tr('Χρειάζεται η τοποθεσία'), NO_LOCATION);
                 return;
             }
             await draw((await api('/pings/' + pingId + '/meet', { method: 'POST' })).data);

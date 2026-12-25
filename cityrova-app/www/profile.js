@@ -7,7 +7,7 @@ import {
     app, api, esc, name, show, goBack, onLeave, isCurrent, mediaUrl, leafletMap,
     siteUrl, WORDMARK, fieldErrors, loadCityOptions, signOut, USERNAME, dateOnly, showPassword, own,
 } from './app.js';
-import { renderBlocked, forgetMe } from './social.js';
+import { renderBlocked, forgetMe, sheet } from './social.js';
 import { PACE, TIMES } from './people.js';
 import { hint } from './walkthrough.js';
 import { confirmSheet, tellSheet } from './leave.js';
@@ -545,10 +545,7 @@ async function deleteSheet() {
         tellSheet(x.message);
         return;
     }
-    document.querySelector('.sheet')?.remove();
-    const el = document.createElement('div');
-    el.className = 'sheet';
-    el.innerHTML = `<form class="sheet__body" role="dialog" novalidate>
+    const el = sheet(`<form novalidate>
         <h2>${tr('Διαγραφή λογαριασμού')}</h2>
         <p class="small">${tr('Θα αποσυνδεθείς από όλες τις συσκευές. Το προφίλ, οι βόλτες, οι αναρτήσεις και τα μηνύματά σου θα διαγραφούν οριστικά σε {days} ημέρες, στις {date}. Αν συνδεθείς ξανά πριν από τότε, μπορείς να ακυρώσεις τη διαγραφή.', {
             days: Number(me.deletion_grace_days) || 0, date: `<strong>${esc(dateOnly(me.deletion_date_if_requested + 'T12:00:00Z'))}</strong>` })}</p>
@@ -558,12 +555,10 @@ async function deleteSheet() {
         <p class="error" role="alert"></p>
         <div class="row"><button class="button button--danger" type="submit">${tr('Διαγραφή λογαριασμού')}</button>
             <button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
-    </form>`;
-    document.body.append(el);
-    onLeave(() => el.remove());
-    el.querySelector('[data-close]').addEventListener('click', () => el.remove());
+    </form>`);
     const form = el.querySelector('form');
     showPassword(form);
+    form.querySelector('input').focus(); // moving the field into its frame took the focus from it
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = form.querySelector('[type=submit]');

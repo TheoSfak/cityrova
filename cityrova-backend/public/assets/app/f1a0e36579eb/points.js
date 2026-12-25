@@ -6,7 +6,8 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, goBack, isCurrent, km, dateOnly, onLeave } from './app.js';
+import { mouse } from './web.js';
+import { app, api, esc, name, show, goBack, isCurrent, km, dateOnly } from './app.js';
 import { sharePicture } from './sharepic.js';
 import { POST_VISIBILITY } from './posts.js';
 import { myProfile, sheet } from './social.js';
@@ -240,7 +241,8 @@ export async function viewAchievements() {
             <h2 class="trophy__title">📌 ${tr('Στο προφίλ μου')}</h2>
             ${pinned.length ? `<ul class="shelf">${pinned.map((a) => `<li><button type="button" data-ach="${a.code}">${badge(a.code, a.tier, { size: 'big' })}
                 <strong>${esc(ACHIEVEMENTS[a.code][1])}</strong></button></li>`).join('')}</ul>`
-                : `<p class="muted small">${tr('Καρφίτσωσε έως 3 επιτεύγματα για να φαίνονται πρώτα στο προφίλ σου: πάτα ένα που έχεις ξεκλειδώσει.')}</p>`}
+                : `<p class="muted small">${mouse ? tr('Καρφίτσωσε έως 3 επιτεύγματα για να φαίνονται πρώτα στο προφίλ σου: κάνε κλικ σε ένα που έχεις ξεκλειδώσει.')
+                    : tr('Καρφίτσωσε έως 3 επιτεύγματα για να φαίνονται πρώτα στο προφίλ σου: πάτα ένα που έχεις ξεκλειδώσει.')}</p>`}
             <label class="switch" style="margin-top:0.6rem"><input type="checkbox" id="show-ach" ${list.show_on_profile ? 'checked' : ''}> <span>${tr('Να φαίνονται στο προφίλ μου')}</span></label>
             <p class="muted small">${tr('Τα βλέπουν όσοι μπορούν να δουν το προφίλ σου. Τους πόντους σου δεν τους βλέπει κανείς άλλος, εκτός από τους πόντους του μήνα αν μπεις στην κατάταξη της πόλης.')}</p>
             <p class="error" id="ach-err" role="alert"></p>
@@ -340,11 +342,7 @@ export async function viewAchievements() {
 /** Share an achievement as a post: a few words (optional) and who sees it. */
 function shareSheet(code) {
     const [icon, title] = ACHIEVEMENTS[code];
-    document.querySelector('.sheet')?.remove();
-    const el = document.createElement('div');
-    el.className = 'sheet';
-    el.innerHTML = `<div class="sheet__body" role="dialog" aria-label="${tr('Κοινοποίηση επιτεύγματος')}">
-        <h2>${tr('Κοινοποίηση επιτεύγματος')}</h2>
+    const el = sheet(`<h2>${tr('Κοινοποίηση επιτεύγματος')}</h2>
         <p><span aria-hidden="true">${icon}</span> <strong>${esc(title)}</strong></p>
         <form id="share-ach">
             <label>${tr('Λίγα λόγια (προαιρετικά)')} <textarea name="text" rows="3" maxlength="2000"></textarea></label>
@@ -352,10 +350,7 @@ function shareSheet(code) {
             <p class="error" role="alert"></p>
             <div class="row"><button class="button button--route" type="submit">${tr('Δημοσίευση')}</button>
                 <button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
-        </form></div>`;
-    document.body.append(el);
-    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
-    onLeave(() => el.remove());
+        </form>`);
     const form = el.querySelector('form');
     api('/profile/me').then((r) => { if (form.isConnected) form.visibility.value = r.data.privacy?.default_post_visibility || 'followers'; }).catch(() => {});
     form.text.addEventListener('input', () => { form.querySelector('.error').textContent = ''; });

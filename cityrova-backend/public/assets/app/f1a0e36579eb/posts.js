@@ -3,6 +3,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
+import { mouse } from './web.js';
 import { app, api, esc, show, goBack, isCurrent, postCard, drawPostMaps, mediaUrl } from './app.js';
 import { postMenu, myId, sheet } from './social.js';
 import { mediaReady } from './profile.js';
@@ -268,7 +269,8 @@ export async function viewSaved() {
             bindPosts(box, posts, opts);
             cursor = r.meta?.next_cursor || null;
             more.parentElement.hidden = !cursor;
-            if (!posts.length) box.innerHTML = `<p class="notice">${tr('Δεν έχεις αποθηκεύσει τίποτα. Πάτα «Αποθήκευση» κάτω από μια ανάρτηση για να τη βρίσκεις εδώ.')}</p>`;
+            if (!posts.length) box.innerHTML = `<p class="notice">${mouse ? tr('Δεν έχεις αποθηκεύσει τίποτα. Κάνε κλικ στο «Αποθήκευση» κάτω από μια ανάρτηση για να τη βρίσκεις εδώ.')
+                : tr('Δεν έχεις αποθηκεύσει τίποτα. Πάτα «Αποθήκευση» κάτω από μια ανάρτηση για να τη βρίσκεις εδώ.')}</p>`;
         } catch (e) {
             box.insertAdjacentHTML('beforeend', `<p class="error">${esc(e.message)}</p>`);
         } finally {

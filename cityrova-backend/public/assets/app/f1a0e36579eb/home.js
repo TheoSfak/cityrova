@@ -4,6 +4,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr, intl } from './i18n.js';
+import { web } from './web.js';
 import {
     app, api, esc, name, show, km, time, mediaUrl, isCurrent, onLeave, own, store, ICON, backgrounded, BG_RECHECK_MS,
     walkDays, streakOf, lastWeek, renderLive, loadTags, loadAnnouncement, curatedNearby, curatedDetail,
@@ -209,7 +210,7 @@ function choose(d) {
         return {
             key: 'buddy', photo: PHOTO.laugh, title: tr('Βρες παρέα για βόλτα'), line: tr('Δες ποιοι περπατούν στην πόλη σου'),
             go: [tr('Βρες παρέα'), () => show('walkers')],
-            more: [tr('Ξεκίνα βόλτα'), () => show('record')],
+            more: web ? [tr('Σχεδίασε διαδρομή'), () => show('planner')] : [tr('Ξεκίνα βόλτα'), () => show('record')],
         };
     }
     const week = soon.find((e) => new Date(e.starts_at) - Date.now() < 7 * DAY);
@@ -227,7 +228,7 @@ function choose(d) {
     return {
         key: 'walk', photo: [PHOTO.sea, PHOTO.street, PHOTO.path][new Date().getDate() % 3], title: tr('Πάμε βόλτα;'),
         line: d.days && !d.days.size ? tr('Η πρώτη σου διαδρομή σε περιμένει') : tr('Η πόλη σε περιμένει'),
-        go: [tr('Ξεκίνα'), () => show('record')],
+        go: web ? [tr('Σχεδίασε διαδρομή'), () => show('planner')] : [tr('Ξεκίνα'), () => show('record')], // walks are recorded only in the app
         more: [tr('Ρώτα φίλους'), () => show('pingNew')],
     };
 }
@@ -334,7 +335,8 @@ function routeLine(root) {
         queued = 0;
         const box = root.getBoundingClientRect();
         const pin = root.querySelector('[data-pin]'), acts = root.querySelector('#now-acts');
-        if (!pin || !box.width) return;
+        // (on a computer the stops and what is happening stand in the second column, wide.js, and there is no line)
+        if (!pin || !box.width || !root.querySelector('#happening')) return;
         const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2]; };
         const edge = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - box.top, bottom: r.bottom - box.top, h: r.height }; };
         const w = box.width, right = w - 16, cx = w / 2;

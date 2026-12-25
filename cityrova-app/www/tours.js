@@ -8,13 +8,17 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
-import { app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, km, dateOnly, leafletMap, clock, mediaUrl, Share } from './app.js';
+import { web, mouse } from './web.js';
+import { app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, km, dateOnly, leafletMap, clock, mediaUrl, Share, walkOnPhone } from './app.js';
 import { sheet, reportSheet, myProfile } from './social.js';
 import { avatar, mediaReady } from './profile.js';
 import { drawPlan, setFollow, followed } from './routes.js';
 import { topBar, mainButton, tiles, bindMore } from './actions.js';
 import { confirmSheet } from './leave.js';
 import { celebrate, renderGateCard } from './points.js';
+
+const FROM_ROUTE = mouse ? tr('Μια ξενάγηση ξεκινά από μια διαδρομή που σχεδίασες: κάνε κλικ στο «Νέα ξενάγηση».')
+    : tr('Μια ξενάγηση ξεκινά από μια διαδρομή που σχεδίασες: πάτα «Νέα ξενάγηση».');
 
 const TOUR = 'crv.tour';
 /** The app opens a stop this close (the server accepts a little more, for GPS drift). */
@@ -77,7 +81,7 @@ export function profileTours(section, userId, { mine = false } = {}) {
         section.hidden = false;
         section.innerHTML = `<h2 class="section-title">🎧 ${mine ? tr('Οι ξεναγήσεις μου') : tr('Ξεναγήσεις')}</h2>
             ${r.data.length ? `<ul class="tour-cards">${r.data.map((t) => tourCard(t, { author: false })).join('')}</ul>`
-                : `<p class="muted small">${tr('Μια ξενάγηση ξεκινά από μια διαδρομή που σχεδίασες: πάτα «Νέα ξενάγηση».')}</p>`}
+                : `<p class="muted small">${FROM_ROUTE}</p>`}
             ${mine ? `<div class="row"><button class="button button--quiet" type="button" data-new-tour>＋ ${tr('Νέα ξενάγηση')}</button></div>` : ''}`;
         bindTourCards(section);
         section.querySelector('[data-new-tour]')?.addEventListener('click', pickRoute);
@@ -109,7 +113,7 @@ export async function viewTours() {
         if (!isCurrent('tours')) return;
         const el = app.querySelector('#mine-list');
         el.innerHTML = r.data.length ? `<ul class="tour-cards">${r.data.map(tourCard).join('')}</ul>`
-            : `<p class="muted small">${tr('Μια ξενάγηση ξεκινά από μια διαδρομή που σχεδίασες: πάτα «Νέα ξενάγηση».')}</p>`;
+            : `<p class="muted small">${FROM_ROUTE}</p>`;
         bindTourCards(el);
     }).catch(() => {});
     app.querySelector('[data-new]').addEventListener('click', pickRoute);
@@ -196,6 +200,7 @@ export async function viewTour(id) {
     }).catch(() => {});
 
     app.querySelector('[data-start]')?.addEventListener('click', () => {
+        if (web) return walkOnPhone();
         startTour(t);
         show('record');
     });
@@ -420,7 +425,8 @@ export async function viewTourEdit(arg = {}) {
             <div class="row"><button class="button" type="submit">${tr('Αποθήκευση')}</button></div>
         </form>
         <section class="block"><h2>📍 ${tr('Στάσεις')} <span class="muted small">${t.stops.length}/12</span></h2>
-            <p class="muted small">${tr('Πάτα πάνω στη διαδρομή στον χάρτη για νέα στάση. Σύρε μια στάση για να τη μετακινήσεις.')}</p>
+            <p class="muted small">${mouse ? tr('Κάνε κλικ πάνω στη διαδρομή στον χάρτη για νέα στάση. Σύρε μια στάση για να τη μετακινήσεις.')
+                : tr('Πάτα πάνω στη διαδρομή στον χάρτη για νέα στάση. Σύρε μια στάση για να τη μετακινήσεις.')}</p>
             <div class="lmap-wrap"><div id="lmap" class="lmap"></div></div>
             <ol class="tour-stops tour-stops--edit">${t.stops.map((s, i) => `<li>
                 <span class="tour-stops__n">${s.position}</span>

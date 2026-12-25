@@ -9,8 +9,9 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
+import { web, mouse } from './web.js';
 import {
-    app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, onLeave, km, dateOnly, leafletMap, decode, clock, drawLine, Share,
+    app, api, esc, name, show, replace, goBack, leaveTo, copyText, isCurrent, onLeave, km, dateOnly, leafletMap, decode, clock, drawLine, Share, walkOnPhone,
 } from './app.js';
 import { buddies, sheet, myProfile } from './social.js';
 import { avatar } from './profile.js';
@@ -93,7 +94,8 @@ export async function viewPlanner(editId) {
     app.innerHTML = `
         <button class="back" data-back>${tr('‹ Πίσω')}</button>
         <h1>${editId ? tr('Αλλαγή διαδρομής') : tr('Σχεδίασε διαδρομή')}</h1>
-        <p class="muted small" id="hint">${tr('Πάτα στον χάρτη για να βάλεις σημεία. Σύρε ένα σημείο για να το μετακινήσεις, πάτα το για να το σβήσεις.')}</p>
+        <p class="muted small" id="hint">${mouse ? tr('Κάνε κλικ στον χάρτη για να βάλεις σημεία. Σύρε ένα σημείο για να το μετακινήσεις, κάνε κλικ πάνω του για να το σβήσεις.')
+            : tr('Πάτα στον χάρτη για να βάλεις σημεία. Σύρε ένα σημείο για να το μετακινήσεις, πάτα το για να το σβήσεις.')}</p>
         <div class="lmap-wrap"><div id="lmap" class="lmap lmap--planner"></div>
             <p class="planner__stats" id="stats" aria-live="polite"></p></div>
         <div class="planner__tools">
@@ -124,6 +126,7 @@ export async function viewPlanner(editId) {
     if (!isCurrent('planner')) return;
     const pts = [];
     const markers = [];
+    const before = []; // the points as they were before each change, for Undo
     let result = null, seq = 0, timer = null, layer = null;
 
     const draw = () => {
@@ -132,7 +135,7 @@ export async function viewPlanner(editId) {
         markers.forEach((m) => m.setZIndexOffset(1000));
     };
     const tools = () => {
-        app.querySelector('[data-undo]').disabled = !pts.length;
+        app.querySelector('[data-undo]').disabled = !before.length;
         app.querySelector('[data-clear]').disabled = !pts.length;
         app.querySelector('[data-loop]').disabled = pts.length < 2;
         saveBtn.disabled = !result || pts.length < 2;
@@ -154,6 +157,8 @@ export async function viewPlanner(editId) {
             draw(); showStats(); tools();
             return;
         }
+        tools();
+        saveBtn.disabled = true; // until the line is the one of these points
         stats.textContent = tr('Υπολογισμός…');
         stats.hidden = false;
         timer = setTimeout(async () => {
@@ -173,6 +178,7 @@ export async function viewPlanner(editId) {
         }, 350);
     };
     const icon = (i) => L.divIcon({ className: 'plan-pt', html: `<span>${i + 1}</span>`, iconSize: [26, 26] });
+    const keep = () => { before.push(pts.map((p) => [...p])); };
     const renumber = () => markers.forEach((m, i) => m.setIcon(icon(i)));
     const addPoint = (latlng, at = pts.length) => {
         const p = [Math.round(latlng.lat * 1e5) / 1e5, Math.round(latlng.lng * 1e5) / 1e5];
@@ -180,11 +186,13 @@ export async function viewPlanner(editId) {
         const m = L.marker(p, { icon: icon(at), draggable: true, keyboard: false, zIndexOffset: 1000 }).addTo(map);
         m.on('dragend', () => {
             const ll = m.getLatLng();
+            keep();
             pts[markers.indexOf(m)] = [Math.round(ll.lat * 1e5) / 1e5, Math.round(ll.lng * 1e5) / 1e5];
             plan();
         });
         m.on('click', () => {
             const i = markers.indexOf(m);
+            keep();
             markers.splice(i, 1);
             pts.splice(i, 1);
             m.remove();
@@ -196,15 +204,20 @@ export async function viewPlanner(editId) {
     };
     map.on('click', (e) => {
         if (pts.length >= 30) { err.textContent = tr('Έως 30 σημεία σε μια διαδρομή.'); return; }
+        keep();
         addPoint(e.latlng);
         plan();
     });
     app.querySelector('[data-undo]').addEventListener('click', () => {
-        markers.pop()?.remove();
-        pts.pop();
+        const back = before.pop();
+        if (!back) return;
+        markers.splice(0).forEach((m) => m.remove());
+        pts.length = 0;
+        back.forEach((p) => addPoint({ lat: p[0], lng: p[1] }));
         plan();
     });
     app.querySelector('[data-clear]').addEventListener('click', () => {
+        keep();
         markers.splice(0).forEach((m) => m.remove());
         pts.length = 0;
         note.hidden = true;
@@ -212,6 +225,7 @@ export async function viewPlanner(editId) {
     });
     app.querySelector('[data-loop]').addEventListener('click', () => {
         if (pts.length < 2 || pts.length >= 30) return;
+        keep();
         addPoint({ lat: pts[0][0], lng: pts[0][1] });
         plan();
     });
@@ -323,7 +337,8 @@ export async function viewPlan(id) {
                 <span class="board__rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatar(e.user, 'mini-avatar')}
                 <span class="board__name">${esc(name(e.user))}<small class="muted">${esc(dateOnly(e.walked_at))}</small></span>
                 <strong class="board__time">${clock(e.seconds * 1000)}</strong></li>`).join('')}</ol>`
-                : `<p class="muted small">${tr('Κανείς δεν την έχει περπατήσει ακόμη. Πάτα «Περπάτησέ την»: όταν την ολοκληρώσεις, ο χρόνος σου μπαίνει εδώ.')}</p>`}
+                : `<p class="muted small">${web ? tr('Κανείς δεν την έχει περπατήσει ακόμη. Περπάτησέ την με την εφαρμογή στο κινητό: όταν την ολοκληρώσεις, ο χρόνος σου μπαίνει εδώ.')
+                    : tr('Κανείς δεν την έχει περπατήσει ακόμη. Πάτα «Περπάτησέ την»: όταν την ολοκληρώσεις, ο χρόνος σου μπαίνει εδώ.')}</p>`}
             ${r.my_best ? `<p class="muted small">${tr('Ο καλύτερός σου χρόνος')}: <strong>${clock(r.my_best.seconds * 1000)}</strong>
                 · <button type="button" class="linkish" data-unrank>${tr('Αφαίρεσέ τον από την κατάταξη')}</button></p>` : ''}
             <p class="muted small">${tr('Ο χρόνος μετρά από τη στιγμή που φεύγεις από την αρχή μέχρι να φτάσεις στο τέλος, αν περπάτησες όλη τη διαδρομή. Μετρά και ανάποδα.')}</p>
@@ -342,6 +357,7 @@ export async function viewPlan(id) {
     }).catch(() => {});
 
     app.querySelector('[data-walk]').addEventListener('click', () => {
+        if (web) return walkOnPhone();
         leaveTour();
         setFollow(r);
         show('record');

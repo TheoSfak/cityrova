@@ -5,8 +5,9 @@
 // Text: Greek is the source language; tr() gives the English of it (i18n.js) when the app runs in English.
 
 import { tr, locale, intl } from './i18n.js';
-import { web, startHistory, titleFrom } from './web.js';
+import { web, mouse, startHistory, titleFrom } from './web.js';
 import { startWide } from './wide.js';
+import { startDesk } from './desk.js';
 import {
     viewMessages, viewThread, viewFollow, viewChallenges, viewChallenge,
     seenBy, liveShareLabel, liveShareSheet, buddies, sheet,
@@ -562,6 +563,9 @@ tabs.addEventListener('click', (e) => {
 
 // ------------------------------------------------------------------ account: sign in, sign up, email check, password reset
 
+/** When finding where the person is was refused. */
+export const NO_LOCATION = web ? tr('Ο browser δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από το εικονίδιο δίπλα στη διεύθυνση της σελίδας.')
+    : tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.');
 const DEVICE_NAME = web ? 'CITYROVA web' : platform === 'ios' ? 'CITYROVA iOS' : 'CITYROVA Android';
 const USERNAME = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 
@@ -1550,6 +1554,17 @@ function activeHtml(s) {
         </section>`;
 }
 
+const NO_WALKS = web ? tr('Δεν έχεις καταγράψει ακόμη βόλτα. Οι βόλτες καταγράφονται με την εφαρμογή στο κινητό.')
+    : tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.');
+
+/** In the browser a route cannot be walked: says where it can. */
+export function walkOnPhone() {
+    sheet(`<h2>${tr('Περπάτησέ την με το κινητό')}</h2>
+        <p>${tr('Η βόλτα καταγράφεται με την εφαρμογή. Άνοιξε εκεί την ίδια διαδρομή, με τον ίδιο λογαριασμό, και πάτα «Περπάτησέ την».')}</p>
+        <div class="row"><a class="button button--route" href="${esc(web.play)}" target="_blank" rel="noopener">${tr('Η εφαρμογή στο Google Play')}</a>
+            <button type="button" class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
+}
+
 /** The Walk tab where walks are not recorded: in the browser. */
 function recordElsewhere() {
     app.innerHTML = `<header class="go__head"><h1>${tr('Βόλτα')}</h1></header>
@@ -1817,7 +1832,7 @@ async function viewWalks() {
     try {
         const r = await api('/walk-sessions?limit=50');
         if (current !== 'walks') return;
-        app.innerHTML = `${head}${r.data.length ? '' : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}${walkRows(r.data)}`;
+        app.innerHTML = `${head}${r.data.length ? '' : `<p class="notice">${NO_WALKS}</p>`}${walkRows(r.data)}`;
         bindHead();
         bindWalkRows();
     } catch (e) {
@@ -2004,10 +2019,7 @@ async function companionPicker(sessionId, existing) {
 
 /** A sheet over the screen (outside #app, so live recorder updates do not close it). */
 function momentSheet({ sessionId, live: during = false, onDone }) {
-    document.querySelector('.sheet')?.remove();
-    const sheet = document.createElement('div');
-    sheet.className = 'sheet';
-    sheet.innerHTML = `<form class="sheet__body" novalidate>
+    const el = sheet(`<form novalidate>
         <h2>${tr('Στιγμή της βόλτας')}</h2>
         <label class="photo-pick"><input type="file" name="file" accept="image/*"><span>${tr('📷 Φωτογραφία (προαιρετικά)')}</span></label>
         <fieldset class="vibes"><legend>Vibe</legend>${Object.entries(VIBES).map(([v, [icon, label]]) =>
@@ -2016,12 +2028,10 @@ function momentSheet({ sessionId, live: during = false, onDone }) {
         ${during ? `<p class="muted small">${tr('Το σημείο κρατιέται στρογγυλεμένο· οι άλλοι βλέπουν την καρφίτσα μόνο πάνω στο κοινό κομμάτι της διαδρομής.')}</p>` : ''}
         <p class="error" role="alert"></p>
         <div class="row"><button class="button button--route" type="submit">${tr('Αποθήκευση')}</button><button class="button button--quiet" type="button" data-close>${tr('Άκυρο')}</button></div>
-    </form>`;
-    document.body.append(sheet);
-    const form = sheet.querySelector('form'), out = sheet.querySelector('.error');
+    </form>`);
+    const form = el.querySelector('form'), out = el.querySelector('.error');
     const file = form.elements.file;
     file.addEventListener('change', () => { form.querySelector('.photo-pick span').textContent = file.files[0] ? '📷 ' + file.files[0].name : tr('📷 Φωτογραφία (προαιρετικά)'); });
-    sheet.querySelector('[data-close]').addEventListener('click', () => sheet.remove());
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         out.textContent = '';
@@ -2042,7 +2052,7 @@ function momentSheet({ sessionId, live: during = false, onDone }) {
                 if (fix) { body.lat = fix.lat; body.lng = fix.lng; }
             }
             await api('/walk-sessions/' + sessionId + '/moments', { method: 'POST', body });
-            sheet.remove();
+            el.remove();
             navigator.vibrate?.(30);
             onDone?.();
         } catch (x) {
@@ -2434,7 +2444,7 @@ function locateMe(map) {
     const failed = (e) => {
         button.setAttribute('aria-pressed', 'false');
         if (centre) note(e.code === 1
-            ? tr('Η εφαρμογή δεν έχει άδεια για την τοποθεσία. Δώσ’ της την από τις ρυθμίσεις του κινητού.')
+            ? NO_LOCATION
             : tr('Δεν βρέθηκε η θέση σου. Έλεγξε ότι η τοποθεσία είναι ανοιχτή και δοκίμασε ξανά.'));
         centre = false;
     };
@@ -2586,7 +2596,8 @@ async function mapPersonal() {
             <div><strong>${d.stats.cells}</strong><span>${tr('περιοχές')}</span></div>
         </div>
         ${d.cells.length ? '' : `<p class="notice">${tr('Δεν υπάρχουν βόλτες σε αυτή την περίοδο. Οι περιοχές σου εμφανίζονται εδώ όταν ολοκληρώσεις μια βόλτα.')}</p>`}
-        <p class="muted small" style="margin-top:1rem">${tr('Ο χάρτης σου είναι ιδιωτικός: μόνο εσύ τον βλέπεις, μαζί με την αρχή και το τέλος κάθε βόλτας. Πάτα μια διαδρομή για να την ανοίξεις.')}</p>
+        <p class="muted small" style="margin-top:1rem">${mouse ? tr('Ο χάρτης σου είναι ιδιωτικός: μόνο εσύ τον βλέπεις, μαζί με την αρχή και το τέλος κάθε βόλτας. Κάνε κλικ σε μια διαδρομή για να την ανοίξεις.')
+            : tr('Ο χάρτης σου είναι ιδιωτικός: μόνο εσύ τον βλέπεις, μαζί με την αρχή και το τέλος κάθε βόλτας. Πάτα μια διαδρομή για να την ανοίξεις.')}</p>
         ${d.truncated ? `<p class="muted small">${tr('Εμφανίζονται οι πιο πρόσφατες βόλτες της περιόδου.')}</p>` : ''}`;
 }
 
@@ -2641,6 +2652,7 @@ const lineOf = (r) => [r.polyline_shareable ?? r.polyline ?? []].flat().filter(B
 
 /** Follows a ready route on the next walk: only on the phone, with no time on a leaderboard. */
 function walkReady(r) {
+    if (web) return walkOnPhone();
     leaveTour();
     setFollow({ id: 'ready' + r.id, title: r.title || tr('Διαδρομή'), polyline: lineOf(r), distance_meters: r.distance_meters, local: true });
     show('record');
@@ -2648,24 +2660,16 @@ function walkReady(r) {
 
 /** Bottom sheet with a curated route's description and photos. */
 async function curatedDetail(route) {
-    const sheet = document.createElement('div');
-    sheet.className = 'sheet';
-    sheet.innerHTML = `<div class="sheet__body" role="dialog" aria-label="${esc(route.title || tr('Διαδρομή'))}">
-        <h2>${esc(route.title || tr('Διαδρομή'))}</h2>
+    const el = sheet(`<h2>${esc(route.title || tr('Διαδρομή'))}</h2>
         <p class="muted small" style="margin-top:0.3rem">${km(route.distance_meters)} km${route.estimated_minutes ? ' · ~' + route.estimated_minutes + (' ' + tr('λεπ.')) : ''}${route.difficulty ? ' · ' + esc(DIFFICULTY[route.difficulty] || '') : ''} · ${route.author ? (tr('από') + ' ') + esc(name(route.author)) : tr('Από την ομάδα CITYROVA')}</p>
         ${route.description ? `<p style="margin-top:0.8rem;white-space:pre-line">${esc(route.description)}</p>` : ''}
         <div class="thumbs" id="curated-photos"></div>
         <p class="error" role="alert"></p>
         <div class="row"><button class="button button--route" data-walk>${tr('Περπάτησέ την')}</button>${route.web_url ? `<button class="button button--quiet" data-open>${tr('Άνοιγμα σελίδας')}</button>` : ''}
-            <button class="button button--quiet" data-report hidden>${tr('Αναφορά')}</button><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>
-    </div>`;
-    document.body.append(sheet);
-    const close = () => sheet.remove();
-    const prev = cleanup;
-    cleanup = () => { prev?.(); close(); };
-    sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close]')) close(); });
-    sheet.querySelector('[data-open]')?.addEventListener('click', () => window.open(route.web_url, '_blank'));
-    const walk = sheet.querySelector('[data-walk]');
+            <button class="button button--quiet" data-report hidden>${tr('Αναφορά')}</button><button class="button button--quiet" data-close>${tr('Κλείσιμο')}</button></div>`);
+    const close = () => el.remove();
+    el.querySelector('[data-open]')?.addEventListener('click', () => window.open(route.web_url, '_blank'));
+    const walk = el.querySelector('[data-walk]');
     walk.addEventListener('click', async () => {
         walk.disabled = true;
         try {
@@ -2674,17 +2678,17 @@ async function curatedDetail(route) {
             close();
             walkReady(r);
         } catch (e) {
-            sheet.querySelector('.error').textContent = e.message;
+            el.querySelector('.error').textContent = e.message;
             walk.disabled = false;
         }
     });
     // People's featured routes can be reported (team routes have no author).
-    const report = sheet.querySelector('[data-report]');
+    const report = el.querySelector('[data-report]');
     if (route.author) myId().then((me) => { report.hidden = route.author.id === me; });
     report.addEventListener('click', () => { close(); reportSheet('route', route.id, { user: route.author }); });
     try {
         const full = (await api('/routes/curated/' + route.id)).data;
-        const box = sheet.querySelector('#curated-photos');
+        const box = el.querySelector('#curated-photos');
         if (box && full.photos.length) {
             box.innerHTML = full.photos.map((p) => `<img src="${esc(mediaUrl(p.thumb_url))}" alt="${esc(p.caption || '')}">`).join('');
         }
@@ -2882,7 +2886,7 @@ async function viewProfile(arg) {
         <div id="buddies-card" class="buddies-slot"></div>
         <div class="section-head"><h2 class="section-title">${tr('Πρόσφατες βόλτες')}</h2>
             <button type="button" class="linkish" data-go="walks">${tr('Όλες')} ›</button></div>
-        ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${tr('Δεν έχεις καταγράψει ακόμη βόλτα. Πάτα «Βόλτα» για να ξεκινήσεις.')}</p>`}
+        ${walks === null ? `<p class="error">${tr('Δεν φόρτωσαν οι βόλτες σου.')}</p>` : walks.length ? walkRows(walks) : `<p class="notice">${NO_WALKS}</p>`}
         <section id="my-tours" hidden></section>
         <nav class="menu" aria-label="${tr('Προφίλ')}">
             ${row('safety', '🛡️', tr('Κέντρο Ασφάλειας'))}
@@ -3116,8 +3120,9 @@ function openWanted() {
 
 async function bootWeb() {
     document.documentElement.classList.add('web');
-    titleFrom(app);
+    titleFrom(app, () => (current === 'home' ? '' : current === 'profile' ? tr('Προφίλ') : null));
     startWide(app, () => current);
+    startDesk();
     // On a computer the tabs stand on the left (app.css, html.web), under the name and over the way to the website.
     tabs.insertAdjacentHTML('afterbegin', `<a class="rail__brand brand" href="${esc(web.base)}app">${WORDMARK}</a>`);
     tabs.insertAdjacentHTML('beforeend', `<a class="rail__site" href="${esc(web.base)}">cityrova.gr ↗</a>`);

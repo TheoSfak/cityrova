@@ -1,12 +1,12 @@
 // The city ranking: a card on Discover with where you stand this month, and the sheet to join it under a
 // pseudonym (also reached from Settings). The full ranking lives on the city's page at cityrova.gr.
 // The same card says where your city stands against the others (the battle of the cities), with its sheet.
-import { tr } from './i18n.js';
+import { tr, intl } from './i18n.js';
 import { api, esc, cityName, fieldErrors } from './app.js';
 import { sheet } from './social.js';
 import { shareButton, monthLabel, kmText } from './sharecard.js';
 
-const fmtKm = (km) => Number(km || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+const fmtKm = (km) => Number(km || 0).toLocaleString(intl, { maximumFractionDigits: 1 });
 
 /** Discover: fills the box with the city ranking card; hidden when the person has no city. */
 export function rankingCard(box) {

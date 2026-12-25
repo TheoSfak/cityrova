@@ -6,6 +6,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
+import { mouse } from './web.js';
 import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions, backgrounded, BG_RECHECK_MS } from './app.js';
 import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
@@ -154,7 +155,7 @@ export async function viewPingNew(arg = {}) {
         <p class="muted" style="margin-top:0.4rem" id="audience"></p>
         <div id="active"></div>
         ${to ? '' : `<section class="quickping" aria-labelledby="qp-title">
-            <h2 class="section-title" id="qp-title">${tr('Με ένα πάτημα')}</h2>
+            <h2 class="section-title" id="qp-title">${mouse ? tr('Με ένα κλικ') : tr('Με ένα πάτημα')}</h2>
             <p class="muted small">${tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')}</p>
             <div class="qlines qlines--big" role="group">
                 ${PRESETS().map(([icon, text]) => `<button type="button" class="qline" data-preset="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
@@ -193,6 +194,9 @@ export async function viewPingNew(arg = {}) {
         box.innerHTML = mine && !pick.value ? `<p class="notice">${tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.')}
             <button type="button" class="link" data-mine>${tr('Άνοιξέ την')}</button></p>` : '';
         box.querySelector('[data-mine]')?.addEventListener('click', () => show('ping', mine.id));
+        // What the server would refuse cannot be pressed. The ready ones always go to everyone.
+        app.querySelectorAll('[data-preset]').forEach((b) => { b.disabled = !!mine; });
+        form.querySelector('[type=submit]').disabled = !!mine && !pick.value;
     };
     pick.addEventListener('change', audience);
     audience();
@@ -305,7 +309,7 @@ export async function viewPing(id) {
             : `
                 ${n ? `<p class="muted small" style="margin-top:0.3rem">${n}</p>` : ''}
                 ${isOpen(p) ? `<div class="row" style="margin-top:1rem">${answerButtons(p)}</div>
-                    ${p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]} ${tr('Ξαναπάτα την απάντησή σου για να την πάρεις πίσω.')}</p>` : ''}`
+                    ${p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]} ${mouse ? tr('Κάνε ξανά κλικ στην απάντησή σου για να την πάρεις πίσω.') : tr('Ξαναπάτα την απάντησή σου για να την πάρεις πίσω.')}</p>` : ''}`
                     : p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]}</p>` : ''}
                 <button type="button" class="link" data-report style="margin-top:0.8rem">${tr('Αναφορά πρόσκλησης')}</button>`}`;
         head.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
@@ -364,7 +368,7 @@ export async function viewPing(id) {
         clearTimeout(state.chatTimer);
         const box = app.querySelector('#chat');
         if (!can) {
-            box.innerHTML = `<p class="notice">${isOpen(p) ? tr('Πάτα «Μέσα!» ή «Ίσως» για να μπεις στη συζήτηση.') : tr('Η πρόσκληση έληξε.')}</p>`;
+            box.innerHTML = `<p class="notice">${isOpen(p) ? (mouse ? tr('Κάνε κλικ στο «Μέσα!» ή στο «Ίσως» για να μπεις στη συζήτηση.') : tr('Πάτα «Μέσα!» ή «Ίσως» για να μπεις στη συζήτηση.')) : tr('Η πρόσκληση έληξε.')}</p>`;
             return;
         }
         box.innerHTML = `
