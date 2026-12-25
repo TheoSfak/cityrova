@@ -27,7 +27,7 @@ final class NotificationService
     public const TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'buddy_joined', 'post_reaction', 'post_comment', 'comment_reply',
         'mention', 'comment_reaction', 'walk_recap', 'event_again',
-        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled', 'export_ready',
+        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_seen', 'ping_cancelled', 'export_ready',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
@@ -39,7 +39,7 @@ final class NotificationService
 
     public const PUSH_TYPES = [
         'new_follower', 'follow_request', 'follow_accepted', 'buddy_joined', 'post_comment', 'comment_reply', 'mention',
-        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_cancelled',
+        'club_join_request', 'club_join_approved', 'club_deleted', 'club_removed', 'walk_ping', 'walk_invite', 'ping_response', 'ping_seen', 'ping_cancelled',
         'event_join_request', 'event_joined', 'event_approved', 'event_invite', 'event_reminder',
         'event_updated', 'event_cancelled', 'event_completed', 'event_thanks',
         'cowalk_tag', 'cowalk_accepted', 'walk_cheer', 'walk_together',
@@ -356,6 +356,16 @@ final class NotificationService
             'SELECT COUNT(' . ($grouped ? "DISTINCT COALESCE(n.group_key, CONCAT('#', n.id))" : '*') . ') FROM notifications n
              WHERE n.user_id = :u AND n.read_at IS NULL' . self::fromPeople('n'),
             ['u' => $userId]
+        );
+    }
+
+    /** The bell's entry about this person's answer to this ping is read: its author answered it from the card on top. */
+    public static function readPingAnswer(int $userId, int $actorId, int $pingId): void
+    {
+        Database::execute(
+            "UPDATE notifications SET read_at = UTC_TIMESTAMP()
+             WHERE user_id = :u AND read_at IS NULL AND event_type = 'ping_response' AND actor_user_id = :a AND JSON_VALUE(payload_json, '$.ping_id') = :p",
+            ['u' => $userId, 'a' => $actorId, 'p' => $pingId]
         );
     }
 

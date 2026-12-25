@@ -185,6 +185,34 @@ T::test('API clubs and walk pings', function () use ($base, $auth, &$s) {
     check_same(404, http('GET', "$base/api/v1/pings/$pingId", null, $auth('kim'))['status'], 'non-buddy cannot see');
     check_same('in', http('PUT', "$base/api/v1/pings/$pingId/response", ['status' => 'in'], $auth('bob'))['json']['data']['my_response']);
     check_same(201, http('POST', "$base/api/v1/pings/$pingId/messages", ['body' => 'Έρχομαι!'], $auth('bob'))['status']);
+
+    // The answer reaches ana's open app, she says she saw it, and bob's open app hears it.
+    $pulse = static fn (string $who): array => http('GET', "$base/api/v1/pings/pulse", null, $auth($who))['json']['data'];
+    $see = static fn (string $who, mixed $ids) => http('POST', "$base/api/v1/pings/$pingId/seen", ['user_ids' => $ids], $auth($who))['status'];
+    $told = static fn (): int => (int) \Cityrova\Core\Database::fetchValue(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = :u AND event_type = 'ping_seen'", ['u' => $s['bob']]);
+    $p = $pulse('ana');
+    check_same([[$pingId, $s['bob'], 'in']], array_map(static fn ($a) => [$a['ping']['id'], $a['user']['id'], $a['status']], $p['answers']));
+    check_same([[], 5000], [$p['seen'], $p['poll_after_ms']]);
+    check_same([[], [], 5000], array_values($pulse('bob')), 'bob waits to hear');
+    check_same([[], [], null], array_values($pulse('kim')), 'nobody waits for kim: the app stops asking');
+    check_same(404, $see('kim', [$s['bob']]), 'not kim\'s ping');
+    check_same(404, $see('bob', [$s['bob']]), 'bob cannot say it for ana');
+    check_same([422, 422], [$see('ana', []), $see('ana', 'x')]);
+    check_same([200, 200], [$see('ana', [$s['bob'], $s['kim']]), $see('ana', [$s['bob']])]);
+    check_same(1, $told(), 'told once');
+    check_same(0, (int) \Cityrova\Core\Database::fetchValue(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = :u AND event_type = 'ping_response' AND read_at IS NULL", ['u' => $s['ana']]), 'and the bell knows');
+    $p = $pulse('bob');
+    check_same([[$pingId, $s['ana']]], array_map(static fn ($a) => [$a['ping']['id'], $a['user']['id']], $p['seen']));
+    check_same(null, $p['poll_after_ms'], 'bob has nothing left to wait for');
+    check_same([[], 5000], [$pulse('ana')['answers'], $pulse('ana')['poll_after_ms']], 'someone else may still answer');
+    check_same(true, http('GET', "$base/api/v1/pings/$pingId", null, $auth('bob'))['json']['data']['my_response_seen']);
+    // A changed answer is a new one; the same answer again is not.
+    http('PUT', "$base/api/v1/pings/$pingId/response", ['status' => 'in'], $auth('bob'));
+    check_same([], $pulse('ana')['answers'], 'the same answer again');
+    http('PUT', "$base/api/v1/pings/$pingId/response", ['status' => 'maybe'], $auth('bob'));
+    check_same(['maybe'], array_column($pulse('ana')['answers'], 'status'));
     $chat = http('GET', "$base/api/v1/pings/$pingId/messages?after_id=0", null, $auth('ana'))['json'];
     check_same('Έρχομαι!', $chat['data'][0]['body']);
     check_same(true, $chat['meta']['chat_open'], 'the chat says it is open');

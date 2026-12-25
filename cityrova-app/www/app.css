@@ -855,6 +855,27 @@ body.night .tabs { --chalk: #0C2133; --ink-soft: #A9BDCA; border-top-color: #0C2
     @keyframes toast-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
+/* An answer to my walk invitation (answers.js): a card on top that stays until it is answered or closed. */
+.answer {
+    position: fixed; left: 0.75rem; right: 0.75rem; top: calc(var(--safe-top, 0px) + 0.6rem); z-index: 2999;
+    max-width: 32rem; margin: 0 auto; padding: 0.9rem; border-radius: 18px;
+    background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow-lift);
+}
+.answer__top { display: flex; align-items: center; gap: 0.7rem; }
+.answer__faces { display: flex; flex: none; }
+.answer__faces > * + * { margin-left: -0.7rem; }
+.answer__faces .mini-avatar { width: 2.75rem; height: 2.75rem; box-shadow: 0 0 0 2px var(--paper); }
+.answer__text { flex: 1; min-width: 0; }
+.answer__text strong { display: block; font: 900 1.6rem/1 var(--display); overflow-wrap: anywhere; }
+.answer__text span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.15rem; font-size: 0.9rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.answer__x { flex: none; align-self: flex-start; min-width: 2.75rem; min-height: 2.75rem; margin: -0.5rem -0.5rem 0 0; border: 0; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; }
+.answer__row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.answer__row [data-wait] { flex: 1; }
+.answer__row [data-wait]:disabled { opacity: 1; background: var(--sea); }
+.answer__chat { flex: none; min-width: 3.25rem; background: var(--land); color: var(--ink); }
+.answer .error:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) { .answer--in { animation: toast-in 0.35s ease-out; } }
+
 /* ------------------------------------------------------------------ Stage B: where I am, for friends and meet-ups */
 
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
@@ -2013,6 +2034,7 @@ p .linkish, p .link, .inline.linkish { min-height: 0; padding-block: 0.7rem; mar
     .web .sheet { align-items: center; justify-items: center; padding: 1.5rem; }
     .web .sheet__body { width: min(34rem, 100%); max-height: calc(100vh - 3rem); border-radius: 24px; }
     .web .toast { left: auto; right: 1.25rem; width: 24rem; }
+    .web .answer { left: auto; right: 1.25rem; width: 24rem; }
 
     /* the screen is as wide as a computer's */
     .web main { max-width: 88rem; padding: 1.75rem 2.25rem 3.5rem; }

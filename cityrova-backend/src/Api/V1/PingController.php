@@ -36,6 +36,16 @@ final class PingController
         return Response::ok(PingService::respond($r->userId(), (int) $r->param('id'), (string) $r->input('status', '')));
     }
 
+    public function pulse(Request $r): Response
+    {
+        return Response::ok(PingService::pulse($r->userId()));
+    }
+
+    public function seen(Request $r): Response
+    {
+        return Response::ok(PingService::seen($r->userId(), (int) $r->param('id'), $r->input('user_ids')));
+    }
+
     public function messages(Request $r): Response
     {
         [$items, $meta] = PingService::messagesWithMeta($r->userId(), (int) $r->param('id'), (int) $r->input('after_id', 0));

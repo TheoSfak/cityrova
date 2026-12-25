@@ -3131,3 +3131,15 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **Waiting instead of failing** (live, commits 8f742ec and 18f3af7): `Database::patiently()` tries again for up to 3 seconds when there is no room. On cityrova.gr, 24 and 36 requests together all pass; before, 4 and 16 of them failed.
 - **Fewer requests:** `GET /api/v1/batch?get[]=/pings&get[]=/squads` answers several small reads with one connection, each through the router with its own checks and limits. `api()` in `app.js` puts together what is asked for at the same moment. The list of allowed reads is in `BatchController.php` and in `BATCH` of `app.js`; a test compares them. A server without the address, or a failed batch, makes the app ask one by one. `/profile/me` is asked once instead of three times. Home starts with 9 requests instead of 24.
 - **Checks:** `BatchApiTest` (every part answers as it does alone; refused addresses; signed out), the other API tests, `npm run check`, `check:layout`, and Home, Squads, Bingo and Map in a browser on the local copy.
+
+## Answers to walk invitations as a card on top (2026-12-25)
+
+The owner's idea: with the app open, see at once that a buddy is coming, and tell them "I saw it, I am waiting for you". Chosen design: the card from the top.
+
+- **Card** (`www/answers.js`): "Νίκος: Μέσα!" over any screen, with "Το είδα, σε περιμένω", the chat and ✕. It stays until one of them is pressed; nothing is said by itself. Several "Μέσα!" share one card, "Ίσως" come after them. It waits while a sheet, a chest or the introduction is open. A closed card stays closed on that device, and the invitation's own screen keeps the button.
+- **The other side**: "Μαρία: Το είδα, σε περιμένω!" for 7 seconds with no button, a push and a bell entry (`ping_seen`), and a line on the invitation's screen. Once per answer; a changed answer starts again.
+- **Server**: migration 0045 (`walk_ping_responses.seen_at`), `GET /pings/pulse` (also in `/batch`, so it adds no request to Home) and `POST /pings/{id}/seen`.
+- **How often it asks**: every 5 s in the 10 minutes after the last news, then every 20 s, only while an answer or a "seen" may still come (`poll_after_ms` null stops it), never in the background. This is for Hostinger's limit on new database connections.
+- In the Android app an arriving `ping_response` or `ping_seen` push makes the card ask at once instead of showing the plain banner.
+- **Checks:** server tests for the whole round and for strangers; in a browser with four test accounts: light, dark, 320 px, computer width, on Home and on the invitation's screen, closing, signing out. Not tried on a phone.
+- **Not done:** choosing some buddies (three of them, say) for one invitation. An invitation still goes to all buddies or to one.

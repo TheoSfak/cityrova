@@ -349,6 +349,7 @@ return [
     'push.follow_request' => ':name wants to follow you.',
     'push.new_follower' => ':name follows you.',
     'push.ping_response' => ':name answered your walk invitation.',
+    'push.ping_seen' => ':name saw your answer and is waiting for you!',
     'push.ping_cancelled' => ':name cancelled the walk invitation.',
     'push.post_comment' => ':name commented on your post.',
     'push.walk_ping' => ':name: Up for a walk?',

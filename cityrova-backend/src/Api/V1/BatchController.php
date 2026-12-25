@@ -20,7 +20,7 @@ final class BatchController
     public const ALLOWED = [
         '/bingo', '/conversations/unread-count', '/explore/brief', '/live-locations', '/live-walks', '/location-shares',
         '/me/buddies', '/me/cowalk-tags', '/me/memories', '/meta/announcement', '/notifications/unread-count', '/pings',
-        '/shared-locations', '/squads',
+        '/pings/pulse', '/shared-locations', '/squads',
     ];
     public const MAX = 20;
 

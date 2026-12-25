@@ -185,9 +185,11 @@ return static function (Router $r): void {
             // «Πάμε μια βόλτα;»
             $r->get('/pings', [PingController::class, 'index']);
             $r->post('/pings', [PingController::class, 'create']);
+            $r->get('/pings/pulse', [PingController::class, 'pulse']);
             $r->get('/pings/{id:\d+}', [PingController::class, 'show']);
             $r->delete('/pings/{id:\d+}', [PingController::class, 'cancel']);
             $r->put('/pings/{id:\d+}/response', [PingController::class, 'respond']);
+            $r->post('/pings/{id:\d+}/seen', [PingController::class, 'seen']);
             $r->get('/pings/{id:\d+}/messages', [PingController::class, 'messages']);
             $r->post('/pings/{id:\d+}/messages', [PingController::class, 'postMessage']);
             $r->delete('/pings/{id:\d+}/messages/{messageId:\d+}', [PingController::class, 'deleteMessage']);

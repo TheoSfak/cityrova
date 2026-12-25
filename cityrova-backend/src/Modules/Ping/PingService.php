@@ -31,6 +31,10 @@ final class PingService
     public const POLL_MS = 2000;
     private const PUSH_DELAY_SECONDS = 5;
     private const ACTIVE_SECONDS = 15;
+    /** How often the open app asks for news of answers: soon after something happened, and later on. */
+    private const PULSE_MS = 5000;
+    private const PULSE_SLOW_MS = 20000;
+    private const PULSE_FRESH_SECONDS = 600;
 
     public static function create(int $userId, array $input): array
     {
@@ -161,7 +165,7 @@ final class PingService
             $changed = Database::execute(
                 'INSERT INTO walk_ping_responses (ping_id, user_id, status, created_at, updated_at)
                  VALUES (:p, :u, :s, UTC_TIMESTAMP(), UTC_TIMESTAMP())
-                 ON DUPLICATE KEY UPDATE status = VALUES(status), updated_at = UTC_TIMESTAMP()',
+                 ON DUPLICATE KEY UPDATE seen_at = IF(status = VALUES(status), seen_at, NULL), status = VALUES(status), updated_at = UTC_TIMESTAMP()',
                 ['p' => $pingId, 'u' => $viewerId, 's' => $status]
             );
             if ($changed > 0) {
@@ -169,6 +173,93 @@ final class PingService
             }
         }
         return self::show($viewerId, $pingId);
+    }
+
+    /**
+     * The one who invited tells these people that their answer was seen and that they are expected.
+     * Each person hears it once per answer.
+     * @param mixed $userIds list of ids of people who answered
+     */
+    public static function seen(int $userId, int $pingId, mixed $userIds): array
+    {
+        $ping = self::requireVisible($userId, $pingId);
+        if ((int) $ping['user_id'] !== $userId) {
+            throw HttpException::notFound(__('pings.not_found'));
+        }
+        if (!self::isOpen($ping)) {
+            throw new HttpException(409, 'PING_CLOSED', __('pings.closed'));
+        }
+        $ids = is_array($userIds) ? array_slice(array_values(array_unique(array_filter(array_map(static fn ($v) => is_scalar($v) ? (int) $v : 0, $userIds)))), 0, 100) : [];
+        if (!$ids) {
+            throw new \Cityrova\Core\Http\ValidationException(['user_ids' => __('validation.required')]);
+        }
+        foreach ($ids as $id) {
+            $changed = Database::execute(
+                'UPDATE walk_ping_responses SET seen_at = UTC_TIMESTAMP() WHERE ping_id = :p AND user_id = :u AND seen_at IS NULL',
+                ['p' => $pingId, 'u' => $id]
+            );
+            if ($changed > 0) {
+                NotificationService::notify($id, 'ping_seen', $userId, ['ping_id' => $pingId]);
+                NotificationService::readPingAnswer($userId, $id, $pingId);
+            }
+        }
+        return self::show($userId, $pingId);
+    }
+
+    /**
+     * What the open app shows on top of any screen: answers to my open pings that I have not said I saw, and
+     * my own answers that were seen. poll_after_ms says when to ask again; null while nobody is waiting for anything.
+     */
+    public static function pulse(int $userId): array
+    {
+        $mine = Database::fetchAll(
+            "SELECT p.id, p.message, p.invitee_user_id, p.created_at AS asked_at,
+                    r.user_id AS person_id, r.status AS answer, r.updated_at, r.seen_at
+             FROM walk_pings p LEFT JOIN walk_ping_responses r ON r.ping_id = p.id
+             WHERE p.user_id = :u AND p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
+             ORDER BY r.updated_at, r.user_id",
+            ['u' => $userId]
+        );
+        $theirs = Database::fetchAll(
+            "SELECT p.id, p.message, p.user_id AS person_id, r.updated_at, r.seen_at
+             FROM walk_ping_responses r JOIN walk_pings p ON p.id = r.ping_id
+             WHERE r.user_id = :u AND p.status = 'active' AND p.expires_at > UTC_TIMESTAMP()
+             ORDER BY r.seen_at",
+            ['u' => $userId]
+        );
+        $people = array_filter(array_map('intval', array_merge(array_column($mine, 'person_id'), array_column($theirs, 'person_id'))));
+        $cards = $people ? UserCards::load(array_values(array_unique($people))) : [];
+        $item = static fn (array $r): array => [
+            'ping' => ['id' => (int) $r['id'], 'message' => $r['message']],
+            'user' => $cards[(int) $r['person_id']],
+            'answered_at' => iso8601($r['updated_at']),
+        ];
+        $answers = $seen = [];
+        $waiting = false;
+        $last = 0;
+        foreach ($mine as $r) {
+            // A ping to all may always get one more answer; an invite to one person ends with their seen "in".
+            if ($r['invitee_user_id'] === null || $r['seen_at'] === null || $r['answer'] !== 'in') {
+                $waiting = true;
+                $last = max($last, strtotime($r['asked_at'] . ' UTC'), $r['updated_at'] !== null ? strtotime($r['updated_at'] . ' UTC') : 0);
+            }
+            if ($r['person_id'] !== null && $r['seen_at'] === null && isset($cards[(int) $r['person_id']])) {
+                $answers[] = $item($r) + ['status' => $r['answer']];
+            }
+        }
+        foreach ($theirs as $r) {
+            if ($r['seen_at'] === null) {
+                $waiting = true;
+                $last = max($last, strtotime($r['updated_at'] . ' UTC'));
+            } elseif (isset($cards[(int) $r['person_id']])) {
+                $seen[] = $item($r) + ['seen_at' => iso8601($r['seen_at'])];
+            }
+        }
+        return [
+            'answers' => $answers,
+            'seen' => $seen,
+            'poll_after_ms' => !$waiting ? null : (time() - $last < self::PULSE_FRESH_SECONDS ? self::PULSE_MS : self::PULSE_SLOW_MS),
+        ];
     }
 
     public static function cancel(int $userId, int $pingId): void
@@ -418,11 +509,13 @@ final class PingService
             $isMine = (int) $p['user_id'] === $viewerId;
             $list = $responses[$id] ?? [];
             $mine = null;
+            $mineSeen = false;
             $counts = ['in' => 0, 'maybe' => 0];
             foreach ($list as $r) {
                 $counts[$r['status']]++;
                 if ((int) $r['user_id'] === $viewerId) {
                     $mine = $r['status'];
+                    $mineSeen = $r['seen_at'] !== null;
                 }
             }
             $cityId = $p['city_id'] !== null ? (int) $p['city_id'] : null;
@@ -445,9 +538,11 @@ final class PingService
                 'can_chat' => $isMine || $mine !== null || ($p['invitee_user_id'] !== null && (int) $p['invitee_user_id'] === $viewerId),
                 'counts' => $counts,
                 'my_response' => $mine,
+                // The one who invited said they saw it and are waiting.
+                'my_response_seen' => $mineSeen,
                 // Only the creator sees who answered.
                 'responders' => $isMine ? array_values(array_filter(array_map(
-                    static fn ($r) => isset($cards[(int) $r['user_id']]) ? ['user' => $cards[(int) $r['user_id']], 'status' => $r['status']] : null,
+                    static fn ($r) => isset($cards[(int) $r['user_id']]) ? ['user' => $cards[(int) $r['user_id']], 'status' => $r['status'], 'seen' => $r['seen_at'] !== null] : null,
                     $list
                 ))) : null,
             ];

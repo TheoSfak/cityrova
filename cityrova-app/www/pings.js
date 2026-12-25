@@ -12,12 +12,13 @@ import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { meetSection } from './whereabouts.js';
 import { confirmSheet } from './leave.js';
+import { checkAnswers, sayWaiting } from './answers.js';
 
 const backButton = `<button class="back" data-back>${tr('‹ Πίσω')}</button>`;
 const back = () => app.querySelector('[data-back]')?.addEventListener('click', () => goBack('home'));
 const firstError = (x) => Object.values(x.fields || {})[0] || x.message;
 
-const ANSWER = { in: tr('Μέσα!'), maybe: tr('Ίσως') };
+export const ANSWER = { in: tr('Μέσα!'), maybe: tr('Ίσως') };
 const MY_ANSWER = { in: tr('Είπες «Μέσα!»'), maybe: tr('Είπες «Ίσως»') };
 const HOURS = { 60: tr('1 ώρα'), 120: tr('2 ώρες'), 180: tr('3 ώρες'), 240: tr('4 ώρες') };
 
@@ -59,11 +60,14 @@ const answerButtons = (p) => Object.entries(ANSWER).map(([k, t]) =>
 export async function answerPing(p, status) {
     if (status === 'soon') {
         const r = (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: 'in' } })).data;
+        checkAnswers();
         await api(`/pings/${p.id}/messages`, { method: 'POST', body: { body: '⏱️ ' + tr('Μέσα! Είμαι εκεί σε 15 λεπτά') } }).catch(() => {});
         return r;
     }
     const next = p.my_response === status ? 'none' : status;
-    return (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: next } })).data;
+    const answered = (await api(`/pings/${p.id}/response`, { method: 'PUT', body: { status: next } })).data;
+    checkAnswers();
+    return answered;
 }
 
 /** Who a ping is from, as its card and screen say it: yours, an invite to you alone, or a buddy's to all. */
@@ -213,6 +217,7 @@ export async function viewPingNew(arg = {}) {
                 ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}),
                 duration_minutes: QUICK_MINUTES,
             } })).data;
+            checkAnswers();
             replace('ping', made.id);
         } catch (x) {
             qerr.textContent = firstError(x);
@@ -256,6 +261,7 @@ export async function viewPingNew(arg = {}) {
                 ...(city ? { city_id: Number(city) } : {}),
                 duration_minutes: Number(form.elements.duration_minutes.value),
             } })).data;
+            checkAnswers();
             replace('ping', made.id);
         } catch (x) {
             fieldErrors(form, x.fields);
@@ -287,11 +293,18 @@ export async function viewPing(id) {
     back();
     const err = app.querySelector('#err');
     const state = { chatTimer: null, headTimer: null, chatShown: null, closeChat: null, meet: null };
-    onLeave(() => { clearTimeout(state.chatTimer); clearTimeout(state.headTimer); });
+    const answersCame = () => refreshHead();
+    document.addEventListener('crv:answers', answersCame);
+    onLeave(() => {
+        clearTimeout(state.chatTimer);
+        clearTimeout(state.headTimer);
+        document.removeEventListener('crv:answers', answersCame);
+    });
 
     const drawHead = () => {
         const n = counts(p);
         const head = app.querySelector('#head');
+        const unseen = p.is_mine && isOpen(p) ? (p.responders || []).filter((r) => !r.seen) : [];
         head.innerHTML = `
             <button type="button" class="ping__author" data-user="${p.author.id}">${avatar(p.author, 'me__avatar')}
                 <span><strong>${esc(name(p.author))}</strong><span class="muted small">${p.invitee
@@ -304,15 +317,25 @@ export async function viewPing(id) {
                 ${p.responders?.length ? `<ul class="people" style="margin-top:0.6rem">${p.responders.map((r) => `
                     <li><button type="button" class="person" data-user="${r.user.id}">${avatar(r.user, 'mini-avatar')}<span>${esc(name(r.user))}</span></button>
                         <span class="tag ${r.status === 'in' ? 'tag--accepted' : 'tag--invited'}">${ANSWER[r.status]}</span></li>`).join('')}</ul>` : ''}
+                ${unseen.length ? `<div class="row" style="margin-top:0.6rem"><button type="button" class="button button--route button--small" data-wait>${unseen.length > 1 ? tr('Το είδα, σας περιμένω') : tr('Το είδα, σε περιμένω')}</button></div>` : ''}
                 ${p.invitee ? '' : `<p class="muted small" style="margin-top:0.6rem">${tr('Μόνο εσύ βλέπεις ποιοι απάντησαν.')}</p>`}
                 ${isOpen(p) ? `<div class="row" style="margin-top:1rem"><button type="button" class="button button--danger" data-cancel>${tr('Ακύρωση πρόσκλησης')}</button></div>` : ''}`
             : `
                 ${n ? `<p class="muted small" style="margin-top:0.3rem">${n}</p>` : ''}
                 ${isOpen(p) ? `<div class="row" style="margin-top:1rem">${answerButtons(p)}</div>
+                    ${p.my_response_seen ? `<p style="margin-top:0.6rem">🙌 <strong>${tr('Είδε την απάντησή σου και σε περιμένει!')}</strong></p>` : ''}
                     ${p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]} ${mouse ? tr('Κάνε ξανά κλικ στην απάντησή σου για να την πάρεις πίσω.') : tr('Ξαναπάτα την απάντησή σου για να την πάρεις πίσω.')}</p>` : ''}`
                     : p.my_response ? `<p class="muted small" style="margin-top:0.5rem">${MY_ANSWER[p.my_response]}</p>` : ''}
                 <button type="button" class="link" data-report style="margin-top:0.8rem">${tr('Αναφορά πρόσκλησης')}</button>`}`;
         head.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => show('user', Number(b.dataset.user))));
+        head.querySelector('[data-wait]')?.addEventListener('click', async (e) => {
+            e.target.disabled = true;
+            err.textContent = '';
+            try {
+                await sayWaiting(unseen.map((r) => ({ ping: p, user: r.user })));
+                await refreshHead();
+            } catch (x) { err.textContent = firstError(x); e.target.disabled = false; }
+        });
         head.querySelector('[data-cancel]')?.addEventListener('click', async (e) => {
             if (!(await confirmSheet({ title: tr('Να ακυρωθεί η πρόσκληση;'), text: tr('Όσοι απάντησαν θα ειδοποιηθούν.'), yes: tr('Ακύρωση πρόσκλησης'), no: tr('Όχι'), danger: true }))) return;
             e.target.disabled = true;
