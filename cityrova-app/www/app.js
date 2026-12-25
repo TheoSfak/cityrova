@@ -220,7 +220,32 @@ class ApiError extends Error {
 /** Calls after which the Feed kept for Back no longer holds: whom I block or mute, my city, and what a recap shows. */
 const CHANGES_FEED = /^\/users\/\d+\/(block|mute)$|^\/profile\/me$|^\/walk-events\/\d+\/(recap\/name|album\/\d+)$/;
 
-async function api(path, { method = 'GET', body, auth = true, retry = true } = {}) {
+/** Small reads that go to the server together when asked for at the same moment (BatchController.php has the same list). */
+const BATCH = /^\/(bingo|conversations\/unread-count|explore\/brief|live-locations|live-walks|location-shares|me\/buddies|me\/cowalk-tags|me\/memories|meta\/announcement|notifications\/unread-count|pings|shared-locations|squads)(\?|$)/;
+const BATCH_MAX = 20;
+let batched = [];
+/** Asks for path along with whatever else is asked for now: one request, and one database connection on the server. */
+function together(path) {
+    if (!batched.length) setTimeout(sendBatch);
+    return new Promise((done, fail) => { batched.push({ path, done, fail }); });
+}
+async function sendBatch() {
+    const list = batched.splice(0, BATCH_MAX);
+    if (batched.length) setTimeout(sendBatch);
+    const alone = (x) => api(x.path, { batch: false }).then(x.done, x.fail);
+    if (list.length === 1) return alone(list[0]);
+    let parts;
+    try {
+        parts = (await api('/batch?' + list.map((x) => 'get[]=' + encodeURIComponent(x.path)).join('&'))).data;
+    } catch (e) {
+        // Offline, signed out or too many requests: the same for all. Anything else may be the fault of one of them.
+        return list.forEach([0, 401, 429].includes(e.status) ? (x) => x.fail(e) : alone);
+    }
+    list.forEach((x, i) => (parts[i].status < 400 ? x.done(parts[i].body) : x.fail(new ApiError(parts[i].status, parts[i].body))));
+}
+
+async function api(path, { method = 'GET', body, auth = true, retry = true, batch = true } = {}) {
+    if (batch && method === 'GET' && auth && retry && store.tokens && BATCH.test(path)) return together(path);
     const headers = { Accept: 'application/json', 'Accept-Language': locale };
     const form = body instanceof FormData;
     if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
@@ -669,7 +694,7 @@ async function openStart() {
 
 /** An account waiting to be deleted can sign in only to cancel: shows that screen and answers true. */
 async function deletionPending() {
-    const me = await within(api('/profile/me').then((r) => r.data), 8000);
+    const me = await within(myProfile(0), 8000); // asked anew, and kept for the screens that follow
     if (!me?.deletion_scheduled_for) return false;
     show('pendingDeletion', { date: me.deletion_scheduled_for, refresh: store.tokens?.refresh_token, done: openStart });
     return true;
@@ -2570,7 +2595,7 @@ async function viewMap() {
 
 /** The city to open first: the profile's city, else the city of the latest walk, else the first one. */
 async function homeCity() {
-    const own = await api('/profile/me').then((r) => r.data.profile?.city?.slug).catch(() => null);
+    const own = (await myProfile())?.profile?.city?.slug;
     const walked = own ? null : await api('/walk-sessions?limit=1').then((r) => r.data[0]?.city?.slug).catch(() => null);
     const slug = own || walked;
     return cities.some((c) => c.slug === slug) ? slug : null; // not known yet: they are asked, not given a stranger's city

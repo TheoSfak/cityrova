@@ -5,6 +5,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycle is safe.
 
 import { tr } from './i18n.js';
+import { mouse } from './web.js';
 import { app, api, esc, name, show, goBack, isCurrent, onLeave, copyText, Share } from './app.js';
 import { confirmSheet } from './leave.js';
 import { avatar } from './profile.js';
@@ -77,7 +78,7 @@ export async function viewBuddies() {
         </section>
         <button type="button" class="notice notice--button" data-go-walkers>👟 ${tr('Βρες περιπατητές να περπατήσετε μαζί')} ›</button>
         <section id="back-box" hidden>
-            <h2 class="section-title">${tr('Σε ακολουθούν: ένα πάτημα και γίνεστε buddies')}</h2>
+            <h2 class="section-title">${mouse ? tr('Σε ακολουθούν: ένα κλικ και γίνεστε buddies') : tr('Σε ακολουθούν: ένα πάτημα και γίνεστε buddies')}</h2>
             <ul class="people people--list people--results" id="back"></ul>
         </section>
         <h2 class="section-title">${tr('Είναι ήδη στο CITYROVA;')}</h2>
@@ -105,7 +106,11 @@ export async function viewBuddies() {
         try {
             await navigator.clipboard.writeText((await myInvite()).url);
             say(tr('Το link αντιγράφηκε. Στείλ\' το σε έναν φίλο.'));
-        } catch (e) { say(e.message || tr('Δεν αντιγράφηκε. Κράτα πατημένο το link για να το αντιγράψεις.'), true); }
+        } catch (e) { 
+            // (the browser's own words for a refused copy are in English, and help nobody)
+            say(!(e instanceof DOMException) ? e.message : mouse ? tr('Δεν αντιγράφηκε. Διάλεξε το link και αντίγραψέ το με Ctrl+C.')
+                : tr('Δεν αντιγράφηκε. Κράτα πατημένο το link για να το αντιγράψεις.'), true);
+        }
     });
     app.querySelector('[data-reset]').addEventListener('click', async (ev) => {
         if (!(await confirmSheet({ title: tr('Να φτιαχτεί νέο link;'), text: tr('Όποιος έχει το παλιό δεν θα μπορεί πια να το χρησιμοποιήσει. Οι Walking Buddies σου μένουν όπως είναι.'), yes: tr('Νέο link') }))) return;

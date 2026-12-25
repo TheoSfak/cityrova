@@ -9,6 +9,7 @@
 // Shares app.js's helpers; only functions are used from it at run time, so the import cycles are safe.
 
 import { tr, intl } from './i18n.js';
+import { mouse } from './web.js';
 import { app, api, esc, show, onLeave, isCurrent, Recorder } from './app.js';
 import { sheet } from './social.js';
 
@@ -137,7 +138,7 @@ async function reach(w) {
     const el = sheet(`<div class="chest-found">
         <span class="chest-found__icon" aria-hidden="true">${c.gift ? '🎁' : '🧰'}</span>
         <h2>${c.gift && c.shop ? tr('Βρήκες ένα σεντούκι προσφοράς για το {shop}!', { shop: esc(/[«"“]/.test(c.shop) ? c.shop : tr('«{shop}»', { shop: c.shop })) }) : tr('Βρήκες ένα σεντούκι θησαυρού!')}</h2>
-        <p class="muted">${tr('Πάτα για να το ανοίξεις.')}</p>
+        <p class="muted">${mouse ? tr('Κάνε κλικ για να το ανοίξεις.') : tr('Πάτα για να το ανοίξεις.')}</p>
         <div class="row"><button class="button button--route" data-open-chest>${tr('Άνοιξέ το!')}</button>
             <button class="button button--quiet" data-close>${tr('Αργότερα')}</button></div></div>`);
     // Closed without opening: it asks again in a while, if still near.

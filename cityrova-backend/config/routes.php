@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Cityrova\Api\V1\AccountController;
 use Cityrova\Api\V1\AuthController;
+use Cityrova\Api\V1\BatchController;
 use Cityrova\Api\V1\LinkController;
 use Cityrova\Api\V1\ChallengeController;
 use Cityrova\Api\V1\ClubController;
@@ -92,6 +93,9 @@ return static function (Router $r): void {
         $r->group('', [new ApiAuth()], static function (Router $r): void {
             $r->post('/auth/logout', [AuthController::class, 'logout']);
             $r->post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+
+            // Several small reads at once
+            $r->get('/batch', [BatchController::class, 'index']);
 
             $r->get('/profile/me', [ProfileController::class, 'me']);
             $r->get('/profile/me/eligibility', [ProfileController::class, 'eligibility']);

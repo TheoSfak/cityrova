@@ -7,6 +7,9 @@ export const web = (() => {
     try { return JSON.parse(document.querySelector('meta[name="cityrova-web"]').content); } catch { return null; }
 })();
 
+/** In a browser with a mouse: texts say click, and Enter sends. */
+export const mouse = !!web && !!globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+
 const root = web ? web.base + 'app' : '';
 
 // ---------------------------------------------------------------- a screen's address
@@ -127,12 +130,12 @@ export function startHistory(hooks) {
     };
 }
 
-/** The tab's title follows the screen's own heading. */
-export function titleFrom(app) {
+/** The tab's title follows the screen's own heading, or what fixed() gives where the heading is something else. */
+export function titleFrom(app, fixed) {
     let due = 0;
     const set = () => {
         due = 0;
-        const h = app.querySelector('h1')?.textContent.trim();
+        const h = fixed() ?? app.querySelector('h1')?.textContent.trim();
         document.title = h && h !== 'CITYROVA' ? h + ' | CITYROVA' : 'CITYROVA';
     };
     new MutationObserver(() => { due ||= setTimeout(set, 150); }).observe(app, { childList: true, subtree: true, characterData: true });

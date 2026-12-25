@@ -115,6 +115,16 @@ function fake({ origin, API, at, answers, tokens, lang, scale, web }) {
         const key = (o.method || 'GET') + ' ' + u.slice(API.length);
         window.__busy++;
         try {
+            // Reads sent together: each is recorded by itself, and answered from its own recording.
+            if (key.startsWith('GET /batch?')) {
+                if (!answers) return new Response('{}', { status: 404 }); // the app then asks for them one by one
+                const data = new URL(u).searchParams.getAll('get[]').map((p) => {
+                    if (!answers['GET ' + p]) window.__missing.push('GET ' + p);
+                    const [status, body] = answers['GET ' + p] || [404, { error: { code: 'NOT_FOUND', message: 'no recorded answer' } }];
+                    return { status, body };
+                });
+                return new Response(JSON.stringify({ data }), { status: 200, headers: { 'content-type': 'application/json' } });
+            }
             if (!answers) {
                 const r = await real(url, o);
                 window.__seen[key] = [r.status, await r.clone().json().catch(() => null)];
