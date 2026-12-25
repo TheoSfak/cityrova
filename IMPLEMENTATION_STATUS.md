@@ -3118,3 +3118,10 @@ The owner asked for a catchier, cleverer logo and a new app icon. Out of six dra
 - **New check:** `npm run check:layout` opens 62 screens in a headless Chrome at 320, 360 and 412 px and with 130% text, in both languages, in about 15 seconds. It needs no server (`scripts/layout-fixtures.json` holds recorded answers with invented people); the script says how to record again.
 - **Checks:** `npm run check`, `check:layout`, `release-check` and the Android unit tests pass; same upload key as 0.22.0. Browser: every "⋯" menu, all sheets, contrast in light and dark. Emulator (Android 17, 360 dp, 130% system text): 18 screens and a recorded walk with a pause, typing with the keyboard open and the finish. Antigravity reviewed the changes: four findings, all fixed.
 - **Not tried yet:** a real phone, an iPhone, a screen reader.
+
+## App 0.23.1 (versionCode 42): the fixes of the UX audit, in the phone app ✅ (in internal testing since 2026-12-25; not in closed testing; tried on the emulator, not on a real phone)
+- Released to Play internal testing on 2026-12-25, 18:00, with the notes in both languages (`changelogs/42.txt`). Play's only warning is the usual one about debug symbols.
+- **Route planner:** Undo takes back any change (add, move, remove, loop, clear). Save waits for the line of the points on the map; before, it could keep the previous line.
+- **Windows and numbers:** four windows use the shared `sheet()`; km follow the language (35,3 in Greek). A second open invitation cannot be sent: its buttons are off while one is active. The rest of the audit's changes are for the browser only (`web`, `desk.js`).
+- **Checks:** `npm run check`, `check:layout`, `release-check` and the Android unit tests pass; same upload key as 0.23.0, and it installs over it. Emulator (Android 17): sign-in, a route drawn by touch, Undo, save, "Walk it".
+- **Emulator:** Android 17 needs more than the AVD's 2 GB, or it closes apps at random: start it with `-memory 4096 -gpu host`. The debug build needs `pm grant gr.cityrova.app android.permission.ACCESS_LOCAL_NETWORK`.

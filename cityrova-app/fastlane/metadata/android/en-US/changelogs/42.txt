@@ -1,0 +1,4 @@
+Drawing a route: Undo takes back any change, also a point removed by mistake.
+Save waits for the line to be worked out, so it always keeps the route you see.
+Small fixes in windows and numbers.
+Your account now opens on a computer too: cityrova.gr/app

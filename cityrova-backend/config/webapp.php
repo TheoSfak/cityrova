@@ -7,5 +7,5 @@ return [
     // The folder of public/assets/app/ that /app loads, the one before it, and the app's own version.
     'version' => 'f1a0e36579eb',
     'previous' => '62b5f4bf57ec',
-    'app' => '0.23.0',
+    'app' => '0.23.1',
 ];
