@@ -1,0 +1,4 @@
+Buttons that fit every screen, and tidier pages for people, walks, clubs and squads.
+New: "What can I do here", every feature with a search, in Profile and Settings.
+A tour of the menu for new people, sign-up in 3 steps, password change.
+Walk a ready route with its line on the map. Maps open in your own city.
