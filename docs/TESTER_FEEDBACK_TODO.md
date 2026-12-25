@@ -144,6 +144,7 @@ Changes in the server, the app and the privacy policy (live on cityrova.gr since
 - [ ] Try 0.22.0 on a real phone: section N of `PHONE_TEST_SHEET.md`. No results are noted yet.
 - [ ] 0.23.0 (41), buttons that fit and features that are easy to find, is in internal testing since 2026-12-25, 09:25, and was sent for Google's review for the **closed** track at 09:28, on your go-ahead. Try it on a real phone. **(you)**
 - [ ] 0.23.1 (42), the route planner's Undo and Save fixes, is in internal testing since 2026-12-25, 18:00, and was sent for Google's review for the **closed** track at 18:10, on your go-ahead. Try it on a real phone: draw a route, remove a point, Undo, save. **(you)**
+- [ ] 0.24.0 (43), walk invitations with photos, for the buddies you pick, is in internal testing since 2026-12-25, 21:37. Not sent to the **closed** track yet. Try it on a real phone: send one to two buddies, answer from another phone, tap "Το είδα, σε περιμένω". **(you)**
 - [ ] Fill in the form with answers that are true for us. **(you)** Change these in the draft:
 
 | Question | Problem in the draft | What to do |

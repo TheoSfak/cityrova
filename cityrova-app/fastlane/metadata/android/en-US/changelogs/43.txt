@@ -1,0 +1,4 @@
+"Up for a walk?" has a new look: pick an idea by its photo, see your invitation, then send it.
+Invite all your Walking Buddies, or only the ones you pick.
+When someone answers, it shows at once on top of the screen, and you can say "Got it, I’m waiting".
+Home opens more reliably, without random errors.
