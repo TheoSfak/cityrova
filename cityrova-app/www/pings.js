@@ -7,7 +7,7 @@
 
 import { tr } from './i18n.js';
 import { mouse } from './web.js';
-import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions, backgrounded, BG_RECHECK_MS } from './app.js';
+import { app, api, esc, name, cityName, show, replace, goBack, isCurrent, onLeave, time, fieldErrors, loadCityOptions, backgrounded, BG_RECHECK_MS, ICON } from './app.js';
 import { reportSheet, myId, buddies } from './social.js';
 import { avatar } from './profile.js';
 import { meetSection } from './whereabouts.js';
@@ -22,14 +22,18 @@ export const ANSWER = { in: tr('Μέσα!'), maybe: tr('Ίσως') };
 const MY_ANSWER = { in: tr('Είπες «Μέσα!»'), maybe: tr('Είπες «Ίσως»') };
 const HOURS = { 60: tr('1 ώρα'), 120: tr('2 ώρες'), 180: tr('3 ώρες'), 240: tr('4 ώρες') };
 
-/** One-tap invitations to all Walking Buddies: the text is ready, the city is the person's own, it lasts an hour. */
-const PRESETS = () => [
-    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;')],
-    ['☕', tr('Καφές και βόλτα;')],
-    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;')],
-    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;')],
-    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;')],
-    ['🍦', tr('Βόλτα για παγωτό;')],
+/**
+ * The ready invitations: the text goes as it is, the city is the person's own, it lasts an hour. Each has its photo,
+ * the part of it that must stay in view, and its short name under the small picture; and, where the words would
+ * cover what matters, another photo or part for the poster.
+ */
+const IDEAS = () => [
+    ['🚶', tr('Βόλτα τώρα; Ποιος έρχεται;'), tr('Τώρα'), 'street', '50% 35%'],
+    ['☕', tr('Καφές και βόλτα;'), tr('Καφές'), 'coffee', '62% 30%'],
+    ['🌅', tr('Βόλτα στο ηλιοβασίλεμα;'), tr('Ηλιοβασίλεμα'), 'dusk', '40% 62%', 'dusk', '40% 100%'],
+    ['🐕', tr('Βγάζω τον σκύλο βόλτα, έρχεσαι;'), tr('Σκύλος'), 'dogs', '45% 80%', 'dogs-tall', '50% 54%'],
+    ['🌊', tr('Βόλτα δίπλα στη θάλασσα;'), tr('Θάλασσα'), 'sea', '50% 25%'],
+    ['🍦', tr('Βόλτα για παγωτό;'), tr('Παγωτό'), 'stroll', '50% 40%'],
 ];
 const QUICK_MINUTES = 60;
 
@@ -158,14 +162,25 @@ const MAX_PEOPLE = 20;
 const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u03c2/g, '\u03c3');
 
 /**
- * A new ping: first who it is for (all Walking Buddies, or the ones picked here), then a ready line that goes at
- * once or the person's own words. One picked person makes it an invite to them alone. arg.to (a person, from their
- * profile) starts with them picked. Sending opens the ping, with its chat.
+ * A new ping, as a poster: the idea picked from the small photos fills the top, then who it is for (all Walking
+ * Buddies, or the ones picked here), then Send. "Write your own" swaps the ideas for a form; one Send shows at a
+ * time. One picked person makes it an invite to them alone. arg.to (a person, from their profile) starts with them
+ * picked. Sending opens the ping, with its chat.
  */
 export async function viewPingNew(arg = {}) {
     const to = arg?.to || null;
-    app.innerHTML = `${backButton}
-        <h1>${tr('Πάμε μια βόλτα;')}</h1>
+    const ideas = IDEAS();
+    app.innerHTML = `<header class="poster">
+            <img id="poster-photo" alt="">
+            <button type="button" class="round" data-back aria-label="${tr('Πίσω')}">${ICON.back}</button>
+            <h1 class="visually-hidden">${tr('Πάμε μια βόλτα;')}</h1>
+            <p class="poster__text" id="poster-text" aria-hidden="true"></p>
+        </header>
+        <div class="poster__sheet">
+        <fieldset class="ideas" id="ideas"><legend class="visually-hidden">${tr('Διάλεξε ιδέα')}</legend>
+            ${ideas.map(([, text, short, photo, at], i) => `<label class="idea"><input type="radio" name="idea" value="${i}" aria-label="${esc(text)}" ${i ? '' : 'checked'}>
+                <img src="img/${photo}.webp" alt="" style="object-position: ${at}"><span aria-hidden="true">${esc(short)}</span></label>`).join('')}
+        </fieldset>
         <section class="towhom">
             <fieldset class="vibes"><legend>${tr('Σε ποιον;')}</legend>
                 <label><input type="radio" name="towhom" value="all" ${to ? '' : 'checked'}><span>${tr('Όλοι οι Walking Buddies')}</span></label>
@@ -179,16 +194,12 @@ export async function viewPingNew(arg = {}) {
             <p class="muted small" id="audience" aria-live="polite"></p>
         </section>
         <div id="active"></div>
-        ${to ? '' : `<section class="quickping" aria-labelledby="qp-title">
-            <h2 class="section-title" id="qp-title">${mouse ? tr('Με ένα κλικ') : tr('Με ένα πάτημα')}</h2>
-            <p class="muted small" id="qp-about"></p>
-            <div class="qlines qlines--big" role="group">
-                ${PRESETS().map(([icon, text]) => `<button type="button" class="qline" data-preset="${esc(icon + ' ' + text)}"><span aria-hidden="true">${icon}</span> ${esc(text)}</button>`).join('')}
-            </div>
+        <section id="ready">
+            <button type="button" class="button button--route wide" id="send-idea"></button>
             <p class="error" id="qerr" role="alert"></p>
         </section>
-        <h2 class="section-title">${tr('Ή γράψε τη δική σου')}</h2>`}
-        <form id="ping" class="stack-form" novalidate>
+        <button type="button" class="link poster__own" id="own" aria-expanded="false" aria-controls="ping"></button>
+        <form id="ping" class="stack-form" novalidate hidden>
             <label>${tr('Τι λες;')} <textarea name="message" rows="3" minlength="2" maxlength="200" required
                 placeholder="${tr('π.χ. Βγαίνω για μισή ώρα στην παραλία στις 7. Έρχεται κανείς;')}"></textarea></label>
             <label>${tr('Περιοχή (προαιρετικά)')} <input name="area_label" maxlength="80" placeholder="${tr('π.χ. Λιμάνι, Κέντρο')}"></label>
@@ -199,7 +210,8 @@ export async function viewPingNew(arg = {}) {
             </fieldset>
             <p class="error" id="err" role="alert"></p>
             <button class="button button--route wide" type="submit">${tr('Στείλε την πρόσκληση')}</button>
-        </form>`;
+        </form>
+        </div>`;
     back();
     const form = app.querySelector('#ping');
     const err = app.querySelector('#err');
@@ -211,9 +223,33 @@ export async function viewPingNew(arg = {}) {
     let people = null; // the person's buddies, once known
     let mine = []; // their open invitations
     let sending = false;
+    let own = false; // writing their own words, instead of a ready idea
+    const quick = app.querySelector('#send-idea');
+    const ownButton = app.querySelector('#own');
+    const photo = app.querySelector('#poster-photo');
+    const idea = () => Number(app.querySelector('[name="idea"]:checked').value);
+    /** The idea's text; "who is coming?" is not a question for one person. */
+    const words = () => (idea() === 0 && some() && picked.size === 1 ? tr('Πάμε βόλτα τώρα;') : ideas[idea()][1]);
+    const poster = () => {
+        const [, , , small, smallAt, file = small, at = smallAt] = ideas[idea()];
+        const src = `img/${file}.webp`;
+        if (photo.getAttribute('src') !== src) {
+            photo.src = src;
+            photo.style.objectPosition = at;
+            photo.classList.remove('is-new');
+            void photo.offsetWidth; // so that the fade starts over
+            photo.classList.add('is-new');
+        }
+        app.querySelector('#poster-text').textContent = own ? tr('Πάμε μια βόλτα;') : words();
+        quick.textContent = !some() ? tr('Στείλε σε όλους') : picked.size > 1 ? tr('Στείλε σε {n} άτομα', { n: picked.size }) : tr('Στείλε την πρόσκληση');
+        for (const id of ['ideas', 'ready']) app.querySelector('#' + id).hidden = own;
+        form.hidden = !own;
+        ownButton.textContent = own ? tr('Διάλεξε έτοιμη ιδέα') : tr('✎ Γράψε τη δική σου');
+        ownButton.setAttribute('aria-expanded', String(own));
+    };
     const whoErr = app.querySelector('#who-err');
     const wrong = (text) => { whoErr.textContent = text; };
-    const clear = () => [err, qerr, whoErr].forEach((x) => { if (x) x.textContent = ''; });
+    const clear = () => [err, qerr, whoErr].forEach((x) => { x.textContent = ''; });
     /** What the server would refuse now: an open invitation of the same kind. */
     const inTheWay = () => {
         if (!some()) return mine.find((p) => !p.invitee && !p.invitees);
@@ -223,7 +259,8 @@ export async function viewPingNew(arg = {}) {
     // What the person is told depends on who it is for.
     const audience = () => {
         const names = [...picked.values()].map(name);
-        const text = !some() ? tr('Τη βλέπουν μόνο οι Walking Buddies σου, όσοι ακολουθείτε ο ένας τον άλλον. Λήγει μόνη της.')
+        const text = !some() && !own ? tr('Τη βλέπουν μόνο οι Walking Buddies σου. Ισχύει μία ώρα.')
+            : !some() ? tr('Τη βλέπουν μόνο οι Walking Buddies σου, όσοι ακολουθείτε ο ένας τον άλλον. Λήγει μόνη της.')
             : names.length === 1 ? tr('Τη βλέπει μόνο {name}. Η συζήτησή σας ανοίγει αμέσως, χωρίς να περιμένετε απάντηση.', { name: names[0] })
                 : names.length ? tr('Τη βλέπουν μόνο: {names}. Στη συζήτηση μπαίνει όποιος απαντήσει.', { names: names.join(', ') })
                     : people?.length === 0 ? '' : tr('Διάλεξε έναν ή περισσότερους. Κανείς άλλος δεν τη βλέπει.');
@@ -234,13 +271,9 @@ export async function viewPingNew(arg = {}) {
         box.innerHTML = open ? `<p class="notice">${tr('Έχεις ήδη ενεργή πρόσκληση. Για νέα, ακύρωσε πρώτα εκείνη.')}
             <button type="button" class="link" data-mine>${tr('Άνοιξέ την')}</button></p>` : '';
         box.querySelector('[data-mine]')?.addEventListener('click', () => show('ping', open.id));
-        const about = app.querySelector('#qp-about');
-        if (about) {
-            about.textContent = !some() ? tr('Πάει αμέσως σε όλους τους Walking Buddies σου, για την πόλη σου, και ισχύει μία ώρα.')
-                : tr('Πάει αμέσως σε όσους διάλεξες, για την πόλη σου, και ισχύει μία ώρα.');
-        }
-        app.querySelectorAll('[data-preset]').forEach((b) => { b.disabled = sending || !!open; });
+        quick.disabled = sending || !!open;
         form.querySelector('[type=submit]').disabled = sending || !!open;
+        poster();
     };
     const drawWho = () => {
         if (!people) return;
@@ -275,6 +308,7 @@ export async function viewPingNew(arg = {}) {
         clear();
         if (some() && !picked.size) {
             wrong(tr('Διάλεξε τουλάχιστον ένα άτομο.'));
+            audience();
             app.querySelector('.towhom').scrollIntoView({ block: 'center' });
             return;
         }
@@ -293,11 +327,20 @@ export async function viewPingNew(arg = {}) {
         }
     };
     const meP = myId().then((id) => (id ? api('/users/' + id).then((r) => r.data).catch(() => null) : null));
-    app.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+    app.querySelector('#ideas').addEventListener('change', () => { clear(); poster(); });
+    quick.addEventListener('click', async () => {
+        const message = ideas[idea()][0] + ' ' + words();
+        quick.disabled = true;
         const me = await meP;
-        if (sending) return;
-        send({ message: b.dataset.preset, ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}), duration_minutes: QUICK_MINUTES }, qerr);
-    }));
+        if (sending || !isCurrent('pingNew')) return;
+        send({ message, ...(me?.city?.id ? { city_id: Number(me.city.id) } : {}), duration_minutes: QUICK_MINUTES }, qerr);
+    });
+    ownButton.addEventListener('click', () => {
+        own = !own;
+        clear();
+        audience();
+        if (own) form.elements.message.focus();
+    });
     form.addEventListener('input', () => { err.textContent = ''; });
     form.addEventListener('submit', (e) => {
         e.preventDefault();

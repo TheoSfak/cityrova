@@ -3150,3 +3150,10 @@ The owner's idea: with the app open, see at once that a buddy is coming, and tel
 - **Server**: migration 0046 (`walk_pings.is_group`, `walk_ping_invitees`), `POST /pings` takes `invitee_user_ids`, a ping has `invited_count` and, for its author, `invitees`. The mark on the ping itself keeps it from opening to all buddies if its people are gone. Blocking and account deletion take the person off; the data export lists the names.
 - `GET /pings/pulse` stops once everyone picked said "Μέσα!" and heard back.
 - **Checks:** a server test for the rules, and a browser with 14 test buddies: 320, 390 and 1280 px, light and dark, the author's and an invited person's side. Not tried on a phone. The Android app gets the picker with its next version; until then it shows such an invitation like one to all, only to the people picked.
+
+## The new invitation is a poster (2026-12-25)
+
+- **Screen** (`viewPingNew`): the picked idea fills the top as a photo with its words; six small photos change it, then who it is for, then one Send button that says to whom. Before, one tap on a line sent it at once.
+- "Γράψε τη δική σου" swaps the ideas for the form (own words, area, city, how long). The ready ideas now also show when the screen opens from a person's profile; for one person the first line reads "Πάμε βόλτα τώρα;".
+- **Photos:** the app's own, plus `dogs-tall.webp` (the same photo with more road under it, so that the words do not cover the dogs) and `stroll.webp` (AI-made, from `store-art/photos/`), which stands in for ice cream until there is a real photo.
+- **Checks:** a browser with test accounts at 320, 390 and 1280 px, light and dark: to all, to two, to one from a profile, own words, nobody picked, an invitation already open. Not tried on a phone.

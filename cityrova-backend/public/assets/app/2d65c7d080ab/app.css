@@ -855,6 +855,37 @@ body.night .tabs { --chalk: #0C2133; --ink-soft: #A9BDCA; border-top-color: #0C2
     @keyframes toast-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
+/* Who a new invitation is for (pings.js): everyone, or the people picked here. */
+/* a new invitation: the picked idea is the poster, the rest is a sheet over its foot */
+.poster { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; height: calc(var(--safe-top) + min(22rem, 42vh)); min-height: 15rem; margin: calc(-1 * (var(--safe-top) + 1.25rem)) -1.25rem 0; padding: calc(var(--safe-top) + 1rem) 1.25rem 3rem; background: #14324A; color: #fff; }
+.poster img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+.poster img.is-new { animation: poster-in 0.35s ease-out; }
+@keyframes poster-in { from { opacity: 0; transform: scale(1.04); } }
+.poster::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(16, 40, 60, 0.94), rgba(16, 40, 60, 0) 70%); }
+.poster__text { font: 900 min(3.4rem, 14.5 * var(--fvw))/0.94 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+.poster__sheet { position: relative; margin: -1.6rem -1.25rem 0; padding: 1.25rem 1.25rem 0; background: var(--chalk); border-radius: 1.75rem 1.75rem 0 0; }
+.poster__own { display: block; margin: 0.4rem auto 0; font-weight: 600; text-decoration: none; }
+#ready { margin-top: 1rem; }
+.ideas { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.idea { position: relative; display: block; text-align: center; font-weight: 600; font-size: 0.82rem; color: var(--ink-soft); cursor: pointer; }
+.idea input { position: absolute; opacity: 0; }
+.idea img { display: block; width: 100%; height: 4.3rem; object-fit: cover; border-radius: 1.1rem; }
+.idea span { display: block; margin-top: 0.35rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idea input:checked + img { box-shadow: 0 0 0 2px var(--chalk), 0 0 0 5px var(--bougainvillea); }
+.idea input:checked ~ span { color: var(--ink); font-weight: 800; }
+.idea input:focus-visible + img { outline: 3px solid var(--sea); outline-offset: 6px; }
+@media (prefers-reduced-motion: reduce) { .poster img.is-new { animation: none; } }
+.towhom { margin-top: 0.9rem; display: grid; gap: 0.7rem; }
+.who { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.who__one { position: relative; display: block; max-width: 100%; cursor: pointer; }
+.who__one input { position: absolute; opacity: 0; }
+.who__one span:not(.mini-avatar) { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.9rem 0.3rem 0.3rem; border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; overflow-wrap: anywhere; }
+.who__one input:checked + span { background: var(--bougainvillea); color: #fff; box-shadow: none; }
+.who__one input:checked + span::after { content: "✓"; font-weight: 800; }
+.who__one input:focus-visible + span { outline: 3px solid var(--bougainvillea); outline-offset: 2px; }
+#who-err:empty { display: none; }
+#who-find { width: 100%; margin-bottom: 0.6rem; }
+
 /* An answer to my walk invitation (answers.js): a card on top that stays until it is answered or closed. */
 .answer {
     position: fixed; left: 0.75rem; right: 0.75rem; top: calc(var(--safe-top, 0px) + 0.6rem); z-index: 2999;
@@ -1252,13 +1283,10 @@ body.night .tabs { --chalk: #0C2133; --ink-soft: #A9BDCA; border-top-color: #0C2
 /* Ready lines in the walk chat */
 .qlines { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.5rem 0 0.3rem; }
 /* the ready lines are for not typing: with the keyboard up the conversation needs the room */
-body.typing .qlines:not(.qlines--big) { display: none; }
+body.typing .qlines { display: none; }
 .qline { flex: none; padding: 0.45rem 0.8rem; border: 1px solid rgba(20, 50, 74, 0.12); border-radius: 999px; background: var(--paper, #fff);
     font: inherit; font-size: 0.85rem; color: inherit; white-space: nowrap; cursor: pointer; }
 .qline:disabled { opacity: 0.5; }
-.qlines--big { flex-wrap: wrap; overflow: visible; }
-.qlines--big .qline { max-width: 100%; padding: 0.7rem 1rem; font-size: 1rem; font-weight: 600; white-space: normal; text-align: left; }
-.quickping { margin: 0.6rem 0 1.2rem; }
 
 /* Map tab: four tabs in one row, the friends pill and the routes button on the map. */
 .segments--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -2097,6 +2125,9 @@ p .linkish, p .link, .inline.linkish { min-height: 0; padding-block: 0.7rem; mar
     .web .door__text strong { font-size: min(4.1rem, 4.5vw); }
     .web .door img { transition: transform 0.35s ease; }
     .web .door:hover img { transform: scale(1.03); }
+    .web .poster { height: 22rem; margin: 0; padding: 1.5rem 2rem; border-radius: 24px; overflow: hidden; }
+    .web .poster__sheet { margin: 0; padding-inline: 0; border-radius: 0; }
+    .web .idea img { height: 6.5rem; }
     .web .cover:not(.cover--hello) { height: 19rem; margin: 0; padding: 1.5rem 2rem; border-radius: 24px; overflow: hidden; clip-path: none; }
     .web .duo__item { min-height: 7rem; }
 
