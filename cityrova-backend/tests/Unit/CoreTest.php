@@ -149,3 +149,36 @@ T::test('Greek transliteration handles accented diphthongs (club slugs, username
     check_same('kairos', Cityrova\Modules\User\UserService::transliterate('Καίρος'));
     check_same('irakleiou', Cityrova\Modules\User\UserService::transliterate('Ηρακλείου'));
 });
+
+/** What PDO throws when the server refuses a connection. */
+$refused = static function (int $code, string $message): PDOException {
+    $e = new PDOException($message, $code);
+    $e->errorInfo = ['HY000', $code, $message];
+    return $e;
+};
+
+T::test('A full database is waited for, not answered with an error', function () use ($refused) {
+    foreach ([[1040, 'Too many connections'], [1203, "User u already has more than 'max_user_connections' active connections"],
+        [1226, "User 'u' has exceeded the 'max_user_connections' resource (current value: 20)"], [2002, 'Resource temporarily unavailable']] as [$code, $message]) {
+        $tries = 0;
+        check_same('open', Cityrova\Core\Database::patiently(function () use (&$tries, $refused, $code, $message) {
+            return ++$tries < 3 ? throw $refused($code, $message) : 'open';
+        }));
+        check_same(3, $tries, "tries after $code");
+    }
+});
+
+T::test('Waiting for a connection ends, and other failures are not waited for', function () use ($refused) {
+    $from = microtime(true);
+    check_throws(fn () => Cityrova\Core\Database::patiently(fn () => throw $refused(1040, 'Too many connections'), 0.1), PDOException::class);
+    check(microtime(true) - $from < 1, 'gives up in time');
+    foreach ([[1045, 'Access denied'], [2002, 'Connection refused'], [1226, "User 'u' has exceeded the 'max_connections_per_hour' resource (current value: 500)"]] as [$code, $message]) {
+        $tries = 0;
+        $connect = function () use (&$tries, $refused, $code, $message) {
+            $tries++;
+            throw $refused($code, $message);
+        };
+        check_throws(fn () => Cityrova\Core\Database::patiently($connect), PDOException::class);
+        check_same(1, $tries, "tries after $code");
+    }
+});

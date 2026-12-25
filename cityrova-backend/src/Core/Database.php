@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cityrova\Core;
 
 use PDO;
+use PDOException;
 use PDOStatement;
 
 /**
@@ -13,6 +14,9 @@ use PDOStatement;
  */
 final class Database
 {
+    /** How long a request waits for a free connection before it gives up. */
+    private const WAIT_SECONDS = 3.0;
+
     private static ?PDO $pdo = null;
 
     public static function pdo(): PDO
@@ -24,15 +28,52 @@ final class Database
                 (int) config('database.port'),
                 config('database.name')
             );
-            self::$pdo = new PDO($dsn, (string) config('database.user'), (string) config('database.password'), [
+            $pdo = self::patiently(static fn (): PDO => new PDO($dsn, (string) config('database.user'), (string) config('database.password'), [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
-            ]);
-            self::$pdo->exec("SET time_zone = '+00:00', NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+            ]));
+            $pdo->exec("SET time_zone = '+00:00', NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+            self::$pdo = $pdo;
         }
         return self::$pdo;
+    }
+
+    /**
+     * Shared hosting allows a user only so many connections at once (about 20 on Hostinger), and the app's Home alone
+     * asks for more than 20 things together. Each connection is held for some milliseconds, so a request that finds
+     * them all taken waits its turn instead of answering 500. Any other failure is thrown at once.
+     *
+     * @template T
+     * @param callable():T $connect
+     * @return T
+     */
+    public static function patiently(callable $connect, float $waitSeconds = self::WAIT_SECONDS): mixed
+    {
+        $until = microtime(true) + $waitSeconds;
+        for ($pause = 20; ; $pause = min(200, $pause * 2)) {
+            try {
+                return $connect();
+            } catch (PDOException $e) {
+                if (!self::isFull($e) || microtime(true) >= $until) {
+                    throw $e;
+                }
+                // A random pause, so those who wait do not all come back together.
+                usleep(random_int(intdiv($pause, 2), $pause) * 1000);
+            }
+        }
+    }
+
+    /** Whether the database only had no room for one more connection right now. */
+    private static function isFull(PDOException $e): bool
+    {
+        return match ((int) ($e->errorInfo[1] ?? $e->getCode())) {
+            1040, 1203 => true, // too many connections: of everybody, of this user
+            1226 => str_contains($e->getMessage(), 'max_user_connections'), // the same code tells of hourly limits, which do not pass soon
+            2002 => str_contains($e->getMessage(), 'temporarily unavailable'), // the socket's queue is full
+            default => false,
+        };
     }
 
     public static function disconnect(): void
